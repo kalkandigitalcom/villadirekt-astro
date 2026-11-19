@@ -1,0 +1,9 @@
+/**
+ * @villa/contracts — API ile istemciler (admin, public web) arasındaki sözleşme.
+ *
+ * Her uç noktanın istek ve yanıt şeması burada Zod ile tanımlanır. API girdiyi
+ * bu şemalarla doğrular; istemciler aynı şemalardan türetilen tipleri kullanır.
+ * Böylece sözleşme tek yerde yaşar ve iki taraf birbirinden habersiz kayamaz.
+ */
+export * from "./errors.ts";
+export * from "./health.ts";

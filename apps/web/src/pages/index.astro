@@ -1,0 +1,12 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { Counter } from "../islands/Counter.tsx";
+---
+
+<BaseLayout title="Villa Kiralama">
+  <main>
+    <h1>Villa Kiralama</h1>
+    <p>Yeni public site iskeleti.</p>
+    <Counter client:visible />
+  </main>
+</BaseLayout>
