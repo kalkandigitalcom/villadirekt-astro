@@ -12,5 +12,14 @@ export default defineConfig({
   test: {
     projects: ["packages/*/vitest.config.ts", "apps/*/vitest.config.ts"],
     env: { TZ: "UTC" },
+    coverage: {
+      provider: "v8",
+      include: ["packages/*/src/**", "apps/*/src/**"],
+      exclude: ["**/index.ts", "**/routeTree.gen.ts", "**/*.astro"],
+      // Domain çekirdeği için kabul eşiği (yol haritası Faz 1): satır ≥ %95.
+      thresholds: {
+        "packages/domain/src/**": { lines: 95, branches: 90, functions: 95, statements: 95 },
+      },
+    },
   },
 });

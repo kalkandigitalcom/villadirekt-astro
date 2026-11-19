@@ -11,7 +11,7 @@
   kullanılırsa (çalınma belirtisi) o oturum ailesi tamamen iptal edilir.
 - Başarısız giriş kilidi: 5 deneme / 15 dk (hesap bazlı) + IP bazlı rate limit.
 - TOTP 2FA: secret AES-256-GCM ile şifreli, ayrı anahtar; kurtarma kodları hash'li, tek kullanımlık.
-  ❓ Tüm admin hesaplarında 2FA zorunlu olsun mu? (Öneri: evet.)
+  📌 **Karar (2026-11-20):** Tüm admin hesaplarında 2FA zorunludur; 2FA kurmamış hesap ilk girişte kuruluma yönlendirilir.
 
 ### Yetkilendirme
 

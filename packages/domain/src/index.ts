@@ -1,16 +1,17 @@
 /**
  * @villa/domain — saf iş kuralları.
  *
- * Bu paket framework, veritabanı, ağ veya saat dilimi bilmez. Girdi alır,
- * sonuç döner; yan etkisi yoktur. Bu sayede her kural milisaniyeler içinde,
- * altyapı kurmadan test edilir ve API, admin ve public web aynı kuralı paylaşır.
- *
- * Faz 1'de eklenecek modüller (bkz. docs/domain-kurallari.md):
- *   calendar/      CalendarDate, gece aralıkları [giriş, çıkış)
- *   money/         Money (kuruş cinsinden tam sayı), kur dönüşümü
- *   pricing/       gecelik fiyat, indirim, temizlik, havuz ısıtma, ön ödeme
- *   availability/  doluluk birleştirme, çakışma, fiyat kapsaması
- *   stay-rules/    minimum konaklama, orphan-gap, kısa boşluklar
- *   reservation/   durum makinesi, onay kuralı, snapshot'lar
+ * Bu paket framework, veritabanı, ağ veya saat bilmez. Girdi alır, sonuç döner;
+ * yan etkisi yoktur. API, admin ve public site aynı kuralları buradan kullanır.
+ * Kurallar envanteri: docs/domain-kurallari.md
  */
-export {};
+export * from "./errors.ts";
+export * from "./calendar/index.ts";
+export * from "./money/index.ts";
+export * from "./pricing/index.ts";
+export * from "./availability/index.ts";
+export * from "./stay-rules/index.ts";
+export * from "./reservation/index.ts";
+export * from "./guest/index.ts";
+export * from "./catalog/index.ts";
+export * from "./search/index.ts";

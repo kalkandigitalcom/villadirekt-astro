@@ -93,7 +93,7 @@ export default tseslint.config(
     ),
   },
   {
-    files: ["apps/api/src/server.ts", "apps/api/build.mjs"],
+    files: ["apps/api/src/server.ts", "apps/api/build.mjs", "tools/**"],
     rules: { "no-console": "off" },
   },
 );

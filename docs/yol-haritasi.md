@@ -19,15 +19,19 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 
 **Kabul:** format, lint, typecheck, test (DB entegrasyonu dahil) ve build temiz.
 
-## Faz 1 — Domain çekirdeği
+## Faz 1 — Domain çekirdeği ✅ (onay bekliyor)
 
-- `calendar`, `money`, `pricing`, `availability`, `stay-rules`, `reservation`, `search` (normalizasyon + AI ayrıştırıcı).
-- Eski domain testlerinin davranış karşılıkları (fiyat motoru 88 test, kapsama, kur, depozito, havuz ısıtma,
-  indirim snapshot, orphan-gap, onay kuralı, KTB, Kiraligim aralıkları …).
+- `calendar`, `money`, `pricing`, `availability`, `stay-rules`, `reservation`, `guest`, `catalog` (KTB belge no), `search` (normalizasyon).
+- Eski domain testlerinin davranış karşılıkları (fiyat motoru, kapsama, kur, depozito, havuz ısıtma,
+  indirim snapshot, orphan-gap, kısa boşluk, onay kuralı, durum geçişleri, misafir doğrulama, KTB).
+- Kapsam değişikliği: AI arama ayrıştırıcısı → Faz 8; KTB lisans durum makinesi ve Kiraligim aralıkları → Faz 6
+  (ilgili özellikle birlikte tasarlanması daha doğru). Karşılama listesi: [`legacy/faz1-karsilama.md`](legacy/faz1-karsilama.md).
 - **Eski motorla eşdeğerlik testi:** eski `price.engine` sonuçlarından üretilmiş sabit senaryo dosyası
   (fixture) ile yeni motor karşılaştırılır; fark yalnız belgelenmiş 🔧 düzeltmelerde olabilir.
 
-**Kabul:** domain testleri yeşil, kapsama ≥ %95 (satır), `domain-kurallari.md`'deki ❓ sorular yanıtlanmış.
+**Kabul:** domain testleri yeşil, kapsama ≥ %95 (satır), `domain-kurallari.md`'deki açık sorular yanıtlanmış.
+
+**Sonuç:** 463 domain testi yeşil; eski motorla 234 senaryoluk eşdeğerlik testi geçti; domain satır kapsaması her dosyada ≥ %96.
 
 ## Faz 2 — Veritabanı şeması
 
@@ -67,7 +71,8 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 
 ## Faz 6 — Entegrasyonlar ve zamanlanmış işler
 
-- iCal senkronu, Kiraligim (senkron + webhook), TCMB kurları, KTB belge kontrolü,
+- iCal senkronu, Kiraligim (senkron + webhook, aralık birleştirme), TCMB kurları, KTB belge kontrolü
+  (lisans durum makinesi),
   kısa boşluk hesaplama, log/geçmiş veri temizliği.
 
 ## Faz 7 — Admin paneli
@@ -77,7 +82,7 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 
 ## Faz 8 — Public site
 
-- Dil bazlı yönlendirme ve slug'lar, anasayfa, arama (filtre + AI + sesli), villa detayı
+- Dil bazlı yönlendirme ve slug'lar, anasayfa, arama (filtre + AI ayrıştırıcı `@villa/domain/search` + sesli), villa detayı
   (takvim, fiyat teklifi, rezervasyon formu), kısa boşluklar, favoriler, paylaşılan listeler,
   CMS sayfaları, blog, iletişim, teklif al, rezervasyon kontrol.
 - SEO: sitemap, hreflang, canonical, JSON-LD, robots, eski URL'ler için 301 yönlendirmeleri.

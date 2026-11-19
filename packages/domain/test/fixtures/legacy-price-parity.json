@@ -1,0 +1,3882 @@
+{
+  "generatedFrom": "tatilin-yeri-next/lib/price.engine.ts",
+  "scenarios": {
+    "rates": {
+      "USD": "30.4123",
+      "EUR": "33.0567",
+      "GBP": "38.9012"
+    },
+    "prepaymentPercent": 20,
+    "villas": {
+      "try-season": {
+        "note": "TRY, üç sezon (arada fiyatsız gün), kuruşlu fiyat, temizlik limitli, havuz ısıtma kış aylarında",
+        "prices": [
+          {
+            "start": "2026-10-01",
+            "end": "2026-10-15",
+            "price": 10000,
+            "currency": "TRY"
+          },
+          {
+            "start": "2026-10-16",
+            "end": "2026-10-31",
+            "price": 12500,
+            "currency": "TRY"
+          },
+          {
+            "start": "2026-11-02",
+            "end": "2026-11-30",
+            "price": 8750.5,
+            "currency": "TRY"
+          }
+        ],
+        "discounts": [],
+        "cleaning": {
+          "fee": 3500,
+          "currency": "TRY",
+          "limit": 7
+        },
+        "poolHeating": {
+          "fee": 1000,
+          "currency": "TRY",
+          "months": [1, 2, 3, 4, 5, 9, 10, 11, 12]
+        }
+      },
+      "eur-discounts": {
+        "note": "EUR fiyat, yüzde indirim + EUR özel fiyat, EUR temizlik, sınırsız havuz ısıtma",
+        "prices": [
+          {
+            "start": "2026-10-01",
+            "end": "2026-10-20",
+            "price": 273,
+            "currency": "EUR"
+          },
+          {
+            "start": "2026-10-21",
+            "end": "2026-11-30",
+            "price": 310.75,
+            "currency": "EUR"
+          }
+        ],
+        "discounts": [
+          {
+            "start": "2026-10-05",
+            "end": "2026-10-12",
+            "type": "percent",
+            "value": 15,
+            "currency": null
+          },
+          {
+            "start": "2026-10-20",
+            "end": "2026-10-25",
+            "type": "fixed",
+            "value": 200,
+            "currency": "EUR"
+          }
+        ],
+        "cleaning": {
+          "fee": 50,
+          "currency": "EUR",
+          "limit": 0
+        },
+        "poolHeating": {
+          "fee": 25,
+          "currency": "EUR",
+          "months": null
+        }
+      },
+      "try-usd-special": {
+        "note": "TRY fiyat, USD cinsinden özel fiyat ve %12,5 indirim, temizlik yok",
+        "prices": [
+          {
+            "start": "2026-10-01",
+            "end": "2026-11-30",
+            "price": 9999.99,
+            "currency": "TRY"
+          }
+        ],
+        "discounts": [
+          {
+            "start": "2026-10-10",
+            "end": "2026-10-14",
+            "type": "fixed",
+            "value": 250,
+            "currency": "USD"
+          },
+          {
+            "start": "2026-10-20",
+            "end": "2026-10-31",
+            "type": "percent",
+            "value": 12.5,
+            "currency": null
+          }
+        ],
+        "cleaning": null,
+        "poolHeating": null
+      }
+    },
+    "stays": [
+      ["2026-10-03", "2026-10-04"],
+      ["2026-10-03", "2026-10-08"],
+      ["2026-10-03", "2026-10-10"],
+      ["2026-10-08", "2026-10-15"],
+      ["2026-10-12", "2026-10-19"],
+      ["2026-10-14", "2026-10-24"],
+      ["2026-10-19", "2026-10-26"],
+      ["2026-10-25", "2026-11-01"],
+      ["2026-10-29", "2026-11-04"],
+      ["2026-11-02", "2026-11-09"],
+      ["2026-11-10", "2026-11-30"],
+      ["2026-10-01", "2026-10-22"],
+      ["2026-09-28", "2026-10-03"]
+    ],
+    "currencies": ["TRY", "EUR", "USD"],
+    "poolHeating": [false, true]
+  },
+  "results": [
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 10000,
+        "cleaning": 3500,
+        "poolHeating": 0,
+        "total": 13500,
+        "prepayment": 2000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 10000,
+        "cleaning": 3500,
+        "poolHeating": 1000,
+        "total": 14500,
+        "prepayment": 2000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 302.51,
+        "cleaning": 105.88,
+        "poolHeating": 0,
+        "total": 408.39,
+        "prepayment": 61
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 302.51,
+        "cleaning": 105.88,
+        "poolHeating": 30.25,
+        "total": 438.64,
+        "prepayment": 61
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 328.81,
+        "cleaning": 115.09,
+        "poolHeating": 0,
+        "total": 443.9,
+        "prepayment": 66
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 328.81,
+        "cleaning": 115.09,
+        "poolHeating": 32.88,
+        "total": 476.78,
+        "prepayment": 66
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 50000,
+        "cleaning": 3500,
+        "poolHeating": 0,
+        "total": 53500,
+        "prepayment": 10000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 50000,
+        "cleaning": 3500,
+        "poolHeating": 5000,
+        "total": 58500,
+        "prepayment": 10000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1512.55,
+        "cleaning": 105.88,
+        "poolHeating": 0,
+        "total": 1618.4299999999998,
+        "prepayment": 303
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1512.55,
+        "cleaning": 105.88,
+        "poolHeating": 151.26,
+        "total": 1769.6899999999998,
+        "prepayment": 303
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1644.05,
+        "cleaning": 115.09,
+        "poolHeating": 0,
+        "total": 1759.1399999999999,
+        "prepayment": 329
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1644.05,
+        "cleaning": 115.09,
+        "poolHeating": 164.41,
+        "total": 1923.55,
+        "prepayment": 329
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 70000,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 70000,
+        "prepayment": 14000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 70000,
+        "cleaning": 0,
+        "poolHeating": 7000,
+        "total": 77000,
+        "prepayment": 14000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2117.5699999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2117.5699999999997,
+        "prepayment": 424
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2117.5699999999997,
+        "cleaning": 0,
+        "poolHeating": 211.76,
+        "total": 2329.33,
+        "prepayment": 424
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2301.67,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2301.67,
+        "prepayment": 460
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2301.67,
+        "cleaning": 0,
+        "poolHeating": 230.17,
+        "total": 2531.84,
+        "prepayment": 460
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 70000,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 70000,
+        "prepayment": 14000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 70000,
+        "cleaning": 0,
+        "poolHeating": 7000,
+        "total": 77000,
+        "prepayment": 14000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2117.5699999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2117.5699999999997,
+        "prepayment": 424
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2117.5699999999997,
+        "cleaning": 0,
+        "poolHeating": 211.76,
+        "total": 2329.33,
+        "prepayment": 424
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2301.67,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2301.67,
+        "prepayment": 460
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2301.67,
+        "cleaning": 0,
+        "poolHeating": 230.17,
+        "total": 2531.84,
+        "prepayment": 460
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 77500,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 77500,
+        "prepayment": 15500
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 77500,
+        "cleaning": 0,
+        "poolHeating": 7000,
+        "total": 84500,
+        "prepayment": 15500
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2344.4599999999996,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2344.4599999999996,
+        "prepayment": 469
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2344.4599999999996,
+        "cleaning": 0,
+        "poolHeating": 211.76,
+        "total": 2556.2199999999993,
+        "prepayment": 469
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2548.2999999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2548.2999999999997,
+        "prepayment": 510
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2548.2999999999997,
+        "cleaning": 0,
+        "poolHeating": 230.17,
+        "total": 2778.47,
+        "prepayment": 510
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 120000,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 120000,
+        "prepayment": 24000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 120000,
+        "cleaning": 0,
+        "poolHeating": 10000,
+        "total": 130000,
+        "prepayment": 24000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 3630.1399999999994,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 3630.1399999999994,
+        "prepayment": 726
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 3630.1399999999994,
+        "cleaning": 0,
+        "poolHeating": 302.51,
+        "total": 3932.6499999999996,
+        "prepayment": 726
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 3945.7799999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 3945.7799999999997,
+        "prepayment": 789
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 3945.7799999999997,
+        "cleaning": 0,
+        "poolHeating": 328.81,
+        "total": 4274.59,
+        "prepayment": 789
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 87500,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 87500,
+        "prepayment": 17500
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 87500,
+        "cleaning": 0,
+        "poolHeating": 7000,
+        "total": 94500,
+        "prepayment": 17500
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2646.9799999999996,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2646.9799999999996,
+        "prepayment": 529
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2646.9799999999996,
+        "cleaning": 0,
+        "poolHeating": 211.76,
+        "total": 2858.74,
+        "prepayment": 529
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2877.14,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2877.14,
+        "prepayment": 575
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2877.14,
+        "cleaning": 0,
+        "poolHeating": 230.17,
+        "total": 3107.31,
+        "prepayment": 575
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 87500,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 87500,
+        "prepayment": 17500
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 87500,
+        "cleaning": 0,
+        "poolHeating": 7000,
+        "total": 94500,
+        "prepayment": 17500
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2646.9799999999996,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2646.9799999999996,
+        "prepayment": 529
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2646.9799999999996,
+        "cleaning": 0,
+        "poolHeating": 211.76,
+        "total": 2858.74,
+        "prepayment": 529
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2877.14,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2877.14,
+        "prepayment": 575
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2877.14,
+        "cleaning": 0,
+        "poolHeating": 230.17,
+        "total": 3107.31,
+        "prepayment": 575
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 6,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 6,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 6,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 6,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 6,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 6,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 61253.5,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 61253.5,
+        "prepayment": 12251
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 61253.5,
+        "cleaning": 0,
+        "poolHeating": 7000,
+        "total": 68253.5,
+        "prepayment": 12251
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1852.97,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1852.97,
+        "prepayment": 371
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1852.97,
+        "cleaning": 0,
+        "poolHeating": 211.76,
+        "total": 2064.73,
+        "prepayment": 371
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2014.1100000000001,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2014.1100000000001,
+        "prepayment": 403
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2014.1100000000001,
+        "cleaning": 0,
+        "poolHeating": 230.17,
+        "total": 2244.28,
+        "prepayment": 403
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 175010,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 175010,
+        "prepayment": 35002
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 175010,
+        "cleaning": 0,
+        "poolHeating": 20000,
+        "total": 195010,
+        "prepayment": 35002
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 5294.2,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 5294.2,
+        "prepayment": 1059
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 5294.2,
+        "cleaning": 0,
+        "poolHeating": 605.02,
+        "total": 5899.219999999999,
+        "prepayment": 1059
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 5754.5999999999985,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 5754.5999999999985,
+        "prepayment": 1151
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 5754.5999999999985,
+        "cleaning": 0,
+        "poolHeating": 657.63,
+        "total": 6412.229999999999,
+        "prepayment": 1151
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 225000,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 225000,
+        "prepayment": 45000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 225000,
+        "cleaning": 0,
+        "poolHeating": 21000,
+        "total": 246000,
+        "prepayment": 45000
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 6806.490000000003,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 6806.490000000003,
+        "prepayment": 1361
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 6806.490000000003,
+        "cleaning": 0,
+        "poolHeating": 635.27,
+        "total": 7441.760000000004,
+        "prepayment": 1361
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 7398.270000000002,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 7398.270000000002,
+        "prepayment": 1480
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 7398.270000000002,
+        "cleaning": 0,
+        "poolHeating": 690.51,
+        "total": 8088.7800000000025,
+        "prepayment": 1480
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-season",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 9024.48,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 10677.32,
+        "prepayment": 1805
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 9024.48,
+        "cleaning": 1652.84,
+        "poolHeating": 826.42,
+        "total": 11503.74,
+        "prepayment": 1805
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 273,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 323,
+        "prepayment": 55
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 273,
+        "cleaning": 50,
+        "poolHeating": 25,
+        "total": 348,
+        "prepayment": 55
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 296.74,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 351.09000000000003,
+        "prepayment": 59
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 296.74,
+        "cleaning": 54.35,
+        "poolHeating": 27.17,
+        "total": 378.26000000000005,
+        "prepayment": 59
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 41061.39,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 42714.229999999996,
+        "prepayment": 8212
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 41061.39,
+        "cleaning": 1652.84,
+        "poolHeating": 4132.09,
+        "total": 46846.31999999999,
+        "prepayment": 8212
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1242.1499999999999,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 1292.1499999999999,
+        "prepayment": 248
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1242.1499999999999,
+        "cleaning": 50,
+        "poolHeating": 125,
+        "total": 1417.1499999999999,
+        "prepayment": 248
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1350.17,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 1404.52,
+        "prepayment": 270
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1350.17,
+        "cleaning": 54.35,
+        "poolHeating": 135.87,
+        "total": 1540.3899999999999,
+        "prepayment": 270
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 56403.009999999995,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 58055.84999999999,
+        "prepayment": 11281
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 56403.009999999995,
+        "cleaning": 1652.84,
+        "poolHeating": 5784.92,
+        "total": 63840.76999999999,
+        "prepayment": 11281
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1706.2499999999998,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 1756.2499999999998,
+        "prepayment": 341
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1706.2499999999998,
+        "cleaning": 50,
+        "poolHeating": 175,
+        "total": 1931.2499999999998,
+        "prepayment": 341
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1854.63,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 1908.98,
+        "prepayment": 371
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1854.63,
+        "cleaning": 54.35,
+        "poolHeating": 190.22,
+        "total": 2099.2,
+        "prepayment": 371
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 56403.009999999995,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 58055.84999999999,
+        "prepayment": 11281
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 56403.009999999995,
+        "cleaning": 1652.84,
+        "poolHeating": 5784.92,
+        "total": 63840.76999999999,
+        "prepayment": 11281
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1706.25,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 1756.25,
+        "prepayment": 341
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1706.25,
+        "cleaning": 50,
+        "poolHeating": 175,
+        "total": 1931.25,
+        "prepayment": 341
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1854.6299999999999,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 1908.9799999999998,
+        "prepayment": 371
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1854.6299999999999,
+        "cleaning": 54.35,
+        "poolHeating": 190.22,
+        "total": 2099.2,
+        "prepayment": 371
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 61817.68999999999,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 63470.529999999984,
+        "prepayment": 12364
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 61817.68999999999,
+        "cleaning": 1652.84,
+        "poolHeating": 5784.92,
+        "total": 69255.44999999998,
+        "prepayment": 12364
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1870.05,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 1920.05,
+        "prepayment": 374
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1870.05,
+        "cleaning": 50,
+        "poolHeating": 175,
+        "total": 2095.05,
+        "prepayment": 374
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2032.67,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 2087.02,
+        "prepayment": 407
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2032.67,
+        "cleaning": 54.35,
+        "poolHeating": 190.22,
+        "total": 2277.24,
+        "prepayment": 407
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 80592.23999999998,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 82245.07999999997,
+        "prepayment": 16118
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 80592.23999999998,
+        "cleaning": 1652.84,
+        "poolHeating": 8264.17,
+        "total": 90509.24999999997,
+        "prepayment": 16118
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 2438,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 2488,
+        "prepayment": 488
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 2438,
+        "cleaning": 50,
+        "poolHeating": 250,
+        "total": 2738,
+        "prepayment": 488
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 2649.9999999999995,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 2704.3499999999995,
+        "prepayment": 530
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 2649.9999999999995,
+        "cleaning": 54.35,
+        "poolHeating": 271.74,
+        "total": 2976.0899999999992,
+        "prepayment": 530
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 48692.51999999999,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 50345.359999999986,
+        "prepayment": 9739
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 48692.51999999999,
+        "cleaning": 1652.84,
+        "poolHeating": 5784.92,
+        "total": 56130.279999999984,
+        "prepayment": 9739
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1473,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 1523,
+        "prepayment": 295
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1473,
+        "cleaning": 50,
+        "poolHeating": 175,
+        "total": 1698,
+        "prepayment": 295
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1601.08,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 1655.4299999999998,
+        "prepayment": 320
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1601.08,
+        "cleaning": 54.35,
+        "poolHeating": 190.22,
+        "total": 1845.6499999999999,
+        "prepayment": 320
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 68245.56000000001,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 69898.40000000001,
+        "prepayment": 13649
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 68245.56000000001,
+        "cleaning": 1652.84,
+        "poolHeating": 5784.92,
+        "total": 75683.32,
+        "prepayment": 13649
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2064.5,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 2114.5,
+        "prepayment": 413
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2064.5,
+        "cleaning": 50,
+        "poolHeating": 175,
+        "total": 2289.5,
+        "prepayment": 413
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2244.0099999999998,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 2298.3599999999997,
+        "prepayment": 449
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2244.0099999999998,
+        "cleaning": 54.35,
+        "poolHeating": 190.22,
+        "total": 2488.5799999999995,
+        "prepayment": 449
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 61634.22000000001,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 63287.060000000005,
+        "prepayment": 12327
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 61634.22000000001,
+        "cleaning": 1652.84,
+        "poolHeating": 4958.51,
+        "total": 68245.57,
+        "prepayment": 12327
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 1864.5,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 1914.5,
+        "prepayment": 373
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 1864.5,
+        "cleaning": 50,
+        "poolHeating": 150,
+        "total": 2064.5,
+        "prepayment": 373
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 2026.62,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 2080.97,
+        "prepayment": 405
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 2026.62,
+        "cleaning": 54.35,
+        "poolHeating": 163.04,
+        "total": 2244.0099999999998,
+        "prepayment": 405
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 71906.59000000001,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 73559.43000000001,
+        "prepayment": 14381
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 71906.59000000001,
+        "cleaning": 1652.84,
+        "poolHeating": 5784.92,
+        "total": 79344.35,
+        "prepayment": 14381
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2175.25,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 2225.25,
+        "prepayment": 435
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2175.25,
+        "cleaning": 50,
+        "poolHeating": 175,
+        "total": 2400.25,
+        "prepayment": 435
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2364.39,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 2418.74,
+        "prepayment": 473
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2364.39,
+        "cleaning": 54.35,
+        "poolHeating": 190.22,
+        "total": 2608.9599999999996,
+        "prepayment": 473
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 205447.39999999997,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 207100.23999999996,
+        "prepayment": 41089
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 205447.39999999997,
+        "cleaning": 1652.84,
+        "poolHeating": 16528.35,
+        "total": 223628.58999999997,
+        "prepayment": 41089
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 6215,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 6265,
+        "prepayment": 1243
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 6215,
+        "cleaning": 50,
+        "poolHeating": 500,
+        "total": 6765,
+        "prepayment": 1243
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 6755.400000000003,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 6809.750000000004,
+        "prepayment": 1351
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 6755.400000000003,
+        "cleaning": 54.35,
+        "poolHeating": 543.48,
+        "total": 7353.230000000003,
+        "prepayment": 1351
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 173858.44,
+        "cleaning": 1652.84,
+        "poolHeating": 0,
+        "total": 175511.28,
+        "prepayment": 34772
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 173858.44,
+        "cleaning": 1652.84,
+        "poolHeating": 17354.77,
+        "total": 192866.05,
+        "prepayment": 34772
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 5259.400000000001,
+        "cleaning": 50,
+        "poolHeating": 0,
+        "total": 5309.400000000001,
+        "prepayment": 1052
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 5259.400000000001,
+        "cleaning": 50,
+        "poolHeating": 525,
+        "total": 5834.400000000001,
+        "prepayment": 1052
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 5716.759999999999,
+        "cleaning": 54.35,
+        "poolHeating": 0,
+        "total": 5771.11,
+        "prepayment": 1143
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 5716.759999999999,
+        "cleaning": 54.35,
+        "poolHeating": 570.65,
+        "total": 6341.759999999999,
+        "prepayment": 1143
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "eur-discounts",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 9999.99,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 9999.99,
+        "prepayment": 2000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 9999.99,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 9999.99,
+        "prepayment": 2000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 302.51,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 302.51,
+        "prepayment": 61
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 302.51,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 302.51,
+        "prepayment": 61
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 328.81,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 328.81,
+        "prepayment": 66
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-04",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 1,
+        "stay": 328.81,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 328.81,
+        "prepayment": 66
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 49999.95,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 49999.95,
+        "prepayment": 10000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 49999.95,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 49999.95,
+        "prepayment": 10000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1512.55,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1512.55,
+        "prepayment": 303
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1512.55,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1512.55,
+        "prepayment": 303
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1644.05,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1644.05,
+        "prepayment": 329
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-08",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 5,
+        "stay": 1644.05,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1644.05,
+        "prepayment": 329
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 69999.93,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 69999.93,
+        "prepayment": 14000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 69999.93,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 69999.93,
+        "prepayment": 14000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2117.5699999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2117.5699999999997,
+        "prepayment": 424
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2117.5699999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2117.5699999999997,
+        "prepayment": 424
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2301.67,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2301.67,
+        "prepayment": 460
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-03",
+      "end": "2026-10-10",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2301.67,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2301.67,
+        "prepayment": 460
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 58015.329999999994,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 58015.329999999994,
+        "prepayment": 11603
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 58015.329999999994,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 58015.329999999994,
+        "prepayment": 11603
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1755.02,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1755.02,
+        "prepayment": 351
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1755.02,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1755.02,
+        "prepayment": 351
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1907.62,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1907.62,
+        "prepayment": 382
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-08",
+      "end": "2026-10-15",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1907.62,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1907.62,
+        "prepayment": 382
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 62809.16999999999,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 62809.16999999999,
+        "prepayment": 12562
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 62809.16999999999,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 62809.16999999999,
+        "prepayment": 12562
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1900.04,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1900.04,
+        "prepayment": 380
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1900.04,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1900.04,
+        "prepayment": 380
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2065.24,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2065.24,
+        "prepayment": 413
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-12",
+      "end": "2026-10-19",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2065.24,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2065.24,
+        "prepayment": 413
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 92602.98000000001,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 92602.98000000001,
+        "prepayment": 18521
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 92602.98000000001,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 92602.98000000001,
+        "prepayment": 18521
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 2801.3499999999995,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2801.3499999999995,
+        "prepayment": 560
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 2801.3499999999995,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2801.3499999999995,
+        "prepayment": 560
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 3044.89,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 3044.89,
+        "prepayment": 609
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-14",
+      "end": "2026-10-24",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 10,
+        "stay": 3044.89,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 3044.89,
+        "prepayment": 609
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 62499.92999999999,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 62499.92999999999,
+        "prepayment": 12500
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 62499.92999999999,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 62499.92999999999,
+        "prepayment": 12500
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1890.7100000000003,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1890.7100000000003,
+        "prepayment": 378
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1890.7100000000003,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1890.7100000000003,
+        "prepayment": 378
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2055.07,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2055.07,
+        "prepayment": 411
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-19",
+      "end": "2026-10-26",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2055.07,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2055.07,
+        "prepayment": 411
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 61249.92999999999,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 61249.92999999999,
+        "prepayment": 12250
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 61249.92999999999,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 61249.92999999999,
+        "prepayment": 12250
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1852.9,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1852.9,
+        "prepayment": 371
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 1852.9,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1852.9,
+        "prepayment": 371
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2013.97,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2013.97,
+        "prepayment": 403
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-25",
+      "end": "2026-11-01",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2013.97,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2013.97,
+        "prepayment": 403
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 56249.939999999995,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 56249.939999999995,
+        "prepayment": 11250
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 56249.939999999995,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 56249.939999999995,
+        "prepayment": 11250
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 1701.6299999999999,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1701.6299999999999,
+        "prepayment": 340
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 1701.6299999999999,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1701.6299999999999,
+        "prepayment": 340
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 1849.5599999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1849.5599999999997,
+        "prepayment": 370
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-29",
+      "end": "2026-11-04",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 6,
+        "stay": 1849.5599999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 1849.5599999999997,
+        "prepayment": 370
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 69999.93,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 69999.93,
+        "prepayment": 14000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 69999.93,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 69999.93,
+        "prepayment": 14000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2117.5699999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2117.5699999999997,
+        "prepayment": 424
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2117.5699999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2117.5699999999997,
+        "prepayment": 424
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2301.67,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2301.67,
+        "prepayment": 460
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-02",
+      "end": "2026-11-09",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 7,
+        "stay": 2301.67,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 2301.67,
+        "prepayment": 460
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 199999.79999999996,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 199999.79999999996,
+        "prepayment": 40000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 199999.79999999996,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 199999.79999999996,
+        "prepayment": 40000
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 6050.200000000003,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 6050.200000000003,
+        "prepayment": 1210
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 6050.200000000003,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 6050.200000000003,
+        "prepayment": 1210
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 6576.200000000003,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 6576.200000000003,
+        "prepayment": 1315
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-11-10",
+      "end": "2026-11-30",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 20,
+        "stay": 6576.200000000003,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 6576.200000000003,
+        "prepayment": 1315
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 195515.18999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 195515.18999999997,
+        "prepayment": 39103
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 195515.18999999997,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 195515.18999999997,
+        "prepayment": 39103
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 5914.540000000001,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 5914.540000000001,
+        "prepayment": 1183
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 5914.540000000001,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 5914.540000000001,
+        "prepayment": 1183
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 6428.760000000002,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 6428.760000000002,
+        "prepayment": 1286
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-10-01",
+      "end": "2026-10-22",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": true,
+        "nights": 21,
+        "stay": 6428.760000000002,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 6428.760000000002,
+        "prepayment": 1286
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "TRY",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "TRY",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "EUR",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "EUR",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "USD",
+      "poolHeating": false,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    },
+    {
+      "villa": "try-usd-special",
+      "start": "2026-09-28",
+      "end": "2026-10-03",
+      "currency": "USD",
+      "poolHeating": true,
+      "legacy": {
+        "available": false,
+        "nights": 5,
+        "stay": 0,
+        "cleaning": 0,
+        "poolHeating": 0,
+        "total": 0,
+        "prepayment": 0
+      }
+    }
+  ]
+}

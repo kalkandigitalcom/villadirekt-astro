@@ -1,0 +1,83 @@
+{
+  "rates": { "USD": "30.4123", "EUR": "33.0567", "GBP": "38.9012" },
+  "prepaymentPercent": 20,
+  "villas": {
+    "try-season": {
+      "note": "TRY, üç sezon (arada fiyatsız gün), kuruşlu fiyat, temizlik limitli, havuz ısıtma kış aylarında",
+      "prices": [
+        { "start": "2026-10-01", "end": "2026-10-15", "price": 10000, "currency": "TRY" },
+        { "start": "2026-10-16", "end": "2026-10-31", "price": 12500, "currency": "TRY" },
+        { "start": "2026-11-02", "end": "2026-11-30", "price": 8750.5, "currency": "TRY" }
+      ],
+      "discounts": [],
+      "cleaning": { "fee": 3500, "currency": "TRY", "limit": 7 },
+      "poolHeating": { "fee": 1000, "currency": "TRY", "months": [1, 2, 3, 4, 5, 9, 10, 11, 12] }
+    },
+    "eur-discounts": {
+      "note": "EUR fiyat, yüzde indirim + EUR özel fiyat, EUR temizlik, sınırsız havuz ısıtma",
+      "prices": [
+        { "start": "2026-10-01", "end": "2026-10-20", "price": 273, "currency": "EUR" },
+        { "start": "2026-10-21", "end": "2026-11-30", "price": 310.75, "currency": "EUR" }
+      ],
+      "discounts": [
+        {
+          "start": "2026-10-05",
+          "end": "2026-10-12",
+          "type": "percent",
+          "value": 15,
+          "currency": null
+        },
+        {
+          "start": "2026-10-20",
+          "end": "2026-10-25",
+          "type": "fixed",
+          "value": 200,
+          "currency": "EUR"
+        }
+      ],
+      "cleaning": { "fee": 50, "currency": "EUR", "limit": 0 },
+      "poolHeating": { "fee": 25, "currency": "EUR", "months": null }
+    },
+    "try-usd-special": {
+      "note": "TRY fiyat, USD cinsinden özel fiyat ve %12,5 indirim, temizlik yok",
+      "prices": [
+        { "start": "2026-10-01", "end": "2026-11-30", "price": 9999.99, "currency": "TRY" }
+      ],
+      "discounts": [
+        {
+          "start": "2026-10-10",
+          "end": "2026-10-14",
+          "type": "fixed",
+          "value": 250,
+          "currency": "USD"
+        },
+        {
+          "start": "2026-10-20",
+          "end": "2026-10-31",
+          "type": "percent",
+          "value": 12.5,
+          "currency": null
+        }
+      ],
+      "cleaning": null,
+      "poolHeating": null
+    }
+  },
+  "stays": [
+    ["2026-10-03", "2026-10-04"],
+    ["2026-10-03", "2026-10-08"],
+    ["2026-10-03", "2026-10-10"],
+    ["2026-10-08", "2026-10-15"],
+    ["2026-10-12", "2026-10-19"],
+    ["2026-10-14", "2026-10-24"],
+    ["2026-10-19", "2026-10-26"],
+    ["2026-10-25", "2026-11-01"],
+    ["2026-10-29", "2026-11-04"],
+    ["2026-11-02", "2026-11-09"],
+    ["2026-11-10", "2026-11-30"],
+    ["2026-10-01", "2026-10-22"],
+    ["2026-09-28", "2026-10-03"]
+  ],
+  "currencies": ["TRY", "EUR", "USD"],
+  "poolHeating": [false, true]
+}

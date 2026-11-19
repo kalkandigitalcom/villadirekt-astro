@@ -3,7 +3,9 @@
 `@villa/domain` paketine alınacak kurallar. Kaynak: referans projedeki kod, migration'lar ve testler.
 Her kural Faz 1'de saf fonksiyon olarak yazılır ve eski testlerden türetilen davranış testleriyle korunur.
 
-İşaretler: ✅ aynen korunur · 🔧 bilinçli olarak düzeltilir · ❓ sizin kararınız gerekir
+İşaretler: ✅ aynen korunur · 🔧 bilinçli olarak düzeltilir · 📌 kararla netleşti (2026-11-20)
+
+> **Faz 1 durumu:** Aşağıdaki kurallar `packages/domain/src` altında uygulandı ve testlidir. Modül sütunu kodun yerini gösterir.
 
 ## 1. Takvim (`calendar`)
 
@@ -24,7 +26,8 @@ Her kural Faz 1'de saf fonksiyon olarak yazılır ve eski testlerden türetilen 
 - 🔧 Kur yoksa / 0 / geçersizse **hata** (eskisi sessizce 1:1 çeviriyordu).
 - 🔧 Yuvarlama: dönüşüm sonrası tek noktada, kuruşa, "half-up". Eskiden her gece ayrı `toFixed(2)`
   yapılıyordu; yeni sistemde önce orijinal para biriminde toplanır, sonra bir kez çevrilir.
-  ❓ Bu, eski sistemle 1–2 kuruşluk farklar doğurabilir. Kabul edilebilir mi? (Öneri: evet.)
+  📌 **Karar:** Kabul. Eşdeğerlik testinde 210 fiyatlı senaryonun 114'ü birebir aynı, kalanlarda fark
+  en fazla 8 kuruş (21 gecelik, yabancı para birimli konaklama).
 
 ## 3. Fiyatlandırma (`pricing`)
 
@@ -62,12 +65,15 @@ Her kural Faz 1'de saf fonksiyon olarak yazılır ve eski testlerden türetilen 
 
 - ✅ Toplam = konaklama + temizlik + havuz ısıtma.
 - ✅ Ön ödeme = **konaklama bedeli** × ön ödeme oranı / 100 (temizlik ve ısıtma hariç).
-  ❓ Eski sistem ön ödemeyi tam TL'ye yuvarlıyor (`Math.round`). Korunsun mu? (Öneri: evet, belge.)
+  📌 **Karar:** Ön ödeme tam birime yuvarlanır (12.345,60 → 12.346). `roundToMajorUnit`
+- ✅ Ön ödeme oranı önceliği: villaya özel oran → site ayarı → %20.
 - ✅ Kalan = toplam − ön ödeme.
 - ✅ Ödeme tercihi: `prepayment` | `full_payment`.
 - ✅ Hasar depozitosu: villanın para biriminde tutar + rezervasyon anındaki TRY karşılığı (snapshot).
   Toplama dahil değildir; ayrı gösterilir.
-- ✅ Komisyon: rezervasyon anındaki villa komisyon oranı ile hesaplanıp snapshot olarak saklanır.
+- ✅ Komisyon: rezervasyon anındaki villa komisyon oranı × **genel toplam (TRY)**; oran tanımsız veya
+  0–100 dışındaysa %20. Snapshot olarak saklanır.
+- 🔧 Depozitonun TRY karşılığı için kur yoksa değer `null` olur (eskisi 0 yazıyordu).
 
 ### Sunucu otoritesi
 
@@ -82,6 +88,8 @@ Her kural Faz 1'de saf fonksiyon olarak yazılır ve eski testlerden türetilen 
 - ✅ Geçmişte bitmiş harici olaylar yok sayılır (bugün = Europe/Istanbul).
 - ✅ Çakışma kontrolü yarı açık aralıkla: `a.başlangıç < b.bitiş && a.bitiş > b.başlangıç`.
 - ✅ Bir gün, o gecenin fiyatı yoksa "satışa kapalı" görünür.
+- ✅ **Seçilebilirlik:** konaklamanın tüm geceleri VE çıkış gününün kendi gecesi fiyatlı olmalıdır
+  (fiyatsız güne giriş de çıkış da yapılamaz). Fiyat hesabı çıkış gününü ücretlendirmez.
 - ✅ Arama: tarih verilmişse dolu villalar elenir; fiyat kapsaması eksik villalar da elenir.
 
 ## 5. Konaklama kuralları (`stay-rules`)
@@ -95,25 +103,31 @@ Her kural Faz 1'de saf fonksiyon olarak yazılır ve eski testlerden türetilen 
 ## 6. Rezervasyon (`reservation`)
 
 - ✅ Durumlar: `pending → confirmed | rejected | cancelled`, `confirmed → cancelled`.
-  ❓ `rejected/cancelled → pending` (yeniden açma) eski sistemde mümkün görünüyor. Korunsun mu?
+  📌 **Karar:** `rejected → pending` ve `cancelled → pending` (yeniden açma) **takvim boşsa** mümkündür;
+  servis aynı transaction'da çakışma kontrolü yapar. Reddedilen/iptal edilen rezervasyon doğrudan
+  onaylanamaz. `confirmed → pending/rejected` yoktur.
 - ✅ **Onay kuralı:** alınan tutar > 0 olmadan `confirmed` yapılamaz.
 - ✅ "Ödemeyi onayla" işlemi atomik olarak: alınan tutar kaydı + `confirmed` + ödeme linki `paid`.
 - ✅ Ödeme linki durumları: `pending → sent → paid | expired`. Yalnız kredi kartı yönteminde link;
   havale ve Western Union için hesap bilgisi maili.
-- ✅ Rezervasyon numarası/kodu (biçim Faz 1'de eski koddan çıkarılacak).
-- ✅ Misafir: ad, telefon (+ ikinci telefon), e-posta, kimlik **veya** pasaport (yabancı uyruk),
+- ✅ Rezervasyon kodu (ör. `REZ-2026-0042`) veritabanı tarafında üretilir; kuralı Faz 2'de şemayla birlikte.
+- 🔧 Public talep tarihleri: tam `YYYY-MM-DD`, en az 1 gece, **giriş bugünden önce olamaz**
+  (eskisi girişi geçmişte olan aralığa izin veriyordu), en fazla 90 gece (kötü niyetli girdiye üst sınır).
+- ✅ Admin, düzenlediği rezervasyonun kendi gecelerini doluluk ve fiyat kapsaması kontrolünden muaf tutar.
+- ✅ Misafir: ad, telefon (+ ikinci telefon; uluslararası E.164), e-posta, kimlik **veya** pasaport (yabancı uyruk),
   ülke/şehir/adres, kişi sayısı (villa kapasitesini aşamaz), misafir isimleri, şartları kabul.
 - ✅ Tarih/villa değişince fiyat yeniden hesaplanır (özel fiyat değilse); havuz ısıtma seçimi
   yeni aralık için geçersizse sıfırlanır.
 
 ## 7. Diğer kurallar
 
-- ✅ **KTB belge numarası** biçim doğrulaması ve lisans durumu (geçerli / iptal / bulunamadı / kontrol edilemedi).
-- ✅ **Kiraligim** aralık birleştirme ve webhook imza doğrulaması (HMAC, zaman damgası penceresi).
+- ✅ **KTB belge numarası** biçim doğrulaması (Faz 1). Lisans durum makinesi KTB entegrasyonuyla birlikte **Faz 6**'da.
+- ✅ **Kiraligim** aralık birleştirme ve webhook imza doğrulaması — entegrasyonla birlikte **Faz 6**'da.
 - ✅ **Dil kuralları:** varsayılan dil kapatılamaz/silinemez; varsayılan dil yalnız aktif bir dile
   değiştirilebilir. Çevirisi olmayan içerik o dilde yayınlanmaz (TR sızıntısı yok) — kesin kural Faz 4'te.
-- ✅ **Arama metni normalizasyonu** (Türkçe karakter katlama) ve **AI arama ayrıştırıcısı**
-  (TR/EN/DE doğal dil → filtre). Ayrıştırıcı saf olduğu için domain'e (`search`) alınır; sözlükler veri olarak.
+- ✅ **Arama metni normalizasyonu** (Türkçe karakter katlama) — Faz 1.
+- ✅ **AI arama ayrıştırıcısı** (TR/EN/DE doğal dil → filtre, ~2.800 satır sözlük + ayrıştırıcı) saf olduğu için
+  domain'e (`search`) alınacak; ancak arama özelliğiyle birlikte **Faz 8**'de yeniden tasarlanır.
 - ✅ Paylaşım token'ları: tahmin edilemez (≥ 128 bit), süreli olanlar süre sonunda geçersiz.
 
 ## Domain'e ALINMAYANLAR
@@ -121,3 +135,21 @@ Her kural Faz 1'de saf fonksiyon olarak yazılır ve eski testlerden türetilen 
 - Veritabanı erişimi, HTTP, mail gönderimi, dosya yükleme (bunlar API servislerinde).
 - Arayüz biçimlendirmesi (etiketler, renkler, sözlük metinleri) — `i18n` paketi ve uygulamalar.
 - Önbellek ve yeniden doğrulama mantığı.
+
+## Modül haritası (Faz 1)
+
+| Modül          | Dosyalar                                                 | Başlıca dışa açık fonksiyonlar                                                                                                                          |
+| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `calendar`     | `calendar-date.ts`, `date-range.ts`                      | `parseCalendarDate`, `addDays`, `addMonths`, `todayIn`, `dateRange`, `fromInclusive`, `overlaps`, `findOverlap`                                         |
+| `money`        | `money.ts`, `exchange.ts`                                | `money`, `fromDecimal`, `percentOf`, `roundToMajorUnit`, `exchangeRates`, `convert`, `convertAndSum`                                                    |
+| `pricing`      | `rules.ts`, `quote.ts`, `payment.ts`                     | `quoteStay`, `isStayPriceSelectable`, `applyDiscount`, `validatePeriods`, `startingPrice`, `paymentPlan`, `resolvePrepaymentRate`                       |
+| `availability` | `blocks.ts`                                              | `findConflicts`, `isAvailable`, `mergeBlocks`, `occupiedNights`, `isPastExternalEvent`                                                                  |
+| `stay-rules`   | `stay-rules.ts`, `short-gaps.ts`                         | `evaluateStayRules`, `findShortGaps`                                                                                                                    |
+| `reservation`  | `status.ts`, `payment.ts`, `deposit.ts`, `stay-dates.ts` | `planStatusChange`, `canConfirm`, `confirmPayment`, `canChangePaymentLink`, `paymentRequestKind`, `commissionFor`, `depositSnapshot`, `parsePublicStay` |
+| `guest`        | `guest.ts`                                               | `isValidIdentityOrPassport`, `normalizePhone`, `isValidEmail`, `isValidGuestCount`                                                                      |
+| `catalog`      | `ktb.ts`                                                 | `normalizeKtbDocumentNumber`                                                                                                                            |
+| `search`       | `normalize.ts`                                           | `normalizeSearchText`                                                                                                                                   |
+
+## Diğer kararlar (2026-11-20)
+
+- 📌 Tüm admin hesaplarında iki adımlı doğrulama (2FA) **zorunlu** — Faz 3'te uygulanır.
