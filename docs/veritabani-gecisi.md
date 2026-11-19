@@ -36,7 +36,7 @@ eski tablo/kolon/constraint/trigger listesi bu dosyadan çıkarılır ve yeni ş
 
 | Konu          | Karar                                                                                                                                  |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Kimlikler     | `uuid`. Eski kayıtların id'leri **korunur** (URL'ler, token'lar, paylaşım linkleri bozulmasın). Yeni kayıtlar UUIDv7 (zaman sıralı).   |
+| Kimlikler     | `uuid`. Eski kayıtların id'leri **korunur** (URL'ler, token'lar, paylaşım linkleri bozulmasın). Yeni kayıtlar `gen_random_uuid()`.     |
 | Para          | `bigint` kuruş (minor unit) + `char(3)` para birimi. Kur: `numeric(18,8)`.                                                             |
 | Takvim günü   | `date`; konaklama ve tüm tarih aralıkları **yarı açık** `[başlangıç, bitiş)`. Eski kapalı aralıklar aktarımda `bitiş + 1 gün` yapılır. |
 | Zaman damgası | `timestamptz`, UTC.                                                                                                                    |
@@ -78,14 +78,55 @@ villa_blocks
 - Üretimde elle SQL çalıştırılmaz. Geri alınamaz değişiklikler (kolon silme) iki aşamada yapılır:
   önce kod kolonu kullanmayı bırakır, sonraki sürümde kolon silinir.
 
-### 4. Veri aktarımı (ETL) — `tools/legacy/import`
+### 4. Veri aktarımı (ETL) — `apps/legacy-import`
 
-- Eski veritabanından **okur**, dönüştürür, yeni veritabanına **yazar**. Eskiye asla yazmaz.
-- Tablo tablo, bağımlılık sırasıyla: ayarlar → sınıflandırmalar → villa → fiyat/indirim → doluluk →
-  rezervasyon → içerik → loglar (isteğe bağlı, son N ay).
-- **Tekrar çalıştırılabilir (idempotent):** id'ler korunduğu için `upsert` ile çalışır; prova sayısı sınırsız.
-- Dönüşüm kuralları birim testli saf fonksiyonlardır (ör. `closedRangeToHalfOpen`, `toMinorUnits`).
-- Dönüştürülemeyen kayıt sessizce atlanmaz; rapora yazılır ve aktarım başarısız sayılır.
+**Temel kurallar (kullanıcı şartları):** veri kaybı yok, kayıt id'leri değişmez, eski veritabanına yazılmaz.
+
+| Kural                   | Uygulama                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Eski DB'ye yazma yok    | Aktarım eski DB'ye **salt okunur kullanıcıyla** ve `default_transaction_read_only = on` oturumuyla bağlanır      |
+| id'ler korunur          | Her satır eski `id` ile yazılır; yeni id yalnız eskide karşılığı olmayan yeni tablolarda üretilir                |
+| Tekrar çalıştırılabilir | `INSERT … ON CONFLICT (id) DO UPDATE`; prova sayısı sınırsız                                                     |
+| Dönüştürülemeyen veri   | Sessizce atlanmaz, uydurulmaz: `error` → aktarım başarısız, insan kararı; `warning` → aktarılır, raporda görünür |
+| Değer dönüşümleri       | Saf ve testli fonksiyonlar: `apps/legacy-import/src/transforms`                                                  |
+
+**Sıra** (yabancı anahtar bağımlılığına göre, tek transaction'da):
+
+1. `locales`, `site_settings` (+ çeviri), `admin_users` (+ izinler, kurtarma kodları)
+2. Sınıflandırmalar: bölgeler, tipler, özellikler, kurallar, fiyata dahiller (+ çeviriler), mülk sahipleri
+3. `villas` (+ çeviri, havuz, video, görsel, mesafe, bağlantılar)
+4. `villa_prices`, `villa_discounts`, `exchange_rates`
+5. `external_calendar_sources`, `external_calendar_events` (→ harici bloklar otomatik), Kiraligim
+6. Sahip blokları (`manual_reservations` → `villa_blocks`, id korunur)
+7. `payment_methods`, `bank_accounts`, `western_union_accounts`
+8. `reservations` (→ rezervasyon blokları otomatik), `reservation_share_links`, kod sayaçları
+9. İçerik: sayfalar, menü, blog, SSS, koleksiyonlar, popup, yönlendirmeler, yorumlar, paylaşılan listeler, ZIP linkleri
+10. Talepler, mesajlar, denetim ve mail kayıtları
+
+**Doluluk tutarlılığı:** Yeni şema çakışmaları veritabanında reddettiği için, eski veride (kısıtlardan önce
+oluşmuş) çakışan kayıt varsa aktarım o noktada durur ve **çakışma raporu** üretir. Hangi kaydın
+geçerli olduğu kullanıcı kararıdır; aktarım bunu kendi başına çözmez.
+
+**Rezervasyon durumu ve kod:** Eski kod (`reservation_no`) aynen yazılır; yıl bazlı sayaçlar eski en
+büyük değerden devam eder. Aktarılan her rezervasyon için durum geçmişine "aktarım" kaydı düşer
+(`app.status_reason = 'legacy-import'`).
+
+**Dönüşüm kuralları (özet):**
+
+| Eski                         | Yeni                                                                           | Fonksiyon                  |
+| ---------------------------- | ------------------------------------------------------------------------------ | -------------------------- |
+| `numeric` tutar              | kuruş `bigint` (2 haneden fazla ondalık → uyarı)                               | `toMinor`                  |
+| Boş para birimi              | TRY (eski kural) + uyarı                                                       | `toCurrency`               |
+| Kapalı fiyat/indirim aralığı | yarı açık `daterange` (bitiş + 1 gün); açık uçlu → hata                        | `closedRangeToDaterange`   |
+| Konaklama / takvim olayı     | yarı açık `daterange`; boş aralık → hata                                       | `halfOpenRangeToDaterange` |
+| Yüzde                        | baz puan                                                                       | `toBasisPoints`            |
+| Metin havuz ölçüsü           | metre (`numeric`); çevrilemeyen → hata                                         | `toMeters`                 |
+| Slug                         | aynen; yeni biçime uymayan → hata (URL bozulmasın diye otomatik değiştirilmez) | `toSlug`                   |
+| Telefon                      | E.164; çevrilemeyen → **aynen** + uyarı                                        | `toPhone`                  |
+| İzin dizisi                  | ilişki satırları; katalogda olmayan → uyarı                                    | `toPermissions`            |
+| YouTube bağlantıları         | video kimliği                                                                  | `toYoutubeIds`             |
+| Görsel URL'i                 | depolama anahtarı; dış alan adı → hata                                         | `toStorageKey`             |
+| Kimlik no, IBAN, TOTP secret | uygulama anahtarıyla şifreli bayt                                              | Faz 9                      |
 
 ### 5. Doğrulama raporu (her provada)
 

@@ -93,6 +93,11 @@ export default tseslint.config(
     ),
   },
   {
+    // Testlerde sorgu sonrası satırın var olduğunu varsaymak kabul edilir; beklenti yanlışsa test zaten kırılır.
+    files: ["**/test/**"],
+    rules: { "@typescript-eslint/no-non-null-assertion": "off" },
+  },
+  {
     files: ["apps/api/src/server.ts", "apps/api/build.mjs", "tools/**"],
     rules: { "no-console": "off" },
   },

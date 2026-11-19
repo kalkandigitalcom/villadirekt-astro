@@ -14,7 +14,8 @@ astro-villa-kiralama/
 │   │       ├── server.ts          HTTP giriş noktası
 │   │       └── jobs.ts            iş (job) giriş noktası
 │   ├── web/            Astro + React adaları — public site (SSR)
-│   └── admin/          React + Vite + TanStack Router/Query — yönetim paneli (SPA)
+│   ├── admin/          React + Vite + TanStack Router/Query — yönetim paneli (SPA)
+│   └── legacy-import/  Eski veritabanından veri aktarımı (ETL); eskiye yazmaz
 ├── packages/
 │   ├── domain/         Saf iş kuralları. Bağımlılığı YOK.
 │   ├── contracts/      Zod şemaları: API istek/yanıt sözleşmesi

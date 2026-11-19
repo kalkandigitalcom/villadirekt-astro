@@ -112,7 +112,11 @@ Her kural Faz 1'de saf fonksiyon olarak yazılır ve eski testlerden türetilen 
   havale ve Western Union için hesap bilgisi maili.
 - ✅ Rezervasyon kodu (ör. `REZ-2026-0042`) veritabanı tarafında üretilir; kuralı Faz 2'de şemayla birlikte.
 - 🔧 Public talep tarihleri: tam `YYYY-MM-DD`, en az 1 gece, **giriş bugünden önce olamaz**
-  (eskisi girişi geçmişte olan aralığa izin veriyordu), en fazla 90 gece (kötü niyetli girdiye üst sınır).
+  (eskisi girişi geçmişte olan aralığa izin veriyordu).
+- 📌 **Karar (2026-11-20):** Geçmiş tarih kontrolü yalnız public taleplerde; admin geçmiş tarihli kayıt
+  girebilir (`publicStayPolicy` / `adminStayPolicy`).
+- 📌 **Karar (2026-11-20):** Azami gece bir **sistem parametresidir** (`site_settings.max_stay_nights`,
+  varsayılan 90, izin verilen aralık 1–365). Admin kayıtlarına da uygulanır (❓ KRR-12).
 - ✅ Admin, düzenlediği rezervasyonun kendi gecelerini doluluk ve fiyat kapsaması kontrolünden muaf tutar.
 - ✅ Misafir: ad, telefon (+ ikinci telefon; uluslararası E.164), e-posta, kimlik **veya** pasaport (yabancı uyruk),
   ülke/şehir/adres, kişi sayısı (villa kapasitesini aşamaz), misafir isimleri, şartları kabul.
@@ -138,17 +142,17 @@ Her kural Faz 1'de saf fonksiyon olarak yazılır ve eski testlerden türetilen 
 
 ## Modül haritası (Faz 1)
 
-| Modül          | Dosyalar                                                 | Başlıca dışa açık fonksiyonlar                                                                                                                          |
-| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `calendar`     | `calendar-date.ts`, `date-range.ts`                      | `parseCalendarDate`, `addDays`, `addMonths`, `todayIn`, `dateRange`, `fromInclusive`, `overlaps`, `findOverlap`                                         |
-| `money`        | `money.ts`, `exchange.ts`                                | `money`, `fromDecimal`, `percentOf`, `roundToMajorUnit`, `exchangeRates`, `convert`, `convertAndSum`                                                    |
-| `pricing`      | `rules.ts`, `quote.ts`, `payment.ts`                     | `quoteStay`, `isStayPriceSelectable`, `applyDiscount`, `validatePeriods`, `startingPrice`, `paymentPlan`, `resolvePrepaymentRate`                       |
-| `availability` | `blocks.ts`                                              | `findConflicts`, `isAvailable`, `mergeBlocks`, `occupiedNights`, `isPastExternalEvent`                                                                  |
-| `stay-rules`   | `stay-rules.ts`, `short-gaps.ts`                         | `evaluateStayRules`, `findShortGaps`                                                                                                                    |
-| `reservation`  | `status.ts`, `payment.ts`, `deposit.ts`, `stay-dates.ts` | `planStatusChange`, `canConfirm`, `confirmPayment`, `canChangePaymentLink`, `paymentRequestKind`, `commissionFor`, `depositSnapshot`, `parsePublicStay` |
-| `guest`        | `guest.ts`                                               | `isValidIdentityOrPassport`, `normalizePhone`, `isValidEmail`, `isValidGuestCount`                                                                      |
-| `catalog`      | `ktb.ts`                                                 | `normalizeKtbDocumentNumber`                                                                                                                            |
-| `search`       | `normalize.ts`                                           | `normalizeSearchText`                                                                                                                                   |
+| Modül          | Dosyalar                                                 | Başlıca dışa açık fonksiyonlar                                                                                                                                                           |
+| -------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `calendar`     | `calendar-date.ts`, `date-range.ts`                      | `parseCalendarDate`, `addDays`, `addMonths`, `todayIn`, `dateRange`, `fromInclusive`, `overlaps`, `findOverlap`                                                                          |
+| `money`        | `money.ts`, `exchange.ts`                                | `money`, `fromDecimal`, `percentOf`, `roundToMajorUnit`, `exchangeRates`, `convert`, `convertAndSum`                                                                                     |
+| `pricing`      | `rules.ts`, `quote.ts`, `payment.ts`                     | `quoteStay`, `isStayPriceSelectable`, `applyDiscount`, `validatePeriods`, `startingPrice`, `paymentPlan`, `resolvePrepaymentRate`                                                        |
+| `availability` | `blocks.ts`                                              | `findConflicts`, `isAvailable`, `mergeBlocks`, `occupiedNights`, `isPastExternalEvent`                                                                                                   |
+| `stay-rules`   | `stay-rules.ts`, `short-gaps.ts`                         | `evaluateStayRules`, `findShortGaps`                                                                                                                                                     |
+| `reservation`  | `status.ts`, `payment.ts`, `deposit.ts`, `stay-dates.ts` | `planStatusChange`, `canConfirm`, `confirmPayment`, `canChangePaymentLink`, `paymentRequestKind`, `commissionFor`, `depositSnapshot`, `parseStay`, `publicStayPolicy`, `adminStayPolicy` |
+| `guest`        | `guest.ts`                                               | `isValidIdentityOrPassport`, `normalizePhone`, `isValidEmail`, `isValidGuestCount`                                                                                                       |
+| `catalog`      | `ktb.ts`                                                 | `normalizeKtbDocumentNumber`                                                                                                                                                             |
+| `search`       | `normalize.ts`                                           | `normalizeSearchText`                                                                                                                                                                    |
 
 ## Diğer kararlar (2026-11-20)
 

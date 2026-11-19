@@ -1,0 +1,5883 @@
+{
+ "sql": {
+  "drops": [
+   {
+    "file": "db/migrations/023_contact_messages_drop_replied_at.sql",
+    "status": "active",
+    "what": "column contact_messages.replied_at"
+   },
+   {
+    "file": "db/migrations/024_homepage_collections_drop_custom_villa_count.sql",
+    "status": "active",
+    "what": "column homepage_collections.custom_villa_count"
+   },
+   {
+    "file": "db/migrations/025_offer_requests_drop_alias_columns.sql",
+    "status": "active",
+    "what": "column offer_requests.guest_count"
+   },
+   {
+    "file": "db/migrations/025_offer_requests_drop_alias_columns.sql",
+    "status": "active",
+    "what": "column offer_requests.min_budget"
+   },
+   {
+    "file": "db/migrations/025_offer_requests_drop_alias_columns.sql",
+    "status": "active",
+    "what": "column offer_requests.max_budget"
+   },
+   {
+    "file": "db/migrations/025_offer_requests_drop_alias_columns.sql",
+    "status": "active",
+    "what": "column offer_requests.regions"
+   },
+   {
+    "file": "db/migrations/025_offer_requests_drop_alias_columns.sql",
+    "status": "active",
+    "what": "column offer_requests.villa_types"
+   },
+   {
+    "file": "db/migrations/025_offer_requests_drop_alias_columns.sql",
+    "status": "active",
+    "what": "column offer_requests.features"
+   },
+   {
+    "file": "db/migrations/031_external_calendar_overlap_trigger.sql",
+    "status": "active",
+    "what": "trigger reservations_external_no_overlap_trg ON public.reservations"
+   },
+   {
+    "file": "db/migrations/031_external_calendar_overlap_trigger.sql",
+    "status": "active",
+    "what": "trigger manual_reservations_external_no_overlap_trg ON public.manual_reservations"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active",
+    "what": "trigger villa_translations_touch_updated_at ON public.villa_translations"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active",
+    "what": "trigger villa_location_translations_touch_updated_at ON public.villa_location_translations"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active",
+    "what": "trigger villa_type_translations_touch_updated_at ON public.villa_type_translations"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active",
+    "what": "trigger villa_feature_translations_touch_updated_at ON public.villa_feature_translations"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active",
+    "what": "trigger rule_item_translations_touch_updated_at ON public.rule_item_translations"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active",
+    "what": "trigger price_include_item_translations_touch_updated_at ON public.price_include_item_translations"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active",
+    "what": "trigger villa_distance_translations_touch_updated_at ON public.villa_distance_translations"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active",
+    "what": "trigger page_translations_touch_updated_at ON public.page_translations"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active",
+    "what": "trigger faq_translations_touch_updated_at ON public.faq_translations"
+   },
+   {
+    "file": "db/migrations/083_settings_translations.sql",
+    "status": "active",
+    "what": "trigger settings_translations_touch_updated_at ON public.settings_translations"
+   },
+   {
+    "file": "db/migrations/084_drop_settings_translation_maintenance_message.sql",
+    "status": "active",
+    "what": "column settings_translations.maintenance_message"
+   },
+   {
+    "file": "db/migrations/086_menu_translations.sql",
+    "status": "active",
+    "what": "trigger menu_translations_touch_updated_at ON public.menu_translations"
+   },
+   {
+    "file": "db/migrations/088_payment_method_translations.sql",
+    "status": "active",
+    "what": "trigger payment_method_translations_touch_updated_at ON public.payment_method_translations"
+   },
+   {
+    "file": "db/migrations/089_blog_post_translations.sql",
+    "status": "active",
+    "what": "trigger blog_post_translations_touch_updated_at ON public.blog_post_translations"
+   },
+   {
+    "file": "db/migrations/090_drop_villa_distance_translations.sql",
+    "status": "active",
+    "what": "trigger villa_distance_translations_touch_updated_at ON public.villa_distance_translations"
+   },
+   {
+    "file": "db/migrations/090_drop_villa_distance_translations.sql",
+    "status": "active",
+    "what": "table public.villa_distance_translations"
+   },
+   {
+    "file": "db/migrations/096_site_popup_translations.sql",
+    "status": "active",
+    "what": "trigger site_popup_translations_touch_updated_at ON public.site_popup_translations"
+   },
+   {
+    "file": "db/migrations/097_reservations_manual_cross_overlap_guard.sql",
+    "status": "active",
+    "what": "trigger reservations_manual_no_overlap_trg ON public.reservations"
+   },
+   {
+    "file": "db/migrations/097_reservations_manual_cross_overlap_guard.sql",
+    "status": "active",
+    "what": "trigger manual_reservations_reservation_no_overlap_trg ON public.manual_reservations"
+   },
+   {
+    "file": "db/migrations/101_site_locales.sql",
+    "status": "active",
+    "what": "trigger site_locales_touch_updated_at ON public.site_locales"
+   },
+   {
+    "file": "db/migrations/101_site_locales.sql",
+    "status": "active",
+    "what": "trigger site_locales_root_guard ON public.site_locales"
+   },
+   {
+    "file": "db/migrations/101_site_locales.sql",
+    "status": "active",
+    "what": "trigger settings_root_locale_enabled_guard ON public.settings"
+   },
+   {
+    "file": "db/migrations/103_url_redirects.sql",
+    "status": "active",
+    "what": "trigger url_redirects_touch_updated_at ON public.url_redirects"
+   },
+   {
+    "file": "db/migrations/104_root_locale_change.sql",
+    "status": "active",
+    "what": "trigger settings_multilingual_root_guard ON public.settings"
+   },
+   {
+    "file": "db/migrations/105_symmetric_content_foundation.sql",
+    "status": "active",
+    "what": "trigger homepage_collection_translations_touch_updated_at ON public.homepage_collection_translations"
+   },
+   {
+    "file": "db/migrations/105_symmetric_content_foundation.sql",
+    "status": "active",
+    "what": "trigger discount_collection_translations_touch_updated_at ON public.discount_collection_translations"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/051_settings_updated_at.sql",
+    "status": "archive",
+    "what": "trigger settings_touch_updated_at ON public.settings"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+    "status": "archive",
+    "what": "trigger western_union_accounts_touch_updated_at on public.western_union_accounts"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/063_remove_discount_settings.sql",
+    "status": "archive",
+    "what": "column settings.discount_collection_enabled"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/063_remove_discount_settings.sql",
+    "status": "archive",
+    "what": "column settings.discount_collection_title"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/063_remove_discount_settings.sql",
+    "status": "archive",
+    "what": "column settings.discount_collection_subtitle"
+   }
+  ],
+  "extensions": [
+   {
+    "file": "db/migrations/001_reservations_no_overlap.sql",
+    "name": "btree_gist",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/065_villa_search_title.sql",
+    "name": "pg_trgm",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/078_villa_real_title_search.sql",
+    "name": "pg_trgm",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/079_villa_discounts.sql",
+    "name": "btree_gist",
+    "status": "active"
+   }
+  ],
+  "files": [
+   {
+    "file": "db/migrations/001_reservations_no_overlap.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/002_atomic_replace_helpers.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/003_villa_active_and_soft_delete.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/004_pages_menu_parent_id.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/005_menu_source_types.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/006_villa_sort_order.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/007_settings_hero_fields.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/008_villa_types_slug.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/009_villa_locations_slug.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/010_villa_types_cover_image.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/011_villa_locations_cover_image.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/012_homepage_collections.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/013_admin_homepage_collection_permission.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/014_pages_premium_layout.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/016_admin_messages_permission.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/017_villa_tourism_document_number.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/018_admin_faqs_permission.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/019_villa_private_access_token.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/020_admin_reviews_permission.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/023_contact_messages_drop_replied_at.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/024_homepage_collections_drop_custom_villa_count.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/025_offer_requests_drop_alias_columns.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/030_reservations_status_allow_list.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/031_external_calendar_overlap_trigger.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/032_external_calendar_events_manual_override.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/033_villa_youtube_videos.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/036_shared_villa_lists_cleanup.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/045_pages_show_in_menu.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/046_villa_zip_links_expires_idx.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/047_villa_accommodation_layout.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/050_villa_locations_filter_curation.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/052_manual_reservations_zero_night_check.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/055_fix_short_gaps_refresh_truncate.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/056_short_gap_counts_per_gap.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/057_shared_favorite_lists_cleanup.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/061_villa_types_show_on_homepage.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/064_admin_discount_collection_permission.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/065_villa_search_title.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/066_villa_types_sort_order.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/068_native_auth.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/070_reservation_share_links.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/071_settings_orphan_gap_rule.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/072_villa_real_title.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/073_villa_pool_sheltered.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/074_villa_pool_heating.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/075_reservations_pool_heating.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/076_villa_pool_heating_months.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/077_admin_totp.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/078_villa_real_title_search.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/079_villa_discounts.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/080_reservations_discount_snapshot.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/081_settings_multilingual.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/083_settings_translations.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/084_drop_settings_translation_maintenance_message.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/085_add_settings_translation_hero_fields.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/086_menu_translations.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/087_settings_translations_business_hours.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/088_payment_method_translations.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/089_blog_post_translations.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/090_drop_villa_distance_translations.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/091_page_translations_sections.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/092_discount_collection_selected_ranges.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/093_admin_blog_permission.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/094_reservations_phone2.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/095_site_popup.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/096_site_popup_translations.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/097_reservations_manual_cross_overlap_guard.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/098_villa_license_checks.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/099_villa_deposit_currency.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/100_reservations_damage_deposit_try.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/101_site_locales.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/102_translation_slugs.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/103_url_redirects.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/104_root_locale_change.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/105_symmetric_content_foundation.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/106_content_mirror.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/107_backfill_tr_translations.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/109_kiraligim_plugin.sql",
+    "status": "active"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/039_availability_rpc.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/041_public_settings_rpc.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/048_settings_footer_logo.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/051_settings_updated_at.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/054_short_gap_counts_rpc.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/059_app_meta_manual_reservations_cleanup.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/063_remove_discount_settings.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/067_settings_page_hero_bg.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_archive/pre-numbering/2026_05_payment_methods_add_type.sql",
+    "status": "archive"
+   },
+   {
+    "file": "db/migrations/_drafts/108_language_slug_separation.DRAFT.sql",
+    "status": "draft"
+   }
+  ],
+  "functions": [
+   {
+    "args": "p_villa_id uuid, p_prices jsonb",
+    "file": "db/migrations/002_atomic_replace_helpers.sql",
+    "name": "replace_villa_prices",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_villa_id uuid, p_distances jsonb",
+    "file": "db/migrations/002_atomic_replace_helpers.sql",
+    "name": "replace_villa_distances",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_villa_id uuid, p_type_ids uuid[]",
+    "file": "db/migrations/002_atomic_replace_helpers.sql",
+    "name": "replace_villa_type_relations",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_villa_id uuid, p_feature_ids uuid[]",
+    "file": "db/migrations/002_atomic_replace_helpers.sql",
+    "name": "replace_villa_feature_relations",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_villa_id uuid, p_rule_ids uuid[]",
+    "file": "db/migrations/002_atomic_replace_helpers.sql",
+    "name": "replace_villa_rule_relations",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_villa_id uuid, p_include_ids uuid[]",
+    "file": "db/migrations/002_atomic_replace_helpers.sql",
+    "name": "replace_villa_price_include_relations",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_updates jsonb",
+    "file": "db/migrations/006_villa_sort_order.sql",
+    "name": "set_villa_sort_orders",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/031_external_calendar_overlap_trigger.sql",
+    "name": "check_external_calendar_no_overlap",
+    "returns": "TRIGGER",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/036_shared_villa_lists_cleanup.sql",
+    "name": "cleanup_expired_shared_villa_lists",
+    "returns": "integer",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/055_fix_short_gaps_refresh_truncate.sql",
+    "name": "refresh_villa_short_gaps",
+    "returns": "integer",
+    "security_definer": true,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/056_short_gap_counts_per_gap.sql",
+    "name": "get_short_gap_counts",
+    "returns": "TABLE",
+    "security_definer": true,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/057_shared_favorite_lists_cleanup.sql",
+    "name": "cleanup_expired_shared_favorite_lists",
+    "returns": "integer",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_updates jsonb",
+    "file": "db/migrations/066_villa_types_sort_order.sql",
+    "name": "set_villa_type_sort_orders",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_token_hash text",
+    "file": "db/migrations/070_reservation_share_links.sql",
+    "name": "resolve_reservation_share_token",
+    "returns": "uuid",
+    "security_definer": true,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/071_settings_orphan_gap_rule.sql",
+    "name": "get_public_settings",
+    "returns": "jsonb",
+    "security_definer": true,
+    "status": "active"
+   },
+   {
+    "args": "p_villa_id uuid, p_discounts jsonb",
+    "file": "db/migrations/079_villa_discounts.sql",
+    "name": "replace_villa_discounts",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/081_settings_multilingual.sql",
+    "name": "get_public_settings",
+    "returns": "jsonb",
+    "security_definer": true,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/082_translation_tables.sql",
+    "name": "trg_touch_updated_at",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/086_menu_translations.sql",
+    "name": "trg_touch_updated_at",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/088_payment_method_translations.sql",
+    "name": "trg_touch_updated_at",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/089_blog_post_translations.sql",
+    "name": "trg_touch_updated_at",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/097_reservations_manual_cross_overlap_guard.sql",
+    "name": "check_reservation_manual_no_overlap",
+    "returns": "TRIGGER",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/101_site_locales.sql",
+    "name": "trg_site_locales_root_guard",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/101_site_locales.sql",
+    "name": "trg_settings_root_locale_enabled",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_enabled text[]",
+    "file": "db/migrations/101_site_locales.sql",
+    "name": "set_site_locales_enabled",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/103_url_redirects.sql",
+    "name": "trg_record_slug_history",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_expected text, p_new text",
+    "file": "db/migrations/104_root_locale_change.sql",
+    "name": "change_public_root_locale",
+    "returns": "text",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_enabled text[]",
+    "file": "db/migrations/104_root_locale_change.sql",
+    "name": "set_site_locales_enabled",
+    "returns": "void",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/104_root_locale_change.sql",
+    "name": "trg_settings_multilingual_root_guard",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/105_symmetric_content_foundation.sql",
+    "name": "trg_content_tr_guard",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/105_symmetric_content_foundation.sql",
+    "name": "trg_content_base_guard",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/106_content_mirror.sql",
+    "name": "trg_content_mirror_base_to_tr",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/106_content_mirror.sql",
+    "name": "trg_content_mirror_tr_to_base",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/106_content_mirror.sql",
+    "name": "trg_content_tr_guard",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/106_content_mirror.sql",
+    "name": "trg_record_slug_history",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "active"
+   },
+   {
+    "args": "p_start date, p_end date, p_villa_ids uuid[] default null",
+    "file": "db/migrations/_archive/legacy/039_availability_rpc.sql",
+    "name": "get_blocked_villa_ids",
+    "returns": "setof",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "p_villa_id uuid",
+    "file": "db/migrations/_archive/legacy/039_availability_rpc.sql",
+    "name": "get_villa_blocked_ranges",
+    "returns": "table",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "p_villa_id uuid, p_start date, p_end date",
+    "file": "db/migrations/_archive/legacy/039_availability_rpc.sql",
+    "name": "check_villa_availability_conflict",
+    "returns": "boolean",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/041_public_settings_rpc.sql",
+    "name": "get_public_settings",
+    "returns": "jsonb",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "p_token text",
+    "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+    "name": "consume_villa_zip_token",
+    "returns": "uuid",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/048_settings_footer_logo.sql",
+    "name": "get_public_settings",
+    "returns": "jsonb",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/051_settings_updated_at.sql",
+    "name": "trg_settings_touch_updated_at",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/051_settings_updated_at.sql",
+    "name": "get_public_settings",
+    "returns": "jsonb",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+    "name": "refresh_villa_short_gaps",
+    "returns": "integer",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/054_short_gap_counts_rpc.sql",
+    "name": "get_short_gap_counts",
+    "returns": "TABLE",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/059_app_meta_manual_reservations_cleanup.sql",
+    "name": "cleanup_past_manual_reservations",
+    "returns": "integer",
+    "security_definer": false,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+    "name": "trg_western_union_accounts_touch_updated_at",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/063_remove_discount_settings.sql",
+    "name": "get_public_settings",
+    "returns": "jsonb",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_archive/legacy/067_settings_page_hero_bg.sql",
+    "name": "get_public_settings",
+    "returns": "jsonb",
+    "security_definer": true,
+    "status": "archive"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_drafts/108_language_slug_separation.DRAFT.sql",
+    "name": "trg_content_mirror_base_to_tr",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "draft"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_drafts/108_language_slug_separation.DRAFT.sql",
+    "name": "trg_content_tr_guard",
+    "returns": "trigger",
+    "security_definer": false,
+    "status": "draft"
+   },
+   {
+    "args": "",
+    "file": "db/migrations/_drafts/108_language_slug_separation.DRAFT.sql",
+    "name": "content_language_slugs_separated",
+    "returns": "boolean",
+    "security_definer": false,
+    "status": "draft"
+   }
+  ],
+  "indexes": [
+   {
+    "def": "(is_active) WHERE deleted_at IS NULL",
+    "file": "db/migrations/003_villa_active_and_soft_delete.sql",
+    "name": "idx_villa_visibility",
+    "status": "active",
+    "table": "villa",
+    "unique": false
+   },
+   {
+    "def": "(deleted_at)",
+    "file": "db/migrations/003_villa_active_and_soft_delete.sql",
+    "name": "idx_villa_deleted_at",
+    "status": "active",
+    "table": "villa",
+    "unique": false
+   },
+   {
+    "def": "(sort_order)",
+    "file": "db/migrations/006_villa_sort_order.sql",
+    "name": "idx_villa_sort_order",
+    "status": "active",
+    "table": "villa",
+    "unique": false
+   },
+   {
+    "def": "(slug) WHERE slug IS NOT NULL",
+    "file": "db/migrations/008_villa_types_slug.sql",
+    "name": "villa_types_slug_unique",
+    "status": "active",
+    "table": "villa_types",
+    "unique": true
+   },
+   {
+    "def": "(slug) WHERE slug IS NOT NULL",
+    "file": "db/migrations/009_villa_locations_slug.sql",
+    "name": "villa_locations_slug_unique",
+    "status": "active",
+    "table": "villa_locations",
+    "unique": true
+   },
+   {
+    "def": "(villa_id)",
+    "file": "db/migrations/012_homepage_collections.sql",
+    "name": "homepage_collections_villa_unique",
+    "status": "active",
+    "table": "homepage_collections",
+    "unique": true
+   },
+   {
+    "def": "(is_active, sort_order)",
+    "file": "db/migrations/012_homepage_collections.sql",
+    "name": "homepage_collections_active_sort",
+    "status": "active",
+    "table": "homepage_collections",
+    "unique": false
+   },
+   {
+    "def": "(private_access_token) where private_access_token is not null",
+    "file": "db/migrations/019_villa_private_access_token.sql",
+    "name": "villa_private_access_token_idx",
+    "status": "active",
+    "table": "villa",
+    "unique": true
+   },
+   {
+    "def": "(expires_at)",
+    "file": "db/migrations/046_villa_zip_links_expires_idx.sql",
+    "name": "villa_zip_links_expires_at_idx",
+    "status": "active",
+    "table": "villa_zip_links",
+    "unique": false
+   },
+   {
+    "def": "(show_in_filter, filter_group_name)",
+    "file": "db/migrations/050_villa_locations_filter_curation.sql",
+    "name": "villa_locations_filter_idx",
+    "status": "active",
+    "table": "villa_locations",
+    "unique": false
+   },
+   {
+    "def": "USING gin (search_title gin_trgm_ops)",
+    "file": "db/migrations/065_villa_search_title.sql",
+    "name": "villa_search_title_trgm_idx",
+    "status": "active",
+    "table": "villa",
+    "unique": false
+   },
+   {
+    "def": "(sort_order)",
+    "file": "db/migrations/066_villa_types_sort_order.sql",
+    "name": "idx_villa_types_sort_order",
+    "status": "active",
+    "table": "villa_types",
+    "unique": false
+   },
+   {
+    "def": "(refresh_token_hash)",
+    "file": "db/migrations/068_native_auth.sql",
+    "name": "uq_admin_sessions_refresh_hash",
+    "status": "active",
+    "table": "admin_sessions",
+    "unique": true
+   },
+   {
+    "def": "(admin_id)",
+    "file": "db/migrations/068_native_auth.sql",
+    "name": "idx_admin_sessions_admin_id",
+    "status": "active",
+    "table": "admin_sessions",
+    "unique": false
+   },
+   {
+    "def": "(expires_at)",
+    "file": "db/migrations/068_native_auth.sql",
+    "name": "idx_admin_sessions_expires_at",
+    "status": "active",
+    "table": "admin_sessions",
+    "unique": false
+   },
+   {
+    "def": "(auth_user_id)",
+    "file": "db/migrations/070_reservation_share_links.sql",
+    "name": "idx_admin_users_auth_user_id",
+    "status": "active",
+    "table": "admin_users",
+    "unique": false
+   },
+   {
+    "def": "(token_hash)",
+    "file": "db/migrations/070_reservation_share_links.sql",
+    "name": "reservation_share_links_token_hash_idx",
+    "status": "active",
+    "table": "reservation_share_links",
+    "unique": true
+   },
+   {
+    "def": "(reservation_id, created_at desc)",
+    "file": "db/migrations/070_reservation_share_links.sql",
+    "name": "reservation_share_links_res_created_idx",
+    "status": "active",
+    "table": "reservation_share_links",
+    "unique": false
+   },
+   {
+    "def": "(admin_id)",
+    "file": "db/migrations/077_admin_totp.sql",
+    "name": "idx_admin_totp_recovery_codes_admin_id",
+    "status": "active",
+    "table": "admin_totp_recovery_codes",
+    "unique": false
+   },
+   {
+    "def": "USING gin (real_title_search gin_trgm_ops)",
+    "file": "db/migrations/078_villa_real_title_search.sql",
+    "name": "villa_real_title_search_trgm_idx",
+    "status": "active",
+    "table": "villa",
+    "unique": false
+   },
+   {
+    "def": "(villa_id)",
+    "file": "db/migrations/079_villa_discounts.sql",
+    "name": "villa_discounts_villa_id_idx",
+    "status": "active",
+    "table": "villa_discounts",
+    "unique": false
+   },
+   {
+    "def": "(villa_id, start_date, end_date)",
+    "file": "db/migrations/079_villa_discounts.sql",
+    "name": "villa_discounts_range_idx",
+    "status": "active",
+    "table": "villa_discounts",
+    "unique": false
+   },
+   {
+    "def": "((true)) WHERE trigger = 'full' AND status IN ('queued', 'running')",
+    "file": "db/migrations/098_villa_license_checks.sql",
+    "name": "villa_license_check_runs_one_active_full",
+    "status": "active",
+    "table": "villa_license_check_runs",
+    "unique": true
+   },
+   {
+    "def": "(created_at DESC)",
+    "file": "db/migrations/098_villa_license_checks.sql",
+    "name": "villa_license_check_runs_created_idx",
+    "status": "active",
+    "table": "villa_license_check_runs",
+    "unique": false
+   },
+   {
+    "def": "(run_id, document_number_normalized) WHERE result_status IS NULL",
+    "file": "db/migrations/098_villa_license_checks.sql",
+    "name": "villa_license_checks_run_pending_idx",
+    "status": "active",
+    "table": "villa_license_checks",
+    "unique": false
+   },
+   {
+    "def": "(run_id)",
+    "file": "db/migrations/098_villa_license_checks.sql",
+    "name": "villa_license_checks_run_idx",
+    "status": "active",
+    "table": "villa_license_checks",
+    "unique": false
+   },
+   {
+    "def": "(villa_id, checked_at DESC)",
+    "file": "db/migrations/098_villa_license_checks.sql",
+    "name": "villa_license_checks_villa_idx",
+    "status": "active",
+    "table": "villa_license_checks",
+    "unique": false
+   },
+   {
+    "def": "(entity_kind, entity_id)",
+    "file": "db/migrations/103_url_redirects.sql",
+    "name": "url_redirects_entity_idx",
+    "status": "active",
+    "table": "url_redirects",
+    "unique": false
+   },
+   {
+    "def": "(villa_id) WHERE status IN ('active', 'paused')",
+    "file": "db/migrations/109_kiraligim_plugin.sql",
+    "name": "kiraligim_connections_current_villa_key",
+    "status": "active",
+    "table": "kiraligim_connections",
+    "unique": true
+   },
+   {
+    "def": "(property_id) WHERE status IN ('active', 'paused')",
+    "file": "db/migrations/109_kiraligim_plugin.sql",
+    "name": "kiraligim_connections_current_property_key",
+    "status": "active",
+    "table": "kiraligim_connections",
+    "unique": true
+   },
+   {
+    "def": "(source_id)",
+    "file": "db/migrations/109_kiraligim_plugin.sql",
+    "name": "kiraligim_connections_source_idx",
+    "status": "active",
+    "table": "kiraligim_connections",
+    "unique": false
+   },
+   {
+    "def": "(received_at)",
+    "file": "db/migrations/109_kiraligim_plugin.sql",
+    "name": "kiraligim_webhook_events_received_idx",
+    "status": "active",
+    "table": "kiraligim_webhook_events",
+    "unique": false
+   },
+   {
+    "def": "(created_at DESC)",
+    "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+    "name": "contact_messages_created_idx",
+    "status": "archive",
+    "table": "contact_messages",
+    "unique": false
+   },
+   {
+    "def": "(is_read)",
+    "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+    "name": "contact_messages_unread_idx",
+    "status": "archive",
+    "table": "contact_messages",
+    "unique": false
+   },
+   {
+    "def": "(token)",
+    "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+    "name": "shared_favorite_lists_token_idx",
+    "status": "archive",
+    "table": "shared_favorite_lists",
+    "unique": true
+   },
+   {
+    "def": "(created_at desc)",
+    "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+    "name": "shared_favorite_lists_created_at_idx",
+    "status": "archive",
+    "table": "shared_favorite_lists",
+    "unique": false
+   },
+   {
+    "def": "(status)",
+    "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+    "name": "offer_requests_status_idx",
+    "status": "archive",
+    "table": "offer_requests",
+    "unique": false
+   },
+   {
+    "def": "(created_at desc)",
+    "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+    "name": "offer_requests_created_at_idx",
+    "status": "archive",
+    "table": "offer_requests",
+    "unique": false
+   },
+   {
+    "def": "(created_at DESC)",
+    "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+    "name": "admin_activity_logs_created_at_idx",
+    "status": "archive",
+    "table": "admin_activity_logs",
+    "unique": false
+   },
+   {
+    "def": "(admin_user_id, created_at DESC)",
+    "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+    "name": "admin_activity_logs_admin_user_idx",
+    "status": "archive",
+    "table": "admin_activity_logs",
+    "unique": false
+   },
+   {
+    "def": "(entity_type, entity_id)",
+    "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+    "name": "admin_activity_logs_entity_idx",
+    "status": "archive",
+    "table": "admin_activity_logs",
+    "unique": false
+   },
+   {
+    "def": "(action)",
+    "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+    "name": "admin_activity_logs_action_idx",
+    "status": "archive",
+    "table": "admin_activity_logs",
+    "unique": false
+   },
+   {
+    "def": "(villa_id, is_active)",
+    "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+    "name": "external_calendar_sources_villa_active_idx",
+    "status": "archive",
+    "table": "external_calendar_sources",
+    "unique": false
+   },
+   {
+    "def": "(is_active) WHERE is_active = true",
+    "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+    "name": "external_calendar_sources_active_idx",
+    "status": "archive",
+    "table": "external_calendar_sources",
+    "unique": false
+   },
+   {
+    "def": "(villa_id, is_active)",
+    "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+    "name": "external_calendar_events_villa_active_idx",
+    "status": "archive",
+    "table": "external_calendar_events",
+    "unique": false
+   },
+   {
+    "def": "(villa_id, start_date, end_date) WHERE is_active = true",
+    "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+    "name": "external_calendar_events_overlap_idx",
+    "status": "archive",
+    "table": "external_calendar_events",
+    "unique": false
+   },
+   {
+    "def": "(source_id)",
+    "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+    "name": "external_calendar_events_source_idx",
+    "status": "archive",
+    "table": "external_calendar_events",
+    "unique": false
+   },
+   {
+    "def": "(last_seen_at)",
+    "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+    "name": "external_calendar_events_last_seen_idx",
+    "status": "archive",
+    "table": "external_calendar_events",
+    "unique": false
+   },
+   {
+    "def": "(token)",
+    "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+    "name": "shared_villa_lists_token_idx",
+    "status": "archive",
+    "table": "shared_villa_lists",
+    "unique": true
+   },
+   {
+    "def": "(created_at desc)",
+    "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+    "name": "shared_villa_lists_created_at_idx",
+    "status": "archive",
+    "table": "shared_villa_lists",
+    "unique": false
+   },
+   {
+    "def": "(villa_id, start_date, end_date) where status in ('pending','confirmed')",
+    "file": "db/migrations/_archive/legacy/039_availability_rpc.sql",
+    "name": "idx_reservations_avail",
+    "status": "archive",
+    "table": "reservations",
+    "unique": false
+   },
+   {
+    "def": "(villa_id, start_date, end_date)",
+    "file": "db/migrations/_archive/legacy/039_availability_rpc.sql",
+    "name": "idx_manual_reservations_avail",
+    "status": "archive",
+    "table": "manual_reservations",
+    "unique": false
+   },
+   {
+    "def": "(auth_user_id)",
+    "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+    "name": "idx_admin_users_auth_user_id",
+    "status": "archive",
+    "table": "admin_users",
+    "unique": false
+   },
+   {
+    "def": "(token)",
+    "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+    "name": "villa_zip_links_token_idx",
+    "status": "archive",
+    "table": "villa_zip_links",
+    "unique": true
+   },
+   {
+    "def": "(villa_id, created_at desc)",
+    "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+    "name": "villa_zip_links_villa_created_idx",
+    "status": "archive",
+    "table": "villa_zip_links",
+    "unique": false
+   },
+   {
+    "def": "(auth_user_id)",
+    "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+    "name": "idx_admin_users_auth_user_id",
+    "status": "archive",
+    "table": "admin_users",
+    "unique": false
+   },
+   {
+    "def": "(owner_id)",
+    "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+    "name": "idx_villa_owner_id",
+    "status": "archive",
+    "table": "villa",
+    "unique": false
+   },
+   {
+    "def": "(bucket_month, gap_nights)",
+    "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+    "name": "villa_short_gaps_bucket_idx",
+    "status": "archive",
+    "table": "villa_short_gaps",
+    "unique": false
+   },
+   {
+    "def": "(villa_id)",
+    "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+    "name": "villa_short_gaps_villa_idx",
+    "status": "archive",
+    "table": "villa_short_gaps",
+    "unique": false
+   },
+   {
+    "def": "(is_active, published_at DESC)",
+    "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+    "name": "blog_posts_active_published_idx",
+    "status": "archive",
+    "table": "blog_posts",
+    "unique": false
+   },
+   {
+    "def": "(category)",
+    "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+    "name": "blog_posts_category_idx",
+    "status": "archive",
+    "table": "blog_posts",
+    "unique": false
+   },
+   {
+    "def": "(villa_id)",
+    "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+    "name": "discount_collections_villa_unique",
+    "status": "archive",
+    "table": "discount_collections",
+    "unique": true
+   },
+   {
+    "def": "(is_active, sort_order)",
+    "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+    "name": "discount_collections_active_sort",
+    "status": "archive",
+    "table": "discount_collections",
+    "unique": false
+   }
+  ],
+  "sequences": [],
+  "tables": {
+   "admin_activity_logs": {
+    "altered_in": [],
+    "columns": {
+     "action": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "admin_email": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "admin_user_id": {
+      "def": "uuid",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "after_data": {
+      "def": "jsonb",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "before_data": {
+      "def": "jsonb",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "diff_summary": {
+      "def": "text[]",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "entity_id": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "entity_title": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "entity_type": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "ip_address": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "route": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     },
+     "user_agent": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "Production audit trail (FAZ 55). Caller-driven service-layer logging — ' 'operation başarılı olduktan sonra logger çağrılır. Masking + diff_summary ' 'caller compute eder; yazma yalnız sunucu tarafı logger ile. Immutable: ' 'uygulama katmanından UPDATE/INSERT yapılmaz (cleanup ayrı endpoint).",
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/028_admin_activity_logs.sql",
+     "status": "archive"
+    }
+   },
+   "admin_sessions": {
+    "altered_in": [],
+    "columns": {
+     "admin_id": {
+      "def": "uuid not null references public.admin_users (id) on delete cascade",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "expires_at": {
+      "def": "timestamptz not null",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid primary key default gen_random_uuid()",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "ip": {
+      "def": "text",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "last_used_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "refresh_token_hash": {
+      "def": "text not null",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "remember": {
+      "def": "boolean not null default false",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "revoked_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "user_agent": {
+      "def": "text",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Native auth refresh/session kayıtları. Server-only native repo yazar. Refresh token yalnız SHA-256 hash olarak saklanır. admin_users silinince CASCADE.",
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/068_native_auth.sql",
+     "status": "active"
+    }
+   },
+   "admin_totp_recovery_codes": {
+    "altered_in": [],
+    "columns": {
+     "admin_id": {
+      "def": "uuid not null references public.admin_users (id) on delete cascade",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     },
+     "code_hash": {
+      "def": "text not null",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid primary key default gen_random_uuid()",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     },
+     "used_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     }
+    },
+    "comment": "TOTP 2FA tek-kullanımlık kurtarma kodları. Server-only native repo yazar/okur. Kod yalnız Argon2id hash olarak saklanır. admin_users silinince CASCADE.",
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/077_admin_totp.sql",
+     "status": "active"
+    }
+   },
+   "admin_users": {
+    "altered_in": [
+     "db/migrations/068_native_auth.sql",
+     "db/migrations/077_admin_totp.sql"
+    ],
+    "columns": {
+     "failed_attempts": {
+      "def": "integer not null default 0",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "last_login_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "locked_until": {
+      "def": "timestamptz",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "password_changed_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "password_hash": {
+      "def": "text",
+      "file": "db/migrations/068_native_auth.sql",
+      "status": "active"
+     },
+     "totp_enabled": {
+      "def": "boolean not null default false",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     },
+     "totp_enrolled_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     },
+     "totp_failed_attempts": {
+      "def": "integer not null default 0",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     },
+     "totp_locked_until": {
+      "def": "timestamptz",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     },
+     "totp_secret": {
+      "def": "text",
+      "file": "db/migrations/077_admin_totp.sql",
+      "status": "active"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": null
+   },
+   "app_meta": {
+    "altered_in": [],
+    "columns": {
+     "key": {
+      "def": "text primary key",
+      "file": "db/migrations/_archive/legacy/059_app_meta_manual_reservations_cleanup.sql",
+      "status": "archive"
+     },
+     "ran_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/_archive/legacy/059_app_meta_manual_reservations_cleanup.sql",
+      "status": "archive"
+     },
+     "updated_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/_archive/legacy/059_app_meta_manual_reservations_cleanup.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "Operasyonel key-value metadata (site config DEĞİL). İlk kullanım: ' 'manual_reservations cleanup 24h throttle markeri. settings tablosundan ' 'kasıtlı olarak ayrı tutulur (public cache/hero etkisi olmasın).",
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/059_app_meta_manual_reservations_cleanup.sql",
+     "status": "archive"
+    }
+   },
+   "blog_post_translations": {
+    "altered_in": [],
+    "columns": {
+     "blog_post_id": {
+      "def": "uuid NOT NULL REFERENCES public.blog_posts (id) ON DELETE CASCADE",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     },
+     "body": {
+      "def": "text",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     },
+     "excerpt": {
+      "def": "text",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     },
+     "seo_description": {
+      "def": "text",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     },
+     "seo_title": {
+      "def": "text",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     },
+     "title": {
+      "def": "text",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "status": "active"
+     }
+    },
+    "comment": "blog_posts icerik cevirileri (title/body/excerpt/seo_*). blog_posts TR ' 'base data SOURCE OF TRUTH kalir; bu tablo BOS baslar (TR backfill YOK). ' 'slug CEVRILMEZ - /blog/<slug> URL contract her locale icin AYNI. ' 'Bos/NULL alan public tarafta TR canonical degere fallback eder.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "name": "blog_post_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (blog_post_id, locale)",
+      "file": "db/migrations/089_blog_post_translations.sql",
+      "name": "blog_post_translations_post_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/089_blog_post_translations.sql",
+     "status": "active"
+    }
+   },
+   "blog_posts": {
+    "altered_in": [],
+    "columns": {
+     "author": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "body": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "category": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "cover_image": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "excerpt": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "is_active": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "noindex": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "og_image": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "published_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "seo_description": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "seo_title": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "slug": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "title": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     },
+     "updated_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "SEO blog modulu. CMS pages deseni (slug + is_active). body = Tiptap ' 'HTML (app layer sanitizeHtml). cover/og bucket-relative (site-assets/blog). ' 'Additive; pages/villa/reservation/pricing/R2 sistemlerine dokunmaz.",
+    "constraints": [
+     {
+      "def": "UNIQUE (slug)",
+      "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+      "name": "blog_posts_slug_unique",
+      "status": "archive"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/058_blog_posts.sql",
+     "status": "archive"
+    }
+   },
+   "contact_messages": {
+    "altered_in": [
+     "db/migrations/023_contact_messages_drop_replied_at.sql"
+    ],
+    "columns": {
+     "archived_at": {
+      "def": "TIMESTAMPTZ",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     },
+     "created_at": {
+      "def": "TIMESTAMPTZ NOT NULL DEFAULT NOW()",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     },
+     "email": {
+      "def": "TEXT",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     },
+     "full_name": {
+      "def": "TEXT NOT NULL",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "UUID PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     },
+     "is_read": {
+      "def": "BOOLEAN NOT NULL DEFAULT FALSE",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     },
+     "message": {
+      "def": "TEXT NOT NULL",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     },
+     "phone": {
+      "def": "TEXT",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     },
+     "replied_at": {
+      "def": "TIMESTAMPTZ",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     },
+     "source_page": {
+      "def": "TEXT",
+      "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+      "status": "archive"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/015_contact_messages.sql",
+     "status": "archive"
+    }
+   },
+   "discount_collection_translations": {
+    "altered_in": [],
+    "columns": {
+     "collection_id": {
+      "def": "uuid NOT NULL REFERENCES public.discount_collections (id) ON DELETE CASCADE",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "custom_title": {
+      "def": "text",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     }
+    },
+    "comment": "discount_collections.custom_title çevirileri. Boş başlar; ana kolon ' 'kalıcı ayna olarak kalır.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "name": "discount_collection_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (collection_id, locale)",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "name": "discount_collection_translations_collection_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/105_symmetric_content_foundation.sql",
+     "status": "active"
+    }
+   },
+   "discount_collections": {
+    "altered_in": [
+     "db/migrations/092_discount_collection_selected_ranges.sql"
+    ],
+    "columns": {
+     "created_at": {
+      "def": "TIMESTAMPTZ NOT NULL DEFAULT NOW()",
+      "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+      "status": "archive"
+     },
+     "custom_cover_image": {
+      "def": "TEXT",
+      "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+      "status": "archive"
+     },
+     "custom_title": {
+      "def": "TEXT",
+      "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "UUID PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+      "status": "archive"
+     },
+     "is_active": {
+      "def": "BOOLEAN NOT NULL DEFAULT TRUE",
+      "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+      "status": "archive"
+     },
+     "selected_discount_ranges": {
+      "def": "jsonb",
+      "file": "db/migrations/092_discount_collection_selected_ranges.sql",
+      "status": "active"
+     },
+     "sort_order": {
+      "def": "INT NOT NULL DEFAULT 0",
+      "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+      "status": "archive"
+     },
+     "villa_id": {
+      "def": "UUID NOT NULL REFERENCES villa(id) ON DELETE CASCADE",
+      "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+      "status": "archive"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/062_discount_collections.sql",
+     "status": "archive"
+    }
+   },
+   "external_calendar_events": {
+    "altered_in": [
+     "db/migrations/032_external_calendar_events_manual_override.sql"
+    ],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "description": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "end_date": {
+      "def": "date NOT NULL",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "external_uid": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "is_active": {
+      "def": "boolean NOT NULL DEFAULT true",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "last_seen_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "manually_deactivated": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/032_external_calendar_events_manual_override.sql",
+      "status": "active"
+     },
+     "raw_ical": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "source_id": {
+      "def": "uuid NOT NULL REFERENCES public.external_calendar_sources(id) ON DELETE CASCADE",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "start_date": {
+      "def": "date NOT NULL",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "status": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "summary": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "updated_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "villa_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa(id) ON DELETE CASCADE",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "External calendar event ledger (FAZ 56A). Reservations tablosundan AYRI ' 'lifecycle; payment/mail/status flow YOK. Yalnız availability blocker. ' 'UNIQUE (villa_id, external_uid) = sync UPSERT key, duplicate protection. ' 'CHECK (start_date < end_date) = half-open [) zero-night reddi. Yazma ' 'yaln",
+    "constraints": [
+     {
+      "def": "CHECK (start_date < end_date)",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "name": "external_calendar_events_date_order",
+      "status": "archive"
+     },
+     {
+      "def": "UNIQUE (villa_id, external_uid)",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "name": "external_calendar_events_unique_per_villa_uid",
+      "status": "archive"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+     "status": "archive"
+    }
+   },
+   "external_calendar_sources": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "ical_url": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "is_active": {
+      "def": "boolean NOT NULL DEFAULT true",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "last_error": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "last_event_count": {
+      "def": "int",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "last_success_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "last_synced_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "source_name": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "source_type": {
+      "def": "text NOT NULL DEFAULT 'ical'",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "updated_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     },
+     "villa_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa(id) ON DELETE CASCADE",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "iCal sync source registry (FAZ 56A). Villa başına Airbnb/Booking/VRBO ' 'iCal URL kayıtları. UNIQUE (villa_id, source_name). Erişim uygulama ' 'katmanında yetkilendirilir. ON DELETE CASCADE: villa silinince ' 'source+events temizlenir.",
+    "constraints": [
+     {
+      "def": "UNIQUE (villa_id, source_name)",
+      "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+      "name": "external_calendar_sources_unique_per_villa",
+      "status": "archive"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/029_external_calendar_sync.sql",
+     "status": "archive"
+    }
+   },
+   "faq_translations": {
+    "altered_in": [],
+    "columns": {
+     "answer": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "faq_id": {
+      "def": "uuid NOT NULL REFERENCES public.faqs (id) ON DELETE CASCADE",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "question": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     }
+    },
+    "comment": "faqs.question/answer çevirileri. Parent tablo değişmedi, boş başlar.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "faq_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (faq_id, locale)",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "faq_translations_faq_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/082_translation_tables.sql",
+     "status": "active"
+    }
+   },
+   "homepage_collection_translations": {
+    "altered_in": [],
+    "columns": {
+     "collection_id": {
+      "def": "uuid NOT NULL REFERENCES public.homepage_collections (id) ON DELETE CASCADE",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "custom_title": {
+      "def": "text",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "status": "active"
+     }
+    },
+    "comment": "homepage_collections.custom_title (villa kartı başlık override) çevirileri. ' 'Boş başlar; ana kolon kalıcı ayna olarak kalır.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "name": "homepage_collection_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (collection_id, locale)",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "name": "homepage_collection_translations_collection_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/105_symmetric_content_foundation.sql",
+     "status": "active"
+    }
+   },
+   "homepage_collections": {
+    "altered_in": [
+     "db/migrations/024_homepage_collections_drop_custom_villa_count.sql"
+    ],
+    "columns": {
+     "created_at": {
+      "def": "TIMESTAMPTZ NOT NULL DEFAULT NOW()",
+      "file": "db/migrations/012_homepage_collections.sql",
+      "status": "active"
+     },
+     "custom_cover_image": {
+      "def": "TEXT",
+      "file": "db/migrations/012_homepage_collections.sql",
+      "status": "active"
+     },
+     "custom_title": {
+      "def": "TEXT",
+      "file": "db/migrations/012_homepage_collections.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "UUID PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/012_homepage_collections.sql",
+      "status": "active"
+     },
+     "is_active": {
+      "def": "BOOLEAN NOT NULL DEFAULT TRUE",
+      "file": "db/migrations/012_homepage_collections.sql",
+      "status": "active"
+     },
+     "sort_order": {
+      "def": "INT NOT NULL DEFAULT 0",
+      "file": "db/migrations/012_homepage_collections.sql",
+      "status": "active"
+     },
+     "villa_id": {
+      "def": "UUID NOT NULL REFERENCES villa(id) ON DELETE CASCADE",
+      "file": "db/migrations/012_homepage_collections.sql",
+      "status": "active"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/012_homepage_collections.sql",
+     "status": "active"
+    }
+   },
+   "kiraligim_connections": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "last_change_id": {
+      "def": "bigint",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "last_error_code": {
+      "def": "text",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "property_id": {
+      "def": "uuid NOT NULL",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "property_name": {
+      "def": "text",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "snapshot_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "source_id": {
+      "def": "uuid NOT NULL REFERENCES public.external_calendar_sources(id) ON DELETE CASCADE",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "status": {
+      "def": "text NOT NULL DEFAULT 'active'",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "villa_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa(id) ON DELETE CASCADE",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "window_from": {
+      "def": "date",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "window_to": {
+      "def": "date",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Kiraligim takvim bağlantısı ↔ villa ↔ external_calendar_sources (source_type=kiraligim). Dolu aralıklar external_calendar_events altında; yalnız eklenti senkronu yazar.",
+    "constraints": [
+     {
+      "def": "CHECK (status IN ('active', 'paused', 'disconnected', 'revoked'))",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "name": "kiraligim_connections_status_check",
+      "status": "active"
+     },
+     {
+      "def": "CHECK ( last_error_code IS NULL OR last_error_code ~ '^[a-z0-9_]{1,64}$' )",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "name": "kiraligim_connections_error_format",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/109_kiraligim_plugin.sql",
+     "status": "active"
+    }
+   },
+   "kiraligim_settings": {
+    "altered_in": [],
+    "columns": {
+     "account_cursor": {
+      "def": "text",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "account_id": {
+      "def": "uuid",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "account_name": {
+      "def": "text",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "cursor_updated_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "smallint PRIMARY KEY DEFAULT 1",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "last_error_code": {
+      "def": "text",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "last_sync_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "last_sync_ok": {
+      "def": "boolean",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "webhook_registered_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "webhook_secret_enc": {
+      "def": "text",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "webhook_url": {
+      "def": "text",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Kiraligim eklentisi (tek satır). webhook_secret_enc = AES-256-GCM (anahtar: KIRALIGIM_ENCRYPTION_KEY, veritabanında yok). API anahtarı burada TUTULMAZ (KIRALIGIM_API_KEY ortam değişkeni).",
+    "constraints": [
+     {
+      "def": "CHECK (id = 1)",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "name": "kiraligim_settings_singleton",
+      "status": "active"
+     },
+     {
+      "def": "CHECK ( webhook_secret_enc IS NULL OR webhook_secret_enc ~ '^v1:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$' )",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "name": "kiraligim_settings_secret_format",
+      "status": "active"
+     },
+     {
+      "def": "CHECK ( last_error_code IS NULL OR last_error_code ~ '^[a-z0-9_]{1,64}$' )",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "name": "kiraligim_settings_error_format",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/109_kiraligim_plugin.sql",
+     "status": "active"
+    }
+   },
+   "kiraligim_webhook_events": {
+    "altered_in": [],
+    "columns": {
+     "event_id": {
+      "def": "uuid PRIMARY KEY",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     },
+     "received_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/109_kiraligim_plugin.sql",
+      "status": "active"
+     }
+    },
+    "comment": "İşlenmiş Kiraligim webhook olay kimlikleri (tekrar teslim koruması, 7 gün saklama).",
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/109_kiraligim_plugin.sql",
+     "status": "active"
+    }
+   },
+   "manual_reservations": {
+    "altered_in": [
+     "db/migrations/001_reservations_no_overlap.sql",
+     "db/migrations/052_manual_reservations_zero_night_check.sql"
+    ],
+    "columns": {},
+    "comment": null,
+    "constraints": [
+     {
+      "def": "EXCLUDE USING gist ( villa_id WITH =, daterange(start_date, end_date, '[)') WITH && )",
+      "file": "db/migrations/001_reservations_no_overlap.sql",
+      "name": "manual_reservations_no_overlap",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (start_date < end_date)",
+      "file": "db/migrations/052_manual_reservations_zero_night_check.sql",
+      "name": "manual_reservations_date_order",
+      "status": "active"
+     }
+    ],
+    "created_in": null
+   },
+   "menu": {
+    "altered_in": [
+     "db/migrations/005_menu_source_types.sql"
+    ],
+    "columns": {
+     "source_id": {
+      "def": "UUID NULL",
+      "file": "db/migrations/005_menu_source_types.sql",
+      "status": "active"
+     },
+     "source_type": {
+      "def": "TEXT NULL",
+      "file": "db/migrations/005_menu_source_types.sql",
+      "status": "active"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": null
+   },
+   "menu_translations": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/086_menu_translations.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/086_menu_translations.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/086_menu_translations.sql",
+      "status": "active"
+     },
+     "menu_id": {
+      "def": "uuid NOT NULL REFERENCES public.menu (id) ON DELETE CASCADE",
+      "file": "db/migrations/086_menu_translations.sql",
+      "status": "active"
+     },
+     "name": {
+      "def": "text",
+      "file": "db/migrations/086_menu_translations.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/086_menu_translations.sql",
+      "status": "active"
+     }
+    },
+    "comment": "menu.name çevirileri — YALNIZ source_type=''manual'' satırlar için. ' 'public.menu TR base data SOURCE OF TRUTH kalır; bu tablo BOŞ başlar ' '(TR backfill YOK). Link adresi ve kaynak referansı ÇEVRİLMEZ — yalnız ' 'görünen ad. page/category/region türlerinin çevirileri kendi ' 'sistemlerindedir (pag",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/086_menu_translations.sql",
+      "name": "menu_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (menu_id, locale)",
+      "file": "db/migrations/086_menu_translations.sql",
+      "name": "menu_translations_menu_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/086_menu_translations.sql",
+     "status": "active"
+    }
+   },
+   "offer_requests": {
+    "altered_in": [
+     "db/migrations/025_offer_requests_drop_alias_columns.sql"
+    ],
+    "columns": {
+     "adults": {
+      "def": "int default 1",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "budget_currency": {
+      "def": "text default 'TRY'",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "budget_max": {
+      "def": "int",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "budget_min": {
+      "def": "int",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "children": {
+      "def": "int default 0",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "created_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "email": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "end_date": {
+      "def": "date",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "feature_tokens": {
+      "def": "text[] default '{}'",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "full_name": {
+      "def": "text not null",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid primary key default gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "note": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "phone": {
+      "def": "text not null",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "region_tokens": {
+      "def": "text[] default '{}'",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "start_date": {
+      "def": "date",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "status": {
+      "def": "text not null default 'pending' check (status in ('pending', 'contacted', 'offered', 'closed'))",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "travel_group": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "updated_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     },
+     "villa_type_tokens": {
+      "def": "text[] default '{}'",
+      "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "Guest concierge offer request submissions (Faz 40). Kayıt public form ' 'route''undan oluşur; yönetim admin panelinden yapılır. ' 'Status: pending/contacted/offered/closed.",
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/022_offer_requests.sql",
+     "status": "archive"
+    }
+   },
+   "page_translations": {
+    "altered_in": [
+     "db/migrations/091_page_translations_sections.sql"
+    ],
+    "columns": {
+     "body": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "excerpt": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "page_id": {
+      "def": "uuid NOT NULL REFERENCES public.pages (id) ON DELETE CASCADE",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "sections": {
+      "def": "jsonb",
+      "file": "db/migrations/091_page_translations_sections.sql",
+      "status": "active"
+     },
+     "seo_description": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "seo_title": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "title": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     }
+    },
+    "comment": "pages.title/body/excerpt/seo_title/seo_description çevirileri ' '(CMS sayfaları). Parent tablo değişmedi, boş başlar.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "page_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (page_id, locale)",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "page_translations_page_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/082_translation_tables.sql",
+     "status": "active"
+    }
+   },
+   "pages": {
+    "altered_in": [
+     "db/migrations/004_pages_menu_parent_id.sql",
+     "db/migrations/014_pages_premium_layout.sql"
+    ],
+    "columns": {
+     "cover_image": {
+      "def": "TEXT",
+      "file": "db/migrations/014_pages_premium_layout.sql",
+      "status": "active"
+     },
+     "excerpt": {
+      "def": "TEXT",
+      "file": "db/migrations/014_pages_premium_layout.sql",
+      "status": "active"
+     },
+     "menu_parent_id": {
+      "def": "UUID NULL",
+      "file": "db/migrations/004_pages_menu_parent_id.sql",
+      "status": "active"
+     },
+     "sections": {
+      "def": "JSONB NOT NULL DEFAULT '[]'::jsonb",
+      "file": "db/migrations/014_pages_premium_layout.sql",
+      "status": "active"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": null
+   },
+   "payment_method_translations": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/088_payment_method_translations.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/088_payment_method_translations.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/088_payment_method_translations.sql",
+      "status": "active"
+     },
+     "name": {
+      "def": "text",
+      "file": "db/migrations/088_payment_method_translations.sql",
+      "status": "active"
+     },
+     "payment_method_id": {
+      "def": "uuid NOT NULL REFERENCES public.payment_methods (id) ON DELETE CASCADE",
+      "file": "db/migrations/088_payment_method_translations.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/088_payment_method_translations.sql",
+      "status": "active"
+     }
+    },
+    "comment": "payment_methods.name çevirileri (rezervasyon formundaki ödeme yöntemi ' 'etiketi). public.payment_methods TR base data SOURCE OF TRUTH kalır; bu ' 'tablo BOŞ başlar (TR backfill YOK). `type` / `is_active` ÇEVRİLMEZ. ' 'Canonical `name` iş mantığında da kullanılır (isWesternUnionMethod) — ' 'bu yüzde",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/088_payment_method_translations.sql",
+      "name": "payment_method_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (payment_method_id, locale)",
+      "file": "db/migrations/088_payment_method_translations.sql",
+      "name": "payment_method_translations_payment_method_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/088_payment_method_translations.sql",
+     "status": "active"
+    }
+   },
+   "payment_methods": {
+    "altered_in": [
+     "db/migrations/_archive/pre-numbering/2026_05_payment_methods_add_type.sql",
+     "db/migrations/_archive/pre-numbering/2026_05_payment_methods_add_type.sql",
+     "db/migrations/_archive/pre-numbering/2026_05_payment_methods_add_type.sql",
+     "db/migrations/_archive/pre-numbering/2026_05_payment_methods_add_type.sql"
+    ],
+    "columns": {
+     "type": {
+      "alters": [
+       "SET DEFAULT 'bank_transfer'"
+      ],
+      "def": "text",
+      "file": "db/migrations/_archive/pre-numbering/2026_05_payment_methods_add_type.sql",
+      "status": "archive"
+     }
+    },
+    "comment": null,
+    "constraints": [
+     {
+      "def": "CHECK (type IS NULL OR type IN ('bank_transfer', 'credit_card', 'cash'))",
+      "file": "db/migrations/_archive/pre-numbering/2026_05_payment_methods_add_type.sql",
+      "name": "payment_methods_type_check",
+      "status": "archive"
+     }
+    ],
+    "created_in": null
+   },
+   "price_include_item_translations": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "include_id": {
+      "def": "uuid NOT NULL REFERENCES public.price_include_items (id) ON DELETE CASCADE",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "title": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     }
+    },
+    "comment": "price_include_items.title çevirileri (fiyata dahil hizmetler). ' 'Parent tablo değişmedi, boş başlar.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "price_include_item_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (include_id, locale)",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "price_include_item_translations_include_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/082_translation_tables.sql",
+     "status": "active"
+    }
+   },
+   "property_owners": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+      "status": "archive"
+     },
+     "email": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+      "status": "archive"
+     },
+     "first_name": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+      "status": "archive"
+     },
+     "iban": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid primary key default gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+      "status": "archive"
+     },
+     "last_name": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+      "status": "archive"
+     },
+     "phone": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+      "status": "archive"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+     "status": "archive"
+    }
+   },
+   "reservation_share_links": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/070_reservation_share_links.sql",
+      "status": "active"
+     },
+     "created_by": {
+      "def": "uuid",
+      "file": "db/migrations/070_reservation_share_links.sql",
+      "status": "active"
+     },
+     "expires_at": {
+      "def": "timestamptz not null",
+      "file": "db/migrations/070_reservation_share_links.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid primary key default gen_random_uuid()",
+      "file": "db/migrations/070_reservation_share_links.sql",
+      "status": "active"
+     },
+     "reservation_id": {
+      "def": "uuid not null references public.reservations (id) on delete cascade",
+      "file": "db/migrations/070_reservation_share_links.sql",
+      "status": "active"
+     },
+     "revoked_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/070_reservation_share_links.sql",
+      "status": "active"
+     },
+     "token_hash": {
+      "def": "text not null",
+      "file": "db/migrations/070_reservation_share_links.sql",
+      "status": "active"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/070_reservation_share_links.sql",
+     "status": "active"
+    }
+   },
+   "reservations": {
+    "altered_in": [
+     "db/migrations/001_reservations_no_overlap.sql",
+     "db/migrations/030_reservations_status_allow_list.sql",
+     "db/migrations/030_reservations_status_allow_list.sql",
+     "db/migrations/075_reservations_pool_heating.sql",
+     "db/migrations/080_reservations_discount_snapshot.sql",
+     "db/migrations/094_reservations_phone2.sql",
+     "db/migrations/099_villa_deposit_currency.sql",
+     "db/migrations/100_reservations_damage_deposit_try.sql"
+    ],
+    "columns": {
+     "damage_deposit_try": {
+      "def": "numeric NULL",
+      "file": "db/migrations/100_reservations_damage_deposit_try.sql",
+      "status": "active"
+     },
+     "discount_applied": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/080_reservations_discount_snapshot.sql",
+      "status": "active"
+     },
+     "discount_currency": {
+      "def": "text NULL",
+      "file": "db/migrations/080_reservations_discount_snapshot.sql",
+      "status": "active"
+     },
+     "discount_type": {
+      "def": "text NULL",
+      "file": "db/migrations/080_reservations_discount_snapshot.sql",
+      "status": "active"
+     },
+     "discount_value": {
+      "def": "numeric NULL",
+      "file": "db/migrations/080_reservations_discount_snapshot.sql",
+      "status": "active"
+     },
+     "original_damage_deposit": {
+      "def": "numeric NULL",
+      "file": "db/migrations/099_villa_deposit_currency.sql",
+      "status": "active"
+     },
+     "original_damage_deposit_currency": {
+      "def": "text NULL",
+      "file": "db/migrations/099_villa_deposit_currency.sql",
+      "status": "active"
+     },
+     "original_pool_heating_currency": {
+      "def": "text NULL",
+      "file": "db/migrations/075_reservations_pool_heating.sql",
+      "status": "active"
+     },
+     "original_pool_heating_total": {
+      "def": "numeric NULL",
+      "file": "db/migrations/075_reservations_pool_heating.sql",
+      "status": "active"
+     },
+     "original_stay_total_try": {
+      "def": "numeric NULL",
+      "file": "db/migrations/080_reservations_discount_snapshot.sql",
+      "status": "active"
+     },
+     "phone2": {
+      "def": "text",
+      "file": "db/migrations/094_reservations_phone2.sql",
+      "status": "active"
+     },
+     "pool_heating_selected": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/075_reservations_pool_heating.sql",
+      "status": "active"
+     },
+     "pool_heating_total_try": {
+      "def": "numeric NULL",
+      "file": "db/migrations/075_reservations_pool_heating.sql",
+      "status": "active"
+     },
+     "stay_discount_amount_try": {
+      "def": "numeric NULL",
+      "file": "db/migrations/080_reservations_discount_snapshot.sql",
+      "status": "active"
+     }
+    },
+    "comment": null,
+    "constraints": [
+     {
+      "def": "EXCLUDE USING gist ( villa_id WITH =, daterange(start_date, end_date, '[)') WITH && ) WHERE (status IN ('pending', 'confirmed'))",
+      "file": "db/migrations/030_reservations_status_allow_list.sql",
+      "name": "reservations_no_overlap",
+      "status": "active"
+     }
+    ],
+    "created_in": null
+   },
+   "rule_item_translations": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "rule_id": {
+      "def": "uuid NOT NULL REFERENCES public.rule_items (id) ON DELETE CASCADE",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "title": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     }
+    },
+    "comment": "rule_items.title çevirileri (villa kuralları). Parent tablo ' 'değişmedi, boş başlar.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "rule_item_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (rule_id, locale)",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "rule_item_translations_rule_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/082_translation_tables.sql",
+     "status": "active"
+    }
+   },
+   "settings": {
+    "altered_in": [
+     "db/migrations/007_settings_hero_fields.sql",
+     "db/migrations/071_settings_orphan_gap_rule.sql",
+     "db/migrations/081_settings_multilingual.sql",
+     "db/migrations/081_settings_multilingual.sql",
+     "db/migrations/_archive/legacy/048_settings_footer_logo.sql",
+     "db/migrations/_archive/legacy/051_settings_updated_at.sql",
+     "db/migrations/_archive/legacy/063_remove_discount_settings.sql",
+     "db/migrations/_archive/legacy/067_settings_page_hero_bg.sql"
+    ],
+    "columns": {
+     "footer_logo": {
+      "def": "text null",
+      "file": "db/migrations/_archive/legacy/048_settings_footer_logo.sql",
+      "status": "archive"
+     },
+     "hero_background_image": {
+      "def": "TEXT",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_badge_text": {
+      "def": "TEXT",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_enabled": {
+      "def": "BOOLEAN",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_overlay_opacity": {
+      "def": "NUMERIC",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_primary_cta_href": {
+      "def": "TEXT",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_primary_cta_text": {
+      "def": "TEXT",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_secondary_cta_href": {
+      "def": "TEXT",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_secondary_cta_text": {
+      "def": "TEXT",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_subtitle": {
+      "def": "TEXT",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_title": {
+      "def": "TEXT",
+      "file": "db/migrations/007_settings_hero_fields.sql",
+      "status": "active"
+     },
+     "multilingual_enabled": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/081_settings_multilingual.sql",
+      "status": "active"
+     },
+     "orphan_gap_rule_enabled": {
+      "def": "boolean NOT NULL DEFAULT true",
+      "file": "db/migrations/071_settings_orphan_gap_rule.sql",
+      "status": "active"
+     },
+     "page_hero_background_image": {
+      "def": "TEXT",
+      "file": "db/migrations/_archive/legacy/067_settings_page_hero_bg.sql",
+      "status": "archive"
+     },
+     "public_default_locale": {
+      "def": "text NOT NULL DEFAULT 'tr'",
+      "file": "db/migrations/081_settings_multilingual.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/_archive/legacy/051_settings_updated_at.sql",
+      "status": "archive"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": null
+   },
+   "settings_translations": {
+    "altered_in": [
+     "db/migrations/084_drop_settings_translation_maintenance_message.sql",
+     "db/migrations/085_add_settings_translation_hero_fields.sql",
+     "db/migrations/087_settings_translations_business_hours.sql",
+     "db/migrations/105_symmetric_content_foundation.sql",
+     "db/migrations/105_symmetric_content_foundation.sql"
+    ],
+    "columns": {
+     "business_hours": {
+      "def": "text",
+      "file": "db/migrations/087_settings_translations_business_hours.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/083_settings_translations.sql",
+      "status": "active"
+     },
+     "default_meta_description": {
+      "def": "text",
+      "file": "db/migrations/083_settings_translations.sql",
+      "status": "active"
+     },
+     "default_meta_title": {
+      "def": "text",
+      "file": "db/migrations/083_settings_translations.sql",
+      "status": "active"
+     },
+     "footer_copyright": {
+      "def": "text",
+      "file": "db/migrations/083_settings_translations.sql",
+      "status": "active"
+     },
+     "hero_badge_text": {
+      "def": "text",
+      "file": "db/migrations/085_add_settings_translation_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_primary_cta_text": {
+      "def": "text",
+      "file": "db/migrations/085_add_settings_translation_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_secondary_cta_text": {
+      "def": "text",
+      "file": "db/migrations/085_add_settings_translation_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_subtitle": {
+      "def": "text",
+      "file": "db/migrations/085_add_settings_translation_hero_fields.sql",
+      "status": "active"
+     },
+     "hero_title": {
+      "def": "text",
+      "file": "db/migrations/085_add_settings_translation_hero_fields.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/083_settings_translations.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/083_settings_translations.sql",
+      "status": "active"
+     },
+     "settings_id": {
+      "def": "uuid NOT NULL REFERENCES public.settings (id) ON DELETE CASCADE",
+      "file": "db/migrations/083_settings_translations.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/083_settings_translations.sql",
+      "status": "active"
+     }
+    },
+    "comment": "settings tablosundaki 8 doğal-dil alanının EN/DE çevirileri ' '(footer_copyright, default_meta_title, default_meta_description, ' 'hero_title, hero_subtitle, hero_badge_text, hero_primary_cta_text, ' 'hero_secondary_cta_text). TR canonical kaynak public.settings ' 'satırıdır — bu tabloda TR SATIRI T",
+    "constraints": [
+     {
+      "def": "UNIQUE (settings_id, locale)",
+      "file": "db/migrations/083_settings_translations.sql",
+      "name": "settings_translations_settings_id_locale_key",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "name": "settings_translations_locale_check",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/083_settings_translations.sql",
+     "status": "active"
+    }
+   },
+   "shared_favorite_lists": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+      "status": "archive"
+     },
+     "expires_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid primary key default gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+      "status": "archive"
+     },
+     "token": {
+      "def": "text not null",
+      "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+      "status": "archive"
+     },
+     "villa_ids": {
+      "def": "uuid[] not null",
+      "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "Guest favorite list snapshots (Faz 37). Paylaşılabilir kısa token ' 'URL altında immutable villa.id dizisi tutar. localStorage-based ' 'favorites sistemini etkilemez; ek katman. Snapshot immutable: ' 'oluşturulduktan sonra güncellenmez/silinmez.",
+    "constraints": [
+     {
+      "def": "check (array_length(villa_ids, 1) between 1 and 50)",
+      "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+      "name": "shared_favorite_lists_villa_ids_size",
+      "status": "archive"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/021_shared_favorite_lists.sql",
+     "status": "archive"
+    }
+   },
+   "shared_villa_lists": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     },
+     "created_by": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     },
+     "expires_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid primary key default gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     },
+     "note": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     },
+     "revoked_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     },
+     "search_params": {
+      "def": "jsonb",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     },
+     "title": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     },
+     "token": {
+      "def": "text not null",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     },
+     "villa_ids": {
+      "def": "uuid[] not null",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "Admin curator share lists. Admin filtre uygular → villa subset seçer → ' 'kısa token URL ile müşteriye gönderir. Public sayfada VillaCard grid ' '(arama UX) gösterilir. Token''i bilen okuyabilir; oluşturma/güncelleme/' 'revoke yalnız admin tarafından yapılır (yetki uygulama katmanında).",
+    "constraints": [
+     {
+      "def": "check (array_length(villa_ids, 1) between 1 and 50)",
+      "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+      "name": "shared_villa_lists_villa_ids_size",
+      "status": "archive"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/035_shared_villa_lists.sql",
+     "status": "archive"
+    }
+   },
+   "site_locales": {
+    "altered_in": [],
+    "columns": {
+     "code": {
+      "def": "text PRIMARY KEY",
+      "file": "db/migrations/101_site_locales.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/101_site_locales.sql",
+      "status": "active"
+     },
+     "is_enabled": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/101_site_locales.sql",
+      "status": "active"
+     },
+     "sort_order": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/101_site_locales.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/101_site_locales.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Public site dillerinin yayın durumu (dil bazlı açma/kapama). Ana dil ' 'settings.public_default_locale''dir ve kapatılamaz. Dil metadatası ' '(etiket, hreflang, og:locale) kodda tutulur. Kapalı dilin içerik ve ' 'çevirileri SİLİNMEZ.",
+    "constraints": [
+     {
+      "def": "CHECK (code ~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$')",
+      "file": "db/migrations/101_site_locales.sql",
+      "name": "site_locales_code_format_check",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/101_site_locales.sql",
+     "status": "active"
+    }
+   },
+   "site_popup": {
+    "altered_in": [],
+    "columns": {
+     "button_text": {
+      "def": "text",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "button_url": {
+      "def": "text",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "description": {
+      "def": "text",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "dismiss_duration": {
+      "def": "text NOT NULL DEFAULT 'session'",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "display_scope": {
+      "def": "text NOT NULL DEFAULT 'home'",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "ends_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "highlight_text": {
+      "def": "text",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "smallint PRIMARY KEY DEFAULT 1",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "image_path": {
+      "def": "text",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "is_enabled": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "show_button": {
+      "def": "boolean NOT NULL DEFAULT true",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "starts_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "stats": {
+      "def": "jsonb NOT NULL DEFAULT '[]'::jsonb",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "title": {
+      "def": "text",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/095_site_popup.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Açılış/kampanya popup ayarı (tek satır, id=1). Admin: Ayarlar > Açılış Popup. Varsayılan kapalı.",
+    "constraints": [
+     {
+      "def": "CHECK (id = 1)",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_singleton",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (display_scope IN ('home', 'all'))",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_display_scope",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (dismiss_duration IN ('session', '1h', '1d', '7d', '30d'))",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_dismiss_duration",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (jsonb_typeof(stats) = 'array' AND jsonb_array_length(stats) <= 4)",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_stats_is_array",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (starts_at IS NULL OR ends_at IS NULL OR starts_at < ends_at)",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_date_order",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (title IS NULL OR char_length(title) <= 200)",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_title_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (description IS NULL OR char_length(description) <= 600)",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_description_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (highlight_text IS NULL OR char_length(highlight_text) <= 24)",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_highlight_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (button_text IS NULL OR char_length(button_text) <= 60)",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_button_text_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (button_url IS NULL OR char_length(button_url) <= 500)",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_button_url_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (image_path IS NULL OR char_length(image_path) <= 500)",
+      "file": "db/migrations/095_site_popup.sql",
+      "name": "site_popup_image_path_len",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/095_site_popup.sql",
+     "status": "active"
+    }
+   },
+   "site_popup_translations": {
+    "altered_in": [
+     "db/migrations/105_symmetric_content_foundation.sql",
+     "db/migrations/105_symmetric_content_foundation.sql"
+    ],
+    "columns": {
+     "button_text": {
+      "def": "text",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "button_url": {
+      "def": "text",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "description": {
+      "def": "text",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "highlight_text": {
+      "def": "text",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "popup_id": {
+      "def": "smallint NOT NULL REFERENCES public.site_popup (id) ON DELETE CASCADE",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "stats": {
+      "def": "jsonb NOT NULL DEFAULT '[]'::jsonb",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "title": {
+      "def": "text",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Açılış popup''ı (site_popup) metinlerinin EN/DE çevirileri. TR canonical kaynak ' 'site_popup satırıdır — bu tabloda TR satırı tutulmaz (CHECK). Boş/NULL alan public ' 'tarafta Türkçe değere düşer. Görsel/tarih/kapsam/süre alanları çevrilmez.",
+    "constraints": [
+     {
+      "def": "UNIQUE (popup_id, locale)",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "name": "site_popup_translations_popup_locale_key",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (jsonb_typeof(stats) = 'array' AND jsonb_array_length(stats) <= 4)",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "name": "site_popup_translations_stats_is_array",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (title IS NULL OR char_length(title) <= 200)",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "name": "site_popup_translations_title_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (description IS NULL OR char_length(description) <= 600)",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "name": "site_popup_translations_description_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (highlight_text IS NULL OR char_length(highlight_text) <= 24)",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "name": "site_popup_translations_highlight_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (button_text IS NULL OR char_length(button_text) <= 60)",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "name": "site_popup_translations_button_text_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (button_url IS NULL OR char_length(button_url) <= 500)",
+      "file": "db/migrations/096_site_popup_translations.sql",
+      "name": "site_popup_translations_button_url_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/105_symmetric_content_foundation.sql",
+      "name": "site_popup_translations_locale_check",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/096_site_popup_translations.sql",
+     "status": "active"
+    }
+   },
+   "url_redirects": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/103_url_redirects.sql",
+      "status": "active"
+     },
+     "entity_id": {
+      "def": "uuid NOT NULL",
+      "file": "db/migrations/103_url_redirects.sql",
+      "status": "active"
+     },
+     "entity_kind": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/103_url_redirects.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/103_url_redirects.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/103_url_redirects.sql",
+      "status": "active"
+     },
+     "old_slug": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/103_url_redirects.sql",
+      "status": "active"
+     },
+     "status_code": {
+      "def": "smallint NOT NULL DEFAULT 308",
+      "file": "db/migrations/103_url_redirects.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/103_url_redirects.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Slug değişiklik geçmişi (Faz 3): (tür, dil, eski slug) → içerik. Hedef URL ' 'istek anında içeriğin güncel slug''ından üretilir (zincir/döngü yok). ' 'Trigger''larla otomatik dolar.",
+    "constraints": [
+     {
+      "def": "CHECK (entity_kind IN ('villa', 'villaType', 'blog', 'page'))",
+      "file": "db/migrations/103_url_redirects.sql",
+      "name": "url_redirects_kind_check",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (locale ~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$')",
+      "file": "db/migrations/103_url_redirects.sql",
+      "name": "url_redirects_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (char_length(old_slug) BETWEEN 1 AND 300 AND position('/' IN old_slug) = 0)",
+      "file": "db/migrations/103_url_redirects.sql",
+      "name": "url_redirects_old_slug_check",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (status_code IN (301, 308))",
+      "file": "db/migrations/103_url_redirects.sql",
+      "name": "url_redirects_status_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (entity_kind, locale, old_slug)",
+      "file": "db/migrations/103_url_redirects.sql",
+      "name": "url_redirects_kind_locale_slug_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/103_url_redirects.sql",
+     "status": "active"
+    }
+   },
+   "villa": {
+    "altered_in": [
+     "db/migrations/003_villa_active_and_soft_delete.sql",
+     "db/migrations/006_villa_sort_order.sql",
+     "db/migrations/017_villa_tourism_document_number.sql",
+     "db/migrations/019_villa_private_access_token.sql",
+     "db/migrations/033_villa_youtube_videos.sql",
+     "db/migrations/047_villa_accommodation_layout.sql",
+     "db/migrations/065_villa_search_title.sql",
+     "db/migrations/072_villa_real_title.sql",
+     "db/migrations/073_villa_pool_sheltered.sql",
+     "db/migrations/074_villa_pool_heating.sql",
+     "db/migrations/076_villa_pool_heating_months.sql",
+     "db/migrations/078_villa_real_title_search.sql",
+     "db/migrations/099_villa_deposit_currency.sql",
+     "db/migrations/_archive/legacy/044_property_owners.sql"
+    ],
+    "columns": {
+     "bathroom_layout": {
+      "def": "jsonb",
+      "file": "db/migrations/047_villa_accommodation_layout.sql",
+      "status": "active"
+     },
+     "bedroom_layout": {
+      "def": "jsonb",
+      "file": "db/migrations/047_villa_accommodation_layout.sql",
+      "status": "active"
+     },
+     "deleted_at": {
+      "def": "TIMESTAMPTZ",
+      "file": "db/migrations/003_villa_active_and_soft_delete.sql",
+      "status": "active"
+     },
+     "deposit_currency": {
+      "def": "text DEFAULT 'TRY'",
+      "file": "db/migrations/099_villa_deposit_currency.sql",
+      "status": "active"
+     },
+     "is_active": {
+      "def": "BOOLEAN NOT NULL DEFAULT TRUE",
+      "file": "db/migrations/003_villa_active_and_soft_delete.sql",
+      "status": "active"
+     },
+     "owner_id": {
+      "def": "uuid",
+      "file": "db/migrations/_archive/legacy/044_property_owners.sql",
+      "status": "archive"
+     },
+     "pool_heating_currency": {
+      "def": "text DEFAULT 'TRY'",
+      "file": "db/migrations/074_villa_pool_heating.sql",
+      "status": "active"
+     },
+     "pool_heating_fee": {
+      "def": "numeric NULL",
+      "file": "db/migrations/074_villa_pool_heating.sql",
+      "status": "active"
+     },
+     "pool_heating_months": {
+      "def": "jsonb NULL DEFAULT NULL",
+      "file": "db/migrations/076_villa_pool_heating_months.sql",
+      "status": "active"
+     },
+     "pool_sheltered": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/073_villa_pool_sheltered.sql",
+      "status": "active"
+     },
+     "private_access_token": {
+      "def": "text",
+      "file": "db/migrations/019_villa_private_access_token.sql",
+      "status": "active"
+     },
+     "real_title": {
+      "def": "text",
+      "file": "db/migrations/072_villa_real_title.sql",
+      "status": "active"
+     },
+     "real_title_search": {
+      "def": "text GENERATED ALWAYS AS ( btrim( regexp_replace( lower( translate( coalesce(real_title, ''), 'ıİşŞçÇğĞüÜöÖâÂîÎûÛ', 'iIsScCgGuUoOaAiIuU' ) ), '\\s+', ' ', 'g' ) ) ) STORED",
+      "file": "db/migrations/078_villa_real_title_search.sql",
+      "status": "active"
+     },
+     "search_title": {
+      "def": "text GENERATED ALWAYS AS ( btrim( regexp_replace( lower( translate( coalesce(title, ''), 'ıİşŞçÇğĞüÜöÖâÂîÎûÛ', 'iIsScCgGuUoOaAiIuU' ) ), '\\s+', ' ', 'g' ) ) ) STORED",
+      "file": "db/migrations/065_villa_search_title.sql",
+      "status": "active"
+     },
+     "sort_order": {
+      "def": "INTEGER NOT NULL DEFAULT 0",
+      "file": "db/migrations/006_villa_sort_order.sql",
+      "status": "active"
+     },
+     "tourism_document_number": {
+      "def": "text",
+      "file": "db/migrations/017_villa_tourism_document_number.sql",
+      "status": "active"
+     },
+     "youtube_videos": {
+      "def": "jsonb",
+      "file": "db/migrations/033_villa_youtube_videos.sql",
+      "status": "active"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": null
+   },
+   "villa_discounts": {
+    "altered_in": [
+     "db/migrations/079_villa_discounts.sql",
+     "db/migrations/079_villa_discounts.sql"
+    ],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "status": "active"
+     },
+     "currency": {
+      "def": "text",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "status": "active"
+     },
+     "discount_type": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "status": "active"
+     },
+     "discount_value": {
+      "def": "numeric NOT NULL",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "status": "active"
+     },
+     "end_date": {
+      "def": "date NOT NULL",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "status": "active"
+     },
+     "start_date": {
+      "def": "date NOT NULL",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "status": "active"
+     },
+     "villa_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa(id) ON DELETE CASCADE",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Adim 1 (veri modeli): villa_prices uzerine hesap aninda uygulanacak ' 'bagimsiz indirim katmani. Tarih semantigi villa_prices ile birebir ' 'ayni (kapali interval, ikisi de dahil). HENUZ hicbir hesaplama/UI ' 'kodu bu tabloyu okumuyor.",
+    "constraints": [
+     {
+      "def": "CHECK (start_date <= end_date)",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "name": "villa_discounts_valid_range",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (discount_type IN ('percent', 'fixed'))",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "name": "villa_discounts_type_check",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (discount_value > 0)",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "name": "villa_discounts_value_positive",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (discount_type <> 'percent' OR discount_value <= 100)",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "name": "villa_discounts_percent_range",
+      "status": "active"
+     },
+     {
+      "def": "CHECK ( (discount_type = 'fixed' AND currency IS NOT NULL AND currency <> '') OR (discount_type = 'percent' AND currency IS NULL) )",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "name": "villa_discounts_currency_consistency",
+      "status": "active"
+     },
+     {
+      "def": "EXCLUDE USING gist ( villa_id WITH =, daterange(start_date, end_date, '[]') WITH && )",
+      "file": "db/migrations/079_villa_discounts.sql",
+      "name": "villa_discounts_no_overlap",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/079_villa_discounts.sql",
+     "status": "active"
+    }
+   },
+   "villa_distance_translations": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "distance": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "distance_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa_distances (id) ON DELETE CASCADE",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "title": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     }
+    },
+    "comment": "villa_distances.title/distance çevirileri. Parent tablo değişmedi, ' 'boş başlar.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_distance_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (distance_id, locale)",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_distance_translations_distance_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/082_translation_tables.sql",
+     "status": "active"
+    }
+   },
+   "villa_feature_translations": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "feature_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa_features (id) ON DELETE CASCADE",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "name": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     }
+    },
+    "comment": "villa_features.name çevirileri. Parent tablo değişmedi, boş başlar.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_feature_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (feature_id, locale)",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_feature_translations_feature_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/082_translation_tables.sql",
+     "status": "active"
+    }
+   },
+   "villa_license_check_runs": {
+    "altered_in": [],
+    "columns": {
+     "abort_reason": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "check_failed_count": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "finished_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "invalid_count": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "lease_owner": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "lease_until": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "not_found_count": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "processed_documents": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "started_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "started_by_admin_id": {
+      "def": "uuid",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "status": {
+      "def": "text NOT NULL DEFAULT 'queued'",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "total_documents": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "trigger": {
+      "def": "text NOT NULL DEFAULT 'full'",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "valid_count": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     }
+    },
+    "comment": "KTB belge kontrolü tarama kayıtları (Mülkler → Belge Kontrolü). trigger=full: toplu, single: tek villa. Migration 098.",
+    "constraints": [
+     {
+      "def": "CHECK (status IN ('queued', 'running', 'completed', 'aborted', 'failed'))",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_check_runs_status",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (trigger IN ('full', 'single'))",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_check_runs_trigger",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/098_villa_license_checks.sql",
+     "status": "active"
+    }
+   },
+   "villa_license_checks": {
+    "altered_in": [],
+    "columns": {
+     "attempt_count": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "checked_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "claimed_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "document_number_normalized": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "document_number_raw": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "http_status": {
+      "def": "integer",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "previous_status": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "reason_code": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "response_sha256": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "result_status": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "run_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa_license_check_runs (id) ON DELETE CASCADE",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "villa_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa (id) ON DELETE CASCADE",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     }
+    },
+    "comment": "KTB belge kontrolü geçmişi. result_status NULL = bekleyen satır. KTB kişisel verisi SAKLANMAZ. Migration 098.",
+    "constraints": [
+     {
+      "def": "CHECK (result_status IS NULL OR result_status IN ('VALID', 'NOT_FOUND', 'INVALID', 'CHECK_FAILED'))",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_checks_result_status",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (previous_status IS NULL OR previous_status IN ('VALID', 'NOT_FOUND', 'INVALID'))",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_checks_previous_status",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (reason_code IS NULL OR char_length(reason_code) <= 64)",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_checks_reason_len",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (char_length(document_number_raw) <= 200)",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_checks_doc_raw_len",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/098_villa_license_checks.sql",
+     "status": "active"
+    }
+   },
+   "villa_license_states": {
+    "altered_in": [],
+    "columns": {
+     "consecutive_failures": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "consecutive_invalid": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "consecutive_not_found": {
+      "def": "integer NOT NULL DEFAULT 0",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "current_status": {
+      "def": "text NOT NULL DEFAULT 'UNCHECKED'",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "document_number_normalized": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "first_valid_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "last_check_id": {
+      "def": "uuid",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "last_checked_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "last_reason_code": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "last_result_status": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "last_success_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "last_valid_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "previous_status": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "review_reason": {
+      "def": "text",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "review_state": {
+      "def": "text NOT NULL DEFAULT 'ok'",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "status_changed_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     },
+     "villa_id": {
+      "def": "uuid PRIMARY KEY REFERENCES public.villa (id) ON DELETE CASCADE",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Villa başına son GÜVENİLİR KTB belge durumu. CHECK_FAILED current_status''u değiştirmez. Migration 098.",
+    "constraints": [
+     {
+      "def": "CHECK (current_status IN ('UNCHECKED', 'VALID', 'NOT_FOUND', 'INVALID'))",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_states_current_status",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (previous_status IS NULL OR previous_status IN ('VALID', 'NOT_FOUND', 'INVALID'))",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_states_previous_status",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (last_result_status IS NULL OR last_result_status IN ('VALID', 'NOT_FOUND', 'INVALID', 'CHECK_FAILED'))",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_states_last_result_status",
+      "status": "active"
+     },
+     {
+      "def": "CHECK (review_state IN ('ok', 'needs_review'))",
+      "file": "db/migrations/098_villa_license_checks.sql",
+      "name": "villa_license_states_review_state",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/098_villa_license_checks.sql",
+     "status": "active"
+    }
+   },
+   "villa_location_translations": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "location_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa_locations (id) ON DELETE CASCADE",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "name": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     }
+    },
+    "comment": "villa_locations.name çevirileri. Parent tablo değişmedi, boş başlar.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_location_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (location_id, locale)",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_location_translations_location_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/082_translation_tables.sql",
+     "status": "active"
+    }
+   },
+   "villa_locations": {
+    "altered_in": [
+     "db/migrations/009_villa_locations_slug.sql",
+     "db/migrations/011_villa_locations_cover_image.sql",
+     "db/migrations/050_villa_locations_filter_curation.sql",
+     "db/migrations/050_villa_locations_filter_curation.sql"
+    ],
+    "columns": {
+     "cover_image": {
+      "def": "TEXT",
+      "file": "db/migrations/011_villa_locations_cover_image.sql",
+      "status": "active"
+     },
+     "filter_group_name": {
+      "def": "text",
+      "file": "db/migrations/050_villa_locations_filter_curation.sql",
+      "status": "active"
+     },
+     "show_in_filter": {
+      "def": "boolean NOT NULL DEFAULT false",
+      "file": "db/migrations/050_villa_locations_filter_curation.sql",
+      "status": "active"
+     },
+     "slug": {
+      "def": "TEXT",
+      "file": "db/migrations/009_villa_locations_slug.sql",
+      "status": "active"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": null
+   },
+   "villa_short_gaps": {
+    "altered_in": [],
+    "columns": {
+     "bucket_month": {
+      "def": "date NOT NULL",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "status": "archive"
+     },
+     "computed_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "status": "archive"
+     },
+     "gap_end": {
+      "def": "date NOT NULL",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "status": "archive"
+     },
+     "gap_nights": {
+      "def": "integer NOT NULL",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "status": "archive"
+     },
+     "gap_start": {
+      "def": "date NOT NULL",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "status": "archive"
+     },
+     "villa_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa(id) ON DELETE CASCADE",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "Precompute: iki tarafi da dolu gercek ic bosluklar (2-6 gece). ' 'refresh_villa_short_gaps() ile gece cron + iCal sync sonrasi yenilenir. ' 'minimum_stay_nights KULLANILMAZ. Salt-okuma modul kaynagi (PII-suz).",
+    "constraints": [
+     {
+      "def": "CHECK (gap_start < gap_end)",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "name": "villa_short_gaps_valid_range",
+      "status": "archive"
+     },
+     {
+      "def": "CHECK (gap_nights BETWEEN 2 AND 6)",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "name": "villa_short_gaps_nights_bucket",
+      "status": "archive"
+     },
+     {
+      "def": "CHECK (gap_nights = (gap_end - gap_start))",
+      "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+      "name": "villa_short_gaps_nights_match",
+      "status": "archive"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/053_villa_short_gaps.sql",
+     "status": "archive"
+    }
+   },
+   "villa_translations": {
+    "altered_in": [],
+    "columns": {
+     "badge": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "description": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "seo_description": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "seo_title": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "title": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "villa_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa (id) ON DELETE CASCADE",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     }
+    },
+    "comment": "Villa title/description/badge/seo_title/seo_description çevirileri. ' 'public.villa TR base data SOURCE OF TRUTH kalır; bu tablo BOŞ ' 'başlar (TR backfill YOK).",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (villa_id, locale)",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_translations_villa_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/082_translation_tables.sql",
+     "status": "active"
+    }
+   },
+   "villa_type_translations": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "id": {
+      "def": "uuid PRIMARY KEY DEFAULT gen_random_uuid()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "locale": {
+      "def": "text NOT NULL",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "name": {
+      "def": "text",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "type_id": {
+      "def": "uuid NOT NULL REFERENCES public.villa_types (id) ON DELETE CASCADE",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     },
+     "updated_at": {
+      "def": "timestamptz NOT NULL DEFAULT now()",
+      "file": "db/migrations/082_translation_tables.sql",
+      "status": "active"
+     }
+    },
+    "comment": "villa_types.name çevirileri. Parent tablo değişmedi, boş başlar.",
+    "constraints": [
+     {
+      "def": "CHECK (locale IN ('tr', 'en', 'de'))",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_type_translations_locale_check",
+      "status": "active"
+     },
+     {
+      "def": "UNIQUE (type_id, locale)",
+      "file": "db/migrations/082_translation_tables.sql",
+      "name": "villa_type_translations_type_id_locale_key",
+      "status": "active"
+     }
+    ],
+    "created_in": {
+     "file": "db/migrations/082_translation_tables.sql",
+     "status": "active"
+    }
+   },
+   "villa_types": {
+    "altered_in": [
+     "db/migrations/008_villa_types_slug.sql",
+     "db/migrations/010_villa_types_cover_image.sql",
+     "db/migrations/061_villa_types_show_on_homepage.sql",
+     "db/migrations/066_villa_types_sort_order.sql"
+    ],
+    "columns": {
+     "cover_image": {
+      "def": "TEXT",
+      "file": "db/migrations/010_villa_types_cover_image.sql",
+      "status": "active"
+     },
+     "show_on_homepage": {
+      "def": "boolean not null default true",
+      "file": "db/migrations/061_villa_types_show_on_homepage.sql",
+      "status": "active"
+     },
+     "slug": {
+      "def": "TEXT",
+      "file": "db/migrations/008_villa_types_slug.sql",
+      "status": "active"
+     },
+     "sort_order": {
+      "def": "INTEGER NOT NULL DEFAULT 0",
+      "file": "db/migrations/066_villa_types_sort_order.sql",
+      "status": "active"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": null
+   },
+   "villa_zip_links": {
+    "altered_in": [],
+    "columns": {
+     "created_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+      "status": "archive"
+     },
+     "created_by": {
+      "def": "uuid",
+      "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+      "status": "archive"
+     },
+     "download_count": {
+      "def": "integer not null default 0",
+      "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+      "status": "archive"
+     },
+     "expires_at": {
+      "def": "timestamptz not null",
+      "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid primary key default gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+      "status": "archive"
+     },
+     "revoked_at": {
+      "def": "timestamptz",
+      "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+      "status": "archive"
+     },
+     "token": {
+      "def": "text not null",
+      "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+      "status": "archive"
+     },
+     "villa_id": {
+      "def": "uuid not null references public.villa (id) on delete cascade",
+      "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+      "status": "archive"
+     }
+    },
+    "comment": null,
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/043_villa_zip_links.sql",
+     "status": "archive"
+    }
+   },
+   "western_union_accounts": {
+    "altered_in": [],
+    "columns": {
+     "city": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+      "status": "archive"
+     },
+     "country": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+      "status": "archive"
+     },
+     "created_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+      "status": "archive"
+     },
+     "id": {
+      "def": "uuid primary key default gen_random_uuid()",
+      "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+      "status": "archive"
+     },
+     "instructions": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+      "status": "archive"
+     },
+     "is_active": {
+      "def": "boolean not null default true",
+      "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+      "status": "archive"
+     },
+     "phone": {
+      "def": "text",
+      "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+      "status": "archive"
+     },
+     "recipient_name": {
+      "def": "text not null",
+      "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+      "status": "archive"
+     },
+     "updated_at": {
+      "def": "timestamptz not null default now()",
+      "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+      "status": "archive"
+     }
+    },
+    "comment": "Western Union ödeme alıcı bilgileri. EFT/Havale payment_accounts''tan ' 'tamamen ayrı; single-active app katmanında enforce edilir. Mail akışı ' 'western-union-account.server.ts (server-only) ile aktif kaydı okur.",
+    "constraints": [],
+    "created_in": {
+     "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+     "status": "archive"
+    }
+   }
+  },
+  "triggers": [
+   {
+    "file": "db/migrations/031_external_calendar_overlap_trigger.sql",
+    "function": "check_external_calendar_no_overlap",
+    "name": "reservations_external_no_overlap_trg",
+    "status": "active",
+    "table": "reservations",
+    "timing": "BEFORE INSERT OR UPDATE OF villa_id, start_date, end_date, status"
+   },
+   {
+    "file": "db/migrations/031_external_calendar_overlap_trigger.sql",
+    "function": "check_external_calendar_no_overlap",
+    "name": "manual_reservations_external_no_overlap_trg",
+    "status": "active",
+    "table": "manual_reservations",
+    "timing": "BEFORE INSERT OR UPDATE OF villa_id, start_date, end_date"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "function": "trg_touch_updated_at",
+    "name": "villa_translations_touch_updated_at",
+    "status": "active",
+    "table": "villa_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "function": "trg_touch_updated_at",
+    "name": "villa_location_translations_touch_updated_at",
+    "status": "active",
+    "table": "villa_location_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "function": "trg_touch_updated_at",
+    "name": "villa_type_translations_touch_updated_at",
+    "status": "active",
+    "table": "villa_type_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "function": "trg_touch_updated_at",
+    "name": "villa_feature_translations_touch_updated_at",
+    "status": "active",
+    "table": "villa_feature_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "function": "trg_touch_updated_at",
+    "name": "rule_item_translations_touch_updated_at",
+    "status": "active",
+    "table": "rule_item_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "function": "trg_touch_updated_at",
+    "name": "price_include_item_translations_touch_updated_at",
+    "status": "active",
+    "table": "price_include_item_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "function": "trg_touch_updated_at",
+    "name": "villa_distance_translations_touch_updated_at",
+    "status": "active",
+    "table": "villa_distance_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "function": "trg_touch_updated_at",
+    "name": "page_translations_touch_updated_at",
+    "status": "active",
+    "table": "page_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/082_translation_tables.sql",
+    "function": "trg_touch_updated_at",
+    "name": "faq_translations_touch_updated_at",
+    "status": "active",
+    "table": "faq_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/083_settings_translations.sql",
+    "function": "trg_touch_updated_at",
+    "name": "settings_translations_touch_updated_at",
+    "status": "active",
+    "table": "settings_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/086_menu_translations.sql",
+    "function": "trg_touch_updated_at",
+    "name": "menu_translations_touch_updated_at",
+    "status": "active",
+    "table": "menu_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/088_payment_method_translations.sql",
+    "function": "trg_touch_updated_at",
+    "name": "payment_method_translations_touch_updated_at",
+    "status": "active",
+    "table": "payment_method_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/089_blog_post_translations.sql",
+    "function": "trg_touch_updated_at",
+    "name": "blog_post_translations_touch_updated_at",
+    "status": "active",
+    "table": "blog_post_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/096_site_popup_translations.sql",
+    "function": "trg_touch_updated_at",
+    "name": "site_popup_translations_touch_updated_at",
+    "status": "active",
+    "table": "site_popup_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/097_reservations_manual_cross_overlap_guard.sql",
+    "function": "check_reservation_manual_no_overlap",
+    "name": "reservations_manual_no_overlap_trg",
+    "status": "active",
+    "table": "reservations",
+    "timing": "BEFORE INSERT OR UPDATE OF villa_id, start_date, end_date, status"
+   },
+   {
+    "file": "db/migrations/097_reservations_manual_cross_overlap_guard.sql",
+    "function": "check_reservation_manual_no_overlap",
+    "name": "manual_reservations_reservation_no_overlap_trg",
+    "status": "active",
+    "table": "manual_reservations",
+    "timing": "BEFORE INSERT OR UPDATE OF villa_id, start_date, end_date"
+   },
+   {
+    "file": "db/migrations/101_site_locales.sql",
+    "function": "trg_touch_updated_at",
+    "name": "site_locales_touch_updated_at",
+    "status": "active",
+    "table": "site_locales",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/101_site_locales.sql",
+    "function": "trg_site_locales_root_guard",
+    "name": "site_locales_root_guard",
+    "status": "active",
+    "table": "site_locales",
+    "timing": "BEFORE INSERT OR UPDATE OR DELETE"
+   },
+   {
+    "file": "db/migrations/101_site_locales.sql",
+    "function": "trg_settings_root_locale_enabled",
+    "name": "settings_root_locale_enabled_guard",
+    "status": "active",
+    "table": "settings",
+    "timing": "BEFORE UPDATE OF public_default_locale"
+   },
+   {
+    "file": "db/migrations/103_url_redirects.sql",
+    "function": "trg_touch_updated_at",
+    "name": "url_redirects_touch_updated_at",
+    "status": "active",
+    "table": "url_redirects",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/104_root_locale_change.sql",
+    "function": "trg_settings_multilingual_root_guard",
+    "name": "settings_multilingual_root_guard",
+    "status": "active",
+    "table": "settings",
+    "timing": "BEFORE UPDATE OF multilingual_enabled, public_default_locale"
+   },
+   {
+    "file": "db/migrations/105_symmetric_content_foundation.sql",
+    "function": "trg_touch_updated_at",
+    "name": "homepage_collection_translations_touch_updated_at",
+    "status": "active",
+    "table": "homepage_collection_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/105_symmetric_content_foundation.sql",
+    "function": "trg_touch_updated_at",
+    "name": "discount_collection_translations_touch_updated_at",
+    "status": "active",
+    "table": "discount_collection_translations",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/051_settings_updated_at.sql",
+    "function": "trg_settings_touch_updated_at",
+    "name": "settings_touch_updated_at",
+    "status": "archive",
+    "table": "settings",
+    "timing": "BEFORE UPDATE"
+   },
+   {
+    "file": "db/migrations/_archive/legacy/060_western_union_accounts.sql",
+    "function": "trg_western_union_accounts_touch_updated_at",
+    "name": "western_union_accounts_touch_updated_at",
+    "status": "archive",
+    "table": "western_union_accounts",
+    "timing": "before update"
+   }
+  ],
+  "types": [],
+  "views": []
+ },
+ "types": {
+  "interfaces": {
+   "ContactMessageRow": {
+    "archived_at": "string | null",
+    "created_at": "string",
+    "email": "string | null",
+    "full_name": "string",
+    "id": "string",
+    "is_read": "boolean",
+    "message": "string",
+    "phone": "string | null",
+    "source_page": "string | null"
+   },
+   "ExchangeRateRow": {
+    "code": "string",
+    "rate": "number",
+    "updated_at": "string | null"
+   },
+   "FaqRow": {
+    "answer": "string",
+    "created_at": "string | null",
+    "id": "string",
+    "is_active": "boolean | null",
+    "question": "string",
+    "sort_order": "number"
+   },
+   "HomepageCollectionRow": {
+    "created_at": "string | null",
+    "custom_cover_image": "string | null",
+    "custom_title": "string | null",
+    "id": "string",
+    "is_active": "boolean",
+    "sort_order": "number",
+    "villa_id": "string"
+   },
+   "ManualReservationRow": {
+    "created_at": "string | null",
+    "end_date": "string",
+    "id": "string",
+    "note": "string | null",
+    "source": "string | null",
+    "start_date": "string",
+    "status": "string | null",
+    "villa_id": "string"
+   },
+   "MenuRow": {
+    "created_at": "string | null",
+    "href": "string | null",
+    "id": "string",
+    "is_active": "boolean | null",
+    "name": "string | null",
+    "order": "number | null",
+    "parent_id": "string | null",
+    "source_id": "string | null",
+    "source_type": "MenuSourceType | string | null"
+   },
+   "OfferRequestRow": {
+    "adults": "number | null",
+    "budget_currency": "string | null",
+    "budget_max": "number | null",
+    "budget_min": "number | null",
+    "children": "number | null",
+    "created_at": "string",
+    "email": "string | null",
+    "end_date": "string | null",
+    "feature_tokens": "string[] | null",
+    "full_name": "string",
+    "id": "string",
+    "note": "string | null",
+    "phone": "string",
+    "region_tokens": "string[] | null",
+    "start_date": "string | null",
+    "status": "OfferRequestStatus",
+    "travel_group": "string | null",
+    "updated_at": "string | null",
+    "villa_type_tokens": "string[] | null"
+   },
+   "PageRow": {
+    "body": "string | null",
+    "cover_image": "string | null",
+    "created_at": "string | null",
+    "excerpt": "string | null",
+    "id": "string",
+    "is_active": "boolean | null",
+    "menu_order": "number | null",
+    "menu_parent_id": "string | null",
+    "noindex": "boolean | null",
+    "sections": "unknown[] | null",
+    "seo_description": "string | null",
+    "seo_title": "string | null",
+    "show_in_menu": "boolean | null",
+    "slug": "string",
+    "title": "string"
+   },
+   "PaymentAccountRow": {
+    "account_holder": "string | null",
+    "bank_name": "string | null",
+    "created_at": "string | null",
+    "currency": "string | null",
+    "iban": "string | null",
+    "id": "string",
+    "notes": "string | null",
+    "payment_method_id": "string | null"
+   },
+   "PaymentMethodRow": {
+    "created_at": "string | null",
+    "id": "string",
+    "is_active": "boolean | null",
+    "name": "string | null",
+    "type": "string | null"
+   },
+   "PriceIncludeItemRow": {
+    "created_at": "string | null",
+    "id": "string",
+    "name": "string"
+   },
+   "ReservationRow": {
+    "address": "string | null",
+    "city": "string | null",
+    "cleaning_fee_try": "number | null",
+    "country": "string | null",
+    "created_at": "string | null",
+    "custom_price": "boolean | null",
+    "custom_price_note": "string | null",
+    "damage_deposit": "number | null",
+    "damage_deposit_try": "number | null",
+    "discount_applied": "boolean",
+    "discount_currency": "string | null",
+    "discount_type": "\"percent\" | \"fixed\" | null",
+    "discount_value": "number | null",
+    "email": "string | null",
+    "end_date": "string",
+    "exchange_rate": "number | null",
+    "guest_names": "string[] | null",
+    "guests": "number | null",
+    "id": "string",
+    "identity_number": "string | null",
+    "name": "string",
+    "note": "string | null",
+    "original_cleaning_currency": "string | null",
+    "original_cleaning_fee": "number | null",
+    "original_currency": "string | null",
+    "original_damage_deposit": "number | null",
+    "original_damage_deposit_currency": "string | null",
+    "original_pool_heating_currency": "string | null",
+    "original_pool_heating_total": "number | null",
+    "original_price": "number | null",
+    "original_stay_total_try": "number | null",
+    "paid_amount": "number | null",
+    "payment_link": "string | null",
+    "payment_link_sent_at": "string | null",
+    "payment_link_status": "string | null",
+    "payment_method_id": "string | null",
+    "payment_preference": "\"prepayment\" | \"full_payment\" | null",
+    "phone": "string",
+    "phone2": "string | null",
+    "pool_heating_selected": "boolean",
+    "pool_heating_total_try": "number | null",
+    "prepayment_amount": "number | null",
+    "remaining_payment": "number | null",
+    "reservation_no": "string | null",
+    "start_date": "string",
+    "status": "ReservationStatus",
+    "stay_discount_amount_try": "number | null",
+    "total_price": "number | null",
+    "total_price_try": "number | null",
+    "villa_id": "string"
+   },
+   "SettingsRow": {
+    "address": "string | null",
+    "email": "string | null",
+    "footer_logo": "string | null",
+    "hero_background_image": "string | null",
+    "hero_badge_text": "string | null",
+    "hero_enabled": "boolean | null",
+    "hero_overlay_opacity": "number | null",
+    "hero_primary_cta_href": "string | null",
+    "hero_primary_cta_text": "string | null",
+    "hero_secondary_cta_href": "string | null",
+    "hero_secondary_cta_text": "string | null",
+    "hero_subtitle": "string | null",
+    "hero_title": "string | null",
+    "id": "string",
+    "mail_from": "string | null",
+    "mail_from_name": "string | null",
+    "orphan_gap_rule_enabled": "boolean | null",
+    "phone": "string | null",
+    "prepayment_rate": "number | null",
+    "resend_api_key": "string | null",
+    "site_logo": "string | null",
+    "site_name": "string | null",
+    "updated_at": "string | null",
+    "watermark_enabled": "boolean | null",
+    "watermark_logo": "string | null",
+    "watermark_opacity": "number | null",
+    "watermark_position": "WatermarkPosition | string | null",
+    "watermark_size": "number | null"
+   },
+   "SharedFavoriteListRow": {
+    "created_at": "string",
+    "expires_at": "string | null",
+    "id": "string",
+    "token": "string",
+    "villa_ids": "string[]"
+   },
+   "VillaDiscountRow": {
+    "created_at": "string | null",
+    "currency": "string | null",
+    "discount_type": "\"percent\" | \"fixed\"",
+    "discount_value": "number",
+    "end_date": "string",
+    "id": "string",
+    "start_date": "string",
+    "villa_id": "string"
+   },
+   "VillaDistanceRow": {
+    "created_at": "string | null",
+    "distance": "string",
+    "id": "string",
+    "title": "string",
+    "villa_id": "string"
+   },
+   "VillaFeatureRelationRow": {
+    "feature_id": "string",
+    "villa_id": "string"
+   },
+   "VillaFeatureRow": {
+    "created_at": "string | null",
+    "id": "string",
+    "name": "string"
+   },
+   "VillaImageRow": {
+    "created_at": "string | null",
+    "id": "string",
+    "image_url": "string",
+    "is_cover": "boolean | null",
+    "sort_order": "number | null",
+    "villa_id": "string"
+   },
+   "VillaLocationRow": {
+    "cover_image": "string | null",
+    "created_at": "string | null",
+    "id": "string",
+    "name": "string",
+    "slug": "string | null"
+   },
+   "VillaPriceIncludeRelationRow": {
+    "include_id": "string",
+    "villa_id": "string"
+   },
+   "VillaPriceRow": {
+    "currency": "string",
+    "end_date": "string | null",
+    "id": "string",
+    "price": "number",
+    "start_date": "string",
+    "villa_id": "string"
+   },
+   "VillaReviewRow": {
+    "approved_at": "string | null",
+    "comment": "string",
+    "created_at": "string | null",
+    "guest_name": "string",
+    "id": "string",
+    "is_approved": "boolean",
+    "is_featured": "boolean",
+    "rating": "number",
+    "villa_id": "string"
+   },
+   "VillaRow": {
+    "badge": "string | null",
+    "bathrooms": "number | null",
+    "bedrooms": "number | null",
+    "child_pool": "boolean | null",
+    "child_pool_depth": "string | null",
+    "child_pool_length": "string | null",
+    "child_pool_width": "string | null",
+    "cleaning_currency": "string | null",
+    "cleaning_fee": "number | null",
+    "cleaning_limit": "number | null",
+    "created_at": "string | null",
+    "currency": "string | null",
+    "custom_prepayment_rate": "number | null",
+    "deleted_at": "string | null",
+    "deposit": "number | null",
+    "deposit_currency": "string | null",
+    "description": "string | null",
+    "guests": "number | null",
+    "id": "string",
+    "indoor_pool": "boolean | null",
+    "indoor_pool_depth": "string | null",
+    "indoor_pool_length": "string | null",
+    "indoor_pool_width": "string | null",
+    "is_active": "boolean | null",
+    "latitude": "number | null",
+    "location_id": "string | null",
+    "longitude": "number | null",
+    "map_embed": "string | null",
+    "map_type": "string | null",
+    "minimum_stay_nights": "number | null (opsiyonel)",
+    "noindex": "boolean | null",
+    "pool_depth": "string | null",
+    "pool_heating_currency": "string | null",
+    "pool_heating_fee": "number | null",
+    "pool_heating_months": "number[] | null",
+    "pool_length": "string | null",
+    "pool_sheltered": "boolean | null",
+    "pool_type": "string | null",
+    "pool_width": "string | null",
+    "price": "number | null",
+    "private_access_token": "string | null (opsiyonel)",
+    "seo_description": "string | null",
+    "seo_title": "string | null",
+    "slug": "string | null",
+    "sort_order": "number",
+    "title": "string",
+    "tourism_document_number": "string | null"
+   },
+   "VillaRuleRelationRow": {
+    "rule_id": "string",
+    "villa_id": "string"
+   },
+   "VillaRuleRow": {
+    "created_at": "string | null",
+    "id": "string",
+    "name": "string"
+   },
+   "VillaTypeRelationRow": {
+    "type_id": "string",
+    "villa_id": "string"
+   },
+   "VillaTypeRow": {
+    "cover_image": "string | null",
+    "created_at": "string | null",
+    "id": "string",
+    "name": "string",
+    "slug": "string | null"
+   }
+  },
+  "table_to_row": {
+   "exchange_rates": "ExchangeRateRow",
+   "faqs": "FaqRow",
+   "manual_reservations": "ManualReservationRow",
+   "menu": "MenuRow",
+   "offer_requests": "OfferRequestRow",
+   "pages": "PageRow",
+   "payment_accounts": "PaymentAccountRow",
+   "payment_methods": "PaymentMethodRow",
+   "price_include_items": "PriceIncludeItemRow",
+   "reservations": "ReservationRow",
+   "settings": "SettingsRow",
+   "shared_favorite_lists": "SharedFavoriteListRow",
+   "villa": "VillaRow",
+   "villa_discounts": "VillaDiscountRow",
+   "villa_distances": "VillaDistanceRow",
+   "villa_feature_relations": "VillaFeatureRelationRow",
+   "villa_features": "VillaFeatureRow",
+   "villa_images": "VillaImageRow",
+   "villa_locations": "VillaLocationRow",
+   "villa_price_include_relations": "VillaPriceIncludeRelationRow",
+   "villa_prices": "VillaPriceRow",
+   "villa_reviews": "VillaReviewRow",
+   "villa_rule_relations": "VillaRuleRelationRow",
+   "villa_rules": "VillaRuleRow",
+   "villa_type_relations": "VillaTypeRelationRow",
+   "villa_types": "VillaTypeRow"
+  }
+ },
+ "usage": {
+  "rpc": {
+   "check_villa_availability_conflict": [
+    "lib/db/reservation.repository.ts"
+   ],
+   "cleanup_past_manual_reservations": [
+    "lib/db/manual-reservation.repository.server.ts"
+   ],
+   "consume_villa_zip_token": [
+    "lib/db/villa-zip.repository.server.ts"
+   ],
+   "get_blocked_villa_ids": [
+    "lib/db/reservation.repository.ts"
+   ],
+   "get_public_settings": [
+    "lib/db/settings.repository.server.ts"
+   ],
+   "get_short_gap_counts": [
+    "lib/db/short-gaps.repository.ts"
+   ],
+   "get_villa_blocked_ranges": [
+    "app/components/villa/booking/useBookingEngine.ts",
+    "lib/db/reservation.repository.ts"
+   ],
+   "refresh_villa_short_gaps": [
+    "lib/db/short-gaps.repository.server.ts"
+   ],
+   "replace_villa_discounts": [
+    "lib/db/villa-discount.repository.server.ts"
+   ],
+   "replace_villa_distances": [
+    "lib/db/villa.repository.server.ts"
+   ],
+   "replace_villa_feature_relations": [
+    "lib/db/villa.repository.server.ts"
+   ],
+   "replace_villa_price_include_relations": [
+    "lib/db/villa.repository.server.ts"
+   ],
+   "replace_villa_prices": [
+    "lib/db/villa.repository.server.ts"
+   ],
+   "replace_villa_rule_relations": [
+    "lib/db/villa.repository.server.ts"
+   ],
+   "replace_villa_type_relations": [
+    "lib/db/villa.repository.server.ts"
+   ],
+   "resolve_reservation_share_token": [
+    "lib/db/reservation-share.repository.server.ts"
+   ],
+   "set_site_locales_enabled": [
+    "lib/db/site-locale.repository.server.ts"
+   ],
+   "set_villa_sort_orders": [
+    "lib/db/villa.repository.server.ts"
+   ],
+   "set_villa_type_sort_orders": [
+    "lib/db/villa-type.repository.ts"
+   ]
+  },
+  "tables": {
+   "admin_activity_logs": 1,
+   "admin_audit_logs": 1,
+   "admin_sessions": 1,
+   "admin_totp_recovery_codes": 1,
+   "admin_users": 3,
+   "blog_post_translations": 1,
+   "blog_posts": 5,
+   "contact_messages": 1,
+   "discount_collections": 1,
+   "exchange_rates": 2,
+   "external_calendar_events": 3,
+   "external_calendar_sources": 2,
+   "faqs": 2,
+   "homepage_collections": 1,
+   "information_schema": 2,
+   "is_active": 3,
+   "is_approved": 1,
+   "mail_logs": 2,
+   "manual_reservations": 5,
+   "menu": 3,
+   "offer_requests": 1,
+   "page_translations": 1,
+   "pages": 7,
+   "payment_accounts": 2,
+   "payment_methods": 2,
+   "price_include_items": 2,
+   "property_owners": 1,
+   "reservation_share_links": 1,
+   "reservations": 15,
+   "rule_items": 2,
+   "settings": 3,
+   "shared_favorite_lists": 1,
+   "shared_villa_lists": 1,
+   "site_locales": 1,
+   "url_redirects": 1,
+   "villa": 12,
+   "villa_discounts": 1,
+   "villa_distances": 1,
+   "villa_feature_relations": 2,
+   "villa_features": 2,
+   "villa_images": 2,
+   "villa_locations": 3,
+   "villa_price_include_relations": 2,
+   "villa_prices": 3,
+   "villa_reviews": 1,
+   "villa_rule_relations": 2,
+   "villa_short_gaps": 1,
+   "villa_translations": 1,
+   "villa_type_relations": 2,
+   "villa_type_translations": 1,
+   "villa_types": 3,
+   "villa_zip_links": 1,
+   "western_union_accounts": 2
+  }
+ }
+}

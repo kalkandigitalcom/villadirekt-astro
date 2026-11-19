@@ -19,7 +19,7 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 
 **Kabul:** format, lint, typecheck, test (DB entegrasyonu dahil) ve build temiz.
 
-## Faz 1 — Domain çekirdeği ✅ (onay bekliyor)
+## Faz 1 — Domain çekirdeği ✅ (onaylandı 2026-11-20)
 
 - `calendar`, `money`, `pricing`, `availability`, `stay-rules`, `reservation`, `guest`, `catalog` (KTB belge no), `search` (normalizasyon).
 - Eski domain testlerinin davranış karşılıkları (fiyat motoru, kapsama, kur, depozito, havuz ısıtma,
@@ -33,15 +33,19 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 
 **Sonuç:** 463 domain testi yeşil; eski motorla 234 senaryoluk eşdeğerlik testi geçti; domain satır kapsaması her dosyada ≥ %96.
 
-## Faz 2 — Veritabanı şeması
+## Faz 2 — Veritabanı şeması 🔨 (canlı şema dökümüyle uzlaştırma bekliyor)
 
-- Eski şemanın salt okunur dökümü + eşleme tablosu.
-- Drizzle şeması (tüm tablolar), EXCLUDE/CHECK/FK kısıtları, `villa_blocks` doluluk modeli.
-- Migration runner (`jobs.js migrate`), seed verisi (geliştirme için).
-- DB entegrasyon testleri: çakışma kısıtları (eski 001/030/031/097 testlerinin karşılıkları),
-  çeviri bütünlüğü, cascade davranışları.
+- Eski veritabanı envanteri: kaynak koddan otomatik çıkarım (`tools/legacy/db/extract-inventory.py`);
+  canlı şema dökümüyle karşılaştırma ile kesinleşir.
+- Drizzle şeması: 76 tablo, `villa_blocks` doluluk modeli, çeviri tabloları `locales`'a bağlı.
+- Özel SQL: çakışma kısıtları, doluluk senkron trigger'ları, durum geçişleri, rezervasyon kodu,
+  durum geçmişi, varsayılan dil koruması, değiştirilemez denetim kaydı (`0001_integrity_rules.sql`).
+- Migration çalıştırıcısı + ledger (`runMigrations`).
+- Veri aktarım tasarımı + saf dönüşüm fonksiyonları (`apps/legacy-import`).
+- Tasarım ve eşleme: [`veritabani-tasarimi.md`](veritabani-tasarimi.md).
 
-**Kabul:** boş veritabanına migration'lar sıfırdan uygulanıyor; kısıt testleri yeşil.
+**Kabul:** boş veritabanına migration'lar sıfırdan uygulanıyor; kısıt testleri yeşil; envanter canlı
+şemayla uzlaştırılmış; karar bekleyen konular (KRR) yanıtlanmış.
 
 ## Faz 3 — API çekirdeği ve güvenlik
 
