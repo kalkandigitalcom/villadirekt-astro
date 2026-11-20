@@ -87,10 +87,10 @@ export const villas = pgTable(
     tourismDocumentNumber: text(),
 
     /**
-     * Gizli villa sayfası bağlantısının token'ı. ❓ Açık karar: düz metin mi
-     * (admin bağlantıyı tekrar görebilir) yoksa hash mi (sızıntıda bağlantı ele geçmez)?
+     * Gizli villa sayfası bağlantısı: token yalnız SHA-256 hash olarak saklanır (KRR-01).
+     * Bağlantı oluşturulduğunda bir kez gösterilir; kaybolursa yenisi üretilir, eskisi geçersiz olur.
      */
-    privateAccessToken: text(),
+    privateAccessTokenHash: text(),
 
     isActive: boolean().notNull().default(true),
     noindex: boolean().notNull().default(false),
@@ -104,9 +104,9 @@ export const villas = pgTable(
       .where(sql`${t.deletedAt} IS NULL`),
     index("villas_region_idx").on(t.regionId),
     index("villas_owner_idx").on(t.ownerId),
-    uniqueIndex("villas_private_access_token_key")
-      .on(t.privateAccessToken)
-      .where(sql`${t.privateAccessToken} IS NOT NULL`),
+    uniqueIndex("villas_private_access_token_hash_key")
+      .on(t.privateAccessTokenHash)
+      .where(sql`${t.privateAccessTokenHash} IS NOT NULL`),
     index("villas_real_title_search_trgm").using("gin", sql`${t.realTitleSearch} gin_trgm_ops`),
     check(
       "villas_counts_nonneg",

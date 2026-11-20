@@ -459,7 +459,7 @@ CREATE TABLE "villas" (
 	"map_embed" text,
 	"map_type" text,
 	"tourism_document_number" text,
-	"private_access_token" text,
+	"private_access_token_hash" text,
 	"is_active" boolean DEFAULT true NOT NULL,
 	"noindex" boolean DEFAULT false NOT NULL,
 	"sort_order" integer DEFAULT 0 NOT NULL,
@@ -1214,7 +1214,7 @@ CREATE UNIQUE INDEX "villa_videos_villa_video_key" ON "villa_videos" USING btree
 CREATE INDEX "villas_visible_idx" ON "villas" USING btree ("is_active","sort_order") WHERE "villas"."deleted_at" IS NULL;--> statement-breakpoint
 CREATE INDEX "villas_region_idx" ON "villas" USING btree ("region_id");--> statement-breakpoint
 CREATE INDEX "villas_owner_idx" ON "villas" USING btree ("owner_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "villas_private_access_token_key" ON "villas" USING btree ("private_access_token") WHERE "villas"."private_access_token" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "villas_private_access_token_hash_key" ON "villas" USING btree ("private_access_token_hash") WHERE "villas"."private_access_token_hash" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "villas_real_title_search_trgm" ON "villas" USING gin ("real_title_search" gin_trgm_ops);--> statement-breakpoint
 CREATE INDEX "exchange_rate_history_currency_idx" ON "exchange_rate_history" USING btree ("currency","fetched_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "villa_discounts_villa_idx" ON "villa_discounts" USING btree ("villa_id");--> statement-breakpoint

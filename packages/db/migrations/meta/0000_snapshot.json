@@ -3605,8 +3605,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "private_access_token": {
-          "name": "private_access_token",
+        "private_access_token_hash": {
+          "name": "private_access_token_hash",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -3706,18 +3706,18 @@
           "method": "btree",
           "with": {}
         },
-        "villas_private_access_token_key": {
-          "name": "villas_private_access_token_key",
+        "villas_private_access_token_hash_key": {
+          "name": "villas_private_access_token_hash_key",
           "columns": [
             {
-              "expression": "private_access_token",
+              "expression": "private_access_token_hash",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"villas\".\"private_access_token\" IS NOT NULL",
+          "where": "\"villas\".\"private_access_token_hash\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

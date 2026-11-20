@@ -155,19 +155,25 @@ Davranışın eski sistemden farklı olduğu her madde **D** veya **G** olarak i
 
 ---
 
+## Verilen kararlar
+
+| ID     | Konu                                 | Karar (2026-11-20)                                                                        | Uygulama                                             |
+| ------ | ------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| KRR-01 | Gizli villa bağlantısı               | Token yalnız SHA-256 hash olarak saklanır; bir kez gösterilir, kaybolursa yenisi üretilir | `villas.private_access_token_hash` ✅ · servis Faz 4 |
+| KRR-12 | Azami gece sınırı admin kayıtlarında | Uygulanır (admin yalnız geçmiş tarih girebilir)                                           | `adminStayPolicy` ✅                                 |
+| KRR-13 | Bölge derinliği                      | En fazla 6 seviye                                                                         | DB CHECK + trigger, `MAX_REGION_DEPTH` ✅            |
+| KRR-14 | Pasif bölgedeki villalar             | Villalar görünmeye devam eder; bölge sayfası ve filtre seçeneği gizlenir                  | `regions_effective` ✅ · arama/sayfa Faz 4/8         |
+| KRR-15 | Bölge URL yapısı                     | Dil içinde sabit, düz slug (`/tr/bolge/kalkan`); taşımada URL değişmez                    | `region_translations` (locale, slug) benzersiz ✅    |
+| KRR-17 | Rol oluşturma ve düzenleme           | Yalnız Super Admin (`roles.manage` başka role verilmez)                                   | Başlangıç rolleri + DB yükseltme koruması ✅         |
+| KRR-18 | Yayın öncesi içerik girişi           | Admin panelinden; toplu içe aktarım şimdilik yok                                          | Faz 7                                                |
+| KRR-19 | Villa–bölge ilişkisi                 | Her villa tek bir (en özel) bölgeye bağlı; üst bölgeler aramada otomatik kapsanır         | `villas.region_id` + alt ağaç sorgusu ✅             |
+
 ## Karar bekleyen konular
 
 Bu bölümdeki her madde kullanıcı kararı gelene kadar uygulanmaz (çalışma prensibi 9).
 KRR-02 … KRR-11 veri taşıma kapsamdan çıkarıldığı için kapatıldı (ADR 0008).
 
-| ID     | Konu                                                  | Seçenekler                                                                                                                                                                                                                   | Önerim                                   |
-| ------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| KRR-01 | Gizli villa bağlantısı token'ı nasıl saklansın?       | (a) Düz metin: admin bağlantıyı istediği zaman tekrar görür · (b) Hash: veritabanı sızsa bile bağlantılar ele geçmez, ama admin bağlantıyı tekrar göremez, gerekirse yenisini üretir (eski bağlantılar çalışmaya devam eder) | (b)                                      |
-| KRR-12 | Azami gece sınırı admin kayıtlarına da uygulansın mı? | (a) Evet (şu anki uygulama) · (b) Admin sınırı aşabilir, uyarı görür                                                                                                                                                         | (a)                                      |
-| KRR-13 | Bölge derinlik sınırı                                 | (a) 6 seviye (ülke › il › ilçe › bölge › köy/mevki › alt mevki) · (b) sınırsız                                                                                                                                               | (a) — kontrollü; gerekirse tek migration |
-| KRR-14 | Pasif bölgedeki villalar                              | (a) Villalar görünmeye devam eder, yalnız bölge filtresi/sayfası gizlenir · (b) Villalar da gizlenir                                                                                                                         | (a) — villa yayını ayrı kontrol edilir   |
-| KRR-15 | Bölge URL yapısı                                      | (a) Dil içinde düz slug: `/tr/bolge/kalkan` (taşımada URL değişmez) · (b) İç içe: `/tr/antalya/kas/kalkan`                                                                                                                   | (a)                                      |
-| KRR-16 | Başlangıç rol-izin matrisi                            | `veritabani-tasarimi.md` §5 tablosu                                                                                                                                                                                          | Onay                                     |
-| KRR-17 | Admin rolü rol yönetebilsin mi?                       | (a) Hayır: yalnız Super Admin rol oluşturur/düzenler · (b) Evet                                                                                                                                                              | (a)                                      |
-| KRR-18 | Yayın öncesi içerik girişi                            | (a) Tamamen admin panelinden · (b) Ek olarak CSV toplu içe aktarım (villa, fiyat)                                                                                                                                            | (a); (b) gerekirse Faz 4 sonrası         |
-| KRR-19 | Villa birden çok bölgeye bağlanabilsin mi?            | (a) Hayır: tek ve en özel bölge; üst bölgeler otomatik kapsar · (b) Evet                                                                                                                                                     | (a)                                      |
+| ID     | Konu                            | Seçenekler                                                                                                     | Önerim                                               |
+| ------ | ------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| KRR-16 | Başlangıç rol-izin matrisi      | `veritabani-tasarimi.md` §5 tablosu + ayrıntılı matris                                                         | Onay                                                 |
+| KRR-20 | Super Admin hesabının korunması | Super Admin kullanıcısını (pasife alma, silme, e-posta/şifre/2FA sıfırlama) yalnız Super Admin değiştirebilsin | Evet (şu an Admin `users.manage` ile bunu yapabilir) |
