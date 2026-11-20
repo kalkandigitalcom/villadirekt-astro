@@ -13,6 +13,8 @@ import { mediaRoutes } from "./media-routes.ts";
 import { pricesRoutes } from "./prices-routes.ts";
 import { regionsRoutes } from "./regions-routes.ts";
 import { villasRoutes } from "./villas-routes.ts";
+import { calendarRoutes, exchangeRateRoutes, villaCalendarRoutes } from "./calendar-routes.ts";
+import { reservationsRoutes } from "./reservations-routes.ts";
 
 /**
  * /admin/v1 — admin paneli API'si. Tüm istekler: servisler + istemci IP'si, `no-store`,
@@ -32,6 +34,10 @@ export function createAdminApi(services: AdminServices) {
     villasRoutes(),
     mediaRoutes(),
     pricesRoutes(),
+    villaCalendarRoutes(),
+    calendarRoutes(),
+    exchangeRateRoutes(),
+    reservationsRoutes(),
   ];
   const app = new Hono<AppEnv>()
     .use(attachServices(services))

@@ -26,11 +26,19 @@ export function single<T>(rows: readonly T[]): T {
 }
 
 /** PostgreSQL hata kodu (Drizzle hatayı `cause` içine sarar). */
-export function pgError(err: unknown): { code: string; message: string } | null {
+export function pgError(
+  err: unknown,
+): { code: string; message: string; constraint: string | null } | null {
   for (let e: unknown = err, i = 0; e && i < 4; e = (e as { cause?: unknown }).cause, i++) {
     const code = (e as { code?: unknown }).code;
-    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code))
-      return { code, message: String((e as { message?: unknown }).message ?? "") };
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) {
+      const constraint = (e as { constraint_name?: unknown }).constraint_name;
+      return {
+        code,
+        message: String((e as { message?: unknown }).message ?? ""),
+        constraint: typeof constraint === "string" ? constraint : null,
+      };
+    }
   }
   return null;
 }

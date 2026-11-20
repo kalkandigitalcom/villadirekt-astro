@@ -140,3 +140,32 @@ Bölge ağacı ve yetkilendirme için senaryo kataloğu. Her senaryo bir katmana
 | E-02 | Anahtar değişimi: önceki anahtar olmadan; ile; tekrar                       | Başlamaz; tümü yeni anahtarda; 0 iş                      | CLI, DB     | ✅    |
 | E-03 | Anahtar kaybı son çare temizliği                                            | 2FA sıfırlanır, oturumlar kapanır, IBAN boşalır          | CLI, DB     | ✅    |
 | E-04 | Şifreli kolon listesi şemayla eşleşir                                       | ✅                                                       | DB          | ✅    |
+
+## 7. Takvim, rezervasyon, ödeme (Faz 5)
+
+| #     | Senaryo                                                                     | Beklenen                                                      | Katman          | Durum |
+| ----- | --------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------- | ----- |
+| RS-01 | Aynı tarihlere ikinci rezervasyon; uç uca; sahip bloğu üzerine              | 409 / kabul / 409                                             | API, DB         | ✅    |
+| RS-02 | 6 eşzamanlı admin, 5 eşzamanlı public talep aynı tarihlere                  | Tam 1 kayıt, diğerleri 409, tek blok                          | API, DB         | ✅    |
+| RS-03 | Ret/iptal → takvim; yeniden açma takvim doluysa                             | Aynı transaction'da açılır / 409                              | API, DB         | ✅    |
+| RS-04 | Ret/iptal gerekçesiz                                                        | 400                                                           | API             | ✅    |
+| RS-05 | Aktif harici olayla çakışan rezervasyon/sahip bloğu; olay pasifleşince      | 409 / kabul                                                   | API, DB         | ✅    |
+| RS-06 | Mevcut rezervasyon üzerine sonradan harici olay                             | Takvimde `conflicts`; onay engellenmez; tarih değişikliği 409 | API, DB         | ✅    |
+| RS-07 | Kaynak kapat/aç; elle kapatılan olay                                        | Elle kapatılan geri gelmez                                    | API             | ✅    |
+| RS-08 | TRY ve EUR kuruş snapshot; sonradan kur değişimi                            | Tam kuruş; değişmez                                           | domain, API     | ✅    |
+| RS-09 | Kur tanımsız; fiyatsız gece; azami gece aşımı                               | 409 / 409 / 400                                               | API             | ✅    |
+| RS-10 | Min. konaklama ihlali: admin; admin bilerek aşar; public                    | 400 / kayıt + denetim / 400                                   | API             | ✅    |
+| RS-11 | Geçersiz telefon, kimlik, kapasite aşımı                                    | 400; takvim değişmez                                          | API             | ✅    |
+| RS-12 | Ödemesiz onay; RM onay/tahsilat; Finans ödeme onayı                         | 409 / 403 / tek işlemde tahsilat + onay + link ödendi + mail  | API, DB         | ✅    |
+| RS-13 | Ödeme onayında hata                                                         | Hiçbir adım uygulanmaz                                        | API             | ✅    |
+| RS-14 | İade > alınan; onaylıda tek tahsilatı void; ikinci void                     | 409 / 409 / 409                                               | domain, API, DB | ✅    |
+| RS-15 | Depozito: alınmadan iade; iade + kesinti > alınan                           | 409 / 409                                                     | domain, API, DB | ✅    |
+| RS-16 | Defter satırı silme/değiştirme; tutar alanına doğrudan yazma                | DB reddeder                                                   | DB              | ✅    |
+| RS-17 | 8 eşzamanlı tahsilat                                                        | Toplam kaybolmaz, kilitlenme yok                              | DB              | ✅    |
+| RS-18 | Onaylı rezervasyon iptali                                                   | Takvim açılır, iptal maili kuyrukta; iade defterden           | API             | ✅    |
+| RS-19 | Eski revizyonla düzenleme; tarih değişikliği                                | 409 / yeniden fiyat + blok taşınır                            | API             | ✅    |
+| RS-20 | Finans/Görüntüleyici kişisel veri; adla arama; kimlik görüntüleme           | Maskeli; sonuç yok; 403 (RM: açık + denetim)                  | API             | ✅    |
+| RS-21 | Görüntüleyici/Editör rezervasyon/blok yazma; RM/Finans kur girişi           | 403                                                           | API             | ✅    |
+| RS-22 | Public: pasif villa; doluluk yanıtında kişisel veri; istemci tutar gönderir | 404 / yok / yok sayılır                                       | API             | ✅    |
+| RS-23 | Public: koşul onayı yok, bot tuzağı dolu, geçmiş tarih                      | 400                                                           | API             | ✅    |
+| RS-24 | Public: aynı telefondan 4. talep                                            | 429                                                           | API             | ✅    |

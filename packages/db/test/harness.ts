@@ -128,3 +128,17 @@ export async function insertUser(
     return row!.id;
   });
 }
+
+/** Ödeme defterine kayıt (rezervasyonun alınan tutarı yalnız defterden değişir). */
+export async function recordPayment(
+  sql: Sql,
+  reservationId: string,
+  amountTryMinor: number,
+  kind:
+    "payment" | "refund" | "deposit_received" | "deposit_returned" | "deposit_withheld" = "payment",
+): Promise<string> {
+  const [row] = await sql<{ id: string }[]>`
+    INSERT INTO reservation_payments (reservation_id, kind, amount_try_minor, received_on)
+    VALUES (${reservationId}, ${kind}, ${amountTryMinor}, CURRENT_DATE) RETURNING id`;
+  return row!.id;
+}

@@ -1,5 +1,5 @@
 {
-  "id": "39bc2792-600b-4049-be24-ca0441238832",
+  "id": "3e7ef9ec-c484-4548-b2c9-02a21a1607c5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5813,6 +5813,189 @@
       },
       "isRLSEnabled": false
     },
+    "public.reservation_payments": {
+      "name": "reservation_payments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "reservation_id": {
+          "name": "reservation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "ledger_entry_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_try_minor": {
+          "name": "amount_try_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_amount_minor": {
+          "name": "original_amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_currency": {
+          "name": "original_currency",
+          "type": "currency",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "method": {
+          "name": "method",
+          "type": "payment_method_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_on": {
+          "name": "received_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorded_by_user_id": {
+          "name": "recorded_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "voided_at": {
+          "name": "voided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "voided_by_user_id": {
+          "name": "voided_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "void_reason": {
+          "name": "void_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "reservation_payments_reservation_idx": {
+          "name": "reservation_payments_reservation_idx",
+          "columns": [
+            {
+              "expression": "reservation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "reservation_payments_reservation_id_reservations_id_fk": {
+          "name": "reservation_payments_reservation_id_reservations_id_fk",
+          "tableFrom": "reservation_payments",
+          "tableTo": "reservations",
+          "columnsFrom": [
+            "reservation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "reservation_payments_recorded_by_user_id_users_id_fk": {
+          "name": "reservation_payments_recorded_by_user_id_users_id_fk",
+          "tableFrom": "reservation_payments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "recorded_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "reservation_payments_voided_by_user_id_users_id_fk": {
+          "name": "reservation_payments_voided_by_user_id_users_id_fk",
+          "tableFrom": "reservation_payments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "voided_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "reservation_payments_amount_positive": {
+          "name": "reservation_payments_amount_positive",
+          "value": "\"reservation_payments\".\"amount_try_minor\" > 0"
+        },
+        "reservation_payments_original": {
+          "name": "reservation_payments_original",
+          "value": "(\"reservation_payments\".\"original_amount_minor\" IS NULL) = (\"reservation_payments\".\"original_currency\" IS NULL) AND coalesce(\"reservation_payments\".\"original_amount_minor\", 1) > 0"
+        },
+        "reservation_payments_void_shape": {
+          "name": "reservation_payments_void_shape",
+          "value": "(\"reservation_payments\".\"voided_at\" IS NULL AND \"reservation_payments\".\"void_reason\" IS NULL) OR (\"reservation_payments\".\"voided_at\" IS NOT NULL AND coalesce(char_length(btrim(\"reservation_payments\".\"void_reason\")), 0) >= 3)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.reservation_share_links": {
       "name": "reservation_share_links",
       "schema": "",
@@ -6320,6 +6503,27 @@
           "notNull": true,
           "default": 0
         },
+        "deposit_received_try_minor": {
+          "name": "deposit_received_try_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "deposit_returned_try_minor": {
+          "name": "deposit_returned_try_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "deposit_withheld_try_minor": {
+          "name": "deposit_withheld_try_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "deposit_original_minor": {
           "name": "deposit_original_minor",
           "type": "bigint",
@@ -6392,6 +6596,19 @@
         "cancelled_at": {
           "name": "cancelled_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
@@ -6523,6 +6740,19 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "reservations_created_by_user_id_users_id_fk": {
+          "name": "reservations_created_by_user_id_users_id_fk",
+          "tableFrom": "reservations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6544,6 +6774,10 @@
         "reservations_confirmed_requires_payment": {
           "name": "reservations_confirmed_requires_payment",
           "value": "\"reservations\".\"status\" <> 'confirmed' OR \"reservations\".\"paid_try_minor\" > 0"
+        },
+        "reservations_deposit_balance": {
+          "name": "reservations_deposit_balance",
+          "value": "\"reservations\".\"deposit_received_try_minor\" >= 0 AND \"reservations\".\"deposit_returned_try_minor\" >= 0 AND \"reservations\".\"deposit_withheld_try_minor\" >= 0\n      AND \"reservations\".\"deposit_returned_try_minor\" + \"reservations\".\"deposit_withheld_try_minor\" <= \"reservations\".\"deposit_received_try_minor\""
         },
         "reservations_exchange_rate_positive": {
           "name": "reservations_exchange_rate_positive",
@@ -9477,6 +9711,17 @@
         "active",
         "paused",
         "disconnected"
+      ]
+    },
+    "public.ledger_entry_kind": {
+      "name": "ledger_entry_kind",
+      "schema": "public",
+      "values": [
+        "payment",
+        "refund",
+        "deposit_received",
+        "deposit_returned",
+        "deposit_withheld"
       ]
     },
     "public.payment_link_status": {

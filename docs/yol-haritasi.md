@@ -62,7 +62,7 @@ karar bekleyen konular (KRR) yanıtlanmış.
 denetim kaydı uçları, kurulum ve acil erişim komutları. SSRF korumalı HTTP istemcisi, outbox gönderim
 döngüsü ve job giriş noktası ilk kullanıldıkları fazlara (Faz 5–6) taşındı.
 
-## Faz 4 — Katalog, medya, fiyat, i18n (API) 🔨 (onay bekliyor)
+## Faz 4 — Katalog, medya, fiyat, i18n (API) ✅ (onaylandı, `237500b`)
 
 - Bölge ağacı uçları (ağaç, alt bölge, taşıma, kardeş sıralaması, çeviriler, silme kuralları).
 - Katalog: villa tipleri (dil bazlı slug), özellikler, ev kuralları, fiyata dahiller; mülk sahipleri (şifreli IBAN).
@@ -72,23 +72,32 @@ döngüsü ve job giriş noktası ilk kullanıldıkları fazlara (Faz 5–6) ta�
 - Fiyat ve indirim dönemleri: strict/overwrite, eksik gece kontrolü, eşzamanlılık kilidi.
 - Çok dilli içerik ve slug/yönlendirme kuralları; şifreleme anahtarı yönetimi ve prosedürü.
 
+**Açık deployment maddesi (Faz 4):** gerçek Cloudflare R2 ortamında yükleme ve silme testleri canlıya
+çıkıştan önce mutlaka tamamlanacak (testler şimdilik bellek içi depo ile).
+
 **Faz 4'ten sonraya kalan:** döviz kurları (TCMB işi ile Faz 6), fiyat teklifi (quote) ucu (rezervasyonla Faz 5),
 villa klonlama ve ZIP görsel linkleri, site dili açma/kapama ve site ayarları ekranı (Faz 7), `@villa/i18n` arayüz
 metinleri (Faz 7–8).
 
-## Faz 5 — Doluluk ve rezervasyon (API)
+## Faz 5 — Doluluk ve rezervasyon (API) 🔨 (onay bekliyor)
 
-- Doluluk sorgusu, harici takvim kaynakları/olayları (aktif/pasif), manuel bloklar.
-- Public rezervasyon talebi (sunucu otoriter fiyat), admin rezervasyon CRUD, durum geçişleri,
-  ödeme linki ve onayı, voucher, paylaşım linki, teklif talepleri, iletişim mesajları.
-- Mail şablonları + outbox gönderim döngüsü (kimlik e-postaları dahil); kimlik/pasaport şifreleme.
-- Finans/komisyon raporu.
+- Doluluk takvimi (tek kaynak, harici çakışma uyarısı), sahip blokları, harici takvim kaynakları ve olaylar
+  (aktif/pasif, elle kapatma korunur).
+- Rezervasyon: sunucu otoriter fiyat (snapshot, kuruş), admin CRUD, revizyon kontrolü, özel fiyat, kural aşımı (denetimli).
+- Durum geçişleri: onay / ret / iptal / yeniden açma; gerekçe ve geçmiş; takvim aynı transaction'da.
+- Ödeme: ekleme-yalnız defter (tahsilat, iade, depozito alındı/iade/kesinti, void), tek işlem ödeme onayı,
+  ödeme linki (ADR 0013). Elle kur girişi ve kur geçmişi.
+- Public: doluluk, teklif, rezervasyon talebi (hız sınırı, bot tuzağı, eşzamanlılık).
+- Kişisel veri maskeleme; kimlik görüntüleme denetimi.
 
-**Kabul:** uçtan uca senaryolar (talep → ödeme → onay → voucher) gerçek DB ile test edilmiş.
+**Faz 5'ten sonraya kalan:** mail gönderim döngüsü ve şablonları (Faz 6, iş giriş noktasıyla; mailler outbox'a
+yazılıyor), voucher ve paylaşım linki, teklif talepleri ve iletişim mesajları (Faz 6), finans/komisyon raporu
+(Faz 7 ekranıyla), iCal senkronu ve TCMB kurları (Faz 6 — planlandığı gibi). KRR-22 karar bekliyor.
 
 ## Faz 6 — Entegrasyonlar ve zamanlanmış işler
 
-- SSRF korumalı HTTP istemcisi, job giriş noktası (`dist/jobs.js`).
+- SSRF korumalı HTTP istemcisi, job giriş noktası (`dist/jobs.js`), mail outbox gönderim döngüsü ve şablonları.
+- Voucher, rezervasyon paylaşım linki, teklif talepleri ve iletişim mesajları (Faz 5'ten).
 - iCal senkronu, Kiraligim (senkron + webhook, aralık birleştirme), TCMB kurları, KTB belge kontrolü
   (lisans durum makinesi),
   kısa boşluk hesaplama, log/geçmiş veri temizliği.

@@ -3,6 +3,7 @@ import {
   createTestDatabase,
   insertReservation,
   insertUser,
+  recordPayment,
   insertVilla,
   pgErrorCode,
   TEST_DATABASE_URL,
@@ -120,6 +121,18 @@ describe.skipIf(!TEST_DATABASE_URL)("doluluk: veritabanı seviyesinde çakışma
     expect(kinds).toEqual(["reservation", "external", "external"]);
   });
 
+  it("sonradan gelen harici olay, mevcut rezervasyonun onayını ve tarihsiz düzenlemesini engellemez; tarih değişikliği ise kontrol edilir", async () => {
+    const r = await insertReservation(db.sql, villaId, "[2027-01-10,2027-01-15)");
+    const src = await addSource();
+    await addExternal(src, "[2027-01-12,2027-01-18)", "late");
+    await recordPayment(db.sql, r, 1000);
+    await db.sql`UPDATE reservations SET status = 'confirmed' WHERE id = ${r}`;
+    await db.sql`UPDATE reservations SET guest_name = 'Yeni Ad', stay = stay WHERE id = ${r}`;
+    await expect(
+      db.sql`UPDATE reservations SET stay = '[2027-01-10,2027-01-16)' WHERE id = ${r}`,
+    ).rejects.toMatchObject({ code: "23P01" });
+  });
+
   it("pasif harici olay takvimi kapatmaz", async () => {
     const src = await addSource();
     await addExternal(src, "[2026-12-10,2026-12-12)", "p", false);
@@ -201,7 +214,8 @@ describe.skipIf(!TEST_DATABASE_URL)("rezervasyon durumu, kodu ve geçmişi", () 
     expect(
       await pgErrorCode(db.sql`UPDATE reservations SET status = 'confirmed' WHERE id = ${id}`),
     ).toBe("23514");
-    await db.sql`UPDATE reservations SET paid_try_minor = 400000, status = 'confirmed' WHERE id = ${id}`;
+    await recordPayment(db.sql, id, 400_000);
+    await db.sql`UPDATE reservations SET status = 'confirmed' WHERE id = ${id}`;
     const [row] = await db.sql<
       { confirmedAt: Date | null }[]
     >`SELECT confirmed_at FROM reservations WHERE id = ${id}`;
@@ -215,7 +229,8 @@ describe.skipIf(!TEST_DATABASE_URL)("rezervasyon durumu, kodu ve geçmişi", () 
     ["cancelled", "confirmed"],
     ["rejected", "cancelled"],
   ])("izin verilmeyen geçiş reddedilir: %s → %s", async (from, to) => {
-    const id = await insertReservation(db.sql, villaId, next(), { paidTryMinor: 1 });
+    const id = await insertReservation(db.sql, villaId, next());
+    await recordPayment(db.sql, id, 1);
     if (from === "confirmed")
       await db.sql`UPDATE reservations SET status = 'confirmed' WHERE id = ${id}`;
     else await db.sql`UPDATE reservations SET status = ${from} WHERE id = ${id}`;

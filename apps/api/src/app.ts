@@ -5,6 +5,7 @@ import { createAdminApi } from "./admin/index.ts";
 import type { RouteSpec } from "./admin/router.ts";
 import type { AdminServices } from "./http/context.ts";
 import { handleError, handleNotFound } from "./http/errors.ts";
+import { createPublicApi } from "./public/index.ts";
 import { healthRoutes, type HealthCheck } from "./routes/health.ts";
 
 export interface AppDependencies {
@@ -33,6 +34,7 @@ export function createApp(deps: AppDependencies) {
     const admin = createAdminApi(deps.admin);
     app.route("/admin/v1", admin.app);
     adminRoutes = admin.routes;
+    app.route("/public/v1", createPublicApi(deps.admin).app);
   }
   app.notFound(handleNotFound).onError(handleError);
   return Object.assign(app, { adminRoutes });

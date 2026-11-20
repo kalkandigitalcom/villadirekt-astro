@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   numeric,
@@ -159,7 +160,12 @@ export const reservations = pgTable(
     totalTryMinor: minor().notNull(),
     prepaymentTryMinor: minor().notNull().default(0),
     remainingTryMinor: minor().notNull().default(0),
+    /** Alınan tutar = defterdeki tahsilatlar − iadeler. YALNIZ `reservation_payments` trigger'ı yazar. */
     paidTryMinor: minor().notNull().default(0),
+    /** Hasar depozitosu hareketleri (defterden; trigger yazar). */
+    depositReceivedTryMinor: minor().notNull().default(0),
+    depositReturnedTryMinor: minor().notNull().default(0),
+    depositWithheldTryMinor: minor().notNull().default(0),
     depositOriginalMinor: minor(),
     depositCurrency: currency(),
     depositTryMinor: minor(),
@@ -176,6 +182,9 @@ export const reservations = pgTable(
 
     confirmedAt: timestamp({ withTimezone: true }),
     cancelledAt: timestamp({ withTimezone: true }),
+    /** İyimser eşzamanlılık: düzenlemede artar; eski revizyonla kayıt reddedilir. */
+    revision: integer().notNull().default(1),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
     ...timestamps(),
   },
   (t) => [
@@ -199,6 +208,11 @@ export const reservations = pgTable(
       sql`${t.status} <> 'confirmed' OR ${t.paidTryMinor} > 0`,
     ),
     check(
+      "reservations_deposit_balance",
+      sql`${t.depositReceivedTryMinor} >= 0 AND ${t.depositReturnedTryMinor} >= 0 AND ${t.depositWithheldTryMinor} >= 0
+      AND ${t.depositReturnedTryMinor} + ${t.depositWithheldTryMinor} <= ${t.depositReceivedTryMinor}`,
+    ),
+    check(
       "reservations_exchange_rate_positive",
       sql`${t.exchangeRate} IS NULL OR ${t.exchangeRate} > 0`,
     ),
@@ -211,6 +225,55 @@ export const reservations = pgTable(
       sql`(${t.discountKind} IS NULL AND ${t.discountPercentBp} IS NULL AND ${t.discountFixedMinor} IS NULL)
        OR (${t.discountKind} = 'percent' AND ${t.discountPercentBp} BETWEEN 1 AND 10000)
        OR (${t.discountKind} = 'fixed' AND ${t.discountFixedMinor} > 0 AND ${t.discountCurrency} IS NOT NULL)`,
+    ),
+  ],
+);
+
+export const ledgerEntryKind = pgEnum("ledger_entry_kind", [
+  "payment",
+  "refund",
+  "deposit_received",
+  "deposit_returned",
+  "deposit_withheld",
+]);
+
+/**
+ * ÖDEME DEFTERİ (ADR 0013) — ekleme-yalnız. Tahsilat, iade ve depozito hareketleri; tutarlar TRY kuruş.
+ * Satır silinemez; yalnız bir kez, gerekçeyle iptal (void) edilebilir. Rezervasyondaki alınan tutar ve
+ * depozito bakiyesi bu tablodan trigger ile hesaplanır (aynı transaction, rezervasyon satırı kilitli).
+ */
+export const reservationPayments = pgTable(
+  "reservation_payments",
+  {
+    id: id(),
+    reservationId: uuid()
+      .notNull()
+      .references(() => reservations.id, { onDelete: "restrict" }),
+    kind: ledgerEntryKind().notNull(),
+    amountTryMinor: minor().notNull(),
+    /** Yabancı parayla alındıysa asıl tutar (bilgi amaçlı; bakiye TRY'dir). */
+    originalAmountMinor: minor(),
+    originalCurrency: currency(),
+    method: paymentMethodType(),
+    receivedOn: date().notNull(),
+    reference: text(),
+    note: text(),
+    recordedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    voidedAt: timestamp({ withTimezone: true }),
+    voidedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    voidReason: text(),
+  },
+  (t) => [
+    index("reservation_payments_reservation_idx").on(t.reservationId, t.createdAt),
+    check("reservation_payments_amount_positive", sql`${t.amountTryMinor} > 0`),
+    check(
+      "reservation_payments_original",
+      sql`(${t.originalAmountMinor} IS NULL) = (${t.originalCurrency} IS NULL) AND coalesce(${t.originalAmountMinor}, 1) > 0`,
+    ),
+    check(
+      "reservation_payments_void_shape",
+      sql`(${t.voidedAt} IS NULL AND ${t.voidReason} IS NULL) OR (${t.voidedAt} IS NOT NULL AND coalesce(char_length(btrim(${t.voidReason})), 0) >= 3)`,
     ),
   ],
 );

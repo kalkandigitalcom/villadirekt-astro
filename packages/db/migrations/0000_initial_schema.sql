@@ -14,6 +14,7 @@ CREATE TYPE "public"."discount_kind" AS ENUM('percent', 'fixed');--> statement-b
 CREATE TYPE "public"."block_kind" AS ENUM('reservation', 'owner', 'external');--> statement-breakpoint
 CREATE TYPE "public"."calendar_source_kind" AS ENUM('ical', 'kiraligim');--> statement-breakpoint
 CREATE TYPE "public"."kiraligim_connection_status" AS ENUM('active', 'paused', 'disconnected');--> statement-breakpoint
+CREATE TYPE "public"."ledger_entry_kind" AS ENUM('payment', 'refund', 'deposit_received', 'deposit_returned', 'deposit_withheld');--> statement-breakpoint
 CREATE TYPE "public"."payment_link_status" AS ENUM('pending', 'sent', 'paid', 'expired');--> statement-breakpoint
 CREATE TYPE "public"."payment_method_type" AS ENUM('credit_card', 'bank_transfer', 'western_union', 'cash');--> statement-breakpoint
 CREATE TYPE "public"."payment_preference" AS ENUM('prepayment', 'full_payment');--> statement-breakpoint
@@ -723,6 +724,27 @@ CREATE TABLE "reservation_code_counters" (
 	CONSTRAINT "reservation_code_counters_nonneg" CHECK ("reservation_code_counters"."last_value" >= 0)
 );
 --> statement-breakpoint
+CREATE TABLE "reservation_payments" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"reservation_id" uuid NOT NULL,
+	"kind" "ledger_entry_kind" NOT NULL,
+	"amount_try_minor" bigint NOT NULL,
+	"original_amount_minor" bigint,
+	"original_currency" "currency",
+	"method" "payment_method_type",
+	"received_on" date NOT NULL,
+	"reference" text,
+	"note" text,
+	"recorded_by_user_id" uuid,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"voided_at" timestamp with time zone,
+	"voided_by_user_id" uuid,
+	"void_reason" text,
+	CONSTRAINT "reservation_payments_amount_positive" CHECK ("reservation_payments"."amount_try_minor" > 0),
+	CONSTRAINT "reservation_payments_original" CHECK (("reservation_payments"."original_amount_minor" IS NULL) = ("reservation_payments"."original_currency" IS NULL) AND coalesce("reservation_payments"."original_amount_minor", 1) > 0),
+	CONSTRAINT "reservation_payments_void_shape" CHECK (("reservation_payments"."voided_at" IS NULL AND "reservation_payments"."void_reason" IS NULL) OR ("reservation_payments"."voided_at" IS NOT NULL AND coalesce(char_length(btrim("reservation_payments"."void_reason")), 0) >= 3))
+);
+--> statement-breakpoint
 CREATE TABLE "reservation_share_links" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"reservation_id" uuid NOT NULL,
@@ -787,6 +809,9 @@ CREATE TABLE "reservations" (
 	"prepayment_try_minor" bigint DEFAULT 0 NOT NULL,
 	"remaining_try_minor" bigint DEFAULT 0 NOT NULL,
 	"paid_try_minor" bigint DEFAULT 0 NOT NULL,
+	"deposit_received_try_minor" bigint DEFAULT 0 NOT NULL,
+	"deposit_returned_try_minor" bigint DEFAULT 0 NOT NULL,
+	"deposit_withheld_try_minor" bigint DEFAULT 0 NOT NULL,
 	"deposit_original_minor" bigint,
 	"deposit_currency" "currency",
 	"deposit_try_minor" bigint,
@@ -799,6 +824,8 @@ CREATE TABLE "reservations" (
 	"payment_link_sent_at" timestamp with time zone,
 	"confirmed_at" timestamp with time zone,
 	"cancelled_at" timestamp with time zone,
+	"revision" integer DEFAULT 1 NOT NULL,
+	"created_by_user_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "reservations_stay" CHECK (NOT isempty("reservations"."stay") AND NOT upper_inf("reservations"."stay") AND NOT lower_inf("reservations"."stay")),
@@ -807,6 +834,8 @@ CREATE TABLE "reservations" (
       AND "reservations"."total_try_minor" >= 0 AND "reservations"."prepayment_try_minor" >= 0 AND "reservations"."remaining_try_minor" >= 0 AND "reservations"."paid_try_minor" >= 0
       AND coalesce("reservations"."deposit_try_minor", 0) >= 0 AND coalesce("reservations"."commission_try_minor", 0) >= 0),
 	CONSTRAINT "reservations_confirmed_requires_payment" CHECK ("reservations"."status" <> 'confirmed' OR "reservations"."paid_try_minor" > 0),
+	CONSTRAINT "reservations_deposit_balance" CHECK ("reservations"."deposit_received_try_minor" >= 0 AND "reservations"."deposit_returned_try_minor" >= 0 AND "reservations"."deposit_withheld_try_minor" >= 0
+      AND "reservations"."deposit_returned_try_minor" + "reservations"."deposit_withheld_try_minor" <= "reservations"."deposit_received_try_minor"),
 	CONSTRAINT "reservations_exchange_rate_positive" CHECK ("reservations"."exchange_rate" IS NULL OR "reservations"."exchange_rate" > 0),
 	CONSTRAINT "reservations_commission_rate" CHECK ("reservations"."commission_rate_bp" IS NULL OR "reservations"."commission_rate_bp" BETWEEN 0 AND 10000),
 	CONSTRAINT "reservations_discount_shape" CHECK (("reservations"."discount_kind" IS NULL AND "reservations"."discount_percent_bp" IS NULL AND "reservations"."discount_fixed_minor" IS NULL)
@@ -1213,6 +1242,9 @@ ALTER TABLE "villa_blocks" ADD CONSTRAINT "villa_blocks_created_by_user_id_users
 ALTER TABLE "bank_accounts" ADD CONSTRAINT "bank_accounts_payment_method_id_payment_methods_id_fk" FOREIGN KEY ("payment_method_id") REFERENCES "public"."payment_methods"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payment_method_translations" ADD CONSTRAINT "payment_method_translations_payment_method_id_payment_methods_id_fk" FOREIGN KEY ("payment_method_id") REFERENCES "public"."payment_methods"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payment_method_translations" ADD CONSTRAINT "payment_method_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "reservation_payments" ADD CONSTRAINT "reservation_payments_reservation_id_reservations_id_fk" FOREIGN KEY ("reservation_id") REFERENCES "public"."reservations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "reservation_payments" ADD CONSTRAINT "reservation_payments_recorded_by_user_id_users_id_fk" FOREIGN KEY ("recorded_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "reservation_payments" ADD CONSTRAINT "reservation_payments_voided_by_user_id_users_id_fk" FOREIGN KEY ("voided_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservation_share_links" ADD CONSTRAINT "reservation_share_links_reservation_id_reservations_id_fk" FOREIGN KEY ("reservation_id") REFERENCES "public"."reservations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservation_share_links" ADD CONSTRAINT "reservation_share_links_created_by_user_id_users_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservation_status_history" ADD CONSTRAINT "reservation_status_history_reservation_id_reservations_id_fk" FOREIGN KEY ("reservation_id") REFERENCES "public"."reservations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1220,6 +1252,7 @@ ALTER TABLE "reservation_status_history" ADD CONSTRAINT "reservation_status_hist
 ALTER TABLE "reservations" ADD CONSTRAINT "reservations_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservations" ADD CONSTRAINT "reservations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservations" ADD CONSTRAINT "reservations_payment_method_id_payment_methods_id_fk" FOREIGN KEY ("payment_method_id") REFERENCES "public"."payment_methods"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "reservations" ADD CONSTRAINT "reservations_created_by_user_id_users_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "blog_post_translations" ADD CONSTRAINT "blog_post_translations_post_id_blog_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."blog_posts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "blog_post_translations" ADD CONSTRAINT "blog_post_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "discount_collection_translations" ADD CONSTRAINT "discount_collection_translations_collection_id_discount_collections_id_fk" FOREIGN KEY ("collection_id") REFERENCES "public"."discount_collections"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1299,6 +1332,7 @@ CREATE INDEX "short_gaps_villa_idx" ON "short_gaps" USING btree ("villa_id");-->
 CREATE UNIQUE INDEX "villa_blocks_reservation_key" ON "villa_blocks" USING btree ("reservation_id") WHERE "villa_blocks"."reservation_id" IS NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "villa_blocks_external_event_key" ON "villa_blocks" USING btree ("external_event_id") WHERE "villa_blocks"."external_event_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "villa_blocks_villa_period_idx" ON "villa_blocks" USING gist ("villa_id","period");--> statement-breakpoint
+CREATE INDEX "reservation_payments_reservation_idx" ON "reservation_payments" USING btree ("reservation_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "reservation_share_links_token_hash_key" ON "reservation_share_links" USING btree ("token_hash");--> statement-breakpoint
 CREATE INDEX "reservation_share_links_reservation_idx" ON "reservation_share_links" USING btree ("reservation_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "reservation_status_history_reservation_idx" ON "reservation_status_history" USING btree ("reservation_id","changed_at");--> statement-breakpoint

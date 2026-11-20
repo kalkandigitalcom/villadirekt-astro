@@ -47,6 +47,38 @@ const DB_RULES: Record<string, [ErrorCode, string]> = {
   authz_deny_on_super_admin: ["CONFLICT", "Super Admin'e kısıtlama tanımlanamaz."],
   authz_protected_role: ["FORBIDDEN", "Super Admin rolü değiştirilemez."],
   authz_last_super_admin: ["CONFLICT", "En az bir aktif Super Admin kalmalıdır."],
+  villa_blocks_external_conflict: [
+    "CONFLICT",
+    "Seçilen tarihler harici bir takvimde (başka kanal) dolu.",
+  ],
+  reservation_invalid_status_transition: ["CONFLICT", "Bu durum değişikliğine izin verilmiyor."],
+  reservation_paid_via_ledger_only: ["FORBIDDEN", "Tutarlar yalnız ödeme defteriyle değişir."],
+  reservation_villa_deleted: ["CONFLICT", "Silinmiş villaya rezervasyon girilemez."],
+  reservation_payments_append_only: [
+    "CONFLICT",
+    "Ödeme kaydı değiştirilemez; yalnız bir kez iptal edilebilir.",
+  ],
+  villas_default_translation_required: [
+    "CONFLICT",
+    "Yayındaki villanın varsayılan dilde başlığı olmalı.",
+  ],
+};
+
+/** Adı bilinen kısıtların kullanıcı mesajları. */
+const CONSTRAINTS: Record<string, [ErrorCode, string]> = {
+  villa_blocks_no_overlap: [
+    "CONFLICT",
+    "Seçilen tarihler dolu (başka bir rezervasyon veya kapatılmış dönem var).",
+  ],
+  reservations_confirmed_requires_payment: [
+    "CONFLICT",
+    "Onaylı rezervasyonda alınan tutar sıfır olamaz; önce rezervasyonu iptal edin.",
+  ],
+  reservations_amounts_nonneg: ["CONFLICT", "İade, alınan tutarı aşamaz."],
+  reservations_deposit_balance: [
+    "CONFLICT",
+    "Depozito iadesi ve kesintisi alınan depozitoyu aşamaz.",
+  ],
 };
 
 const PG_CODES: Record<string, [ErrorCode, string]> = {
@@ -65,7 +97,10 @@ export function handleError(err: Error, c: Context) {
   }
   const pg = pgError(err);
   if (pg) {
-    const mapped = DB_RULES[pg.message] ?? PG_CODES[pg.code];
+    const mapped =
+      DB_RULES[pg.message] ??
+      (pg.constraint ? CONSTRAINTS[pg.constraint] : undefined) ??
+      PG_CODES[pg.code];
     if (mapped) return body(c, mapped[0], mapped[1]);
   }
   if (err instanceof HTTPException) {

@@ -117,10 +117,17 @@ CREATE OR REPLACE FUNCTION reservations_sync_block() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.status IN ('pending', 'confirmed') THEN
-    INSERT INTO villa_blocks (id, villa_id, period, kind, reservation_id)
-    VALUES (NEW.id, NEW.villa_id, NEW.stay, 'reservation', NEW.id)
-    ON CONFLICT (reservation_id) WHERE reservation_id IS NOT NULL
-    DO UPDATE SET villa_id = EXCLUDED.villa_id, period = EXCLUDED.period;
+    -- Blok varsa yalnız tarih/villa değiştiyse güncellenir. Değişmediyse dokunulmaz: sonradan eklenmiş bir
+    -- harici olay, mevcut rezervasyonun onayını/düzenlenmesini engellemez (takvimde uyarı olarak gösterilir).
+    -- (INSERT … ON CONFLICT kullanılmaz: BEFORE INSERT koruyucusu çakışma çözülmeden önce çalışır.)
+    IF EXISTS (SELECT 1 FROM villa_blocks WHERE reservation_id = NEW.id) THEN
+      UPDATE villa_blocks SET villa_id = NEW.villa_id, period = NEW.stay
+       WHERE reservation_id = NEW.id
+         AND (villa_id IS DISTINCT FROM NEW.villa_id OR period IS DISTINCT FROM NEW.stay);
+    ELSE
+      INSERT INTO villa_blocks (id, villa_id, period, kind, reservation_id)
+      VALUES (NEW.id, NEW.villa_id, NEW.stay, 'reservation', NEW.id);
+    END IF;
   ELSE
     DELETE FROM villa_blocks WHERE reservation_id = NEW.id;
   END IF;
@@ -138,10 +145,14 @@ CREATE OR REPLACE FUNCTION external_events_sync_block() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.is_active THEN
-    INSERT INTO villa_blocks (id, villa_id, period, kind, external_event_id)
-    VALUES (NEW.id, NEW.villa_id, NEW.period, 'external', NEW.id)
-    ON CONFLICT (external_event_id) WHERE external_event_id IS NOT NULL
-    DO UPDATE SET villa_id = EXCLUDED.villa_id, period = EXCLUDED.period;
+    IF EXISTS (SELECT 1 FROM villa_blocks WHERE external_event_id = NEW.id) THEN
+      UPDATE villa_blocks SET villa_id = NEW.villa_id, period = NEW.period
+       WHERE external_event_id = NEW.id
+         AND (villa_id IS DISTINCT FROM NEW.villa_id OR period IS DISTINCT FROM NEW.period);
+    ELSE
+      INSERT INTO villa_blocks (id, villa_id, period, kind, external_event_id)
+      VALUES (NEW.id, NEW.villa_id, NEW.period, 'external', NEW.id);
+    END IF;
   ELSE
     DELETE FROM villa_blocks WHERE external_event_id = NEW.id;
   END IF;
@@ -1031,3 +1042,97 @@ CREATE TRIGGER villa_images_queue_deletion
 --> statement-breakpoint
 -- 11.3 Kapak yalnız hazır görsel olabilir (CHECK) ve kapak silinemez değil: silinirse villa kapaksız kalır,
 -- yayın kontrolü bunu yakalar. Görsel sırası/kapak değişikliği API transaction'ında yapılır.
+--> statement-breakpoint
+
+-- ════════════════════════════════════════════════════════════════════
+-- 12. ÖDEME DEFTERİ VE REZERVASYON TUTARLARI — ADR 0013
+--   - Defter ekleme-yalnız: satır silinemez; yalnız bir kez, gerekçeyle iptal edilir.
+--   - Rezervasyonun alınan tutarı ve depozito bakiyesi YALNIZ defterden hesaplanır.
+--   - Defter yazımları rezervasyon satırını kilitler: eşzamanlı tahsilat/iade sıralanır.
+--   - Alınan tutar negatif olamaz; onaylı rezervasyonda sıfıra düşemez (CHECK); depozito
+--     iadesi + kesintisi alınan depozitoyu aşamaz (CHECK).
+-- ════════════════════════════════════════════════════════════════════
+CREATE OR REPLACE FUNCTION reservation_payments_guard() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'reservation_payments_append_only' USING ERRCODE = '42501';
+  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.voided_at IS NOT NULL
+       OR NEW.voided_at IS NULL
+       OR (to_jsonb(NEW) - ARRAY['voided_at', 'voided_by_user_id', 'void_reason'])
+          IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['voided_at', 'voided_by_user_id', 'void_reason']) THEN
+      RAISE EXCEPTION 'reservation_payments_append_only'
+        USING ERRCODE = '42501', DETAIL = 'Kayıt değiştirilemez; yalnız bir kez iptal edilebilir';
+    END IF;
+    NEW.voided_by_user_id := nullif(current_setting('app.actor_id', true), '')::uuid;
+    RETURN NEW;
+  END IF;
+  -- Rezervasyon satırı, yabancı anahtar kontrolünden (KEY SHARE) ÖNCE kilitlenir: eşzamanlı defter
+  -- yazımları sıraya girer, kilit yükseltme kilitlenmesi (deadlock) oluşmaz.
+  PERFORM 1 FROM reservations WHERE id = NEW.reservation_id FOR NO KEY UPDATE;
+  NEW.recorded_by_user_id := nullif(current_setting('app.actor_id', true), '')::uuid;
+  NEW.voided_at := NULL;
+  NEW.voided_by_user_id := NULL;
+  NEW.void_reason := NULL;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER reservation_payments_guard
+  BEFORE INSERT OR UPDATE OR DELETE ON reservation_payments
+  FOR EACH ROW EXECUTE FUNCTION reservation_payments_guard();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION reservation_payments_apply() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  r uuid := NEW.reservation_id;
+BEGIN
+  PERFORM 1 FROM reservations WHERE id = r FOR NO KEY UPDATE;
+  UPDATE reservations SET
+    paid_try_minor = coalesce((SELECT sum(CASE kind WHEN 'payment' THEN amount_try_minor WHEN 'refund' THEN -amount_try_minor ELSE 0 END)
+                                 FROM reservation_payments WHERE reservation_id = r AND voided_at IS NULL), 0),
+    deposit_received_try_minor = coalesce((SELECT sum(amount_try_minor) FROM reservation_payments
+                                             WHERE reservation_id = r AND kind = 'deposit_received' AND voided_at IS NULL), 0),
+    deposit_returned_try_minor = coalesce((SELECT sum(amount_try_minor) FROM reservation_payments
+                                             WHERE reservation_id = r AND kind = 'deposit_returned' AND voided_at IS NULL), 0),
+    deposit_withheld_try_minor = coalesce((SELECT sum(amount_try_minor) FROM reservation_payments
+                                             WHERE reservation_id = r AND kind = 'deposit_withheld' AND voided_at IS NULL), 0)
+  WHERE id = r;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER reservation_payments_apply
+  AFTER INSERT OR UPDATE ON reservation_payments
+  FOR EACH ROW EXECUTE FUNCTION reservation_payments_apply();
+--> statement-breakpoint
+-- Tutar alanları yalnız defter trigger'ından değişir; yeni rezervasyon sıfır bakiyeyle başlar.
+-- Silinmiş villaya rezervasyon girilemez/taşınamaz.
+CREATE OR REPLACE FUNCTION reservations_money_guard() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.paid_try_minor <> 0 OR NEW.deposit_received_try_minor <> 0
+       OR NEW.deposit_returned_try_minor <> 0 OR NEW.deposit_withheld_try_minor <> 0 THEN
+      RAISE EXCEPTION 'reservation_paid_via_ledger_only' USING ERRCODE = '42501';
+    END IF;
+  ELSIF pg_trigger_depth() <= 1 AND (
+       NEW.paid_try_minor IS DISTINCT FROM OLD.paid_try_minor
+    OR NEW.deposit_received_try_minor IS DISTINCT FROM OLD.deposit_received_try_minor
+    OR NEW.deposit_returned_try_minor IS DISTINCT FROM OLD.deposit_returned_try_minor
+    OR NEW.deposit_withheld_try_minor IS DISTINCT FROM OLD.deposit_withheld_try_minor) THEN
+    RAISE EXCEPTION 'reservation_paid_via_ledger_only' USING ERRCODE = '42501';
+  END IF;
+  IF (TG_OP = 'INSERT' OR NEW.villa_id IS DISTINCT FROM OLD.villa_id)
+     AND EXISTS (SELECT 1 FROM villas v WHERE v.id = NEW.villa_id AND v.deleted_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'reservation_villa_deleted' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER reservations_money_guard
+  BEFORE INSERT OR UPDATE ON reservations
+  FOR EACH ROW EXECUTE FUNCTION reservations_money_guard();

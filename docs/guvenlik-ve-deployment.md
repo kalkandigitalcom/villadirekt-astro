@@ -48,6 +48,14 @@ kaydına `cli.*` olarak işlenir.
 - Özel kova CORS: `AllowedOrigins: [ADMIN_ORIGIN]`, `AllowedMethods: [PUT]`, `AllowedHeaders: [content-type]`, `MaxAgeSeconds: 600`.
 - Özel kova yaşam döngüsü: `uploads/` öneki 1 günde silinir.
 - Ayrıntı: [ADR 0012](adr/0012-gorsel-isleme.md).
+- **Canlıya çıkış ön koşulu (açık):** gerçek R2 kovalarıyla imzalı yükleme, işleme, herkese açık URL ve silme
+  kuyruğu uçtan uca denenmeli; otomatik testler bellek içi depoyla çalışır.
+
+### Rezervasyon ve public uçlar (Faz 5)
+
+- Public hız sınırları (Redis; erişilemezse istek reddedilir): teklif 60/dk/IP, doluluk 120/dk/IP, talep 5/saat/IP ve
+  3/gün/telefon. Proxy arkasında yalnız `X-Real-IP` güvenilir (`TRUST_PROXY`).
+- Public yanıtlar kişisel veri ve blok türü taşımaz; tutar istemciden alınmaz.
 
 ### Girdi, çıktı, veri
 

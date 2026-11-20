@@ -207,29 +207,35 @@ başka bir Super Admin yönetir (KRR-20).
 
 ## 7. Veritabanı seviyesinde garantiler
 
-| #   | Garanti                                                                                                 | Mekanizma                          | Test                               |
-| --- | ------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------- |
-| G1  | Aynı villada rezervasyon/sahip blokları çakışamaz (eşzamanlı istekler dahil)                            | `villa_blocks` EXCLUDE             | `availability.integration.test.ts` |
-| G2  | Rezervasyon/sahip bloğu aktif harici olayla çakışamaz                                                   | trigger + villa bazlı işlem kilidi | aynı                               |
-| G3  | Rezervasyon durumu/tarihi değişince takvim aynı transaction'da güncellenir                              | `reservations_sync_block`          | aynı                               |
-| G4  | Uygulama takvime sahte rezervasyon/harici blok yazamaz                                                  | `villa_blocks_guard`               | aynı                               |
-| G5  | Fiyat ve indirim dönemleri çakışamaz                                                                    | EXCLUDE                            | `schema.integration.test.ts`       |
-| G6  | İzinsiz durum geçişi yapılamaz; onay için ödeme şart                                                    | trigger + CHECK                    | `availability.integration.test.ts` |
-| G7  | Durum geçmişi her değişiklikte, işlemi yapanla kaydedilir                                               | trigger (`app.actor_id`)           | aynı                               |
-| G8  | Rezervasyon kodu DB'de üretilir, benzersiz, yıl bazlı sıralı, değiştirilemez                            | trigger + sayaç tablosu            | aynı                               |
-| G9  | Varsayılan dil kapatılamaz/silinemez; yalnız aktif dil varsayılan olur                                  | trigger                            | `schema.integration.test.ts`       |
-| G10 | Denetim kaydı değiştirilemez                                                                            | trigger                            | aynı                               |
-| G11 | Sistem parametreleri sınırlı (azami gece 1–365, oranlar); site ayarı tek satır                          | CHECK                              | aynı                               |
-| G12 | Bölge ağacı tutarlı: döngü yok, ≤ 6 seviye, taşımada alt ağaç güncel                                    | trigger + kilit + CHECK            | `regions.integration.test.ts`      |
-| G13 | Yetki yükseltme, kendi yetkisini değiştirme, korunan rol ihlali yok                                     | trigger                            | `authz.integration.test.ts`        |
-| G14 | En az bir aktif Super Admin her zaman vardır (eşzamanlı istekler dahil)                                 | trigger + kilit                    | aynı                               |
-| G15 | Her yetki değişikliği denetlenir; etkilenen kullanıcıların yetki sürümü artar                           | trigger                            | aynı                               |
-| G16 | Kod ile veritabanındaki izin kataloğu/başlangıç rolleri aynı                                            | koddan üretilen migration          | aynı                               |
-| G17 | Super Admin hesabını yalnız başka bir Super Admin yönetir; kimse kendi hesabını yönetimden değiştiremez | trigger                            | `accounts.integration.test.ts`     |
-| G18 | Hesap güvenlik değişikliğinde oturumlar kapanır, yetki sürümü artar                                     | trigger                            | aynı                               |
-| G19 | Yayındaki villanın varsayılan dilde çevirisi vardır; silinmiş villa yayında olamaz                      | ertelenmiş trigger + CHECK         | `villas.integration.test.ts`       |
-| G20 | Yalnız hazır görsel kapak olur; villa başına tek kapak                                                  | CHECK + benzersiz indeks           | aynı                               |
-| G21 | Silinen görselin dosyaları aynı transaction'da silme kuyruğuna girer                                    | trigger                            | aynı                               |
+| #   | Garanti                                                                                                          | Mekanizma                            | Test                               |
+| --- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------- |
+| G1  | Aynı villada rezervasyon/sahip blokları çakışamaz (eşzamanlı istekler dahil)                                     | `villa_blocks` EXCLUDE               | `availability.integration.test.ts` |
+| G2  | Rezervasyon/sahip bloğu aktif harici olayla çakışamaz                                                            | trigger + villa bazlı işlem kilidi   | aynı                               |
+| G3  | Rezervasyon durumu/tarihi değişince takvim aynı transaction'da güncellenir                                       | `reservations_sync_block`            | aynı                               |
+| G4  | Uygulama takvime sahte rezervasyon/harici blok yazamaz                                                           | `villa_blocks_guard`                 | aynı                               |
+| G5  | Fiyat ve indirim dönemleri çakışamaz                                                                             | EXCLUDE                              | `schema.integration.test.ts`       |
+| G6  | İzinsiz durum geçişi yapılamaz; onay için ödeme şart                                                             | trigger + CHECK                      | `availability.integration.test.ts` |
+| G7  | Durum geçmişi her değişiklikte, işlemi yapanla kaydedilir                                                        | trigger (`app.actor_id`)             | aynı                               |
+| G8  | Rezervasyon kodu DB'de üretilir, benzersiz, yıl bazlı sıralı, değiştirilemez                                     | trigger + sayaç tablosu              | aynı                               |
+| G9  | Varsayılan dil kapatılamaz/silinemez; yalnız aktif dil varsayılan olur                                           | trigger                              | `schema.integration.test.ts`       |
+| G10 | Denetim kaydı değiştirilemez                                                                                     | trigger                              | aynı                               |
+| G11 | Sistem parametreleri sınırlı (azami gece 1–365, oranlar); site ayarı tek satır                                   | CHECK                                | aynı                               |
+| G12 | Bölge ağacı tutarlı: döngü yok, ≤ 6 seviye, taşımada alt ağaç güncel                                             | trigger + kilit + CHECK              | `regions.integration.test.ts`      |
+| G13 | Yetki yükseltme, kendi yetkisini değiştirme, korunan rol ihlali yok                                              | trigger                              | `authz.integration.test.ts`        |
+| G14 | En az bir aktif Super Admin her zaman vardır (eşzamanlı istekler dahil)                                          | trigger + kilit                      | aynı                               |
+| G15 | Her yetki değişikliği denetlenir; etkilenen kullanıcıların yetki sürümü artar                                    | trigger                              | aynı                               |
+| G16 | Kod ile veritabanındaki izin kataloğu/başlangıç rolleri aynı                                                     | koddan üretilen migration            | aynı                               |
+| G17 | Super Admin hesabını yalnız başka bir Super Admin yönetir; kimse kendi hesabını yönetimden değiştiremez          | trigger                              | `accounts.integration.test.ts`     |
+| G18 | Hesap güvenlik değişikliğinde oturumlar kapanır, yetki sürümü artar                                              | trigger                              | aynı                               |
+| G19 | Yayındaki villanın varsayılan dilde çevirisi vardır; silinmiş villa yayında olamaz                               | ertelenmiş trigger + CHECK           | `villas.integration.test.ts`       |
+| G20 | Yalnız hazır görsel kapak olur; villa başına tek kapak                                                           | CHECK + benzersiz indeks             | aynı                               |
+| G21 | Silinen görselin dosyaları aynı transaction'da silme kuyruğuna girer                                             | trigger                              | aynı                               |
+| G22 | Alınan tutar ve depozito yalnız ödeme defterinden hesaplanır; uygulama bu alanlara yazamaz                       | trigger (rezervasyon satırı kilitli) | `ledger.integration.test.ts`       |
+| G23 | Defter ekleme-yalnız: silinemez, değiştirilemez, yalnız bir kez gerekçeyle iptal                                 | trigger + CHECK                      | aynı                               |
+| G24 | İade alınanı, depozito iadesi + kesintisi alınan depozitoyu aşamaz; onaylıda alınan > 0                          | CHECK                                | aynı                               |
+| G25 | Eşzamanlı defter yazımları kaybolmaz ve kilitlenmez (FK kontrolünden önce satır kilidi)                          | trigger                              | aynı                               |
+| G26 | Silinmiş villaya rezervasyon girilemez/taşınamaz                                                                 | trigger                              | aynı                               |
+| G27 | Sonradan gelen harici olay, tarihi değişmeyen rezervasyonun onayını engellemez; tarih değişikliği kontrol edilir | `reservations_sync_block`            | `availability.integration.test.ts` |
 
 ## 8. Migration kuralı
 
