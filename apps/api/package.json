@@ -8,19 +8,23 @@
     "build": "node build.mjs",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "cli": "node --env-file-if-exists=../../.env dist/cli.js"
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
     "@villa/contracts": "workspace:*",
     "@villa/db": "workspace:*",
     "@villa/domain": "workspace:*",
+    "drizzle-orm": "catalog:",
     "hono": "catalog:",
+    "ioredis": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "esbuild": "catalog:",
+    "postgres": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

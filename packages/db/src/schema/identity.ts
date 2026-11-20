@@ -47,6 +47,8 @@ export const users = pgTable(
     totpEnabledAt: timestamp({ withTimezone: true }),
     totpFailedAttempts: integer().notNull().default(0),
     totpLockedUntil: timestamp({ withTimezone: true }),
+    /** Son kabul edilen TOTP zaman adımı: aynı kod ikinci kez kullanılamaz (tekrar oynatma koruması). */
+    totpLastUsedStep: integer(),
     /**
      * Yetki sürümü: kullanıcının rolleri, ek izinleri veya rollerinin izinleri her değiştiğinde
      * trigger artırır. API'nin yetki önbelleği bu sürümle geçersiz kılınır; değişiklik anında etkili olur.
@@ -180,9 +182,9 @@ export const userPermissionOverrides = pgTable(
 );
 
 /**
- * Oturumlar. Refresh token yalnız SHA-256 hash olarak saklanır ve her kullanımda döner.
- * Aynı `family_id` içinde önceden kullanılmış bir token tekrar gelirse tüm aile iptal edilir
- * (çalınma tespiti).
+ * Oturumlar. Oturum token'ı yalnız SHA-256 hash olarak saklanır ve belirli aralıklarla yenilenir
+ * (her yenilemede aynı `family_id` ile yeni satır). Yenilenmiş eski bir token süre aşımından sonra
+ * tekrar gelirse tüm aile iptal edilir (çalınma tespiti).
  */
 export const sessions = pgTable(
   "sessions",
@@ -194,6 +196,8 @@ export const sessions = pgTable(
     familyId: uuid().notNull(),
     refreshTokenHash: text().notNull(),
     replacedBySessionId: uuid(),
+    /** Token yenilendiği an. Eski token kısa bir süre (eşzamanlı istekler) geçerlidir; sonrası çalınma sayılır. */
+    replacedAt: timestamp({ withTimezone: true }),
     rememberMe: boolean().notNull().default(false),
     ip: text(),
     userAgent: text(),
@@ -208,6 +212,33 @@ export const sessions = pgTable(
     index("sessions_family_idx").on(t.familyId),
     index("sessions_expires_idx").on(t.expiresAt),
     check("sessions_expiry_after_create", sql`${t.expiresAt} > ${t.createdAt}`),
+  ],
+);
+
+/**
+ * Tek kullanımlık e-posta bağlantıları (davet, şifre sıfırlama). Token yalnız SHA-256 hash
+ * olarak saklanır; kullanıldığında veya yenisi üretildiğinde geçersiz olur.
+ */
+export const userTokenPurpose = pgEnum("user_token_purpose", ["invite", "password_reset"]);
+
+export const userTokens = pgTable(
+  "user_tokens",
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: userTokenPurpose().notNull(),
+    tokenHash: text().notNull(),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("user_tokens_hash_key").on(t.tokenHash),
+    index("user_tokens_user_idx").on(t.userId, t.purpose),
+    check("user_tokens_expiry_after_create", sql`${t.expiresAt} > ${t.createdAt}`),
   ],
 );
 

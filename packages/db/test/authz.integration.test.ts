@@ -1,8 +1,10 @@
 import { DEFAULT_ROLES, PERMISSIONS } from "@villa/domain";
-import type { Sql, TransactionSql } from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  asActor,
+  asSystem,
   createTestDatabase,
+  insertUser,
   pgErrorCode,
   TEST_DATABASE_URL,
   type TestDatabase,
@@ -12,34 +14,19 @@ import {
  * YETKİLENDİRME (ADR 0010). API her işlemde yetkiyi kontrol eder; bu testler API'de bir
  * hata olsa bile yetki tablolarının veritabanı seviyesinde kötüye kullanılamadığını kanıtlar.
  */
-async function asActor<T>(sql: Sql, actorId: string, fn: (tx: TransactionSql) => Promise<T>) {
-  return sql.begin(async (tx) => {
-    await tx`SELECT set_config('app.actor_id', ${actorId}, true)`;
-    return fn(tx);
-  }) as Promise<T>;
-}
-
-async function asSystem<T>(sql: Sql, fn: (tx: TransactionSql) => Promise<T>) {
-  return sql.begin(async (tx) => {
-    await tx`SELECT set_config('app.authz_system', 'on', true)`;
-    return fn(tx);
-  }) as Promise<T>;
-}
-
 describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
   let db: TestDatabase;
   const roleIds: Record<string, string> = {};
   const users: Record<string, string> = {};
 
   const createUser = async (name: string, roles: string[]) => {
-    const [user] = await db.sql<{ id: string }[]>`
-      INSERT INTO users (email, full_name) VALUES (${`${name}@example.com`}, ${name}) RETURNING id`;
+    const id = await insertUser(db.sql, `${name}@example.com`, name);
     await asSystem(db.sql, async (tx) => {
       for (const role of roles)
-        await tx`INSERT INTO user_roles (user_id, role_id) VALUES (${user!.id}, ${roleIds[role]!})`;
+        await tx`INSERT INTO user_roles (user_id, role_id) VALUES (${id}, ${roleIds[role]!})`;
     });
-    users[name] = user!.id;
-    return user!.id;
+    users[name] = id;
+    return id;
   };
   const has = async (user: string, permission: string) => {
     const [row] = await db.sql<
@@ -148,16 +135,19 @@ describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
     });
 
     it("Super Admin her izne sahiptir; Admin rol yönetimine sahip değildir", async () => {
-      expect(await has("root", "roles.manage")).toBe(true);
-      expect(await has("admin", "users.manage")).toBe(true);
-      expect(await has("admin", "roles.manage")).toBe(false);
-      expect(await has("editor", "reservations.view_pii")).toBe(false);
+      expect(await has("root", "roles.update")).toBe(true);
+      expect(await has("admin", "users.assign_roles")).toBe(true);
+      expect(await has("admin", "roles.view")).toBe(true);
+      for (const p of ["roles.create", "roles.update", "roles.delete"])
+        expect(await has("admin", p)).toBe(false);
+      expect(await has("editor", "guests.view_pii")).toBe(false);
     });
 
     it("birden çok rolün izinleri birleşir", async () => {
       const id = await createUser("multi", ["editor", "reservation_manager"]);
       expect(id).toBeTruthy();
-      expect(await has("multi", "villas.publish")).toBe(true);
+      expect(await has("multi", "villas.create")).toBe(true);
+      expect(await has("multi", "villas.publish")).toBe(false);
       expect(await has("multi", "reservations.cancel")).toBe(true);
     });
 
@@ -182,7 +172,11 @@ describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
 
     it("pasif kullanıcının hiçbir izni yoktur", async () => {
       await createUser("leaver", ["admin"]);
-      await db.sql`UPDATE users SET is_active = false WHERE id = ${users["leaver"]!}`;
+      await asActor(
+        db.sql,
+        users["admin"]!,
+        (tx) => tx`UPDATE users SET is_active = false WHERE id = ${users["leaver"]!}`,
+      );
       expect(await has("leaver", "dashboard.view")).toBe(false);
     });
   });
@@ -197,7 +191,7 @@ describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
       expect(await pgErrorCode(db.sql`DELETE FROM role_permissions`)).toBe("42501");
     });
 
-    it("users.manage izni olmayan rol atayamaz", async () => {
+    it("users.assign_roles izni olmayan rol atayamaz", async () => {
       expect(await pgErrorCode(assign("editor", "plain", "viewer"))).toBe("42501");
     });
 
@@ -209,21 +203,21 @@ describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
             db.sql,
             users["admin"]!,
             (tx) =>
-              tx`INSERT INTO user_permission_overrides (user_id, permission_key, effect, reason) VALUES (${users["admin"]!}, 'roles.manage', 'grant', 'kendime')`,
+              tx`INSERT INTO user_permission_overrides (user_id, permission_key, effect, reason) VALUES (${users["admin"]!}, 'roles.update', 'grant', 'kendime')`,
           ),
         ),
       ).toBe("42501");
     });
 
     it("sahip olunmayan izin verilemez (yetki yükseltme)", async () => {
-      // Admin'de roles.manage yok: bu izni ek izin olarak veremez.
+      // Admin'de roles.update yok: bu izni ek izin olarak veremez.
       expect(
         await pgErrorCode(
           asActor(
             db.sql,
             users["admin"]!,
             (tx) =>
-              tx`INSERT INTO user_permission_overrides (user_id, permission_key, effect, reason) VALUES (${users["plain"]!}, 'roles.manage', 'grant', 'yükseltme')`,
+              tx`INSERT INTO user_permission_overrides (user_id, permission_key, effect, reason) VALUES (${users["plain"]!}, 'roles.update', 'grant', 'yükseltme')`,
           ),
         ),
       ).toBe("42501");
@@ -232,7 +226,7 @@ describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
         const rows = await tx<
           { id: string }[]
         >`INSERT INTO roles (key, name) VALUES ('role_admin', 'Rol Yöneticisi') RETURNING id`;
-        await tx`INSERT INTO role_permissions (role_id, permission_key) VALUES (${rows[0]!.id}, 'roles.manage')`;
+        await tx`INSERT INTO role_permissions (role_id, permission_key) VALUES (${rows[0]!.id}, 'roles.update')`;
         return rows;
       });
       roleIds["role_admin"] = role!.id;
@@ -253,7 +247,7 @@ describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
             db.sql,
             users["root"]!,
             (tx) =>
-              tx`INSERT INTO user_permission_overrides (user_id, permission_key, effect, reason) VALUES (${users["root2"]!}, 'roles.manage', 'deny', 'deneme')`,
+              tx`INSERT INTO user_permission_overrides (user_id, permission_key, effect, reason) VALUES (${users["root2"]!}, 'roles.update', 'deny', 'deneme')`,
           ),
         ),
       ).toBe("42501");
@@ -326,7 +320,7 @@ describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
   describe("son Super Admin", () => {
     it("Super Admin diğerini düşürebilir ama son Super Admin'in rolü alınamaz", async () => {
       await unassign("root", "root2", "super_admin");
-      expect(await has("root2", "roles.manage")).toBe(false);
+      expect(await has("root2", "roles.update")).toBe(false);
       // root kendi rolünü kaldıramaz (kendi kendini değiştirme) — sistem modunda bile son kişi korunur.
       expect(await pgErrorCode(unassign("root", "root", "super_admin"))).toBe("42501");
       expect(
@@ -342,7 +336,12 @@ describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
 
     it("son Super Admin pasife alınamaz ve silinemez", async () => {
       expect(
-        await pgErrorCode(db.sql`UPDATE users SET is_active = false WHERE id = ${users["root"]!}`),
+        await pgErrorCode(
+          asSystem(
+            db.sql,
+            (tx) => tx`UPDATE users SET is_active = false WHERE id = ${users["root"]!}`,
+          ),
+        ),
       ).toBe("42501");
       expect(
         await pgErrorCode(
@@ -406,11 +405,11 @@ describe.skipIf(!TEST_DATABASE_URL)("yetkilendirme (RBAC)", () => {
         db.sql,
         users["root"]!,
         (tx) =>
-          tx`DELETE FROM role_permissions WHERE role_id = ${roleIds["reservation_manager"]!} AND permission_key = 'inquiries.manage'`,
+          tx`DELETE FROM role_permissions WHERE role_id = ${roleIds["reservation_manager"]!} AND permission_key = 'inquiries.update'`,
       );
       expect(await version("reception")).toBe(before + 1);
       expect(await version("editor")).toBe(editorBefore);
-      expect(await has("reception", "inquiries.manage")).toBe(false);
+      expect(await has("reception", "inquiries.update")).toBe(false);
     });
   });
 });

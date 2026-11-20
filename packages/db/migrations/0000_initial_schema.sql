@@ -7,6 +7,7 @@ CREATE TYPE "public"."job_status" AS ENUM('running', 'succeeded', 'failed');--> 
 CREATE TYPE "public"."mail_status" AS ENUM('pending', 'sending', 'sent', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."watermark_position" AS ENUM('top-left', 'top-right', 'bottom-left', 'bottom-right', 'center');--> statement-breakpoint
 CREATE TYPE "public"."permission_override_effect" AS ENUM('grant', 'deny');--> statement-breakpoint
+CREATE TYPE "public"."user_token_purpose" AS ENUM('invite', 'password_reset');--> statement-breakpoint
 CREATE TYPE "public"."pool_kind" AS ENUM('main', 'indoor', 'child');--> statement-breakpoint
 CREATE TYPE "public"."discount_kind" AS ENUM('percent', 'fixed');--> statement-breakpoint
 CREATE TYPE "public"."block_kind" AS ENUM('reservation', 'owner', 'external');--> statement-breakpoint
@@ -172,6 +173,7 @@ CREATE TABLE "sessions" (
 	"family_id" uuid NOT NULL,
 	"refresh_token_hash" text NOT NULL,
 	"replaced_by_session_id" uuid,
+	"replaced_at" timestamp with time zone,
 	"remember_me" boolean DEFAULT false NOT NULL,
 	"ip" text,
 	"user_agent" text,
@@ -211,6 +213,18 @@ CREATE TABLE "user_roles" (
 	CONSTRAINT "user_roles_user_id_role_id_pk" PRIMARY KEY("user_id","role_id")
 );
 --> statement-breakpoint
+CREATE TABLE "user_tokens" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"purpose" "user_token_purpose" NOT NULL,
+	"token_hash" text NOT NULL,
+	"created_by_user_id" uuid,
+	"expires_at" timestamp with time zone NOT NULL,
+	"used_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "user_tokens_expiry_after_create" CHECK ("user_tokens"."expires_at" > "user_tokens"."created_at")
+);
+--> statement-breakpoint
 CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"email" "citext" NOT NULL,
@@ -225,6 +239,7 @@ CREATE TABLE "users" (
 	"totp_enabled_at" timestamp with time zone,
 	"totp_failed_attempts" integer DEFAULT 0 NOT NULL,
 	"totp_locked_until" timestamp with time zone,
+	"totp_last_used_step" integer,
 	"authz_version" integer DEFAULT 1 NOT NULL,
 	"deactivated_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -1108,6 +1123,8 @@ ALTER TABLE "user_permission_overrides" ADD CONSTRAINT "user_permission_override
 ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_granted_by_user_id_users_id_fk" FOREIGN KEY ("granted_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_tokens" ADD CONSTRAINT "user_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_tokens" ADD CONSTRAINT "user_tokens_created_by_user_id_users_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "feature_translations" ADD CONSTRAINT "feature_translations_feature_id_features_id_fk" FOREIGN KEY ("feature_id") REFERENCES "public"."features"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "feature_translations" ADD CONSTRAINT "feature_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "house_rule_translations" ADD CONSTRAINT "house_rule_translations_rule_id_house_rules_id_fk" FOREIGN KEY ("rule_id") REFERENCES "public"."house_rules"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1198,6 +1215,8 @@ CREATE INDEX "sessions_family_idx" ON "sessions" USING btree ("family_id");--> s
 CREATE INDEX "sessions_expires_idx" ON "sessions" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "totp_recovery_codes_user_idx" ON "totp_recovery_codes" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "user_roles_role_idx" ON "user_roles" USING btree ("role_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "user_tokens_hash_key" ON "user_tokens" USING btree ("token_hash");--> statement-breakpoint
+CREATE INDEX "user_tokens_user_idx" ON "user_tokens" USING btree ("user_id","purpose");--> statement-breakpoint
 CREATE UNIQUE INDEX "users_email_key" ON "users" USING btree ("email");--> statement-breakpoint
 CREATE UNIQUE INDEX "region_translations_locale_slug_key" ON "region_translations" USING btree ("locale","slug");--> statement-breakpoint
 CREATE INDEX "regions_parent_sort_idx" ON "regions" USING btree ("parent_id","sort_order");--> statement-breakpoint

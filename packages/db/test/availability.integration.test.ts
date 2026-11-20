@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createTestDatabase,
   insertReservation,
+  insertUser,
   insertVilla,
   pgErrorCode,
   TEST_DATABASE_URL,
@@ -224,12 +225,10 @@ describe.skipIf(!TEST_DATABASE_URL)("rezervasyon durumu, kodu ve geçmişi", () 
   });
 
   it("durum geçmişi işlemi yapan kullanıcı ile kaydedilir", async () => {
-    const [admin] = await db.sql<
-      { id: string }[]
-    >`INSERT INTO users (email, full_name) VALUES ('Admin@Example.com', 'Admin') RETURNING id`;
+    const admin = { id: await insertUser(db.sql, "Admin@Example.com", "Admin") };
     const id = await insertReservation(db.sql, villaId, next());
     await db.sql.begin(async (tx) => {
-      await tx`SELECT set_config('app.actor_id', ${admin!.id}, true)`;
+      await tx`SELECT set_config('app.actor_id', ${admin.id}, true)`;
       await tx`SELECT set_config('app.status_reason', 'Misafir vazgeçti', true)`;
       await tx`UPDATE reservations SET status = 'cancelled' WHERE id = ${id}`;
     });
@@ -247,17 +246,13 @@ describe.skipIf(!TEST_DATABASE_URL)("rezervasyon durumu, kodu ve geçmişi", () 
       {
         fromStatus: "pending",
         toStatus: "cancelled",
-        changedByUserId: admin!.id,
+        changedByUserId: admin.id,
         reason: "Misafir vazgeçti",
       },
     ]);
   });
 
   it("e-posta büyük/küçük harf duyarsız benzersizdir", async () => {
-    expect(
-      await pgErrorCode(
-        db.sql`INSERT INTO users (email, full_name) VALUES ('admin@EXAMPLE.com', 'Admin 2')`,
-      ),
-    ).toBe("23505");
+    expect(await pgErrorCode(insertUser(db.sql, "admin@EXAMPLE.com", "Admin 2"))).toBe("23505");
   });
 });

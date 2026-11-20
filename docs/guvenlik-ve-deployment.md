@@ -2,22 +2,42 @@
 
 ## Güvenlik
 
-### Kimlik doğrulama (Faz 3)
+### Kimlik doğrulama ve oturum (Faz 3 — uygulandı)
 
-- Şifre: **Argon2id** (OWASP parametreleri). Eski hash'ler (scrypt/bcrypt) girişte doğrulanır ve
-  başarılı girişte Argon2id'ye yükseltilir — kullanıcıların şifre sıfırlaması gerekmez.
-- Access token: JWT (HS256, `kid` ile anahtar rotasyonu), 15 dk, yalnız çerezde.
-- Refresh token: rastgele 256 bit, DB'de SHA-256 hash, her kullanımda **döner**; eski token tekrar
-  kullanılırsa (çalınma belirtisi) o oturum ailesi tamamen iptal edilir.
-- Başarısız giriş kilidi: 5 deneme / 15 dk (hesap bazlı) + IP bazlı rate limit.
-- TOTP 2FA: secret AES-256-GCM ile şifreli, ayrı anahtar; kurtarma kodları hash'li, tek kullanımlık.
-  📌 **Karar (2026-11-20):** Tüm admin hesaplarında 2FA zorunludur; 2FA kurmamış hesap ilk girişte kuruluma yönlendirilir.
+Ayrıntı ve gerekçe: [ADR 0011](adr/0011-kimlik-dogrulama-ve-oturum.md).
 
-### Yetkilendirme
+- Şifre: scrypt (N=2^15, r=8, p=3), en az 12 karakter, yaygın/e-posta içeren şifre reddi.
+- Oturum: opak 256 bit token, `__Host-` HttpOnly Secure SameSite=Strict çerez, DB'de hash; 15 dk'da yenilenir,
+  eski token tekrar kullanılırsa oturum ailesi kapatılır. 12 saat mutlak / 2 saat hareketsizlik.
+- 2FA zorunlu (TOTP, tekrar oynatma korumalı) + 10 tek kullanımlık kurtarma kodu; secret AES-256-GCM.
+- Kaba kuvvet: IP ve e-posta hız sınırı (Redis, fail-closed) + 10 hatalı şifre / 5 hatalı kodda geçici kilit.
+- CSRF: SameSite=Strict + `Origin` kontrolü. Davet/sıfırlama bağlantıları tek kullanımlık ve hash'li.
 
-- Her admin ucu izin bildirmeden kaydedilemez (rota tanımı izni zorunlu parametre olarak alır):
-  **varsayılan reddet**. Testte tüm admin rotaları taranır, izinsiz rota varsa test kırılır.
-- İzin kataloğu kodda; kullanıcıya atanan izinler tabloda.
+### Yetkilendirme (Faz 3 — uygulandı)
+
+- Her admin rotası erişim kuralını bildirmeden kaydedilemez; rota tarama testi izinsiz rotayı yakalar
+  (**varsayılan ret**). Rol ve izin modeli: [ADR 0010](adr/0010-rbac.md).
+- Etkin izinler Redis'te `authz_version` ile önbellekli; rol/izin/hesap değişikliği bir sonraki istekte etkili.
+- Yetki yükseltme, kendi yetkisini değiştirme, Super Admin hesabını yönetme (KRR-20) ve son Super Admin
+  kuralları hem API'de hem veritabanında zorlanır.
+
+### Yönetim komutları ve acil erişim
+
+| Komut                                                          | Ne zaman                                       |
+| -------------------------------------------------------------- | ---------------------------------------------- |
+| `node dist/cli.js create-super-admin --email E --name AD`      | İlk kurulum (aktif Super Admin varsa reddeder) |
+| `node dist/cli.js recover-super-admin --email E [--reset-mfa]` | Tek Super Admin şifresini/2FA'sını kaybettiyse |
+
+Komutlar yalnız sunucu kabuğundan çalışır, bağlantıyı terminale yazar (hiçbir yerde saklanmaz) ve denetim
+kaydına `cli.*` olarak işlenir.
+
+### Sırlar
+
+| Değişken              | Not                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `DATA_ENCRYPTION_KEY` | 32 bayt, base64. 2FA secret, kimlik no, IBAN şifrelemesi. **Yedeklenmeli**; kaybı 2FA sıfırlaması gerektirir |
+| `REDIS_URL`           | Zorunlu; yoksa API açılmaz                                                                                   |
+| `ADMIN_ORIGIN`        | CSRF kontrolü ve e-posta bağlantıları                                                                        |
 
 ### Girdi, çıktı, veri
 
@@ -30,15 +50,15 @@
 - Dosya yükleme: R2 presigned URL, içerik tipi + boyut sınırı imzada; dosya adı sunucu üretir.
 - Kişisel veri (KVKK): kimlik/pasaport numarası uygulama seviyesinde şifrelenir; loglarda maskelenir;
   saklama süresi tanımlanır ve süresi dolan kayıtlar anonimleştirilir.
-- Audit log: admin'in her yazma işlemi (kim, ne, önce/sonra) ekleme-yalnız tabloda.
+- Audit log: kimlik olayları (giriş, çıkış, 2FA, şifre, oturum) API'den; hesap, rol ve izin değişiklikleri
+  veritabanı trigger'larından otomatik — kim, ne, önce/sonra; ekleme-yalnız tablo. Şifre/token/secret asla yazılmaz.
 
 ### Altyapı
 
-- Redis zorunlu: rate limit **fail-closed** (Redis yoksa API açılmaz).
+- Redis zorunlu: rate limit **fail-closed** (Redis yoksa API açılmaz; çalışırken erişilemezse giriş ve admin uçları hata verir).
 - Rate limit grupları: giriş, 2FA, public form gönderimleri (rezervasyon, teklif, iletişim), arama.
 - Güvenlik başlıkları: API (`secureHeaders`), web ve admin için sıkı CSP (nonce'lu), HSTS, `frame-ancestors`.
-- Sırlar yalnız ortam değişkenlerinde; açılışta doğrulanır. Anahtarlar amaç bazında ayrıdır
-  (JWT, TOTP şifreleme, PII şifreleme, Kiraligim).
+- Sırlar yalnız ortam değişkenlerinde; açılışta doğrulanır.
 - Bağımlılık güvenliği: CI'da `pnpm audit`, lockfile zorunlu, Renovate ile kontrollü güncelleme.
 
 ## Deployment

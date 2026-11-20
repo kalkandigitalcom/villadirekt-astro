@@ -108,14 +108,14 @@ Davranışın eski sistemden farklı olduğu her madde **D** veya **G** olarak i
 
 ## 8. Güvenlik
 
-| ID     | Tür | Önem   | Madde                                                             | Çözüm                                                     | Test       | Durum                      |
-| ------ | --- | ------ | ----------------------------------------------------------------- | --------------------------------------------------------- | ---------- | -------------------------- |
-| GVN-01 | D   | Kritik | Eski: rate limit Redis yoksa **açık mod** (limit yok)             | Redis zorunlu; yoksa API açılmaz                          | API testi  | 📋 Faz 3                   |
-| GVN-02 | G   | Yüksek | 2FA isteğe bağlıydı                                               | Tüm admin hesaplarında zorunlu (karar 2026-11-20)         | Auth testi | 📋 Faz 3                   |
-| GVN-03 | D   | Yüksek | Eski: cron uçları internete açık (bearer secret)                  | İşler CLI ile, HTTP ucu yok                               | —          | 📋 Faz 6                   |
-| GVN-04 | D   | Kritik | Eski: mail API anahtarı (`settings.resend_api_key`) veritabanında | Sırlar yalnız ortam değişkeninde; DB'de sır kolonu yok    | Şema testi | ✅ (şemada sır kolonu yok) |
-| GVN-05 | K   | Yüksek | Refresh token hash'li, hesap kilidi, TOTP secret şifreli          | Aynı model + refresh rotasyonunda tekrar kullanım tespiti | Auth testi | 📋 Faz 3                   |
-| GVN-06 | K   | Yüksek | SSRF koruması (iCal, KTB, geocode)                                | Tek korumalı HTTP istemcisi                               | API testi  | 📋 Faz 3                   |
+| ID     | Tür | Önem   | Madde                                                             | Çözüm                                                                                                                    | Test                                          | Durum                      |
+| ------ | --- | ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- | -------------------------- |
+| GVN-01 | D   | Kritik | Eski: rate limit Redis yoksa **açık mod** (limit yok)             | Redis zorunlu; yoksa API açılmaz                                                                                         | `admin/auth.test.ts` (hız sınırı)             | ✅                         |
+| GVN-02 | G   | Yüksek | 2FA isteğe bağlıydı                                               | Tüm admin hesaplarında zorunlu (karar 2026-11-20)                                                                        | `admin/auth.test.ts` (2FA olmadan oturum yok) | ✅                         |
+| GVN-03 | D   | Yüksek | Eski: cron uçları internete açık (bearer secret)                  | İşler CLI ile, HTTP ucu yok                                                                                              | —                                             | 📋 Faz 6                   |
+| GVN-04 | D   | Kritik | Eski: mail API anahtarı (`settings.resend_api_key`) veritabanında | Sırlar yalnız ortam değişkeninde; DB'de sır kolonu yok                                                                   | Şema testi                                    | ✅ (şemada sır kolonu yok) |
+| GVN-05 | K   | Yüksek | Refresh token hash'li, hesap kilidi, TOTP secret şifreli          | Opak oturum token'ı (hash), 15 dk yenileme + tekrar kullanım tespiti, hesap ve 2FA kilidi, secret AES-256-GCM (ADR 0011) | `admin/auth.test.ts`, `security.test.ts`      | ✅                         |
+| GVN-06 | K   | Yüksek | SSRF koruması (iCal, KTB, geocode)                                | Tek korumalı HTTP istemcisi                                                                                              | API testi                                     | 📋 Faz 6                   |
 
 ## 8a. Bölgeler (ADR 0009)
 
@@ -133,18 +133,18 @@ Davranışın eski sistemden farklı olduğu her madde **D** veya **G** olarak i
 
 ## 8b. Yetkilendirme (ADR 0010)
 
-| ID     | Tür | Önem   | Madde                                                                            | Çözüm                                                                                  | Test                                 | Durum              |
-| ------ | --- | ------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------ | ------------------ |
-| YTK-01 | D   | Kritik | Eski: kullanıcıda izin dizisi; rol yok, yetki değişikliği denetlenmiyor          | `permissions`, `roles`, `role_permissions`, `user_roles`; her değişiklik denetim kaydı | `authz.integration.test.ts`          | ✅ (DB)            |
-| YTK-02 | G   | Kritik | Yetki yükseltme: kimse sahip olmadığı izni veremez, kendi yetkisini değiştiremez | Domain kontrolü + DB trigger'ı (API hatasında bile)                                    | `authorization/evaluate.test.ts`, DB | ✅ (domain + DB)   |
-| YTK-03 | G   | Kritik | Son aktif Super Admin silinemez, pasife alınamaz, rolü alınamaz                  | DB trigger'ı + işlem kilidi (eşzamanlı düşürme)                                        | `authz.integration.test.ts`          | ✅                 |
-| YTK-04 | G   | Yüksek | Roller kodda sabit değil; Super Admin rol oluşturur/düzenler                     | `roles` tablosu; yalnız Super Admin rolü korumalı                                      | aynı                                 | ✅ (DB) · 📋 API   |
-| YTK-05 | G   | Yüksek | Kullanıcıya özel ek izin/kısıtlama; kısıtlama kazanır; süreli olabilir           | `user_permission_overrides` (gerekçe zorunlu)                                          | domain + DB                          | ✅                 |
-| YTK-06 | G   | Kritik | Varsayılan ret: izin bildirmeyen API ucu olmamalı                                | Rota tanımında zorunlu izin + rota tarama testi                                        | API testi                            | 📋 Faz 3           |
-| YTK-07 | G   | Kritik | Kişisel veri ayrı izinle (`reservations.view_pii`); izni olmayana maskeli        | Servis katmanında maskeleme                                                            | API testi                            | 📋 Faz 5           |
-| YTK-08 | G   | Yüksek | İzin değişikliği oturumu kapatmadan anında etkili olmalı                         | `users.authz_version` + Redis önbellek anahtarı                                        | DB (sürüm artışı) + API testi        | ✅ (DB) · 📋 Faz 3 |
-| YTK-09 | G   | Orta   | Arayüz izinlere göre şekillenir (menü, buton)                                    | `/me` etkin izinler; yalnız deneyim, güvenlik API'de                                   | Bileşen testi                        | 📋 Faz 7           |
-| YTK-10 | G   | Yüksek | Kod ile veritabanındaki izin kataloğu ayrışmamalı                                | Katalog domain'de; migration üretici; eşitlik testi                                    | `authz.integration.test.ts`          | ✅                 |
+| ID     | Tür | Önem   | Madde                                                                            | Çözüm                                                                                  | Test                                                                 | Durum                  |
+| ------ | --- | ------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------- |
+| YTK-01 | D   | Kritik | Eski: kullanıcıda izin dizisi; rol yok, yetki değişikliği denetlenmiyor          | `permissions`, `roles`, `role_permissions`, `user_roles`; her değişiklik denetim kaydı | `authz.integration.test.ts`                                          | ✅ (DB)                |
+| YTK-02 | G   | Kritik | Yetki yükseltme: kimse sahip olmadığı izni veremez, kendi yetkisini değiştiremez | Domain kontrolü + DB trigger'ı (API hatasında bile)                                    | `authorization/evaluate.test.ts`, DB                                 | ✅ (domain + DB + API) |
+| YTK-03 | G   | Kritik | Son aktif Super Admin silinemez, pasife alınamaz, rolü alınamaz                  | DB trigger'ı + işlem kilidi (eşzamanlı düşürme)                                        | `authz.integration.test.ts`                                          | ✅                     |
+| YTK-04 | G   | Yüksek | Roller kodda sabit değil; Super Admin rol oluşturur/düzenler                     | `roles` tablosu; yalnız Super Admin rolü korumalı                                      | aynı                                                                 | ✅ (DB + API)          |
+| YTK-05 | G   | Yüksek | Kullanıcıya özel ek izin/kısıtlama; kısıtlama kazanır; süreli olabilir           | `user_permission_overrides` (gerekçe zorunlu)                                          | domain + DB                                                          | ✅                     |
+| YTK-06 | G   | Kritik | Varsayılan ret: izin bildirmeyen API ucu olmamalı                                | Rota tanımında zorunlu izin + rota tarama testi                                        | `admin/rbac.test.ts` (rota tarama, 401/403 taraması)                 | ✅                     |
+| YTK-07 | G   | Kritik | Kişisel veri ayrı izinle (`guests.view_pii`); izni olmayana maskeli              | Servis katmanında maskeleme                                                            | API testi                                                            | 📋 Faz 5               |
+| YTK-08 | G   | Yüksek | İzin değişikliği oturumu kapatmadan anında etkili olmalı                         | `users.authz_version` + Redis önbellek anahtarı                                        | DB (sürüm artışı) + `admin/rbac.test.ts` (aynı oturumda anında etki) | ✅                     |
+| YTK-09 | G   | Orta   | Arayüz izinlere göre şekillenir (menü, buton)                                    | `/me` etkin izinler; yalnız deneyim, güvenlik API'de                                   | Bileşen testi                                                        | 📋 Faz 7               |
+| YTK-10 | G   | Yüksek | Kod ile veritabanındaki izin kataloğu ayrışmamalı                                | Katalog domain'de; migration üretici; eşitlik testi                                    | `authz.integration.test.ts`                                          | ✅                     |
 
 ## 9. Arayüz ve deneyim
 
@@ -157,23 +157,24 @@ Davranışın eski sistemden farklı olduğu her madde **D** veya **G** olarak i
 
 ## Verilen kararlar
 
-| ID     | Konu                                 | Karar (2026-11-20)                                                                        | Uygulama                                             |
-| ------ | ------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| KRR-01 | Gizli villa bağlantısı               | Token yalnız SHA-256 hash olarak saklanır; bir kez gösterilir, kaybolursa yenisi üretilir | `villas.private_access_token_hash` ✅ · servis Faz 4 |
-| KRR-12 | Azami gece sınırı admin kayıtlarında | Uygulanır (admin yalnız geçmiş tarih girebilir)                                           | `adminStayPolicy` ✅                                 |
-| KRR-13 | Bölge derinliği                      | En fazla 6 seviye                                                                         | DB CHECK + trigger, `MAX_REGION_DEPTH` ✅            |
-| KRR-14 | Pasif bölgedeki villalar             | Villalar görünmeye devam eder; bölge sayfası ve filtre seçeneği gizlenir                  | `regions_effective` ✅ · arama/sayfa Faz 4/8         |
-| KRR-15 | Bölge URL yapısı                     | Dil içinde sabit, düz slug (`/tr/bolge/kalkan`); taşımada URL değişmez                    | `region_translations` (locale, slug) benzersiz ✅    |
-| KRR-17 | Rol oluşturma ve düzenleme           | Yalnız Super Admin (`roles.manage` başka role verilmez)                                   | Başlangıç rolleri + DB yükseltme koruması ✅         |
-| KRR-18 | Yayın öncesi içerik girişi           | Admin panelinden; toplu içe aktarım şimdilik yok                                          | Faz 7                                                |
-| KRR-19 | Villa–bölge ilişkisi                 | Her villa tek bir (en özel) bölgeye bağlı; üst bölgeler aramada otomatik kapsanır         | `villas.region_id` + alt ağaç sorgusu ✅             |
+| ID     | Konu                                 | Karar (2026-11-20)                                                                                                                                   | Uygulama                                             |
+| ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| KRR-01 | Gizli villa bağlantısı               | Token yalnız SHA-256 hash olarak saklanır; bir kez gösterilir, kaybolursa yenisi üretilir                                                            | `villas.private_access_token_hash` ✅ · servis Faz 4 |
+| KRR-12 | Azami gece sınırı admin kayıtlarında | Uygulanır (admin yalnız geçmiş tarih girebilir)                                                                                                      | `adminStayPolicy` ✅                                 |
+| KRR-13 | Bölge derinliği                      | En fazla 6 seviye                                                                                                                                    | DB CHECK + trigger, `MAX_REGION_DEPTH` ✅            |
+| KRR-14 | Pasif bölgedeki villalar             | Villalar görünmeye devam eder; bölge sayfası ve filtre seçeneği gizlenir                                                                             | `regions_effective` ✅ · arama/sayfa Faz 4/8         |
+| KRR-15 | Bölge URL yapısı                     | Dil içinde sabit, düz slug (`/tr/bolge/kalkan`); taşımada URL değişmez                                                                               | `region_translations` (locale, slug) benzersiz ✅    |
+| KRR-17 | Rol oluşturma ve düzenleme           | Yalnız Super Admin (`roles.create/update/delete` başka role verilmez)                                                                                | Başlangıç rolleri + DB yükseltme koruması ✅         |
+| KRR-18 | Yayın öncesi içerik girişi           | Admin panelinden; toplu içe aktarım şimdilik yok                                                                                                     | Faz 7                                                |
+| KRR-16 | Başlangıç rol-izin matrisi           | Onaylandı: yönet izinleri ayrıştırıldı; Görüntüleyici yalnız operasyonel; Editör yayınlamaz/silmez; ödeme onayı yalnız Finans ve Admin               | `veritabani-tasarimi.md` §5 ✅                       |
+| KRR-20 | Super Admin hesabının korunması      | Silme, pasife alma, e-posta, şifre ve 2FA sıfırlama yalnız başka bir Super Admin; "şifremi unuttum" Super Admin'e kapalı (acil durum: sunucu komutu) | DB trigger + API ✅                                  |
+| KRR-19 | Villa–bölge ilişkisi                 | Her villa tek bir (en özel) bölgeye bağlı; üst bölgeler aramada otomatik kapsanır                                                                    | `villas.region_id` + alt ağaç sorgusu ✅             |
 
 ## Karar bekleyen konular
 
 Bu bölümdeki her madde kullanıcı kararı gelene kadar uygulanmaz (çalışma prensibi 9).
 KRR-02 … KRR-11 veri taşıma kapsamdan çıkarıldığı için kapatıldı (ADR 0008).
 
-| ID     | Konu                            | Seçenekler                                                                                                     | Önerim                                               |
-| ------ | ------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| KRR-16 | Başlangıç rol-izin matrisi      | `veritabani-tasarimi.md` §5 tablosu + ayrıntılı matris                                                         | Onay                                                 |
-| KRR-20 | Super Admin hesabının korunması | Super Admin kullanıcısını (pasife alma, silme, e-posta/şifre/2FA sıfırlama) yalnız Super Admin değiştirebilsin | Evet (şu an Admin `users.manage` ile bunu yapabilir) |
+| ID     | Konu                                | Seçenekler                                                                                     | Önerim                                    |
+| ------ | ----------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| KRR-21 | Editör villa görseli silebilsin mi? | (a) Hayır: Editör görsel yükler/düzenler, silme Admin'de (şu anki) · (b) Evet (`media.delete`) | (a); gerekirse Super Admin panelden verir |

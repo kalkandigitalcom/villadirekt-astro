@@ -33,7 +33,7 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 
 **Sonuç:** 463 domain testi yeşil; eski motorla 234 senaryoluk eşdeğerlik testi geçti; domain satır kapsaması her dosyada ≥ %96.
 
-## Faz 2 — Veritabanı şeması 🔨 (onay bekliyor)
+## Faz 2 — Veritabanı şeması ✅ (onaylandı 2026-11-20)
 
 - Bağımsız ürün kararı (ADR 0008): veri taşıma, eski şema eşlemesi ve ETL kapsamdan çıkarıldı.
 - Drizzle şeması: 78 tablo, `villa_blocks` doluluk modeli, çeviri tabloları `locales`'a bağlı.
@@ -48,16 +48,19 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 **Kabul:** boş veritabanına migration'lar sıfırdan uygulanıyor; bütünlük, bölge ve yetki testleri yeşil;
 karar bekleyen konular (KRR) yanıtlanmış.
 
-## Faz 3 — API çekirdeği ve güvenlik
+## Faz 3 — API çekirdeği ve güvenlik 🔨 (onay bekliyor)
 
 - Hata modeli, doğrulama, istek kimliği, yapılandırılmış log.
 - Auth (giriş, refresh rotasyonu, çıkış, zorunlu TOTP, kurtarma kodları, ilk Super Admin kurulum CLI'ı).
 - Yetki katmanı: her rota izin bildirir (varsayılan ret + rota tarama testi), transaction başına
   `app.actor_id`, etkin izin önbelleği (`authz_version`), `/me` izin listesi.
 - Kullanıcı, rol ve izin yönetimi uçları (ADR 0010); Redis rate limit, audit log.
-- SSRF korumalı HTTP istemcisi, outbox altyapısı, job giriş noktası.
 
 **Kabul:** güvenlik testleri (eski sec01/03/05, auth, totp karşılıkları + RBAC API senaryoları) yeşil.
+
+**Teslim edilen:** kimlik doğrulama (ADR 0011), oturum güvenliği, zorunlu 2FA, kullanıcı/rol/izin yönetimi,
+denetim kaydı uçları, kurulum ve acil erişim komutları. SSRF korumalı HTTP istemcisi, outbox gönderim
+döngüsü ve job giriş noktası ilk kullanıldıkları fazlara (Faz 5–6) taşındı.
 
 ## Faz 4 — Katalog, medya, fiyat, i18n (API)
 
@@ -72,13 +75,14 @@ karar bekleyen konular (KRR) yanıtlanmış.
 - Doluluk sorgusu, harici takvim kaynakları/olayları (aktif/pasif), manuel bloklar.
 - Public rezervasyon talebi (sunucu otoriter fiyat), admin rezervasyon CRUD, durum geçişleri,
   ödeme linki ve onayı, voucher, paylaşım linki, teklif talepleri, iletişim mesajları.
-- Mail şablonları + outbox gönderimi; kimlik/pasaport şifreleme.
+- Mail şablonları + outbox gönderim döngüsü (kimlik e-postaları dahil); kimlik/pasaport şifreleme.
 - Finans/komisyon raporu.
 
 **Kabul:** uçtan uca senaryolar (talep → ödeme → onay → voucher) gerçek DB ile test edilmiş.
 
 ## Faz 6 — Entegrasyonlar ve zamanlanmış işler
 
+- SSRF korumalı HTTP istemcisi, job giriş noktası (`dist/jobs.js`).
 - iCal senkronu, Kiraligim (senkron + webhook, aralık birleştirme), TCMB kurları, KTB belge kontrolü
   (lisans durum makinesi),
   kısa boşluk hesaplama, log/geçmiş veri temizliği.

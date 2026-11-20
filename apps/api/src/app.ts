@@ -1,12 +1,17 @@
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
+import { createAdminApi } from "./admin/index.ts";
+import type { RouteSpec } from "./admin/router.ts";
+import type { AdminServices } from "./http/context.ts";
 import { handleError, handleNotFound } from "./http/errors.ts";
 import { healthRoutes, type HealthCheck } from "./routes/health.ts";
 
 export interface AppDependencies {
   version: string;
   healthChecks: Record<string, HealthCheck>;
+  /** Verilmezse /admin/v1 bağlanmaz (yalnız sağlık uçlarını deneyen testler için). */
+  admin?: AdminServices;
 }
 
 /**
@@ -19,12 +24,18 @@ export interface AppDependencies {
  *   /admin/v1/*   → admin paneli (oturum + izin zorunlu)
  */
 export function createApp(deps: AppDependencies) {
-  return new Hono()
+  const app = new Hono()
     .use(requestId())
     .use(secureHeaders())
-    .route("/health", healthRoutes(deps.version, deps.healthChecks))
-    .notFound(handleNotFound)
-    .onError(handleError);
+    .route("/health", healthRoutes(deps.version, deps.healthChecks));
+  let adminRoutes: RouteSpec[] = [];
+  if (deps.admin) {
+    const admin = createAdminApi(deps.admin);
+    app.route("/admin/v1", admin.app);
+    adminRoutes = admin.routes;
+  }
+  app.notFound(handleNotFound).onError(handleError);
+  return Object.assign(app, { adminRoutes });
 }
 
 export type App = ReturnType<typeof createApp>;

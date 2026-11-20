@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ERROR_HTTP_STATUS, type ApiErrorBody, type ErrorCode } from "@villa/contracts";
+import { pgError } from "./db.ts";
 
 /**
  * Uygulama içinde bilinçli olarak fırlatılan hata. Mesaj kullanıcıya
@@ -8,6 +9,8 @@ import { ERROR_HTTP_STATUS, type ApiErrorBody, type ErrorCode } from "@villa/con
  */
 export class AppError extends Error {
   override readonly name = "AppError";
+  /** Yanıta eklenecek başlıklar (ör. Retry-After). */
+  readonly headers: Record<string, string> = {};
   constructor(
     readonly code: ErrorCode,
     message: string,
@@ -28,9 +31,43 @@ function body(
   return c.json<ApiErrorBody>({ error }, ERROR_HTTP_STATUS[code]);
 }
 
+/**
+ * Veritabanının bilinçli olarak fırlattığı kural ihlalleri (bkz. 0001_integrity_rules.sql).
+ * API kontrolleri bunları normalde önceden yakalar; buraya düşmesi savunma derinliğinin çalıştığını gösterir.
+ */
+const DB_RULES: Record<string, [ErrorCode, string]> = {
+  authz_actor_required: ["FORBIDDEN", "Bu işlem için yetkiniz yok."],
+  authz_permission_denied: ["FORBIDDEN", "Bu işlem için yetkiniz yok."],
+  authz_self_modification: [
+    "FORBIDDEN",
+    "Kendi yetkilerinizi veya hesabınızı bu yolla değiştiremezsiniz.",
+  ],
+  authz_escalation: ["FORBIDDEN", "Sahip olmadığınız bir yetkiyi veremez veya kaldıramazsınız."],
+  authz_super_admin_only: ["FORBIDDEN", "Bu işlemi yalnız bir Super Admin yapabilir."],
+  authz_deny_on_super_admin: ["CONFLICT", "Super Admin'e kısıtlama tanımlanamaz."],
+  authz_protected_role: ["FORBIDDEN", "Super Admin rolü değiştirilemez."],
+  authz_last_super_admin: ["CONFLICT", "En az bir aktif Super Admin kalmalıdır."],
+};
+
+const PG_CODES: Record<string, [ErrorCode, string]> = {
+  "23505": ["CONFLICT", "Bu kayıt zaten var."],
+  "23503": ["CONFLICT", "Kayıt başka kayıtlarla ilişkili olduğu için bu işlem yapılamaz."],
+  "23514": ["CONFLICT", "İşlem bir iş kuralını ihlal ediyor."],
+  "23P01": ["CONFLICT", "Tarih aralığı mevcut bir kayıtla çakışıyor."],
+  "42501": ["FORBIDDEN", "Bu işlem için yetkiniz yok."],
+};
+
 /** Tüm hataları tek sözleşmeye (ApiErrorBody) çevirir. Beklenmeyen hatanın ayrıntısı loglanır, istemciye sızmaz. */
 export function handleError(err: Error, c: Context) {
-  if (err instanceof AppError) return body(c, err.code, err.message, err.issues);
+  if (err instanceof AppError) {
+    for (const [name, value] of Object.entries(err.headers)) c.header(name, value);
+    return body(c, err.code, err.message, err.issues);
+  }
+  const pg = pgError(err);
+  if (pg) {
+    const mapped = DB_RULES[pg.message] ?? PG_CODES[pg.code];
+    if (mapped) return body(c, mapped[0], mapped[1]);
+  }
   if (err instanceof HTTPException) {
     if (err.status === 401) return body(c, "UNAUTHENTICATED", "Kimlik doğrulaması gerekli.");
     if (err.status === 403) return body(c, "FORBIDDEN", "Bu işlem için yetkiniz yok.");

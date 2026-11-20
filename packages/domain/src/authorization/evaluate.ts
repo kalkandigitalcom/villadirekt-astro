@@ -106,7 +106,7 @@ export function canChangeUserRole(
   targetUserId: string,
   role: RoleGrant,
 ): AuthzDecision {
-  if (!can(actor, "users.manage")) return deny("MISSING_PERMISSION");
+  if (!can(actor, "users.assign_roles")) return deny("MISSING_PERMISSION");
   if (actor.userId === targetUserId) return deny("SELF_MODIFICATION");
   if (role.grantsAll) return actor.isSuperAdmin ? allow : deny("SUPER_ADMIN_ONLY");
   return role.permissions.every((p) => actor.permissions.has(p as PermissionKey))
@@ -121,7 +121,7 @@ export function canSetUserOverride(
   permission: PermissionKey,
   context: { readonly targetIsSuperAdmin: boolean; readonly effect: OverrideEffect },
 ): AuthzDecision {
-  if (!can(actor, "users.manage")) return deny("MISSING_PERMISSION");
+  if (!can(actor, "users.manage_permissions")) return deny("MISSING_PERMISSION");
   if (actor.userId === targetUserId) return deny("SELF_MODIFICATION");
   if (context.effect === "deny" && context.targetIsSuperAdmin) return deny("DENY_ON_SUPER_ADMIN");
   return actor.permissions.has(permission) ? allow : deny("ESCALATION");
@@ -133,7 +133,37 @@ export function canEditRolePermission(
   role: RoleGrant,
   permission: PermissionKey,
 ): AuthzDecision {
-  if (!can(actor, "roles.manage")) return deny("MISSING_PERMISSION");
+  if (!can(actor, "roles.update")) return deny("MISSING_PERMISSION");
   if (role.grantsAll) return deny("PROTECTED_ROLE");
   return actor.permissions.has(permission) ? allow : deny("ESCALATION");
+}
+
+/**
+ * Bir kullanıcı hesabı üzerinde yönetim işlemi (KRR-20).
+ * - İşlem için ilgili izin gerekir.
+ * - Kimse kendi hesabını pasife alamaz, silemez, e-postasını yönetimden değiştiremez,
+ *   kendi kimlik bilgilerini yönetimden sıfırlayamaz (kendi şifresini "şifre değiştir" ile değiştirir).
+ * - Super Admin hesabı üzerindeki bu işlemleri yalnız BAŞKA bir Super Admin yapabilir.
+ * Aynı kurallar veritabanı trigger'ında da uygulanır.
+ */
+export type AccountAction =
+  "update_profile" | "update_email" | "deactivate" | "delete" | "reset_credentials";
+
+const ACCOUNT_PERMISSION: Record<AccountAction, PermissionKey> = {
+  update_profile: "users.update",
+  update_email: "users.update",
+  deactivate: "users.deactivate",
+  delete: "users.delete",
+  reset_credentials: "users.reset_credentials",
+};
+
+export function canManageAccount(
+  actor: EffectiveAuthorization,
+  target: { readonly userId: string; readonly isSuperAdmin: boolean },
+  action: AccountAction,
+): AuthzDecision {
+  if (!can(actor, ACCOUNT_PERMISSION[action])) return deny("MISSING_PERMISSION");
+  if (actor.userId === target.userId) return deny("SELF_MODIFICATION");
+  if (target.isSuperAdmin && !actor.isSuperAdmin) return deny("SUPER_ADMIN_ONLY");
+  return allow;
 }

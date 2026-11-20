@@ -40,30 +40,30 @@ Bölge ağacı ve yetkilendirme için senaryo kataloğu. Her senaryo bir katmana
 
 ## 3. Yetkilendirme — değişiklik kuralları (güvenlik)
 
-| #    | Saldırı / hata senaryosu                                                   | Beklenen                                                                | Katman     | Durum       |
-| ---- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------- | ----------- |
-| Y-10 | İşlemi yapan bilinmeden yetki tablosuna yazma (API'de `actor` unutuldu)    | `42501`                                                                 | DB         | ✅          |
-| Y-11 | `users.manage` olmadan rol atama                                           | `42501` / `403`                                                         | D, DB, API | ✅ · 📋 API |
-| Y-12 | Kendine rol veya ek izin verme                                             | `authz_self_modification`                                               | D, DB      | ✅          |
-| Y-13 | Sahip olmadığı izni ek izin olarak verme                                   | `authz_escalation`                                                      | D, DB      | ✅          |
-| Y-14 | Sahip olmadığı izni içeren rolü atama                                      | `authz_escalation`                                                      | D, DB      | ✅          |
-| Y-15 | Kendinde olmayan izni bir role ekleme                                      | `authz_escalation`                                                      | D, DB      | ✅          |
-| Y-16 | Admin'in Super Admin rolü ataması / kaldırması                             | `authz_super_admin_only`                                                | D, DB      | ✅          |
-| Y-17 | Super Admin'e kısıtlama; kısıtlaması olana Super Admin atama               | `authz_deny_on_super_admin`                                             | D, DB      | ✅          |
-| Y-18 | Super Admin rolünü düzenleme, silme, izin ekleme; ikinci `grants_all` rolü | `authz_protected_role` / `23505`                                        | D, DB      | ✅          |
-| Y-19 | Kullanıcıya atanmış rolü silme                                             | `23503`                                                                 | DB         | ✅          |
-| Y-20 | Son Super Admin: rol kaldırma (kurulum modunda bile), pasife alma, silme   | `authz_last_super_admin`                                                | DB         | ✅          |
-| Y-21 | İki Super Admin eşzamanlı olarak birbirini düşürür                         | Yalnız biri başarılı                                                    | DB         | ✅          |
-| Y-22 | Her yetki değişikliği                                                      | Denetim kaydı (işlemi yapan, önce/sonra)                                | DB         | ✅          |
-| Y-23 | Rol izni değişir                                                           | O role sahip kullanıcıların `authz_version`'ı artar, diğerleri değişmez | DB         | ✅          |
-| Y-24 | İzin değişikliği sonrası açık oturumla istek                               | Yeni izinler hemen geçerli                                              | API        | 📋 F3       |
-| Y-25 | İzin bildirmeyen rota                                                      | Test başarısız (rota tarama)                                            | API        | 📋 F3       |
-| Y-26 | Arayüzde gizli butonun API ucunu doğrudan çağırma                          | `403`                                                                   | API        | 📋 F3       |
-| Y-27 | `view_pii` olmadan rezervasyon detayı/listesi/dışa aktarım                 | Kimlik, telefon, e-posta maskeli                                        | API        | 📋 F5       |
-| Y-28 | Rol/izin yönetimi istekleri CSRF korumasız                                 | Reddedilir                                                              | API        | 📋 F3       |
-| Y-29 | Yetki değişikliği uçlarında kaba kuvvet / otomasyon                        | Rate limit                                                              | API        | 📋 F3       |
-| Y-30 | `/me` yanıtı                                                               | Yalnız etkin izinler; başka kullanıcının bilgisi yok                    | API        | 📋 F3       |
-| Y-31 | Kurulum CLI'ı ilk Super Admin'i oluşturur; ikinci çalıştırmada             | Mevcut Super Admin varsa reddeder                                       | API (CLI)  | 📋 F3       |
+| #    | Saldırı / hata senaryosu                                                   | Beklenen                                                                | Katman     | Durum |
+| ---- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------- | ----- |
+| Y-10 | İşlemi yapan bilinmeden yetki tablosuna yazma (API'de `actor` unutuldu)    | `42501`                                                                 | DB         | ✅    |
+| Y-11 | `users.assign_roles` olmadan rol atama                                     | `42501` / `403`                                                         | D, DB, API | ✅    |
+| Y-12 | Kendine rol veya ek izin verme                                             | `authz_self_modification`                                               | D, DB      | ✅    |
+| Y-13 | Sahip olmadığı izni ek izin olarak verme                                   | `authz_escalation`                                                      | D, DB      | ✅    |
+| Y-14 | Sahip olmadığı izni içeren rolü atama                                      | `authz_escalation`                                                      | D, DB      | ✅    |
+| Y-15 | Kendinde olmayan izni bir role ekleme                                      | `authz_escalation`                                                      | D, DB      | ✅    |
+| Y-16 | Admin'in Super Admin rolü ataması / kaldırması                             | `authz_super_admin_only`                                                | D, DB      | ✅    |
+| Y-17 | Super Admin'e kısıtlama; kısıtlaması olana Super Admin atama               | `authz_deny_on_super_admin`                                             | D, DB      | ✅    |
+| Y-18 | Super Admin rolünü düzenleme, silme, izin ekleme; ikinci `grants_all` rolü | `authz_protected_role` / `23505`                                        | D, DB      | ✅    |
+| Y-19 | Kullanıcıya atanmış rolü silme                                             | `23503`                                                                 | DB         | ✅    |
+| Y-20 | Son Super Admin: rol kaldırma (kurulum modunda bile), pasife alma, silme   | `authz_last_super_admin`                                                | DB         | ✅    |
+| Y-21 | İki Super Admin eşzamanlı olarak birbirini düşürür                         | Yalnız biri başarılı                                                    | DB         | ✅    |
+| Y-22 | Her yetki değişikliği                                                      | Denetim kaydı (işlemi yapan, önce/sonra)                                | DB         | ✅    |
+| Y-23 | Rol izni değişir                                                           | O role sahip kullanıcıların `authz_version`'ı artar, diğerleri değişmez | DB         | ✅    |
+| Y-24 | İzin değişikliği sonrası açık oturumla istek                               | Yeni izinler hemen geçerli                                              | API        | ✅    |
+| Y-25 | İzin bildirmeyen rota                                                      | Test başarısız (rota tarama)                                            | API        | ✅    |
+| Y-26 | Arayüzde gizli butonun API ucunu doğrudan çağırma                          | `403`                                                                   | API        | ✅    |
+| Y-27 | `guests.view_pii` olmadan rezervasyon/talep detayı, liste, dışa aktarım    | Kimlik, telefon, e-posta maskeli                                        | API        | 📋 F5 |
+| Y-28 | Rol/izin yönetimi istekleri CSRF korumasız                                 | Reddedilir (403)                                                        | API        | ✅    |
+| Y-29 | Yetki değişikliği uçlarında kaba kuvvet / otomasyon                        | Rate limit                                                              | API        | ✅    |
+| Y-30 | `/me` yanıtı                                                               | Yalnız etkin izinler; başka kullanıcının bilgisi yok                    | API        | ✅    |
+| Y-31 | Kurulum CLI'ı ilk Super Admin'i oluşturur; ikinci çalıştırmada             | Mevcut Super Admin varsa reddeder                                       | API (CLI)  | ✅    |
 
 ## 4. Diğer güvenlik senaryoları (bu fazda değişenler)
 
@@ -73,3 +73,31 @@ Bölge ağacı ve yetkilendirme için senaryo kataloğu. Her senaryo bir katmana
 | G-02 | İkinci site ayarı satırı                                 | Reddedilir            | DB     | ✅    |
 | G-03 | Veritabanında `SECURITY DEFINER` fonksiyon               | Yok                   | DB     | ✅    |
 | G-04 | Denetim kaydını güncelleme/silme (saklama işi dışında)   | `42501`               | DB     | ✅    |
+
+## 5. Kimlik doğrulama ve oturum (Faz 3)
+
+| #    | Senaryo                                                                       | Beklenen                                                   | Katman  | Durum                  |
+| ---- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- | ------- | ---------------------- |
+| K-01 | Şifre adımından sonra, 2FA tamamlanmadan korumalı uç                          | 401; yalnız doğrulama çerezi var                           | API     | ✅                     |
+| K-02 | 2FA'sı kurulu olmayan kullanıcı girişi                                        | Yalnız kurulum adımı; kurulmadan oturum yok                | API     | ✅                     |
+| K-03 | Yanlış şifre ve kayıtlı olmayan e-posta                                       | Aynı durum ve mesaj; sahte hash ile benzer süre            | API     | ✅                     |
+| K-04 | Aynı e-postaya 11 deneme                                                      | 429 + `Retry-After`                                        | API     | ✅                     |
+| K-05 | Art arda 10 hatalı şifre                                                      | 30 dk kilit; doğru şifre de 429; süre sonunda açılır       | API, DB | ✅                     |
+| K-06 | Aynı TOTP kodu ikinci kez (eşzamanlı dahil)                                   | Reddedilir (adım atomik tüketilir)                         | API, DB | ✅                     |
+| K-07 | 5 hatalı 2FA kodu                                                             | Doğrulama düşer; 2FA 15 dk kilitli                         | API     | ✅                     |
+| K-08 | Kurtarma kodu ikinci kez                                                      | Reddedilir; kalan kod sayısı döner                         | API     | ✅                     |
+| K-09 | Doğrulama kaydı süresi dolmuş                                                 | 401 "süresi doldu"                                         | API     | ✅                     |
+| K-10 | Oturum çerezi öznitelikleri; yanıtta/DB'de düz token                          | `__Host-`, HttpOnly, Secure, Strict; DB'de hash            | API     | ✅                     |
+| K-11 | 15 dk sonra token yenileme; eski token 60 sn sonra tekrar                     | Yenilenir; sonra tüm aile kapanır + denetim kaydı          | API     | ✅                     |
+| K-12 | 2 saat hareketsizlik; "beni hatırla" mutlak süresi                            | Oturum düşer                                               | API     | ✅                     |
+| K-13 | Çıkış sonrası aynı çerez                                                      | 401                                                        | API     | ✅                     |
+| K-14 | Pasife alınan kullanıcının açık oturumu                                       | Bir sonraki istekte 401                                    | API, DB | ✅                     |
+| K-15 | Şifre değişikliği                                                             | Diğer oturumlar kapanır, bu cihaz açık; bildirim e-postası | API, DB | ✅                     |
+| K-16 | Şifre sıfırlama: kayıtlı/kayıtsız e-posta, tek kullanım, süre aşımı, politika | Hep 202; bağlantı bir kez ve 1 saat geçerli                | API     | ✅                     |
+| K-17 | Super Admin "şifremi unuttum"                                                 | Bağlantı yerine bilgilendirme; DB de reddeder              | API, DB | ✅                     |
+| K-18 | Kendi oturumlarını listeleme/kapatma; başkasının oturumu                      | Kapatılır; başkasınınki 404                                | API     | ✅                     |
+| K-19 | Kurtarma kodu yenileme güncel kod ister; eski kodlar geçersiz                 | ✅                                                         | API     | ✅                     |
+| K-20 | Yanıtlarda ve denetim kaydında şifre, hash, token, 2FA secret                 | Hiç bulunmaz                                               | API, DB | ✅                     |
+| K-21 | 2FA kodu RFC 6238 test vektörleri; ±1 adım; base32; AES-GCM bozulma tespiti   | ✅                                                         | Birim   | ✅                     |
+| K-22 | Hesap/2FA/şifre değişikliğinde yetki sürümü artışı ve oturum kapanması        | ✅                                                         | DB      | ✅                     |
+| K-23 | Redis erişilemez                                                              | Giriş ve admin uçları hata verir (fail-closed)             | API     | 📋 F9 (yük/kaos testi) |

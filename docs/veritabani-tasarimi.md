@@ -6,7 +6,7 @@ eski id veya tablo uyumu yoktur. Eski sistem yalnız iş kuralı referansıdır.
 | Kaynak                                | İçerik                                                                                                                               |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `packages/db/src/schema/*.ts`         | Tabloların tek kaynağı (Drizzle); tipler buradan türetilir                                                                           |
-| `migrations/0000_initial_schema.sql`  | Üretilen şema (78 tablo) + eklentiler (`citext`, `btree_gist`, `pg_trgm`)                                                            |
+| `migrations/0000_initial_schema.sql`  | Üretilen şema (79 tablo) + eklentiler (`citext`, `btree_gist`, `pg_trgm`)                                                            |
 | `migrations/0001_integrity_rules.sql` | Drizzle'ın ifade edemediği kurallar: EXCLUDE, trigger'lar, RBAC, bölge ağacı                                                         |
 | `migrations/0002_reference_data.sql`  | Diller, tekil site ayarı, izin kataloğu, başlangıç rolleri — **koddan üretilir** (`pnpm --filter @villa/db generate:reference-data`) |
 
@@ -83,74 +83,127 @@ users.authz_version                                         -- her yetki değiş
 **Etkin izin** (`user_has_permission` = domain `evaluateAuthorization`): pasif kullanıcı → hiçbir izin;
 Super Admin → tüm izinler; diğerleri → (rol izinleri ∪ geçerli ek izinler) − geçerli kısıtlamalar.
 
-| Veritabanı kuralı                                                                 | Hata                        |
-| --------------------------------------------------------------------------------- | --------------------------- |
-| Yetki tablosuna yazmak için işlemi yapan kişi zorunlu                             | `authz_actor_required`      |
-| Gerekli izin: `users.manage` (rol atama, ek izin), `roles.manage` (rol, rol izni) | `authz_permission_denied`   |
-| Kendi rolünü / ek iznini değiştirme yasak                                         | `authz_self_modification`   |
-| Sahip olunmayan izni verme/alma yasak                                             | `authz_escalation`          |
-| Super Admin rolünü yalnız Super Admin atar/kaldırır                               | `authz_super_admin_only`    |
-| Super Admin'e kısıtlama yok                                                       | `authz_deny_on_super_admin` |
-| Super Admin (sistem) rolü değiştirilemez, silinemez, izin satırı almaz            | `authz_protected_role`      |
-| Son aktif Super Admin silinemez/pasife alınamaz/rolü alınamaz                     | `authz_last_super_admin`    |
+| Veritabanı kuralı                                                                                                                                            | Hata                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| Yetki tablosuna yazmak için işlemi yapan kişi zorunlu                                                                                                        | `authz_actor_required`      |
+| Gerekli izin: `users.assign_roles`, `users.manage_permissions`, `roles.create/update/delete`                                                                 | `authz_permission_denied`   |
+| Hesap: oluşturma `users.create`; e-posta `users.update`; pasife alma `users.deactivate`; şifre/2FA sıfırlama `users.reset_credentials`; silme `users.delete` | `authz_permission_denied`   |
+| Super Admin hesabını yalnız başka bir Super Admin yönetir; Super Admin "şifremi unuttum" kullanamaz (KRR-20)                                                 | `authz_super_admin_only`    |
+| Kendi rolünü, ek iznini, hesabının e-posta ve aktifliğini değiştirme yasak                                                                                   | `authz_self_modification`   |
+| Sahip olunmayan izni verme/alma yasak                                                                                                                        | `authz_escalation`          |
+| Super Admin rolünü yalnız Super Admin atar/kaldırır                                                                                                          | `authz_super_admin_only`    |
+| Super Admin'e kısıtlama yok                                                                                                                                  | `authz_deny_on_super_admin` |
+| Super Admin (sistem) rolü değiştirilemez, silinemez, izin satırı almaz                                                                                       | `authz_protected_role`      |
+| Son aktif Super Admin silinemez/pasife alınamaz/rolü alınamaz                                                                                                | `authz_last_super_admin`    |
+
+Ayrıca: pasife alma, e-posta, şifre veya 2FA değişikliği kullanıcının yetki sürümünü artırır ve tüm
+oturumlarını kapatır; şifre değişince bekleyen sıfırlama bağlantıları da geçersiz olur. Hesap değişiklikleri
+`user.*` olarak denetime yazılır (şifre hash'i ve 2FA secret'ı asla).
 
 Hepsi `42501`. Tek istisna kurulum CLI'ının `app.authz_system = 'on'` modu (yalnız ilk Super Admin ve
 referans verisi); bu modda da son Super Admin kuralı geçerlidir. Her değişiklik `audit_events`'e
 `authz.<tablo>.<işlem>` olarak işlemi yapan ve önceki/sonraki değerle yazılır.
 
-## 5. Başlangıç rol-izin matrisi (KRR-16: onay bekliyor)
+## 5. Başlangıç rol-izin matrisi (KRR-16: onaylandı 2026-11-20)
 
-41 izin, 21 modül. ⚠ = kritik izin. Super Admin tüm izinlere örtük sahiptir.
+70 izin, 23 modül; oluşturma, düzenleme, silme, yayınlama/onaylama ayrı izinlerdir (toplu "yönet" izni yok).
+⚠ = kritik izin. Super Admin tüm izinlere örtük sahiptir (sonradan eklenecekler dahil). Kaynak:
+`packages/domain/src/authorization/` — test, veritabanındaki rollerin buna eşit olduğunu doğrular.
+Roller Super Admin tarafından panelden değiştirilebilir; bu tablo yalnız başlangıç durumudur.
 
-| İzin                                                   | Admin | Editör | Rez. Yön. | Finans | Görüntüleyici |
-| ------------------------------------------------------ | :---: | :----: | :-------: | :----: | :-----------: |
-| dashboard.view                                         |   ✓   |   ✓    |     ✓     |   ✓    |       ✓       |
-| villas.view                                            |   ✓   |   ✓    |     ✓     |   ✓    |       ✓       |
-| villas.create / update / publish                       |   ✓   |   ✓    |           |        |               |
-| villas.delete ⚠                                        |   ✓   |        |           |        |               |
-| regions.view                                           |   ✓   |   ✓    |     ✓     |        |       ✓       |
-| regions.manage                                         |   ✓   |   ✓    |           |        |               |
-| catalog.view / manage, media.manage                    |   ✓   |   ✓    |           |        |  yalnız view  |
-| owners.view                                            |   ✓   |        |           |   ✓    |       ✓       |
-| owners.manage ⚠                                        |   ✓   |        |           |        |               |
-| prices.view                                            |   ✓   |   ✓    |     ✓     |   ✓    |       ✓       |
-| prices.manage                                          |   ✓   |        |           |        |               |
-| availability.view                                      |   ✓   |   ✓    |     ✓     |        |       ✓       |
-| availability.manage                                    |   ✓   |        |     ✓     |        |               |
-| reservations.view                                      |   ✓   |        |     ✓     |   ✓    |       ✓       |
-| reservations.create / update / cancel                  |   ✓   |        |     ✓     |        |               |
-| reservations.confirm_payment ⚠                         |   ✓   |        |     ✓     |   ✓    |               |
-| reservations.view_pii ⚠                                |   ✓   |        |     ✓     |        |               |
-| payments.view                                          |   ✓   |        |     ✓     |   ✓    |       ✓       |
-| payments.manage ⚠                                      |   ✓   |        |           |   ✓    |               |
-| finance.view, reports.view                             |   ✓   |        |           |   ✓    |       ✓       |
-| content.view / manage, reviews.manage                  |   ✓   |   ✓    |           |        |  yalnız view  |
-| inquiries.view                                         |   ✓   |   ✓    |     ✓     |        |       ✓       |
-| inquiries.manage                                       |   ✓   |        |     ✓     |        |               |
-| users.view                                             |   ✓   |        |           |        |       ✓       |
-| users.manage ⚠                                         |   ✓   |        |           |        |               |
-| roles.manage ⚠                                         |       |        |           |        |               |
-| settings.view                                          |   ✓   |        |           |        |       ✓       |
-| settings.manage ⚠, integrations.manage ⚠, audit.view ⚠ |   ✓   |        |           |        |               |
-| system.view                                            |   ✓   |        |           |        |       ✓       |
+Onaylanan kurallar: Admin rol oluşturamaz/düzenleyemez/silemez · Editör hazırlar, yayınlamaz ve silmez ·
+ödemeyi yalnız Finans ve Admin onaylar, Rezervasyon Yöneticisi ödeme durumunu görür · Görüntüleyici yalnız
+operasyonel ekranları görür (finans, kullanıcı, ayar, sistem, kişisel veri yok) · Super Admin hesabını yalnız
+başka bir Super Admin yönetir (KRR-20).
 
-Kaynak: `packages/domain/src/authorization/default-roles.ts` (test, veritabanındaki rollerin buna eşit olduğunu doğrular).
+| İzin                             | Admin | Editör | Rez. Yön. | Finans | Görüntüleyici |
+| -------------------------------- | :---: | :----: | :-------: | :----: | :-----------: |
+| `dashboard.view`                 |   ✓   |   ✓    |     ✓     |   ✓    |       ✓       |
+| `villas.view`                    |   ✓   |   ✓    |     ✓     |   ✓    |       ✓       |
+| `villas.create`                  |   ✓   |   ✓    |           |        |               |
+| `villas.update`                  |   ✓   |   ✓    |           |        |               |
+| `villas.publish`                 |   ✓   |        |           |        |               |
+| `villas.delete` ⚠                |   ✓   |        |           |        |               |
+| `media.create`                   |   ✓   |   ✓    |           |        |               |
+| `media.update`                   |   ✓   |   ✓    |           |        |               |
+| `media.delete`                   |   ✓   |        |           |        |               |
+| `regions.view`                   |   ✓   |   ✓    |     ✓     |        |       ✓       |
+| `regions.create`                 |   ✓   |   ✓    |           |        |               |
+| `regions.update`                 |   ✓   |   ✓    |           |        |               |
+| `regions.delete`                 |   ✓   |        |           |        |               |
+| `catalog.view`                   |   ✓   |   ✓    |           |        |       ✓       |
+| `catalog.create`                 |   ✓   |   ✓    |           |        |               |
+| `catalog.update`                 |   ✓   |   ✓    |           |        |               |
+| `catalog.delete`                 |   ✓   |        |           |        |               |
+| `owners.view` ⚠                  |   ✓   |        |           |   ✓    |               |
+| `owners.create` ⚠                |   ✓   |        |           |        |               |
+| `owners.update` ⚠                |   ✓   |        |           |        |               |
+| `owners.delete` ⚠                |   ✓   |        |           |        |               |
+| `prices.view`                    |   ✓   |   ✓    |     ✓     |   ✓    |       ✓       |
+| `prices.create`                  |   ✓   |        |           |        |               |
+| `prices.update`                  |   ✓   |        |           |        |               |
+| `prices.delete`                  |   ✓   |        |           |        |               |
+| `availability.view`              |   ✓   |   ✓    |     ✓     |        |       ✓       |
+| `availability.create`            |   ✓   |        |     ✓     |        |               |
+| `availability.update`            |   ✓   |        |     ✓     |        |               |
+| `availability.delete`            |   ✓   |        |     ✓     |        |               |
+| `reservations.view`              |   ✓   |        |     ✓     |   ✓    |       ✓       |
+| `reservations.create`            |   ✓   |        |     ✓     |        |               |
+| `reservations.update`            |   ✓   |        |     ✓     |        |               |
+| `reservations.cancel`            |   ✓   |        |     ✓     |        |               |
+| `reservations.confirm_payment` ⚠ |   ✓   |        |           |   ✓    |               |
+| `guests.view_pii` ⚠              |   ✓   |        |     ✓     |        |               |
+| `payments.view`                  |   ✓   |        |     ✓     |   ✓    |               |
+| `payments.create` ⚠              |   ✓   |        |           |   ✓    |               |
+| `payments.update` ⚠              |   ✓   |        |           |   ✓    |               |
+| `payments.delete` ⚠              |   ✓   |        |           |   ✓    |               |
+| `finance.view`                   |   ✓   |        |           |   ✓    |               |
+| `reports.view`                   |   ✓   |        |           |   ✓    |               |
+| `content.view`                   |   ✓   |   ✓    |           |        |       ✓       |
+| `content.create`                 |   ✓   |   ✓    |           |        |               |
+| `content.update`                 |   ✓   |   ✓    |           |        |               |
+| `content.publish`                |   ✓   |        |           |        |               |
+| `content.delete`                 |   ✓   |        |           |        |               |
+| `reviews.view`                   |   ✓   |   ✓    |           |        |       ✓       |
+| `reviews.approve`                |   ✓   |        |           |        |               |
+| `reviews.delete`                 |   ✓   |        |           |        |               |
+| `inquiries.view`                 |   ✓   |   ✓    |     ✓     |        |       ✓       |
+| `inquiries.update`               |   ✓   |        |     ✓     |        |               |
+| `inquiries.delete`               |   ✓   |        |           |        |               |
+| `users.view`                     |   ✓   |        |           |        |               |
+| `users.create` ⚠                 |   ✓   |        |           |        |               |
+| `users.update` ⚠                 |   ✓   |        |           |        |               |
+| `users.deactivate` ⚠             |   ✓   |        |           |        |               |
+| `users.delete` ⚠                 |   ✓   |        |           |        |               |
+| `users.assign_roles` ⚠           |   ✓   |        |           |        |               |
+| `users.manage_permissions` ⚠     |   ✓   |        |           |        |               |
+| `users.reset_credentials` ⚠      |   ✓   |        |           |        |               |
+| `roles.view`                     |   ✓   |        |           |        |               |
+| `roles.create` ⚠                 |       |        |           |        |               |
+| `roles.update` ⚠                 |       |        |           |        |               |
+| `roles.delete` ⚠                 |       |        |           |        |               |
+| `settings.view`                  |   ✓   |        |           |        |               |
+| `settings.update` ⚠              |   ✓   |        |           |        |               |
+| `integrations.view`              |   ✓   |        |           |        |               |
+| `integrations.update` ⚠          |   ✓   |        |           |        |               |
+| `audit.view` ⚠                   |   ✓   |        |           |        |               |
+| `system.view`                    |   ✓   |        |           |        |               |
 
 ## 6. Modüller arası ilişkiler
 
-| Modül           | Bölgelerle                                                                      | Yetkiyle                                                                      |
-| --------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Villa           | `villas.region_id` (zorunlu olacak: yayın öncesi kontrol); bölge silinemez      | `villas.*`; yayınlama ayrı izin; silme kritik                                 |
-| Arama           | Bölge filtresi alt ağacı kapsar; yalnız etkin aktif + `show_in_filter` bölgeler | Public; yetki yok                                                             |
-| Site (SEO)      | Bölge sayfası `/{dil}/bolge/{slug}`; slug değişince `url_redirects` (Faz 4)     | —                                                                             |
-| Menü            | `menu_items` kaynağı `region` olabilir                                          | `content.manage`                                                              |
-| Fiyat / doluluk | —                                                                               | `prices.*`, `availability.*`                                                  |
-| Rezervasyon     | Bildirim ve raporlarda bölge kırılımı                                           | `reservations.*`; kişisel veri `view_pii` olmadan maskeli; ödeme onayı kritik |
-| Finans / rapor  | Bölge bazlı rapor                                                               | `finance.view`, `reports.view`, `payments.*`                                  |
-| Mülk sahipleri  | —                                                                               | `owners.*` (IBAN kritik)                                                      |
-| Denetim kaydı   | Bölge taşıma kaydedilir                                                         | `audit.view`; yetki değişiklikleri otomatik                                   |
-| Admin arayüzü   | Ağaç görünümü, taşıma, alt bölge ekleme                                         | `/me` etkin izinler → menü/buton                                              |
-| API önbelleği   | Bölge değişince arama/menü/site haritası anahtarları geçersiz                   | Etkin izinler `authz_version` anahtarıyla                                     |
+| Modül           | Bölgelerle                                                                      | Yetkiyle                                                                             |
+| --------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Villa           | `villas.region_id` (zorunlu olacak: yayın öncesi kontrol); bölge silinemez      | `villas.*`; yayınlama ayrı izin; silme kritik                                        |
+| Arama           | Bölge filtresi alt ağacı kapsar; yalnız etkin aktif + `show_in_filter` bölgeler | Public; yetki yok                                                                    |
+| Site (SEO)      | Bölge sayfası `/{dil}/bolge/{slug}`; slug değişince `url_redirects` (Faz 4)     | —                                                                                    |
+| Menü            | `menu_items` kaynağı `region` olabilir                                          | `content.manage`                                                                     |
+| Fiyat / doluluk | —                                                                               | `prices.*`, `availability.*`                                                         |
+| Rezervasyon     | Bildirim ve raporlarda bölge kırılımı                                           | `reservations.*`; kişisel veri `guests.view_pii` olmadan maskeli; ödeme onayı kritik |
+| Finans / rapor  | Bölge bazlı rapor                                                               | `finance.view`, `reports.view`, `payments.*`                                         |
+| Mülk sahipleri  | —                                                                               | `owners.*` (IBAN kritik)                                                             |
+| Denetim kaydı   | Bölge taşıma kaydedilir                                                         | `audit.view`; yetki değişiklikleri otomatik                                          |
+| Admin arayüzü   | Ağaç görünümü, taşıma, alt bölge ekleme                                         | `/me` etkin izinler → menü/buton                                                     |
+| API önbelleği   | Bölge değişince arama/menü/site haritası anahtarları geçersiz                   | Etkin izinler `authz_version` anahtarıyla                                            |
 
 ## 7. Veritabanı seviyesinde garantiler
 
@@ -173,7 +226,14 @@ Kaynak: `packages/domain/src/authorization/default-roles.ts` (test, veritabanın
 | G15 | Her yetki değişikliği denetlenir; etkilenen kullanıcıların yetki sürümü artar  | trigger                            | aynı                               |
 | G16 | Kod ile veritabanındaki izin kataloğu/başlangıç rolleri aynı                   | koddan üretilen migration          | aynı                               |
 
-## 8. Bilinçli olarak yapılmayanlar
+## 8. Migration kuralı
+
+İlk yayına kadar `0000`–`0002` temel (baseline) migration'lardır ve şema değişikliğinde yeniden üretilir
+(henüz hiçbir ortamda veri yok). **İlk yayından sonra** yalnız yeni migration eklenir; mevcutlar asla
+değiştirilmez. Yeni izinler yayından sonra yalnız ekleyen bir migration'la gelir (rollerin mevcut izinlerine
+dokunmaz; yeni izni hangi role vereceğine Super Admin karar verir).
+
+## 9. Bilinçli olarak yapılmayanlar
 
 - Satır seviyesi güvenlik (RLS): tek uygulama kullanıcısı ile bağlanılır; yetki API + trigger'larda.
   Çok kiracılı yapı gerekirse yeniden değerlendirilir.

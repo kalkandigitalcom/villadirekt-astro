@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import postgres, { type Sql } from "postgres";
+import postgres, { type Sql, type TransactionSql } from "postgres";
 import { runMigrations } from "../src/migrate.ts";
 
 /**
@@ -94,5 +94,37 @@ export async function insertRegion(
       INSERT INTO regions ${tx({ parentId, ...values })} RETURNING id`;
     await tx`INSERT INTO region_translations (region_id, locale, name, slug) VALUES (${region!.id}, 'tr', ${name}, ${slug})`;
     return region!.id;
+  });
+}
+
+/** İşlemi yapan kullanıcı adına transaction (API'nin her yazma işleminde yaptığı gibi). */
+export async function asActor<T>(
+  sql: Sql,
+  actorId: string,
+  fn: (tx: TransactionSql) => Promise<T>,
+): Promise<T> {
+  return sql.begin(async (tx) => {
+    await tx`SELECT set_config('app.actor_id', ${actorId}, true)`;
+    return fn(tx);
+  }) as Promise<T>;
+}
+
+/** Kurulum/CLI modu: yetki tablolarına işlemi yapan olmadan yazılabilir (son Super Admin kuralı yine geçerli). */
+export async function asSystem<T>(sql: Sql, fn: (tx: TransactionSql) => Promise<T>): Promise<T> {
+  return sql.begin(async (tx) => {
+    await tx`SELECT set_config('app.authz_system', 'on', true)`;
+    return fn(tx);
+  }) as Promise<T>;
+}
+
+export async function insertUser(
+  sql: Sql,
+  email: string,
+  fullName = "Test Kullanıcı",
+): Promise<string> {
+  return asSystem(sql, async (tx) => {
+    const [row] = await tx<{ id: string }[]>`
+      INSERT INTO users (email, full_name) VALUES (${email}, ${fullName}) RETURNING id`;
+    return row!.id;
   });
 }

@@ -311,12 +311,14 @@ ALTER TABLE pages
 -- yetki tablolarının kötüye kullanılamamasını sağlar (savunma derinliği):
 --   a) Yetki tablolarına yazmak için işlemi yapan kişi (app.actor_id) zorunlu.
 --      Tek istisna kurulum/bootstrap: app.authz_system = 'on' (yalnız CLI ve migration).
---   b) Kimse kendi rolünü veya kendi ek izin/kısıtlamasını değiştiremez.
+--   b) Kimse kendi rolünü, ek izin/kısıtlamasını veya hesabının yönetimsel alanlarını değiştiremez.
 --   c) Kimse sahip olmadığı bir izni veremez (rol atama, ek izin, rol izni).
 --   d) Super Admin rolünü yalnız Super Admin atayabilir/kaldırabilir; rol değiştirilemez/silinemez.
 --   e) Super Admin'e kısıtlama tanımlanamaz.
 --   f) Son aktif Super Admin silinemez, pasife alınamaz, rolü alınamaz (eşzamanlı istekler dahil).
 --   g) Her yetki değişikliği denetim kaydına yazılır; etkilenen kullanıcıların yetki sürümü artar.
+--   h) Super Admin hesabını (pasife alma, silme, e-posta, şifre/2FA sıfırlama) yalnız başka bir Super Admin yönetir.
+--   i) Pasife alma, şifre/2FA/e-posta değişikliği kullanıcının tüm oturumlarını kapatır.
 -- ════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION authz_actor() RETURNS uuid
@@ -336,6 +338,14 @@ LANGUAGE sql STABLE AS $$
       JOIN roles r ON r.id = ur.role_id
       JOIN users u ON u.id = ur.user_id
      WHERE ur.user_id = uid AND r.grants_all AND u.is_active
+  )
+$$;
+--> statement-breakpoint
+-- Aktiflikten bağımsız: kullanıcının Super Admin rolü var mı (pasif bir Super Admin'i yeniden açmak için).
+CREATE OR REPLACE FUNCTION user_has_super_admin_role(uid uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = uid AND r.grants_all
   )
 $$;
 --> statement-breakpoint
@@ -406,7 +416,7 @@ BEGIN
     RAISE EXCEPTION 'authz_user_roles_immutable' USING ERRCODE = '42501';
   END IF;
 
-  actor := authz_require_actor('users.manage');
+  actor := authz_require_actor('users.assign_roles');
   IF actor = row_user THEN
     RAISE EXCEPTION 'authz_self_modification' USING ERRCODE = '42501';
   END IF;
@@ -457,7 +467,7 @@ BEGIN
   IF authz_system_mode() THEN
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
   END IF;
-  actor := authz_require_actor('users.manage');
+  actor := authz_require_actor('users.manage_permissions');
   IF actor = row_user THEN
     RAISE EXCEPTION 'authz_self_modification' USING ERRCODE = '42501';
   END IF;
@@ -484,7 +494,7 @@ BEGIN
   IF authz_system_mode() THEN
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
   END IF;
-  PERFORM authz_require_actor('roles.manage');
+  PERFORM authz_require_actor(CASE TG_OP WHEN 'INSERT' THEN 'roles.create' WHEN 'UPDATE' THEN 'roles.update' ELSE 'roles.delete' END);
   IF TG_OP IN ('UPDATE', 'DELETE') AND OLD.is_system THEN
     RAISE EXCEPTION 'authz_protected_role' USING ERRCODE = '42501', DETAIL = OLD.key;
   END IF;
@@ -517,7 +527,7 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     RAISE EXCEPTION 'authz_role_permissions_immutable' USING ERRCODE = '42501';
   END IF;
-  actor := authz_require_actor('roles.manage');
+  actor := authz_require_actor('roles.update');
   IF NOT user_has_permission(actor, row_perm) THEN
     RAISE EXCEPTION 'authz_escalation'
       USING ERRCODE = '42501', DETAIL = format('sahip olunmayan izin: %s', row_perm);
@@ -642,6 +652,196 @@ CREATE TRIGGER authz_audit_role_permissions AFTER INSERT OR UPDATE OR DELETE ON 
 --> statement-breakpoint
 CREATE TRIGGER authz_audit_roles AFTER INSERT OR UPDATE OR DELETE ON roles
   FOR EACH ROW EXECUTE FUNCTION authz_audit();
+--> statement-breakpoint
+
+-- 9.7 Kullanıcı hesabı koruması (KRR-20)
+-- Yeni kullanıcı: users.create (veya kurulum CLI'ı). Yönetimsel alanlar: is_active, email, şifre, 2FA, silme.
+--   - Kendi hesabı: yalnız şifre ve 2FA (kendi değiştirir / kurar / e-postadaki bağlantıyla sıfırlar).
+--   - Başkasının hesabı: ilgili izin (users.update / users.deactivate / users.reset_credentials / users.delete).
+--   - Hedef Super Admin ise işlemi yapan da Super Admin olmalı.
+-- Giriş sayaçları (başarısız deneme, son giriş) korunmaz; giriş akışı bunları işlemi yapan olmadan günceller.
+CREATE OR REPLACE FUNCTION users_guard_account() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  actor uuid;
+  target uuid := OLD.id;
+  changes_email boolean := false;
+  changes_active boolean := false;
+  changes_credentials boolean := false;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NOT authz_system_mode() THEN
+      PERFORM authz_require_actor('users.create');
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.id IS DISTINCT FROM OLD.id THEN
+      RAISE EXCEPTION 'users_id_immutable' USING ERRCODE = '42501';
+    END IF;
+    changes_email := NEW.email IS DISTINCT FROM OLD.email;
+    changes_active := NEW.is_active IS DISTINCT FROM OLD.is_active;
+    changes_credentials := NEW.password_hash IS DISTINCT FROM OLD.password_hash
+      OR NEW.totp_secret IS DISTINCT FROM OLD.totp_secret
+      OR NEW.totp_enabled_at IS DISTINCT FROM OLD.totp_enabled_at;
+    IF NOT (changes_email OR changes_active OR changes_credentials) THEN
+      RETURN NEW;
+    END IF;
+  END IF;
+  IF authz_system_mode() THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+
+  actor := authz_actor();
+  IF actor IS NULL THEN
+    RAISE EXCEPTION 'authz_actor_required' USING ERRCODE = '42501';
+  END IF;
+
+  IF actor = target THEN
+    IF TG_OP = 'DELETE' OR changes_email OR changes_active THEN
+      RAISE EXCEPTION 'authz_self_modification' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    PERFORM authz_require_actor('users.delete');
+  ELSE
+    IF changes_email THEN PERFORM authz_require_actor('users.update'); END IF;
+    IF changes_active THEN PERFORM authz_require_actor('users.deactivate'); END IF;
+    IF changes_credentials THEN PERFORM authz_require_actor('users.reset_credentials'); END IF;
+  END IF;
+  IF user_has_super_admin_role(target) AND NOT user_is_super_admin(actor) THEN
+    RAISE EXCEPTION 'authz_super_admin_only' USING ERRCODE = '42501';
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER users_guard_account
+  BEFORE INSERT OR UPDATE OR DELETE ON users
+  FOR EACH ROW EXECUTE FUNCTION users_guard_account();
+--> statement-breakpoint
+-- Güvenlik değişikliği: yetki sürümü artar (önbellek anında geçersiz), pasife alınma zamanı tutulur.
+CREATE OR REPLACE FUNCTION users_security_bump() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.is_active IS DISTINCT FROM OLD.is_active THEN
+    NEW.deactivated_at := CASE WHEN NEW.is_active THEN NULL ELSE now() END;
+  END IF;
+  IF NEW.is_active IS DISTINCT FROM OLD.is_active
+     OR NEW.email IS DISTINCT FROM OLD.email
+     OR NEW.password_changed_at IS DISTINCT FROM OLD.password_changed_at
+     OR NEW.totp_enabled_at IS DISTINCT FROM OLD.totp_enabled_at THEN
+    NEW.authz_version := OLD.authz_version + 1;
+  END IF;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER users_security_bump
+  BEFORE UPDATE ON users
+  FOR EACH ROW EXECUTE FUNCTION users_security_bump();
+--> statement-breakpoint
+-- ... ve tüm oturumları kapatılır (şifresini değiştiren kişiye API aynı transaction'da yeni oturum açar).
+-- Şifre değişince bekleyen sıfırlama bağlantıları da geçersiz olur.
+CREATE OR REPLACE FUNCTION users_revoke_sessions() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF (OLD.is_active AND NOT NEW.is_active)
+     OR NEW.email IS DISTINCT FROM OLD.email
+     OR NEW.password_changed_at IS DISTINCT FROM OLD.password_changed_at
+     OR NEW.totp_enabled_at IS DISTINCT FROM OLD.totp_enabled_at THEN
+    UPDATE sessions SET revoked_at = now() WHERE user_id = NEW.id AND revoked_at IS NULL;
+  END IF;
+  IF NEW.password_changed_at IS DISTINCT FROM OLD.password_changed_at OR (OLD.is_active AND NOT NEW.is_active) THEN
+    UPDATE user_tokens SET used_at = now() WHERE user_id = NEW.id AND used_at IS NULL;
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER users_revoke_sessions
+  AFTER UPDATE ON users
+  FOR EACH ROW EXECUTE FUNCTION users_revoke_sessions();
+--> statement-breakpoint
+-- Davet / şifre sıfırlama bağlantısı: başkası için oluşturmak izin ister; Super Admin için yalnız Super Admin.
+-- Kendi adına (şifremi unuttum) oluşturulan bağlantı yalnız kendi e-postasına gider; Super Admin'ler için kapalıdır.
+CREATE OR REPLACE FUNCTION user_tokens_guard() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  actor uuid;
+BEGIN
+  IF authz_system_mode() THEN
+    RETURN NEW;
+  END IF;
+  actor := authz_actor();
+  IF actor IS NULL THEN
+    RAISE EXCEPTION 'authz_actor_required' USING ERRCODE = '42501';
+  END IF;
+  IF actor <> NEW.user_id THEN
+    PERFORM authz_require_actor(CASE NEW.purpose WHEN 'invite' THEN 'users.create' ELSE 'users.reset_credentials' END);
+    IF user_has_super_admin_role(NEW.user_id) AND NOT user_is_super_admin(actor) THEN
+      RAISE EXCEPTION 'authz_super_admin_only' USING ERRCODE = '42501';
+    END IF;
+  ELSIF NEW.purpose = 'invite' THEN
+    RAISE EXCEPTION 'authz_self_modification' USING ERRCODE = '42501';
+  ELSIF user_has_super_admin_role(NEW.user_id) THEN
+    -- Super Admin şifresini yalnız başka bir Super Admin sıfırlatabilir ("şifremi unuttum" kapalı).
+    RAISE EXCEPTION 'authz_super_admin_only' USING ERRCODE = '42501';
+  END IF;
+  NEW.created_by_user_id := actor;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER user_tokens_guard
+  BEFORE INSERT ON user_tokens
+  FOR EACH ROW EXECUTE FUNCTION user_tokens_guard();
+--> statement-breakpoint
+-- Hesap değişiklikleri denetim kaydına yazılır (şifre hash'i ve 2FA secret'ı asla yazılmaz).
+-- Giriş sayaçları ve aynı şifrenin hash parametresi yükseltmesi kaydedilmez (giriş olaylarını API kaydeder).
+CREATE OR REPLACE FUNCTION users_audit() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  safe_old jsonb;
+  safe_new jsonb;
+  changed text[];
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    safe_old := jsonb_build_object('email', OLD.email, 'full_name', OLD.full_name, 'is_active', OLD.is_active,
+      'totp_enabled', OLD.totp_enabled_at IS NOT NULL, 'password_changed_at', OLD.password_changed_at);
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    safe_new := jsonb_build_object('email', NEW.email, 'full_name', NEW.full_name, 'is_active', NEW.is_active,
+      'totp_enabled', NEW.totp_enabled_at IS NOT NULL, 'password_changed_at', NEW.password_changed_at);
+  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    SELECT array_agg(k ORDER BY k) INTO changed
+      FROM jsonb_object_keys(safe_new) k WHERE safe_new -> k IS DISTINCT FROM safe_old -> k;
+    IF changed IS NULL THEN
+      RETURN NULL;
+    END IF;
+  END IF;
+  INSERT INTO audit_events (actor_id, actor_email, action, entity_type, entity_id, entity_title, before, after, changed_fields)
+  VALUES (
+    authz_actor(),
+    (SELECT u.email FROM users u WHERE u.id = authz_actor()),
+    format('user.%s', lower(TG_OP)),
+    'users',
+    CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END::text,
+    CASE WHEN TG_OP = 'DELETE' THEN OLD.email ELSE NEW.email END::text,
+    safe_old,
+    safe_new,
+    changed
+  );
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER users_audit
+  AFTER INSERT OR UPDATE OR DELETE ON users
+  FOR EACH ROW EXECUTE FUNCTION users_audit();
 --> statement-breakpoint
 
 -- ════════════════════════════════════════════════════════════════════

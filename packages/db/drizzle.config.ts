@@ -10,7 +10,7 @@ if (!url) {
  * ve repoya commit edilir. Üretimde elle SQL çalıştırılmaz; deploy adımı
  * `pnpm db:migrate` ile uygular. Drizzle'ın ifade edemediği nesneler
  * (EXCLUDE constraint, trigger) `drizzle-kit generate --custom` ile
- * oluşturulan SQL migration'larına yazılır. Bkz. docs/veritabani-gecisi.md.
+ * oluşturulan SQL migration'larına yazılır. Bkz. docs/veritabani-tasarimi.md.
  */
 export default defineConfig({
   dialect: "postgresql",
