@@ -6,6 +6,7 @@ CREATE TYPE "public"."currency" AS ENUM('TRY', 'USD', 'EUR', 'GBP');--> statemen
 CREATE TYPE "public"."job_status" AS ENUM('running', 'succeeded', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."mail_status" AS ENUM('pending', 'sending', 'sent', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."watermark_position" AS ENUM('top-left', 'top-right', 'bottom-left', 'bottom-right', 'center');--> statement-breakpoint
+CREATE TYPE "public"."permission_override_effect" AS ENUM('grant', 'deny');--> statement-breakpoint
 CREATE TYPE "public"."pool_kind" AS ENUM('main', 'indoor', 'child');--> statement-breakpoint
 CREATE TYPE "public"."discount_kind" AS ENUM('percent', 'fixed');--> statement-breakpoint
 CREATE TYPE "public"."block_kind" AS ENUM('reservation', 'owner', 'external');--> statement-breakpoint
@@ -14,27 +15,21 @@ CREATE TYPE "public"."kiraligim_connection_status" AS ENUM('active', 'paused', '
 CREATE TYPE "public"."payment_link_status" AS ENUM('pending', 'sent', 'paid', 'expired');--> statement-breakpoint
 CREATE TYPE "public"."payment_method_type" AS ENUM('credit_card', 'bank_transfer', 'western_union', 'cash');--> statement-breakpoint
 CREATE TYPE "public"."payment_preference" AS ENUM('prepayment', 'full_payment');--> statement-breakpoint
-CREATE TYPE "public"."reservation_source" AS ENUM('public', 'admin', 'legacy');--> statement-breakpoint
+CREATE TYPE "public"."reservation_source" AS ENUM('public', 'admin');--> statement-breakpoint
 CREATE TYPE "public"."reservation_status" AS ENUM('pending', 'confirmed', 'rejected', 'cancelled');--> statement-breakpoint
-CREATE TYPE "public"."menu_source_type" AS ENUM('custom', 'page', 'villa_type', 'location', 'blog');--> statement-breakpoint
+CREATE TYPE "public"."menu_source_type" AS ENUM('custom', 'page', 'villa_type', 'region', 'blog');--> statement-breakpoint
 CREATE TYPE "public"."offer_request_status" AS ENUM('pending', 'contacted', 'closed');--> statement-breakpoint
 CREATE TYPE "public"."popup_dismiss_duration" AS ENUM('session', 'day', 'week', 'forever');--> statement-breakpoint
 CREATE TYPE "public"."popup_display_scope" AS ENUM('home', 'all');--> statement-breakpoint
-CREATE TYPE "public"."redirect_entity_kind" AS ENUM('villa', 'villa_type', 'location', 'page', 'blog_post');--> statement-breakpoint
+CREATE TYPE "public"."redirect_entity_kind" AS ENUM('villa', 'villa_type', 'region', 'page', 'blog_post');--> statement-breakpoint
 CREATE TYPE "public"."license_check_result" AS ENUM('VALID', 'NOT_FOUND', 'INVALID', 'CHECK_FAILED');--> statement-breakpoint
 CREATE TYPE "public"."license_review_state" AS ENUM('ok', 'needs_review');--> statement-breakpoint
 CREATE TYPE "public"."license_run_status" AS ENUM('queued', 'running', 'completed', 'aborted');--> statement-breakpoint
 CREATE TYPE "public"."license_run_trigger" AS ENUM('full', 'single');--> statement-breakpoint
 CREATE TYPE "public"."license_status" AS ENUM('UNCHECKED', 'VALID', 'NOT_FOUND', 'INVALID');--> statement-breakpoint
-CREATE TABLE "app_meta" (
-	"key" text PRIMARY KEY NOT NULL,
-	"value" jsonb NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "audit_events" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"actor_id" text,
+	"actor_id" uuid,
 	"actor_email" text,
 	"action" text NOT NULL,
 	"entity_type" text,
@@ -88,8 +83,7 @@ CREATE TABLE "mail_outbox" (
 );
 --> statement-breakpoint
 CREATE TABLE "site_settings" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"singleton" boolean DEFAULT true NOT NULL,
+	"id" smallint PRIMARY KEY DEFAULT 1 NOT NULL,
 	"site_name" text,
 	"site_logo_key" text,
 	"footer_logo_key" text,
@@ -116,8 +110,7 @@ CREATE TABLE "site_settings" (
 	"watermark_size_percent" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "site_settings_singleton_unique" UNIQUE("singleton"),
-	CONSTRAINT "site_settings_singleton" CHECK ("site_settings"."singleton"),
+	CONSTRAINT "site_settings_singleton" CHECK ("site_settings"."id" = 1),
 	CONSTRAINT "site_settings_prepayment_rate" CHECK ("site_settings"."prepayment_rate_bp" BETWEEN 1 AND 10000),
 	CONSTRAINT "site_settings_max_stay_nights" CHECK ("site_settings"."max_stay_nights" BETWEEN 1 AND 365),
 	CONSTRAINT "site_settings_hero_opacity" CHECK ("site_settings"."hero_overlay_opacity" IS NULL OR "site_settings"."hero_overlay_opacity" BETWEEN 0 AND 1),
@@ -126,7 +119,7 @@ CREATE TABLE "site_settings" (
 );
 --> statement-breakpoint
 CREATE TABLE "site_settings_translations" (
-	"settings_id" uuid NOT NULL,
+	"settings_id" smallint NOT NULL,
 	"locale" text NOT NULL,
 	"hero_title" text,
 	"hero_subtitle" text,
@@ -142,14 +135,40 @@ CREATE TABLE "site_settings_translations" (
 	CONSTRAINT "site_settings_translations_settings_id_locale_pk" PRIMARY KEY("settings_id","locale")
 );
 --> statement-breakpoint
-CREATE TABLE "admin_permissions" (
+CREATE TABLE "permissions" (
 	"key" text PRIMARY KEY NOT NULL,
-	"description" text NOT NULL
+	"module" text NOT NULL,
+	"action" text NOT NULL,
+	"description" text NOT NULL,
+	"is_critical" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "permissions_key_format" CHECK ("permissions"."key" ~ '^[a-z][a-z_]*\.[a-z][a-z_]*$' AND "permissions"."key" = "permissions"."module" || '.' || "permissions"."action")
 );
 --> statement-breakpoint
-CREATE TABLE "admin_sessions" (
+CREATE TABLE "role_permissions" (
+	"role_id" uuid NOT NULL,
+	"permission_key" text NOT NULL,
+	"granted_by_user_id" uuid,
+	"granted_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "role_permissions_role_id_permission_key_pk" PRIMARY KEY("role_id","permission_key")
+);
+--> statement-breakpoint
+CREATE TABLE "roles" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"admin_user_id" uuid NOT NULL,
+	"key" text NOT NULL,
+	"name" text NOT NULL,
+	"description" text,
+	"is_system" boolean DEFAULT false NOT NULL,
+	"grants_all" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "roles_key_format" CHECK ("roles"."key" ~ '^[a-z][a-z0-9_]{1,49}$'),
+	CONSTRAINT "roles_name_length" CHECK (char_length(btrim("roles"."name")) BETWEEN 1 AND 80),
+	CONSTRAINT "roles_grants_all_is_system" CHECK (NOT "roles"."grants_all" OR "roles"."is_system")
+);
+--> statement-breakpoint
+CREATE TABLE "sessions" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" uuid NOT NULL,
 	"family_id" uuid NOT NULL,
 	"refresh_token_hash" text NOT NULL,
 	"replaced_by_session_id" uuid,
@@ -160,28 +179,42 @@ CREATE TABLE "admin_sessions" (
 	"last_used_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"revoked_at" timestamp with time zone,
-	CONSTRAINT "admin_sessions_expiry_after_create" CHECK ("admin_sessions"."expires_at" > "admin_sessions"."created_at")
+	CONSTRAINT "sessions_expiry_after_create" CHECK ("sessions"."expires_at" > "sessions"."created_at")
 );
 --> statement-breakpoint
-CREATE TABLE "admin_totp_recovery_codes" (
+CREATE TABLE "totp_recovery_codes" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"admin_user_id" uuid NOT NULL,
+	"user_id" uuid NOT NULL,
 	"code_hash" text NOT NULL,
 	"used_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "admin_user_permissions" (
-	"admin_user_id" uuid NOT NULL,
-	"permission" text NOT NULL,
-	"granted_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "admin_user_permissions_admin_user_id_permission_pk" PRIMARY KEY("admin_user_id","permission")
+CREATE TABLE "user_permission_overrides" (
+	"user_id" uuid NOT NULL,
+	"permission_key" text NOT NULL,
+	"effect" "permission_override_effect" NOT NULL,
+	"reason" text NOT NULL,
+	"granted_by_user_id" uuid,
+	"expires_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "user_permission_overrides_user_id_permission_key_pk" PRIMARY KEY("user_id","permission_key"),
+	CONSTRAINT "user_permission_overrides_reason" CHECK (char_length(btrim("user_permission_overrides"."reason")) >= 3),
+	CONSTRAINT "user_permission_overrides_expiry" CHECK ("user_permission_overrides"."expires_at" IS NULL OR "user_permission_overrides"."expires_at" > "user_permission_overrides"."created_at")
 );
 --> statement-breakpoint
-CREATE TABLE "admin_users" (
+CREATE TABLE "user_roles" (
+	"user_id" uuid NOT NULL,
+	"role_id" uuid NOT NULL,
+	"granted_by_user_id" uuid,
+	"granted_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "user_roles_user_id_role_id_pk" PRIMARY KEY("user_id","role_id")
+);
+--> statement-breakpoint
+CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"email" "citext" NOT NULL,
-	"full_name" text,
+	"full_name" text NOT NULL,
 	"is_active" boolean DEFAULT true NOT NULL,
 	"password_hash" text,
 	"password_changed_at" timestamp with time zone,
@@ -192,10 +225,13 @@ CREATE TABLE "admin_users" (
 	"totp_enabled_at" timestamp with time zone,
 	"totp_failed_attempts" integer DEFAULT 0 NOT NULL,
 	"totp_locked_until" timestamp with time zone,
+	"authz_version" integer DEFAULT 1 NOT NULL,
+	"deactivated_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "admin_users_failed_nonneg" CHECK ("admin_users"."failed_login_attempts" >= 0 AND "admin_users"."totp_failed_attempts" >= 0),
-	CONSTRAINT "admin_users_totp_consistency" CHECK ("admin_users"."totp_enabled_at" IS NULL OR "admin_users"."totp_secret" IS NOT NULL)
+	CONSTRAINT "users_failed_nonneg" CHECK ("users"."failed_login_attempts" >= 0 AND "users"."totp_failed_attempts" >= 0),
+	CONSTRAINT "users_totp_consistency" CHECK ("users"."totp_enabled_at" IS NULL OR "users"."totp_secret" IS NOT NULL),
+	CONSTRAINT "users_full_name" CHECK (char_length(btrim("users"."full_name")) BETWEEN 1 AND 120)
 );
 --> statement-breakpoint
 CREATE TABLE "feature_translations" (
@@ -230,27 +266,6 @@ CREATE TABLE "house_rules" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "location_translations" (
-	"location_id" uuid NOT NULL,
-	"locale" text NOT NULL,
-	"name" text NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "location_translations_location_id_locale_pk" PRIMARY KEY("location_id","locale")
-);
---> statement-breakpoint
-CREATE TABLE "locations" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"slug" text,
-	"cover_image_key" text,
-	"show_in_filter" boolean DEFAULT false NOT NULL,
-	"filter_group_name" text,
-	"sort_order" integer DEFAULT 0 NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "locations_slug_format" CHECK ("locations"."slug" IS NULL OR (char_length("locations"."slug") BETWEEN 1 AND 160 AND "locations"."slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'))
-);
---> statement-breakpoint
 CREATE TABLE "price_inclusion_translations" (
 	"inclusion_id" uuid NOT NULL,
 	"locale" text NOT NULL,
@@ -278,11 +293,46 @@ CREATE TABLE "property_owners" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "region_translations" (
+	"region_id" uuid NOT NULL,
+	"locale" text NOT NULL,
+	"name" text NOT NULL,
+	"slug" text NOT NULL,
+	"description" text,
+	"seo_title" text,
+	"seo_description" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "region_translations_region_id_locale_pk" PRIMARY KEY("region_id","locale"),
+	CONSTRAINT "region_translations_slug_format" CHECK ("region_translations"."slug" IS NULL OR (char_length("region_translations"."slug") BETWEEN 1 AND 160 AND "region_translations"."slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$')),
+	CONSTRAINT "region_translations_name" CHECK (char_length(btrim("region_translations"."name")) BETWEEN 1 AND 120)
+);
+--> statement-breakpoint
+CREATE TABLE "regions" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"parent_id" uuid,
+	"path" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+	"depth" smallint DEFAULT 0 NOT NULL,
+	"sort_order" integer DEFAULT 0 NOT NULL,
+	"is_active" boolean DEFAULT true NOT NULL,
+	"show_in_filter" boolean DEFAULT true NOT NULL,
+	"cover_image_key" text,
+	"latitude" numeric(9, 6),
+	"longitude" numeric(9, 6),
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "regions_not_own_parent" CHECK ("regions"."parent_id" IS NULL OR "regions"."parent_id" <> "regions"."id"),
+	CONSTRAINT "regions_depth_range" CHECK ("regions"."depth" BETWEEN 0 AND 5),
+	CONSTRAINT "regions_path_shape" CHECK (cardinality("regions"."path") = "regions"."depth" + 1 AND "regions"."path"["regions"."depth" + 1] = "regions"."id"),
+	CONSTRAINT "regions_root_shape" CHECK (("regions"."parent_id" IS NULL) = ("regions"."depth" = 0)),
+	CONSTRAINT "regions_coordinates" CHECK (("regions"."latitude" IS NULL OR "regions"."latitude" BETWEEN -90 AND 90) AND ("regions"."longitude" IS NULL OR "regions"."longitude" BETWEEN -180 AND 180))
+);
+--> statement-breakpoint
 CREATE TABLE "villa_type_translations" (
 	"type_id" uuid NOT NULL,
 	"locale" text NOT NULL,
 	"name" text NOT NULL,
-	"slug" text,
+	"slug" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "villa_type_translations_type_id_locale_pk" PRIMARY KEY("type_id","locale"),
@@ -355,7 +405,7 @@ CREATE TABLE "villa_translations" (
 	"locale" text NOT NULL,
 	"title" text NOT NULL,
 	"title_search" text GENERATED ALWAYS AS (btrim(regexp_replace(lower(translate(coalesce(title, ''), 'çÇğĞıİöÖşŞüÜâÂîÎûÛ', 'ccggiioossuuaaiiuu')), '[^a-z0-9]+', ' ', 'g'))) STORED,
-	"slug" text,
+	"slug" text NOT NULL,
 	"description" text,
 	"badge" text,
 	"seo_title" text,
@@ -385,7 +435,7 @@ CREATE TABLE "villas" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"real_title" text,
 	"real_title_search" text GENERATED ALWAYS AS (btrim(regexp_replace(lower(translate(coalesce(real_title, ''), 'çÇğĞıİöÖşŞüÜâÂîÎûÛ', 'ccggiioossuuaaiiuu')), '[^a-z0-9]+', ' ', 'g'))) STORED,
-	"location_id" uuid,
+	"region_id" uuid,
 	"owner_id" uuid,
 	"max_guests" integer,
 	"bedrooms" integer,
@@ -567,7 +617,7 @@ CREATE TABLE "villa_blocks" (
 	"external_event_id" uuid,
 	"note" text,
 	"source" text,
-	"created_by_admin_id" uuid,
+	"created_by_user_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "villa_blocks_period" CHECK (NOT isempty("villa_blocks"."period") AND NOT upper_inf("villa_blocks"."period") AND NOT lower_inf("villa_blocks"."period")),
@@ -618,7 +668,7 @@ CREATE TABLE "reservation_share_links" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"reservation_id" uuid NOT NULL,
 	"token_hash" text NOT NULL,
-	"created_by_admin_id" uuid,
+	"created_by_user_id" uuid,
 	"expires_at" timestamp with time zone NOT NULL,
 	"revoked_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -630,14 +680,14 @@ CREATE TABLE "reservation_status_history" (
 	"reservation_id" uuid NOT NULL,
 	"from_status" "reservation_status",
 	"to_status" "reservation_status" NOT NULL,
-	"changed_by_admin_id" uuid,
+	"changed_by_user_id" uuid,
 	"reason" text,
 	"changed_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "reservations" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"code" text,
+	"code" text NOT NULL,
 	"villa_id" uuid NOT NULL,
 	"stay" daterange NOT NULL,
 	"status" "reservation_status" DEFAULT 'pending' NOT NULL,
@@ -721,7 +771,7 @@ CREATE TABLE "blog_post_translations" (
 	"post_id" uuid NOT NULL,
 	"locale" text NOT NULL,
 	"title" text NOT NULL,
-	"slug" text,
+	"slug" text NOT NULL,
 	"excerpt" text,
 	"body" text,
 	"seo_title" text,
@@ -866,7 +916,7 @@ CREATE TABLE "page_translations" (
 	"page_id" uuid NOT NULL,
 	"locale" text NOT NULL,
 	"title" text NOT NULL,
-	"slug" text,
+	"slug" text NOT NULL,
 	"excerpt" text,
 	"body" text,
 	"sections" jsonb DEFAULT '[]'::jsonb NOT NULL,
@@ -907,7 +957,7 @@ CREATE TABLE "shared_villa_lists" (
 	"note" text,
 	"villa_ids" uuid[] NOT NULL,
 	"search_params" jsonb,
-	"created_by_admin_id" uuid,
+	"created_by_user_id" uuid,
 	"expires_at" timestamp with time zone,
 	"revoked_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -976,7 +1026,7 @@ CREATE TABLE "villa_zip_links" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"villa_id" uuid NOT NULL,
 	"token" text NOT NULL,
-	"created_by_admin_id" uuid,
+	"created_by_user_id" uuid,
 	"download_count" integer DEFAULT 0 NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"revoked_at" timestamp with time zone,
@@ -988,7 +1038,7 @@ CREATE TABLE "villa_license_check_runs" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"trigger" "license_run_trigger" DEFAULT 'full' NOT NULL,
 	"status" "license_run_status" DEFAULT 'queued' NOT NULL,
-	"started_by_admin_id" uuid,
+	"started_by_user_id" uuid,
 	"lease_owner" text,
 	"lease_until" timestamp with time zone,
 	"total_documents" integer DEFAULT 0 NOT NULL,
@@ -1047,18 +1097,26 @@ ALTER TABLE "mail_outbox" ADD CONSTRAINT "mail_outbox_locale_locales_code_fk" FO
 ALTER TABLE "site_settings" ADD CONSTRAINT "site_settings_default_locale_locales_code_fk" FOREIGN KEY ("default_locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "site_settings_translations" ADD CONSTRAINT "site_settings_translations_settings_id_site_settings_id_fk" FOREIGN KEY ("settings_id") REFERENCES "public"."site_settings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "site_settings_translations" ADD CONSTRAINT "site_settings_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "admin_sessions" ADD CONSTRAINT "admin_sessions_admin_user_id_admin_users_id_fk" FOREIGN KEY ("admin_user_id") REFERENCES "public"."admin_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "admin_totp_recovery_codes" ADD CONSTRAINT "admin_totp_recovery_codes_admin_user_id_admin_users_id_fk" FOREIGN KEY ("admin_user_id") REFERENCES "public"."admin_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "admin_user_permissions" ADD CONSTRAINT "admin_user_permissions_admin_user_id_admin_users_id_fk" FOREIGN KEY ("admin_user_id") REFERENCES "public"."admin_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "admin_user_permissions" ADD CONSTRAINT "admin_user_permissions_permission_admin_permissions_key_fk" FOREIGN KEY ("permission") REFERENCES "public"."admin_permissions"("key") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "role_permissions" ADD CONSTRAINT "role_permissions_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "role_permissions" ADD CONSTRAINT "role_permissions_permission_key_permissions_key_fk" FOREIGN KEY ("permission_key") REFERENCES "public"."permissions"("key") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "role_permissions" ADD CONSTRAINT "role_permissions_granted_by_user_id_users_id_fk" FOREIGN KEY ("granted_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "totp_recovery_codes" ADD CONSTRAINT "totp_recovery_codes_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_permission_overrides" ADD CONSTRAINT "user_permission_overrides_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_permission_overrides" ADD CONSTRAINT "user_permission_overrides_permission_key_permissions_key_fk" FOREIGN KEY ("permission_key") REFERENCES "public"."permissions"("key") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_permission_overrides" ADD CONSTRAINT "user_permission_overrides_granted_by_user_id_users_id_fk" FOREIGN KEY ("granted_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_granted_by_user_id_users_id_fk" FOREIGN KEY ("granted_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "feature_translations" ADD CONSTRAINT "feature_translations_feature_id_features_id_fk" FOREIGN KEY ("feature_id") REFERENCES "public"."features"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "feature_translations" ADD CONSTRAINT "feature_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "house_rule_translations" ADD CONSTRAINT "house_rule_translations_rule_id_house_rules_id_fk" FOREIGN KEY ("rule_id") REFERENCES "public"."house_rules"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "house_rule_translations" ADD CONSTRAINT "house_rule_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "location_translations" ADD CONSTRAINT "location_translations_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "location_translations" ADD CONSTRAINT "location_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "price_inclusion_translations" ADD CONSTRAINT "price_inclusion_translations_inclusion_id_price_inclusions_id_fk" FOREIGN KEY ("inclusion_id") REFERENCES "public"."price_inclusions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "price_inclusion_translations" ADD CONSTRAINT "price_inclusion_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "region_translations" ADD CONSTRAINT "region_translations_region_id_regions_id_fk" FOREIGN KEY ("region_id") REFERENCES "public"."regions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "region_translations" ADD CONSTRAINT "region_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "regions" ADD CONSTRAINT "regions_parent_id_regions_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."regions"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_type_translations" ADD CONSTRAINT "villa_type_translations_type_id_villa_types_id_fk" FOREIGN KEY ("type_id") REFERENCES "public"."villa_types"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_type_translations" ADD CONSTRAINT "villa_type_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_distances" ADD CONSTRAINT "villa_distances_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1075,7 +1133,7 @@ ALTER TABLE "villa_translations" ADD CONSTRAINT "villa_translations_locale_local
 ALTER TABLE "villa_type_links" ADD CONSTRAINT "villa_type_links_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_type_links" ADD CONSTRAINT "villa_type_links_type_id_villa_types_id_fk" FOREIGN KEY ("type_id") REFERENCES "public"."villa_types"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_videos" ADD CONSTRAINT "villa_videos_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "villas" ADD CONSTRAINT "villas_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "villas" ADD CONSTRAINT "villas_region_id_regions_id_fk" FOREIGN KEY ("region_id") REFERENCES "public"."regions"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villas" ADD CONSTRAINT "villas_owner_id_property_owners_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."property_owners"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_discounts" ADD CONSTRAINT "villa_discounts_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_prices" ADD CONSTRAINT "villa_prices_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1088,14 +1146,14 @@ ALTER TABLE "short_gaps" ADD CONSTRAINT "short_gaps_villa_id_villas_id_fk" FOREI
 ALTER TABLE "villa_blocks" ADD CONSTRAINT "villa_blocks_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_blocks" ADD CONSTRAINT "villa_blocks_reservation_id_reservations_id_fk" FOREIGN KEY ("reservation_id") REFERENCES "public"."reservations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_blocks" ADD CONSTRAINT "villa_blocks_external_event_id_external_calendar_events_id_fk" FOREIGN KEY ("external_event_id") REFERENCES "public"."external_calendar_events"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "villa_blocks" ADD CONSTRAINT "villa_blocks_created_by_admin_id_admin_users_id_fk" FOREIGN KEY ("created_by_admin_id") REFERENCES "public"."admin_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "villa_blocks" ADD CONSTRAINT "villa_blocks_created_by_user_id_users_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "bank_accounts" ADD CONSTRAINT "bank_accounts_payment_method_id_payment_methods_id_fk" FOREIGN KEY ("payment_method_id") REFERENCES "public"."payment_methods"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payment_method_translations" ADD CONSTRAINT "payment_method_translations_payment_method_id_payment_methods_id_fk" FOREIGN KEY ("payment_method_id") REFERENCES "public"."payment_methods"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payment_method_translations" ADD CONSTRAINT "payment_method_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservation_share_links" ADD CONSTRAINT "reservation_share_links_reservation_id_reservations_id_fk" FOREIGN KEY ("reservation_id") REFERENCES "public"."reservations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reservation_share_links" ADD CONSTRAINT "reservation_share_links_created_by_admin_id_admin_users_id_fk" FOREIGN KEY ("created_by_admin_id") REFERENCES "public"."admin_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "reservation_share_links" ADD CONSTRAINT "reservation_share_links_created_by_user_id_users_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservation_status_history" ADD CONSTRAINT "reservation_status_history_reservation_id_reservations_id_fk" FOREIGN KEY ("reservation_id") REFERENCES "public"."reservations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reservation_status_history" ADD CONSTRAINT "reservation_status_history_changed_by_admin_id_admin_users_id_fk" FOREIGN KEY ("changed_by_admin_id") REFERENCES "public"."admin_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "reservation_status_history" ADD CONSTRAINT "reservation_status_history_changed_by_user_id_users_id_fk" FOREIGN KEY ("changed_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservations" ADD CONSTRAINT "reservations_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservations" ADD CONSTRAINT "reservations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reservations" ADD CONSTRAINT "reservations_payment_method_id_payment_methods_id_fk" FOREIGN KEY ("payment_method_id") REFERENCES "public"."payment_methods"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -1113,14 +1171,14 @@ ALTER TABLE "menu_item_translations" ADD CONSTRAINT "menu_item_translations_menu
 ALTER TABLE "menu_item_translations" ADD CONSTRAINT "menu_item_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_translations" ADD CONSTRAINT "page_translations_page_id_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "page_translations" ADD CONSTRAINT "page_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "shared_villa_lists" ADD CONSTRAINT "shared_villa_lists_created_by_admin_id_admin_users_id_fk" FOREIGN KEY ("created_by_admin_id") REFERENCES "public"."admin_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shared_villa_lists" ADD CONSTRAINT "shared_villa_lists_created_by_user_id_users_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "site_popup_translations" ADD CONSTRAINT "site_popup_translations_popup_id_site_popup_id_fk" FOREIGN KEY ("popup_id") REFERENCES "public"."site_popup"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "site_popup_translations" ADD CONSTRAINT "site_popup_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "url_redirects" ADD CONSTRAINT "url_redirects_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_reviews" ADD CONSTRAINT "villa_reviews_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_zip_links" ADD CONSTRAINT "villa_zip_links_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "villa_zip_links" ADD CONSTRAINT "villa_zip_links_created_by_admin_id_admin_users_id_fk" FOREIGN KEY ("created_by_admin_id") REFERENCES "public"."admin_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "villa_license_check_runs" ADD CONSTRAINT "villa_license_check_runs_started_by_admin_id_admin_users_id_fk" FOREIGN KEY ("started_by_admin_id") REFERENCES "public"."admin_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "villa_zip_links" ADD CONSTRAINT "villa_zip_links_created_by_user_id_users_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "villa_license_check_runs" ADD CONSTRAINT "villa_license_check_runs_started_by_user_id_users_id_fk" FOREIGN KEY ("started_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_license_checks" ADD CONSTRAINT "villa_license_checks_run_id_villa_license_check_runs_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."villa_license_check_runs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_license_checks" ADD CONSTRAINT "villa_license_checks_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_license_states" ADD CONSTRAINT "villa_license_states_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1130,24 +1188,31 @@ CREATE INDEX "audit_events_entity_idx" ON "audit_events" USING btree ("entity_ty
 CREATE INDEX "job_runs_job_started_idx" ON "job_runs" USING btree ("job","started_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "mail_outbox_due_idx" ON "mail_outbox" USING btree ("next_attempt_at") WHERE "mail_outbox"."status" IN ('pending', 'failed');--> statement-breakpoint
 CREATE INDEX "mail_outbox_entity_idx" ON "mail_outbox" USING btree ("entity_type","entity_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "admin_sessions_refresh_hash_key" ON "admin_sessions" USING btree ("refresh_token_hash");--> statement-breakpoint
-CREATE INDEX "admin_sessions_user_idx" ON "admin_sessions" USING btree ("admin_user_id");--> statement-breakpoint
-CREATE INDEX "admin_sessions_family_idx" ON "admin_sessions" USING btree ("family_id");--> statement-breakpoint
-CREATE INDEX "admin_sessions_expires_idx" ON "admin_sessions" USING btree ("expires_at");--> statement-breakpoint
-CREATE INDEX "admin_totp_recovery_codes_user_idx" ON "admin_totp_recovery_codes" USING btree ("admin_user_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "admin_users_email_key" ON "admin_users" USING btree ("email");--> statement-breakpoint
-CREATE UNIQUE INDEX "locations_slug_key" ON "locations" USING btree ("slug") WHERE "locations"."slug" IS NOT NULL;--> statement-breakpoint
-CREATE UNIQUE INDEX "villa_type_translations_locale_slug_key" ON "villa_type_translations" USING btree ("locale","slug") WHERE "villa_type_translations"."slug" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "permissions_module_action_key" ON "permissions" USING btree ("module","action");--> statement-breakpoint
+CREATE INDEX "role_permissions_permission_idx" ON "role_permissions" USING btree ("permission_key");--> statement-breakpoint
+CREATE UNIQUE INDEX "roles_key_unique" ON "roles" USING btree ("key");--> statement-breakpoint
+CREATE UNIQUE INDEX "roles_single_grants_all" ON "roles" USING btree ("grants_all") WHERE "roles"."grants_all";--> statement-breakpoint
+CREATE UNIQUE INDEX "sessions_refresh_hash_key" ON "sessions" USING btree ("refresh_token_hash");--> statement-breakpoint
+CREATE INDEX "sessions_user_idx" ON "sessions" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "sessions_family_idx" ON "sessions" USING btree ("family_id");--> statement-breakpoint
+CREATE INDEX "sessions_expires_idx" ON "sessions" USING btree ("expires_at");--> statement-breakpoint
+CREATE INDEX "totp_recovery_codes_user_idx" ON "totp_recovery_codes" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "user_roles_role_idx" ON "user_roles" USING btree ("role_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "users_email_key" ON "users" USING btree ("email");--> statement-breakpoint
+CREATE UNIQUE INDEX "region_translations_locale_slug_key" ON "region_translations" USING btree ("locale","slug");--> statement-breakpoint
+CREATE INDEX "regions_parent_sort_idx" ON "regions" USING btree ("parent_id","sort_order");--> statement-breakpoint
+CREATE INDEX "regions_path_gin" ON "regions" USING gin ("path");--> statement-breakpoint
+CREATE UNIQUE INDEX "villa_type_translations_locale_slug_key" ON "villa_type_translations" USING btree ("locale","slug");--> statement-breakpoint
 CREATE INDEX "villa_distances_villa_idx" ON "villa_distances" USING btree ("villa_id","sort_order");--> statement-breakpoint
 CREATE INDEX "villa_feature_links_feature_idx" ON "villa_feature_links" USING btree ("feature_id");--> statement-breakpoint
 CREATE INDEX "villa_images_villa_sort_idx" ON "villa_images" USING btree ("villa_id","sort_order");--> statement-breakpoint
 CREATE UNIQUE INDEX "villa_images_one_cover_per_villa" ON "villa_images" USING btree ("villa_id") WHERE "villa_images"."is_cover";--> statement-breakpoint
-CREATE UNIQUE INDEX "villa_translations_locale_slug_key" ON "villa_translations" USING btree ("locale","slug") WHERE "villa_translations"."slug" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "villa_translations_locale_slug_key" ON "villa_translations" USING btree ("locale","slug");--> statement-breakpoint
 CREATE INDEX "villa_translations_title_search_trgm" ON "villa_translations" USING gin ("title_search" gin_trgm_ops);--> statement-breakpoint
 CREATE INDEX "villa_type_links_type_idx" ON "villa_type_links" USING btree ("type_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "villa_videos_villa_video_key" ON "villa_videos" USING btree ("villa_id","youtube_id");--> statement-breakpoint
 CREATE INDEX "villas_visible_idx" ON "villas" USING btree ("is_active","sort_order") WHERE "villas"."deleted_at" IS NULL;--> statement-breakpoint
-CREATE INDEX "villas_location_idx" ON "villas" USING btree ("location_id");--> statement-breakpoint
+CREATE INDEX "villas_region_idx" ON "villas" USING btree ("region_id");--> statement-breakpoint
 CREATE INDEX "villas_owner_idx" ON "villas" USING btree ("owner_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "villas_private_access_token_key" ON "villas" USING btree ("private_access_token") WHERE "villas"."private_access_token" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "villas_real_title_search_trgm" ON "villas" USING gin ("real_title_search" gin_trgm_ops);--> statement-breakpoint
@@ -1171,11 +1236,11 @@ CREATE INDEX "villa_blocks_villa_period_idx" ON "villa_blocks" USING gist ("vill
 CREATE UNIQUE INDEX "reservation_share_links_token_hash_key" ON "reservation_share_links" USING btree ("token_hash");--> statement-breakpoint
 CREATE INDEX "reservation_share_links_reservation_idx" ON "reservation_share_links" USING btree ("reservation_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "reservation_status_history_reservation_idx" ON "reservation_status_history" USING btree ("reservation_id","changed_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "reservations_code_key" ON "reservations" USING btree ("code") WHERE "reservations"."code" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "reservations_code_key" ON "reservations" USING btree ("code");--> statement-breakpoint
 CREATE INDEX "reservations_villa_stay_idx" ON "reservations" USING gist ("villa_id","stay");--> statement-breakpoint
 CREATE INDEX "reservations_status_created_idx" ON "reservations" USING btree ("status","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "reservations_created_idx" ON "reservations" USING btree ("created_at" DESC NULLS LAST);--> statement-breakpoint
-CREATE UNIQUE INDEX "blog_post_translations_locale_slug_key" ON "blog_post_translations" USING btree ("locale","slug") WHERE "blog_post_translations"."slug" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "blog_post_translations_locale_slug_key" ON "blog_post_translations" USING btree ("locale","slug");--> statement-breakpoint
 CREATE INDEX "blog_posts_published_idx" ON "blog_posts" USING btree ("is_active","published_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "blog_posts_category_idx" ON "blog_posts" USING btree ("category");--> statement-breakpoint
 CREATE INDEX "contact_messages_created_idx" ON "contact_messages" USING btree ("created_at" DESC NULLS LAST);--> statement-breakpoint
@@ -1186,7 +1251,7 @@ CREATE UNIQUE INDEX "homepage_collections_villa_key" ON "homepage_collections" U
 CREATE INDEX "homepage_collections_active_sort_idx" ON "homepage_collections" USING btree ("is_active","sort_order");--> statement-breakpoint
 CREATE INDEX "menu_items_parent_idx" ON "menu_items" USING btree ("parent_id","sort_order");--> statement-breakpoint
 CREATE INDEX "offer_requests_status_idx" ON "offer_requests" USING btree ("status","created_at" DESC NULLS LAST);--> statement-breakpoint
-CREATE UNIQUE INDEX "page_translations_locale_slug_key" ON "page_translations" USING btree ("locale","slug") WHERE "page_translations"."slug" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "page_translations_locale_slug_key" ON "page_translations" USING btree ("locale","slug");--> statement-breakpoint
 CREATE UNIQUE INDEX "shared_favorite_lists_token_key" ON "shared_favorite_lists" USING btree ("token");--> statement-breakpoint
 CREATE UNIQUE INDEX "shared_villa_lists_token_key" ON "shared_villa_lists" USING btree ("token");--> statement-breakpoint
 CREATE UNIQUE INDEX "url_redirects_kind_locale_slug_key" ON "url_redirects" USING btree ("entity_kind","locale","old_slug");--> statement-breakpoint

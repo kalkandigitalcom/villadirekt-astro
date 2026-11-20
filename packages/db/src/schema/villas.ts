@@ -20,9 +20,9 @@ import {
   SLUG_CHECK,
   features,
   houseRules,
-  locations,
   priceInclusions,
   propertyOwners,
+  regions,
   villaTypes,
 } from "./catalog.ts";
 import { locales } from "./system.ts";
@@ -35,7 +35,7 @@ const searchable = (column: string) =>
 
 /**
  * Villa — dil bağımsız bilgiler. Görünen ad, açıklama, rozet, SEO ve slug
- * dil bazında `villa_translations` tablosundadır (Türkçe dahil; eski sistemde TR ana tablodaydı).
+ * dil bazında `villa_translations` tablosundadır (Türkçe dahil, tüm diller aynı modelde).
  *
  * Silme: villa soft delete ile kaldırılır (`deleted_at`). Rezervasyonu olan bir villa
  * fiziksel olarak silinemez (rezervasyon yabancı anahtarı RESTRICT).
@@ -48,7 +48,8 @@ export const villas = pgTable(
     realTitle: text(),
     realTitleSearch: text().generatedAlwaysAs(searchable("real_title")),
 
-    locationId: uuid().references(() => locations.id, { onDelete: "restrict" }),
+    /** Villanın bölgesi (ağacın herhangi bir seviyesi; genelde en alt). Üst bölge aramasında alt bölgeler dahil. */
+    regionId: uuid().references(() => regions.id, { onDelete: "restrict" }),
     ownerId: uuid().references(() => propertyOwners.id, { onDelete: "set null" }),
 
     maxGuests: integer(),
@@ -101,7 +102,7 @@ export const villas = pgTable(
     index("villas_visible_idx")
       .on(t.isActive, t.sortOrder)
       .where(sql`${t.deletedAt} IS NULL`),
-    index("villas_location_idx").on(t.locationId),
+    index("villas_region_idx").on(t.regionId),
     index("villas_owner_idx").on(t.ownerId),
     uniqueIndex("villas_private_access_token_key")
       .on(t.privateAccessToken)
@@ -154,7 +155,7 @@ export const villaTranslations = pgTable(
       .references(() => locales.code),
     title: text().notNull(),
     titleSearch: text().generatedAlwaysAs(searchable("title")),
-    slug: text(),
+    slug: text().notNull(),
     description: text(),
     badge: text(),
     seoTitle: text(),
@@ -163,9 +164,7 @@ export const villaTranslations = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.villaId, t.locale] }),
-    uniqueIndex("villa_translations_locale_slug_key")
-      .on(t.locale, t.slug)
-      .where(sql`${t.slug} IS NOT NULL`),
+    uniqueIndex("villa_translations_locale_slug_key").on(t.locale, t.slug),
     check(
       "villa_translations_slug_format",
       sql`${t.slug} IS NULL OR (char_length(${t.slug}) BETWEEN 1 AND 160 AND ${t.slug} ~ ${sql.raw(`'${SLUG_CHECK}'`)})`,
@@ -177,8 +176,8 @@ export const villaTranslations = pgTable(
 export const poolKind = pgEnum("pool_kind", ["main", "indoor", "child"]);
 
 /**
- * Havuzlar (eski: villa tablosunda ana/kapalı/çocuk havuzu için ayrı ayrı metin kolonlar).
- * Ölçüler metre cinsinden sayı. ❓ Eski metin ölçülerin sayıya çevrilemeyenleri aktarım raporunda listelenir.
+ * Havuzlar: ana, kapalı ve çocuk havuzu ayrı satırlar. Ölçüler metre cinsinden sayı
+ * (eski sistemde serbest metindi; filtrelenemez ve doğrulanamazdı).
  */
 export const villaPools = pgTable(
   "villa_pools",
@@ -226,7 +225,7 @@ export const villaImages = pgTable(
   ],
 );
 
-/** YouTube videoları (eski: villa.youtube_videos jsonb). Video kimliği doğrulanır. */
+/** YouTube videoları. Yalnız doğrulanmış video kimliği saklanır (domain `parseYoutubeVideoId`). */
 export const villaVideos = pgTable(
   "villa_videos",
   {
@@ -244,7 +243,7 @@ export const villaVideos = pgTable(
   ],
 );
 
-/** Önemli yerlere mesafeler (eski: villa_distances). */
+/** Önemli yerlere mesafeler (plaj, market, havalimanı…). */
 export const villaDistances = pgTable(
   "villa_distances",
   {

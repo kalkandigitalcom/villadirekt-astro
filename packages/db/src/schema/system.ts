@@ -10,12 +10,13 @@ import {
   smallint,
   text,
   timestamp,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, id, timestamps } from "./_shared.ts";
 
 /**
  * Site dilleri. Çeviri tablolarındaki `locale` kolonları buraya yabancı anahtarla
- * bağlıdır: yeni bir dil eklemek tek satır eklemektir (eskisi her tabloda CHECK listesiydi).
+ * bağlıdır: yeni bir dil eklemek tek satır eklemektir.
  * Varsayılan dil kapatılamaz/silinemez (trigger, migration 0002).
  */
 export const locales = pgTable(
@@ -33,7 +34,7 @@ export const jobStatus = pgEnum("job_status", ["running", "succeeded", "failed"]
 
 /**
  * Zamanlanmış işlerin çalışma kaydı. Admin "son senkron ne zaman, başarılı mı"
- * sorusunu buradan görür (eski sistemde işler hiç çalışmıyordu ve fark edilmiyordu).
+ * sorusunu buradan görür; başarısız veya hiç çalışmayan iş fark edilir.
  */
 export const jobRuns = pgTable(
   "job_runs",
@@ -60,7 +61,7 @@ export const mailStatus = pgEnum("mail_status", ["pending", "sending", "sent", "
 /**
  * Mail outbox: iş akışı maili aynı transaction'da buraya yazar; gönderici
  * döngü `FOR UPDATE SKIP LOCKED` ile alır, başarısızları artan aralıkla dener.
- * Gönderim geçmişi de bu tablodadır (eski `mail_logs` buraya aktarılır).
+ * Gönderim geçmişi de bu tablodadır.
  */
 export const mailOutbox = pgTable(
   "mail_outbox",
@@ -93,7 +94,7 @@ export const mailOutbox = pgTable(
 );
 
 /**
- * Admin yazma işlemlerinin ekleme-yalnız denetim kaydı (eski `admin_activity_logs`).
+ * Panel yazma işlemlerinin ve TÜM yetki değişikliklerinin ekleme-yalnız denetim kaydı.
  * Satırlar güncellenemez/silinemez (trigger, migration 0002); temizlik yalnız
  * saklama süresi işi tarafından, ayrı bir yetkiyle yapılır.
  */
@@ -101,7 +102,8 @@ export const auditEvents = pgTable(
   "audit_events",
   {
     id: id(),
-    actorId: text(),
+    /** İşlemi yapan kullanıcı (silinse bile kayıt kalır; e-posta anlık görüntüsü saklanır). */
+    actorId: uuid(),
     actorEmail: text(),
     action: text().notNull(),
     entityType: text(),
@@ -121,10 +123,3 @@ export const auditEvents = pgTable(
     index("audit_events_entity_idx").on(t.entityType, t.entityId),
   ],
 );
-
-/** Uygulama içi tekil anahtar-değer (ör. son veri aktarımı sürümü). */
-export const appMeta = pgTable("app_meta", {
-  key: text().primaryKey(),
-  value: jsonb().notNull(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});

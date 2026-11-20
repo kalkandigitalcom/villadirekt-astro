@@ -1,8 +1,8 @@
 /**
  * Drizzle şeması — tabloların TEK kaynağı (VRT-01).
  *
- * Eski veritabanının 1:1 kopyası DEĞİLDİR; eski şema referans alınarak yeniden
- * tasarlanmıştır. Eski → yeni eşleme: docs/veritabani-tasarimi.md
+ * Yeni ürün için bağımsız olarak tasarlanmıştır (ADR 0008); eski sistemle uyum
+ * zorunluluğu yoktur. Tasarım ve gerekçeler: docs/veritabani-tasarimi.md
  * Drizzle'ın ifade edemediği nesneler (EXCLUDE, trigger, extension) özel SQL
  * migration'larındadır: packages/db/migrations.
  */

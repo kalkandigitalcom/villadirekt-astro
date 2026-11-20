@@ -15,7 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, daterange, id, timestamps } from "./_shared.ts";
-import { adminUsers } from "./identity.ts";
+import { users } from "./identity.ts";
 import { reservations } from "./reservations.ts";
 import { villas } from "./villas.ts";
 
@@ -96,7 +96,7 @@ export const blockKind = pgEnum("block_kind", ["reservation", "owner", "external
  * DOLULUK — tek kaynak (ADR 0005, DLL-02).
  *
  *   reservation → pending/confirmed rezervasyon (satırı reservations trigger'ı yönetir)
- *   owner       → admin'in kapattığı dönem (eski manual_reservations; id'ler korunur)
+ *   owner       → admin'in kapattığı dönem (sahip kullanımı, bakım vb.)
  *   external    → aktif harici takvim olayı (satırı external_calendar_events trigger'ı yönetir)
  *
  * VERİTABANI GARANTİLERİ (migration 0003):
@@ -120,7 +120,7 @@ export const villaBlocks = pgTable(
     /** Yalnız owner: açıklama ve kaynak (ör. "sahip kullanımı", "bakım"). */
     note: text(),
     source: text(),
-    createdByAdminId: uuid().references(() => adminUsers.id, { onDelete: "set null" }),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
     ...timestamps(),
   },
   (t) => [

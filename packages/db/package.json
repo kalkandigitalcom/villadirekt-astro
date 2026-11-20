@@ -13,16 +13,19 @@
     "test": "vitest run",
     "generate": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",
-    "studio": "drizzle-kit studio"
+    "studio": "drizzle-kit studio",
+    "generate:reference-data": "tsx scripts/generate-reference-data.ts > migrations/0002_reference_data.sql"
   },
   "dependencies": {
     "drizzle-orm": "catalog:",
-    "postgres": "catalog:"
+    "postgres": "catalog:",
+    "@villa/domain": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "drizzle-kit": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "tsx": "catalog:"
   }
 }

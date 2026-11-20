@@ -15,3 +15,5 @@ export * from "./reservation/index.ts";
 export * from "./guest/index.ts";
 export * from "./catalog/index.ts";
 export * from "./search/index.ts";
+export * from "./regions/index.ts";
+export * from "./authorization/index.ts";

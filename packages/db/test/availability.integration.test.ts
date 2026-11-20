@@ -9,7 +9,7 @@ import {
 } from "./harness.ts";
 
 /**
- * DOLULUK GARANTİLERİ (DLL-02). Eski sistemin 001/030/031/097 migration'larının
+ * DOLULUK GARANTİLERİ (DLL-02). Eski sistemdeki dağınık kuralların
  * koruduğu her kural burada yeni tek tablo modeliyle doğrulanır.
  */
 describe.skipIf(!TEST_DATABASE_URL)("doluluk: veritabanı seviyesinde çakışma garantisi", () => {
@@ -185,13 +185,14 @@ describe.skipIf(!TEST_DATABASE_URL)("rezervasyon durumu, kodu ve geçmişi", () 
     expect(rows[1]!.code).toMatch(/^REZ-\d{4}-0002$/);
   });
 
-  it("eski kod verilirse korunur (veri aktarımı)", async () => {
-    const id = await insertReservation(db.sql, villaId, next(), { code: "REZ-2024-0042" });
+  it("kod her zaman veritabanınca üretilir; dışarıdan verilemez ve sonradan değiştirilemez", async () => {
+    const id = await insertReservation(db.sql, villaId, next(), { code: "REZ-1999-0042" });
     const [row] = await db.sql<{ code: string }[]>`SELECT code FROM reservations WHERE id = ${id}`;
-    expect(row!.code).toBe("REZ-2024-0042");
+    expect(row!.code).not.toBe("REZ-1999-0042");
+    expect(row!.code).toMatch(/^REZ-\d{4}-\d{4}$/);
     expect(
-      await pgErrorCode(insertReservation(db.sql, villaId, next(), { code: "REZ-2024-0042" })),
-    ).toBe("23505");
+      await pgErrorCode(db.sql`UPDATE reservations SET code = 'REZ-1999-0001' WHERE id = ${id}`),
+    ).toBe("42501");
   });
 
   it("ödeme alınmadan onay veritabanında da reddedilir", async () => {
@@ -222,10 +223,10 @@ describe.skipIf(!TEST_DATABASE_URL)("rezervasyon durumu, kodu ve geçmişi", () 
     );
   });
 
-  it("durum geçmişi işlemi yapan admin ile kaydedilir", async () => {
+  it("durum geçmişi işlemi yapan kullanıcı ile kaydedilir", async () => {
     const [admin] = await db.sql<
       { id: string }[]
-    >`INSERT INTO admin_users (email) VALUES ('Admin@Example.com') RETURNING id`;
+    >`INSERT INTO users (email, full_name) VALUES ('Admin@Example.com', 'Admin') RETURNING id`;
     const id = await insertReservation(db.sql, villaId, next());
     await db.sql.begin(async (tx) => {
       await tx`SELECT set_config('app.actor_id', ${admin!.id}, true)`;
@@ -236,17 +237,17 @@ describe.skipIf(!TEST_DATABASE_URL)("rezervasyon durumu, kodu ve geçmişi", () 
       {
         fromStatus: string | null;
         toStatus: string;
-        changedByAdminId: string | null;
+        changedByUserId: string | null;
         reason: string | null;
       }[]
     >`
-      SELECT from_status, to_status, changed_by_admin_id, reason FROM reservation_status_history WHERE reservation_id = ${id} ORDER BY changed_at, from_status NULLS FIRST`;
+      SELECT from_status, to_status, changed_by_user_id, reason FROM reservation_status_history WHERE reservation_id = ${id} ORDER BY changed_at, from_status NULLS FIRST`;
     expect(history).toEqual([
-      { fromStatus: null, toStatus: "pending", changedByAdminId: null, reason: null },
+      { fromStatus: null, toStatus: "pending", changedByUserId: null, reason: null },
       {
         fromStatus: "pending",
         toStatus: "cancelled",
-        changedByAdminId: admin!.id,
+        changedByUserId: admin!.id,
         reason: "Misafir vazgeçti",
       },
     ]);
@@ -254,7 +255,9 @@ describe.skipIf(!TEST_DATABASE_URL)("rezervasyon durumu, kodu ve geçmişi", () 
 
   it("e-posta büyük/küçük harf duyarsız benzersizdir", async () => {
     expect(
-      await pgErrorCode(db.sql`INSERT INTO admin_users (email) VALUES ('admin@EXAMPLE.com')`),
+      await pgErrorCode(
+        db.sql`INSERT INTO users (email, full_name) VALUES ('admin@EXAMPLE.com', 'Admin 2')`,
+      ),
     ).toBe("23505");
   });
 });

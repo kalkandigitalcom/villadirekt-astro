@@ -51,15 +51,15 @@ describe.skipIf(!TEST_DATABASE_URL)("şema ve migration'lar", () => {
     expect(rows).toEqual([]);
   });
 
-  it("dil ve izin referans verisi yüklenir", async () => {
+  it("dil referans verisi ve tekil site ayarı yüklenir", async () => {
     const locales = await db.sql<
       { code: string }[]
     >`SELECT code FROM locales WHERE is_enabled ORDER BY sort_order`;
     expect(locales.map((l) => l.code)).toEqual(["tr", "en", "de"]);
-    const [perm] = await db.sql<
-      { count: number }[]
-    >`SELECT count(*)::int AS count FROM admin_permissions`;
-    expect(perm!.count).toBe(30);
+    const settings = await db.sql<
+      { id: number; maxStayNights: number; defaultLocale: string }[]
+    >`SELECT id, max_stay_nights, default_locale FROM site_settings`;
+    expect(settings).toEqual([{ id: 1, maxStayNights: 90, defaultLocale: "tr" }]);
   });
 });
 
@@ -70,9 +70,9 @@ describe.skipIf(!TEST_DATABASE_URL)("site ayarları ve diller", () => {
   });
   afterAll(() => db?.drop());
 
-  it("site ayarları tek satırdır", async () => {
-    await db.sql`INSERT INTO site_settings DEFAULT VALUES`;
+  it("site ayarları tek satırdır (id = 1)", async () => {
     expect(await pgErrorCode(db.sql`INSERT INTO site_settings DEFAULT VALUES`)).toBe("23505");
+    expect(await pgErrorCode(db.sql`INSERT INTO site_settings (id) VALUES (2)`)).toBe("23514");
   });
 
   it("sistem parametreleri sınırlıdır: azami gece 1–365, ön ödeme 1–10000 bp", async () => {
@@ -102,11 +102,11 @@ describe.skipIf(!TEST_DATABASE_URL)("site ayarları ve diller", () => {
     const villaId = await insertVilla(db.sql);
     expect(
       await pgErrorCode(
-        db.sql`INSERT INTO villa_translations (villa_id, locale, title) VALUES (${villaId}, 'fr', 'Villa')`,
+        db.sql`INSERT INTO villa_translations (villa_id, locale, title, slug) VALUES (${villaId}, 'fr', 'Villa', 'villa')`,
       ),
     ).toBe("23503");
     await db.sql`INSERT INTO locales (code) VALUES ('fr')`;
-    await db.sql`INSERT INTO villa_translations (villa_id, locale, title) VALUES (${villaId}, 'fr', 'Villa')`;
+    await db.sql`INSERT INTO villa_translations (villa_id, locale, title, slug) VALUES (${villaId}, 'fr', 'Villa', 'villa')`;
   });
 });
 
@@ -129,10 +129,8 @@ describe.skipIf(!TEST_DATABASE_URL)("denetim kaydı", () => {
       await tx`SET LOCAL app.audit_retention = 'on'`;
       await tx`DELETE FROM audit_events WHERE id = ${row!.id}`;
     });
-    const [left] = await db.sql<
-      { count: number }[]
-    >`SELECT count(*)::int AS count FROM audit_events`;
-    expect(left!.count).toBe(0);
+    const left = await db.sql`SELECT 1 FROM audit_events WHERE id = ${row!.id}`;
+    expect(left).toEqual([]);
   });
 });
 

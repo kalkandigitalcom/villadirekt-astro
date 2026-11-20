@@ -80,3 +80,19 @@ export async function insertReservation(
   const [inserted] = await sql<{ id: string }[]>`INSERT INTO reservations ${sql(row)} RETURNING id`;
   return inserted!.id;
 }
+
+/** Varsayılan dilde (tr) adıyla birlikte bölge oluşturur; ikisi aynı transaction'da olmalıdır. */
+export async function insertRegion(
+  sql: Sql,
+  name: string,
+  parentId: string | null = null,
+  values: Row = {},
+): Promise<string> {
+  const slug = `${name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}-${randomUUID().slice(0, 8)}`;
+  return sql.begin(async (tx) => {
+    const [region] = await tx<{ id: string }[]>`
+      INSERT INTO regions ${tx({ parentId, ...values })} RETURNING id`;
+    await tx`INSERT INTO region_translations (region_id, locale, name, slug) VALUES (${region!.id}, 'tr', ${name}, ${slug})`;
+    return region!.id;
+  });
+}

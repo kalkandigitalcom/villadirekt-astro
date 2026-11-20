@@ -14,7 +14,7 @@ iş kuralları analiz edilip yeniden tasarlanır.
 | `packages/domain`    | Saf iş kuralları (fiyat, doluluk, rezervasyon) | bağımlılıksız TypeScript           |
 | `packages/contracts` | API sözleşmesi                                 | Zod                                |
 | `packages/db`        | Şema, migration'lar, bağlantı                  | Drizzle ORM, PostgreSQL            |
-| `tools/legacy`       | Eski sistemden aktarım araçları                |                                    |
+| `tools/legacy`       | Eski sistemle davranış karşılaştırma araçları  |                                    |
 
 Paket sınırları lint ile zorlanır: arayüzler veritabanına erişemez, domain hiçbir şeye bağımlı değildir.
 
@@ -47,7 +47,7 @@ pnpm dev:admin                # http://localhost:5173
 
 - [Mevcut sistem analizi](docs/mevcut-sistem-analizi.md) — modüller, bağımlılıklar, korunacaklar, teknik borç
 - [Monorepo yapısı ve paket sınırları](docs/monorepo-yapisi.md)
-- [Veritabanı geçiş stratejisi](docs/veritabani-gecisi.md)
+- [Test ve güvenlik senaryoları](docs/test-ve-guvenlik-senaryolari.md)
 - [Domain iş kuralları envanteri](docs/domain-kurallari.md)
 - [API / admin / web iletişim modeli](docs/iletisim-modeli.md)
 - [Güvenlik ve deployment](docs/guvenlik-ve-deployment.md)

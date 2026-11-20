@@ -1,136 +1,181 @@
-# Veritabanı Tasarımı (Faz 2)
+# Veritabanı Tasarımı
 
-Yeni şemanın tek kaynağı `packages/db/src/schema` (Drizzle). Drizzle'ın ifade edemediği kurallar
-`packages/db/migrations/0001_integrity_rules.sql` içinde, referans verisi `0002_reference_data.sql` içindedir.
+Yeni ürün için bağımsız olarak tasarlanmıştır (ADR 0008): eski veritabanına bağlantı, veri aktarımı,
+eski id veya tablo uyumu yoktur. Eski sistem yalnız iş kuralı referansıdır.
 
-> **Durum:** Tasarım eski projenin kaynak kodundan çıkarılan envantere dayanır
-> (`tools/legacy/db/code-inventory.json`). Canlı şema dökümü geldiğinde bu belge ve şema
-> dökümle uzlaştırılacak; aşağıda "dökümle doğrulanacak" işaretli maddeler o zaman kesinleşir.
+| Kaynak                                | İçerik                                                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/db/src/schema/*.ts`         | Tabloların tek kaynağı (Drizzle); tipler buradan türetilir                                                                           |
+| `migrations/0000_initial_schema.sql`  | Üretilen şema (78 tablo) + eklentiler (`citext`, `btree_gist`, `pg_trgm`)                                                            |
+| `migrations/0001_integrity_rules.sql` | Drizzle'ın ifade edemediği kurallar: EXCLUDE, trigger'lar, RBAC, bölge ağacı                                                         |
+| `migrations/0002_reference_data.sql`  | Diller, tekil site ayarı, izin kataloğu, başlangıç rolleri — **koddan üretilir** (`pnpm --filter @villa/db generate:reference-data`) |
 
-## 1. Eski veritabanı envanteri (koddan)
+## 1. Tasarım ilkeleri
 
-| Ölçü                                           |                                                Değer |
-| ---------------------------------------------- | ---------------------------------------------------: |
-| SQL dosyası (aktif + arşiv + taslak)           |                                                  101 |
-| Tablo                                          |                                                   68 |
-| Tanımı depoda OLMAYAN çekirdek tablo           |                                                   22 |
-| Index                                          |                                                   63 |
-| Trigger                                        | 27 (+ dinamik SQL ile eklenenler, dökümde görülecek) |
-| Fonksiyon                                      |                                            37 farklı |
-| Uygulamanın doğrudan çağırdığı fonksiyon (RPC) |                                                   19 |
-| Eklenti                                        |                              `btree_gist`, `pg_trgm` |
+| Konu                  | Karar                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Kimlik                | `uuid` (`gen_random_uuid()`); dışa açık kısa kod gerekiyorsa ayrı kolon (rezervasyon kodu)                  |
+| Para                  | `bigint` kuruş + para birimi enum'u (ADR 0003)                                                              |
+| Tarih aralığı         | `daterange` yarı açık; boş/sonsuz aralık CHECK ile yasak                                                    |
+| Çakışma               | `EXCLUDE USING gist` (fiyat, indirim, doluluk)                                                              |
+| Çeviri                | `<varlık>_translations (varlık_id, locale)`; `locale` → `locales(code)`; slug zorunlu, dil içinde benzersiz |
+| Durumlar              | PostgreSQL enum                                                                                             |
+| `updated_at`          | Tüm tablolarda tek tip trigger                                                                              |
+| Sırlar                | Veritabanında sır kolonu yok; yalnız ortam değişkeni                                                        |
+| Kişisel/finansal veri | Kimlik no, IBAN, TOTP secret: uygulama seviyesinde şifreli (`bytea`)                                        |
+| Yetki                 | API'de kontrol + veritabanında savunma derinliği trigger'ları; `SECURITY DEFINER` fonksiyon yok             |
+| Silme                 | İş kaydı olan varlık fiziksel silinemez (FK `RESTRICT`); villa soft delete                                  |
+| İşlemi yapan          | API her transaction'da `SET LOCAL app.actor_id`; trigger'lar denetim/geçmiş için okur                       |
 
-Envanterdeki kritik bulgular:
+## 2. Modüller ve tablolar
 
-1. **Tanımsız çekirdek tablolar:** `villa`, `reservations`, `manual_reservations`, `villa_prices`, `settings`,
-   `admin_users`, `pages`, `menu`, `faqs`, `payment_methods`, `payment_accounts`, `exchange_rates`,
-   `villa_images`, `villa_locations`, `villa_types`, `villa_features`, `villa_reviews`, `villa_distances`
-   ve dört ilişki tablosu yalnız canlı veritabanında tanımlı.
-2. **Hiç tanımlanmamış tablo:** `mail_logs` kodda kullanılıyor; ne migration ne tip tanımı var.
-3. **Kod ↔ tip kayması:** tip dosyası `villa_rules`, kod `rule_items` diyor.
-4. **Dinamik SQL:** 102 (dil slug'ları), 105–107 (simetrik içerik + ayna trigger'ları) döngüyle birçok
-   tabloya kolon/trigger ekliyor; ayrıntıları dökümde.
-5. **Depoda olmayan trigger:** rezervasyon kodunu (`reservation_no`) üreten trigger.
-6. **Yarım kalmış içerik geçişi:** TR içerik ana tablolarda, EN/DE çeviri tablolarında; `content_mirror_mode()`
-   modu belirliyor. Aktarımda TR'nin hangi kaynaktan okunacağı bu moda bağlı (dökümle doğrulanacak).
-7. `SECURITY DEFINER` fonksiyonlar ve `auth.uid()` kalıntısı (070).
+| Modül           | Tablolar                                                                                                                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kimlik ve yetki | `users`, `sessions`, `totp_recovery_codes`, `permissions`, `roles`, `role_permissions`, `user_roles`, `user_permission_overrides`                                                                                                     |
+| Bölgeler        | `regions`, `region_translations`                                                                                                                                                                                                      |
+| Katalog         | `villa_types`, `features`, `house_rules`, `price_inclusions` (+ çevirileri), `property_owners`                                                                                                                                        |
+| Villa           | `villas`, `villa_translations`, `villa_images`, `villa_videos`, `villa_pools`, `villa_distances`, `villa_*_links` (4)                                                                                                                 |
+| Fiyat ve kur    | `villa_prices`, `villa_discounts`, `exchange_rates`, `exchange_rate_history`                                                                                                                                                          |
+| Doluluk         | `villa_blocks`, `external_calendar_sources`, `external_calendar_events`, `short_gaps`, `kiraligim_*` (3)                                                                                                                              |
+| Rezervasyon     | `reservations`, `reservation_status_history`, `reservation_code_counters`, `reservation_share_links`, `payment_methods` (+ çeviri), `bank_accounts`, `western_union_accounts`                                                         |
+| İçerik          | `pages`, `menu_items`, `blog_posts`, `faqs`, `homepage_collections`, `discount_collections`, `site_popup` (+ çevirileri), `url_redirects`, `villa_reviews`, `shared_*_lists`, `villa_zip_links`, `offer_requests`, `contact_messages` |
+| Uyum (KTB)      | `villa_license_states`, `villa_license_checks`, `villa_license_check_runs`                                                                                                                                                            |
+| Sistem          | `locales`, `site_settings` (+ çeviri; tek satır, `id = 1`), `audit_events`, `mail_outbox`, `job_runs`                                                                                                                                 |
 
-## 2. Tasarım ilkeleri
+## 3. Hiyerarşik bölgeler (ADR 0009)
 
-| Konu                  | Karar                                                                                   | Neden                                        |
-| --------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Kimlik                | `uuid`; eski id'ler aynen korunur                                                       | Kullanıcı şartı; URL ve bağlantılar bozulmaz |
-| Para                  | `bigint` kuruş + `currency` enum                                                        | PRA-01                                       |
-| Tarih aralığı         | `daterange` yarı açık; boş/sonsuz aralık CHECK ile yasak                                | TRH-03                                       |
-| Çakışma               | `EXCLUDE USING gist` (fiyat, indirim, doluluk)                                          | FYT-06, DLL-02                               |
-| Çeviri                | `<varlık>_translations (varlık_id, locale)` bileşik anahtar; `locale` → `locales(code)` | VRT-04/05                                    |
-| Durum alanları        | PostgreSQL enum                                                                         | Geçersiz değer yazılamaz                     |
-| `updated_at`          | Tüm tablolarda tek tip trigger                                                          | VRT-08                                       |
-| Sırlar                | Veritabanında sır kolonu yok                                                            | GVN-04                                       |
-| Kişisel/finansal veri | Kimlik no, mülk sahibi IBAN'ı, TOTP secret: uygulama seviyesinde şifreli (`bytea`)      | RZV-07                                       |
-| Yetki                 | Uygulamada; DB'de DEFINER fonksiyon yok                                                 | VRT-07                                       |
-| Silme                 | Villa: soft delete; rezervasyonu olan villa fiziksel silinemez (FK RESTRICT)            | Veri bütünlüğü                               |
+```
+regions
+  id, parent_id → regions (RESTRICT)
+  path uuid[]   -- kökten kendisine; yalnız trigger yazar     GIN indeks
+  depth 0–5     -- en fazla 6 seviye
+  sort_order, is_active, show_in_filter, cover_image_key, latitude, longitude
+region_translations (region_id, locale) PK
+  name, slug (dil içinde benzersiz), description, seo_title, seo_description
+```
 
-## 3. Veritabanı seviyesinde garantiler
+| Kural                                   | Mekanizma                                                                        |
+| --------------------------------------- | -------------------------------------------------------------------------------- |
+| Yol/derinlik tutarlı                    | `regions_maintain_tree` (BEFORE) hesaplar; elle değiştirme `42501`               |
+| Döngü yok                               | Yeni üst bölgenin yolunda kendisi varsa `23514`                                  |
+| En fazla 6 seviye                       | Yeni derinlik + alt ağaç yüksekliği > 5 → `23514`; ayrıca CHECK                  |
+| Taşımada alt ağaç güncel                | `regions_reparent_subtree` (AFTER) aynı transaction'da                           |
+| Eşzamanlı taşıma güvenli                | Ağaç değişiklikleri tek işlem kilidiyle sıralanır                                |
+| Varsayılan dilde ad zorunlu             | Ertelenmiş kısıt trigger'ları; varsayılan dil değişimi eksik ad varsa reddedilir |
+| Yetim kayıt yok                         | Alt bölge ve villa FK'leri `RESTRICT`                                            |
+| Alt ağaç araması                        | `WHERE r.path @> ARRAY[:bolge]` (indeksli)                                       |
+| Pasif üst bölge alt bölgeleri de gizler | `regions_effective.effectively_active`                                           |
 
-| #   | Garanti                                                                      | Mekanizma                                | Test                               |
-| --- | ---------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------- |
-| G1  | Aynı villada rezervasyon/sahip blokları çakışamaz (eşzamanlı istekler dahil) | `villa_blocks` EXCLUDE                   | `availability.integration.test.ts` |
-| G2  | Rezervasyon/sahip bloğu aktif harici olayla çakışamaz                        | trigger + villa bazlı işlem kilidi       | aynı                               |
-| G3  | Rezervasyon durumu/tarihi değişince takvim aynı transaction'da güncellenir   | `reservations_sync_block`                | aynı                               |
-| G4  | Uygulama takvime sahte rezervasyon/harici blok yazamaz                       | `villa_blocks_guard` tutarlılık kontrolü | aynı                               |
-| G5  | Fiyat ve indirim dönemleri çakışamaz                                         | EXCLUDE                                  | `schema.integration.test.ts`       |
-| G6  | İzinsiz durum geçişi yapılamaz; onay için ödeme şart                         | trigger + CHECK                          | `availability.integration.test.ts` |
-| G7  | Durum geçmişi her değişiklikte, işlemi yapanla kaydedilir                    | trigger (`app.actor_id`)                 | aynı                               |
-| G8  | Rezervasyon kodu benzersiz, yıl bazlı sıralı                                 | trigger + sayaç tablosu                  | aynı                               |
-| G9  | Varsayılan dil kapatılamaz/silinemez; yalnız aktif dil varsayılan olur       | trigger                                  | `schema.integration.test.ts`       |
-| G10 | Denetim kaydı değiştirilemez                                                 | trigger                                  | aynı                               |
-| G11 | Sistem parametreleri sınırlı (azami gece 1–365, oranlar)                     | CHECK                                    | aynı                               |
+Villa tek bir bölgeye (`villas.region_id`, en özel bölge) bağlanır; "Kaş" araması Kalkan, Bezirgan,
+Patara'daki villaları da getirir.
 
-## 4. Eski → yeni tablo eşlemesi
+## 4. Yetkilendirme (ADR 0010)
 
-| Eski tablo                                                | Yeni tablo                                                                                                                         | Not                                                                                     |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `villa`                                                   | `villas` + `villa_translations` + `villa_pools` + `villa_videos`                                                                   | Çevrilebilir alanlar çeviri tablosuna; havuz kolonları satıra; `youtube_videos` tabloya |
-| `villa_translations`                                      | `villa_translations`                                                                                                               | EN/DE satırları + TR (ana tablodan veya `tr` satırından)                                |
-| `villa_images`                                            | `villa_images`                                                                                                                     | `image_url` → `storage_key`; villa başına tek kapak                                     |
-| `villa_prices`                                            | `villa_prices`                                                                                                                     | Kapalı aralık → yarı açık; tutar → kuruş                                                |
-| `villa_discounts`                                         | `villa_discounts`                                                                                                                  | Aynı; yüzde → baz puan                                                                  |
-| `villa_distances`                                         | `villa_distances`                                                                                                                  | Aynen                                                                                   |
-| `villa_locations` (+ çeviri)                              | `locations` (+ `location_translations`)                                                                                            |                                                                                         |
-| `villa_types` (+ çeviri)                                  | `villa_types` (+ `villa_type_translations`, slug dil bazında)                                                                      |                                                                                         |
-| `villa_features` (+ çeviri)                               | `features` (+ `feature_translations`)                                                                                              |                                                                                         |
-| `rule_items` / `villa_rules` (+ çeviri)                   | `house_rules` (+ `house_rule_translations`)                                                                                        | Tablo adı dökümle doğrulanacak                                                          |
-| `price_include_items` (+ çeviri)                          | `price_inclusions` (+ çeviri)                                                                                                      |                                                                                         |
-| `villa_*_relations` (4)                                   | `villa_type_links`, `villa_feature_links`, `villa_rule_links`, `villa_inclusion_links`                                             |                                                                                         |
-| `property_owners`                                         | `property_owners`                                                                                                                  | IBAN şifrelenir                                                                         |
-| `reservations`                                            | `reservations` (+ `villa_blocks` otomatik)                                                                                         | Tutarlar kuruş; kimlik no şifreli; kod korunur                                          |
-| `manual_reservations`                                     | `villa_blocks` (kind = owner)                                                                                                      | **id'ler korunur**                                                                      |
-| `external_calendar_sources` / `_events`                   | aynı adlar (+ `villa_blocks` otomatik)                                                                                             | Olay tarihleri `period`                                                                 |
-| `kiraligim_*` (3)                                         | aynı adlar                                                                                                                         |                                                                                         |
-| `villa_short_gaps`                                        | `short_gaps`                                                                                                                       | Önbellek; aktarılmaz, yeniden hesaplanır                                                |
-| `settings` (+ çeviri)                                     | `site_settings` (+ `site_settings_translations`)                                                                                   | Sırlar taşınmaz; oranlar baz puan                                                       |
-| `site_locales`                                            | `locales`                                                                                                                          |                                                                                         |
-| `admin_users`                                             | `admin_users` + `admin_user_permissions`                                                                                           | İzin dizisi → ilişki tablosu; `auth_user_id` taşınmaz                                   |
-| `admin_sessions`                                          | —                                                                                                                                  | Taşınmaz: geçişte herkes yeniden giriş yapar (güvenli)                                  |
-| `admin_totp_recovery_codes`                               | `admin_totp_recovery_codes`                                                                                                        | Hash'ler aynen                                                                          |
-| `admin_activity_logs`                                     | `audit_events`                                                                                                                     |                                                                                         |
-| `mail_logs`                                               | `mail_outbox` (status = sent/failed)                                                                                               | Şema dökümle doğrulanacak                                                               |
-| `payment_methods` (+ çeviri)                              | `payment_methods` (+ çeviri)                                                                                                       | `type` zorunlu                                                                          |
-| `payment_accounts`                                        | `bank_accounts`                                                                                                                    |                                                                                         |
-| `western_union_accounts`                                  | aynı ad                                                                                                                            |                                                                                         |
-| `reservation_share_links`                                 | aynı ad                                                                                                                            |                                                                                         |
-| `exchange_rates`                                          | `exchange_rates` + `exchange_rate_history`                                                                                         | Kur metin olarak kesin                                                                  |
-| `pages` (+ çeviri)                                        | `pages` (+ `page_translations`)                                                                                                    |                                                                                         |
-| `menu` (+ çeviri)                                         | `menu_items` (+ `menu_item_translations`)                                                                                          | Üst öğe FK                                                                              |
-| `blog_posts` (+ çeviri)                                   | `blog_posts` (+ `blog_post_translations`)                                                                                          |                                                                                         |
-| `faqs` (+ çeviri)                                         | `faqs` (+ `faq_translations`)                                                                                                      |                                                                                         |
-| `homepage_collections`, `discount_collections` (+ çeviri) | aynı adlar                                                                                                                         | `selected_discount_ranges` → `selected_discount_ids` (dökümle doğrulanacak)             |
-| `site_popup` (+ çeviri)                                   | aynı adlar                                                                                                                         |                                                                                         |
-| `url_redirects`                                           | aynı ad                                                                                                                            |                                                                                         |
-| `villa_reviews`                                           | aynı ad                                                                                                                            | Puan 1–5 CHECK                                                                          |
-| `shared_favorite_lists`, `shared_villa_lists`             | aynı adlar                                                                                                                         |                                                                                         |
-| `villa_zip_links`                                         | aynı ad                                                                                                                            |                                                                                         |
-| `offer_requests`, `contact_messages`                      | aynı adlar                                                                                                                         |                                                                                         |
-| `villa_license_*` (3)                                     | aynı adlar                                                                                                                         | Durumlar enum                                                                           |
-| `app_meta`                                                | `app_meta`                                                                                                                         |                                                                                         |
-| — (yeni)                                                  | `job_runs`, `mail_outbox`, `reservation_status_history`, `reservation_code_counters`, `admin_permissions`, `exchange_rate_history` |                                                                                         |
+```
+permissions (key PK = module.action, module, action, description, is_critical)
+roles (id, key, name, description, is_system, grants_all)   -- tek grants_all rolü
+role_permissions (role_id, permission_key)
+user_roles (user_id, role_id)                              -- çoklu rol
+user_permission_overrides (user_id, permission_key, effect grant|deny, reason, expires_at)
+users.authz_version                                         -- her yetki değişikliğinde artar
+```
 
-### Taşınmayan / değişen eski nesneler
+**Etkin izin** (`user_has_permission` = domain `evaluateAuthorization`): pasif kullanıcı → hiçbir izin;
+Super Admin → tüm izinler; diğerleri → (rol izinleri ∪ geçerli ek izinler) − geçerli kısıtlamalar.
 
-| Eski nesne                                                                               | Yeni sistemde                                                 | Gerekçe                                |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------- |
-| `replace_villa_*` fonksiyonları (7)                                                      | Servis transaction'ı                                          | İş mantığı uygulamada, test edilebilir |
-| `get_blocked_villa_ids`, `check_villa_availability_conflict`, `get_villa_blocked_ranges` | `villa_blocks` sorgusu                                        | Tek tablo; DEFINER gerekmez            |
-| `refresh_villa_short_gaps`, `get_short_gap_counts`                                       | Zamanlanmış iş + domain `findShortGaps`                       |                                        |
-| `content_mirror_mode`, `trg_content_*` (ayna)                                            | —                                                             | Simetrik model baştan; ayna gerekmez   |
-| `trg_record_slug_history`                                                                | Servis katmanında yönlendirme kaydı                           | Tasarım Faz 4'te; davranış korunur     |
-| `set_site_locales_enabled`, `change_public_root_locale`                                  | Servis + G9 trigger'ları                                      |                                        |
-| `cleanup_*` fonksiyonları                                                                | Zamanlanmış işler                                             |                                        |
-| `resolve_reservation_share_token`, `consume_villa_zip_token`                             | Servis                                                        |                                        |
-| `settings.resend_api_key`                                                                | Ortam değişkeni                                               | GVN-04                                 |
-| `villa.search_title`, `real_title_search` (üretilen kolonlar)                            | `villa_translations.title_search`, `villas.real_title_search` | Dil bazlı arama                        |
+| Veritabanı kuralı                                                                 | Hata                        |
+| --------------------------------------------------------------------------------- | --------------------------- |
+| Yetki tablosuna yazmak için işlemi yapan kişi zorunlu                             | `authz_actor_required`      |
+| Gerekli izin: `users.manage` (rol atama, ek izin), `roles.manage` (rol, rol izni) | `authz_permission_denied`   |
+| Kendi rolünü / ek iznini değiştirme yasak                                         | `authz_self_modification`   |
+| Sahip olunmayan izni verme/alma yasak                                             | `authz_escalation`          |
+| Super Admin rolünü yalnız Super Admin atar/kaldırır                               | `authz_super_admin_only`    |
+| Super Admin'e kısıtlama yok                                                       | `authz_deny_on_super_admin` |
+| Super Admin (sistem) rolü değiştirilemez, silinemez, izin satırı almaz            | `authz_protected_role`      |
+| Son aktif Super Admin silinemez/pasife alınamaz/rolü alınamaz                     | `authz_last_super_admin`    |
 
-## 5. Karar bekleyen konular
+Hepsi `42501`. Tek istisna kurulum CLI'ının `app.authz_system = 'on'` modu (yalnız ilk Super Admin ve
+referans verisi); bu modda da son Super Admin kuralı geçerlidir. Her değişiklik `audit_events`'e
+`authz.<tablo>.<işlem>` olarak işlemi yapan ve önceki/sonraki değerle yazılır.
 
-Bkz. [iyileştirme envanteri → karar bekleyen konular](iyilestirme-envanteri.md#karar-bekleyen-konular).
+## 5. Başlangıç rol-izin matrisi (KRR-16: onay bekliyor)
+
+41 izin, 21 modül. ⚠ = kritik izin. Super Admin tüm izinlere örtük sahiptir.
+
+| İzin                                                   | Admin | Editör | Rez. Yön. | Finans | Görüntüleyici |
+| ------------------------------------------------------ | :---: | :----: | :-------: | :----: | :-----------: |
+| dashboard.view                                         |   ✓   |   ✓    |     ✓     |   ✓    |       ✓       |
+| villas.view                                            |   ✓   |   ✓    |     ✓     |   ✓    |       ✓       |
+| villas.create / update / publish                       |   ✓   |   ✓    |           |        |               |
+| villas.delete ⚠                                        |   ✓   |        |           |        |               |
+| regions.view                                           |   ✓   |   ✓    |     ✓     |        |       ✓       |
+| regions.manage                                         |   ✓   |   ✓    |           |        |               |
+| catalog.view / manage, media.manage                    |   ✓   |   ✓    |           |        |  yalnız view  |
+| owners.view                                            |   ✓   |        |           |   ✓    |       ✓       |
+| owners.manage ⚠                                        |   ✓   |        |           |        |               |
+| prices.view                                            |   ✓   |   ✓    |     ✓     |   ✓    |       ✓       |
+| prices.manage                                          |   ✓   |        |           |        |               |
+| availability.view                                      |   ✓   |   ✓    |     ✓     |        |       ✓       |
+| availability.manage                                    |   ✓   |        |     ✓     |        |               |
+| reservations.view                                      |   ✓   |        |     ✓     |   ✓    |       ✓       |
+| reservations.create / update / cancel                  |   ✓   |        |     ✓     |        |               |
+| reservations.confirm_payment ⚠                         |   ✓   |        |     ✓     |   ✓    |               |
+| reservations.view_pii ⚠                                |   ✓   |        |     ✓     |        |               |
+| payments.view                                          |   ✓   |        |     ✓     |   ✓    |       ✓       |
+| payments.manage ⚠                                      |   ✓   |        |           |   ✓    |               |
+| finance.view, reports.view                             |   ✓   |        |           |   ✓    |       ✓       |
+| content.view / manage, reviews.manage                  |   ✓   |   ✓    |           |        |  yalnız view  |
+| inquiries.view                                         |   ✓   |   ✓    |     ✓     |        |       ✓       |
+| inquiries.manage                                       |   ✓   |        |     ✓     |        |               |
+| users.view                                             |   ✓   |        |           |        |       ✓       |
+| users.manage ⚠                                         |   ✓   |        |           |        |               |
+| roles.manage ⚠                                         |       |        |           |        |               |
+| settings.view                                          |   ✓   |        |           |        |       ✓       |
+| settings.manage ⚠, integrations.manage ⚠, audit.view ⚠ |   ✓   |        |           |        |               |
+| system.view                                            |   ✓   |        |           |        |       ✓       |
+
+Kaynak: `packages/domain/src/authorization/default-roles.ts` (test, veritabanındaki rollerin buna eşit olduğunu doğrular).
+
+## 6. Modüller arası ilişkiler
+
+| Modül           | Bölgelerle                                                                      | Yetkiyle                                                                      |
+| --------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Villa           | `villas.region_id` (zorunlu olacak: yayın öncesi kontrol); bölge silinemez      | `villas.*`; yayınlama ayrı izin; silme kritik                                 |
+| Arama           | Bölge filtresi alt ağacı kapsar; yalnız etkin aktif + `show_in_filter` bölgeler | Public; yetki yok                                                             |
+| Site (SEO)      | Bölge sayfası `/{dil}/bolge/{slug}`; slug değişince `url_redirects` (Faz 4)     | —                                                                             |
+| Menü            | `menu_items` kaynağı `region` olabilir                                          | `content.manage`                                                              |
+| Fiyat / doluluk | —                                                                               | `prices.*`, `availability.*`                                                  |
+| Rezervasyon     | Bildirim ve raporlarda bölge kırılımı                                           | `reservations.*`; kişisel veri `view_pii` olmadan maskeli; ödeme onayı kritik |
+| Finans / rapor  | Bölge bazlı rapor                                                               | `finance.view`, `reports.view`, `payments.*`                                  |
+| Mülk sahipleri  | —                                                                               | `owners.*` (IBAN kritik)                                                      |
+| Denetim kaydı   | Bölge taşıma kaydedilir                                                         | `audit.view`; yetki değişiklikleri otomatik                                   |
+| Admin arayüzü   | Ağaç görünümü, taşıma, alt bölge ekleme                                         | `/me` etkin izinler → menü/buton                                              |
+| API önbelleği   | Bölge değişince arama/menü/site haritası anahtarları geçersiz                   | Etkin izinler `authz_version` anahtarıyla                                     |
+
+## 7. Veritabanı seviyesinde garantiler
+
+| #   | Garanti                                                                        | Mekanizma                          | Test                               |
+| --- | ------------------------------------------------------------------------------ | ---------------------------------- | ---------------------------------- |
+| G1  | Aynı villada rezervasyon/sahip blokları çakışamaz (eşzamanlı istekler dahil)   | `villa_blocks` EXCLUDE             | `availability.integration.test.ts` |
+| G2  | Rezervasyon/sahip bloğu aktif harici olayla çakışamaz                          | trigger + villa bazlı işlem kilidi | aynı                               |
+| G3  | Rezervasyon durumu/tarihi değişince takvim aynı transaction'da güncellenir     | `reservations_sync_block`          | aynı                               |
+| G4  | Uygulama takvime sahte rezervasyon/harici blok yazamaz                         | `villa_blocks_guard`               | aynı                               |
+| G5  | Fiyat ve indirim dönemleri çakışamaz                                           | EXCLUDE                            | `schema.integration.test.ts`       |
+| G6  | İzinsiz durum geçişi yapılamaz; onay için ödeme şart                           | trigger + CHECK                    | `availability.integration.test.ts` |
+| G7  | Durum geçmişi her değişiklikte, işlemi yapanla kaydedilir                      | trigger (`app.actor_id`)           | aynı                               |
+| G8  | Rezervasyon kodu DB'de üretilir, benzersiz, yıl bazlı sıralı, değiştirilemez   | trigger + sayaç tablosu            | aynı                               |
+| G9  | Varsayılan dil kapatılamaz/silinemez; yalnız aktif dil varsayılan olur         | trigger                            | `schema.integration.test.ts`       |
+| G10 | Denetim kaydı değiştirilemez                                                   | trigger                            | aynı                               |
+| G11 | Sistem parametreleri sınırlı (azami gece 1–365, oranlar); site ayarı tek satır | CHECK                              | aynı                               |
+| G12 | Bölge ağacı tutarlı: döngü yok, ≤ 6 seviye, taşımada alt ağaç güncel           | trigger + kilit + CHECK            | `regions.integration.test.ts`      |
+| G13 | Yetki yükseltme, kendi yetkisini değiştirme, korunan rol ihlali yok            | trigger                            | `authz.integration.test.ts`        |
+| G14 | En az bir aktif Super Admin her zaman vardır (eşzamanlı istekler dahil)        | trigger + kilit                    | aynı                               |
+| G15 | Her yetki değişikliği denetlenir; etkilenen kullanıcıların yetki sürümü artar  | trigger                            | aynı                               |
+| G16 | Kod ile veritabanındaki izin kataloğu/başlangıç rolleri aynı                   | koddan üretilen migration          | aynı                               |
+
+## 8. Bilinçli olarak yapılmayanlar
+
+- Satır seviyesi güvenlik (RLS): tek uygulama kullanıcısı ile bağlanılır; yetki API + trigger'larda.
+  Çok kiracılı yapı gerekirse yeniden değerlendirilir.
+- `SECURITY DEFINER` fonksiyonlar, ayna/senkron içerik trigger'ları, `replace_*` PL/pgSQL fonksiyonları
+  (eski sistemde vardı; iş mantığı servis katmanında ve testli).

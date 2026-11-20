@@ -2,8 +2,12 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  index,
   integer,
+  numeric,
   pgTable,
+  smallint,
+  type AnyPgColumn,
   primaryKey,
   text,
   uniqueIndex,
@@ -22,39 +26,79 @@ const localeRef = () =>
     .notNull()
     .references(() => locales.code);
 
-/* ───────────── Bölgeler (eski: villa_locations) ───────────── */
+/* ───────────── Bölgeler (hiyerarşik) — ADR 0009 ───────────── */
 
-/** Bölge adları özel isimdir; slug dile göre değişmez (eski karar korunur). */
-export const locations = pgTable(
-  "locations",
+/**
+ * Bölge ağacı. Gerçek ilişki `parent_id`; `path` (kökten kendisine kadar kimlikler) ve
+ * `depth` veritabanı trigger'ı tarafından YÖNETİLİR — uygulama bunlara yazamaz.
+ *
+ * Veritabanı garantileri (migration 0001, bölüm 10):
+ *   - döngü oluşturan taşıma reddedilir (eşzamanlı taşımalar dahil; ağaç kilidi)
+ *   - derinlik en fazla 5 (6 seviye); taşımada alt ağacın en derin noktası kontrol edilir
+ *   - taşıma sonrası tüm alt bölgelerin yolu aynı transaction'da güncellenir
+ *   - alt bölgesi veya villası olan bölge silinemez (önce taşınmalı)
+ *
+ * "Kaş seçilince Kalkan villaları da gelsin": `path @> ARRAY[<kaş>]` (GIN indeksli).
+ */
+export const regions = pgTable(
+  "regions",
   {
     id: id(),
-    slug: text(),
-    coverImageKey: text(),
-    showInFilter: boolean().notNull().default(false),
-    filterGroupName: text(),
+    parentId: uuid().references((): AnyPgColumn => regions.id, { onDelete: "restrict" }),
+    /** Kökten bu bölgeye kadar kimlikler (bu bölge dahil). Trigger yönetir. */
+    path: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    /** 0 = kök. Trigger yönetir. */
+    depth: smallint().notNull().default(0),
     sortOrder: integer().notNull().default(0),
+    isActive: boolean().notNull().default(true),
+    /** Arama filtresinde seçenek olarak gösterilsin mi. */
+    showInFilter: boolean().notNull().default(true),
+    coverImageKey: text(),
+    latitude: numeric({ precision: 9, scale: 6 }),
+    longitude: numeric({ precision: 9, scale: 6 }),
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex("locations_slug_key")
-      .on(t.slug)
-      .where(sql`${t.slug} IS NOT NULL`),
-    check("locations_slug_format", slugCheck(t.slug)),
+    index("regions_parent_sort_idx").on(t.parentId, t.sortOrder),
+    index("regions_path_gin").using("gin", t.path),
+    check("regions_not_own_parent", sql`${t.parentId} IS NULL OR ${t.parentId} <> ${t.id}`),
+    check("regions_depth_range", sql`${t.depth} BETWEEN 0 AND 5`),
+    check(
+      "regions_path_shape",
+      sql`cardinality(${t.path}) = ${t.depth} + 1 AND ${t.path}[${t.depth} + 1] = ${t.id}`,
+    ),
+    check("regions_root_shape", sql`(${t.parentId} IS NULL) = (${t.depth} = 0)`),
+    check(
+      "regions_coordinates",
+      sql`(${t.latitude} IS NULL OR ${t.latitude} BETWEEN -90 AND 90) AND (${t.longitude} IS NULL OR ${t.longitude} BETWEEN -180 AND 180)`,
+    ),
   ],
 );
 
-export const locationTranslations = pgTable(
-  "location_translations",
+/** Bölge adı ve SEO slug'ı her dil için. Slug dil içinde benzersizdir (düz URL; taşımada URL değişmez). */
+export const regionTranslations = pgTable(
+  "region_translations",
   {
-    locationId: uuid()
+    regionId: uuid()
       .notNull()
-      .references(() => locations.id, { onDelete: "cascade" }),
+      .references(() => regions.id, { onDelete: "cascade" }),
     locale: localeRef(),
     name: text().notNull(),
+    slug: text().notNull(),
+    description: text(),
+    seoTitle: text(),
+    seoDescription: text(),
     ...timestamps(),
   },
-  (t) => [primaryKey({ columns: [t.locationId, t.locale] })],
+  (t) => [
+    primaryKey({ columns: [t.regionId, t.locale] }),
+    uniqueIndex("region_translations_locale_slug_key").on(t.locale, t.slug),
+    check("region_translations_slug_format", slugCheck(t.slug)),
+    check("region_translations_name", sql`char_length(btrim(${t.name})) BETWEEN 1 AND 120`),
+  ],
 );
 
 /* ───────────── Villa tipleri (kategoriler) ───────────── */
@@ -76,14 +120,12 @@ export const villaTypeTranslations = pgTable(
       .references(() => villaTypes.id, { onDelete: "cascade" }),
     locale: localeRef(),
     name: text().notNull(),
-    slug: text(),
+    slug: text().notNull(),
     ...timestamps(),
   },
   (t) => [
     primaryKey({ columns: [t.typeId, t.locale] }),
-    uniqueIndex("villa_type_translations_locale_slug_key")
-      .on(t.locale, t.slug)
-      .where(sql`${t.slug} IS NOT NULL`),
+    uniqueIndex("villa_type_translations_locale_slug_key").on(t.locale, t.slug),
     check("villa_type_translations_slug_format", slugCheck(t.slug)),
   ],
 );
@@ -109,7 +151,7 @@ export const featureTranslations = pgTable(
   (t) => [primaryKey({ columns: [t.featureId, t.locale] })],
 );
 
-/** Ev kuralları (eski: rule_items / villa_rules). */
+/** Ev kuralları. */
 export const houseRules = pgTable("house_rules", {
   id: id(),
   sortOrder: integer().notNull().default(0),
@@ -129,7 +171,7 @@ export const houseRuleTranslations = pgTable(
   (t) => [primaryKey({ columns: [t.ruleId, t.locale] })],
 );
 
-/** Fiyata dahil olanlar (eski: price_include_items). */
+/** Fiyata dahil olanlar. */
 export const priceInclusions = pgTable("price_inclusions", {
   id: id(),
   sortOrder: integer().notNull().default(0),
@@ -151,7 +193,7 @@ export const priceInclusionTranslations = pgTable(
 
 /* ───────────── Mülk sahipleri ───────────── */
 
-/** IBAN finansal hesap bilgisidir: uygulama seviyesinde şifreli saklanır (eskisi düz metin). */
+/** IBAN finansal hesap bilgisidir: uygulama seviyesinde şifreli saklanır. Görme/yönetme ayrı izinlere bağlıdır. */
 export const propertyOwners = pgTable("property_owners", {
   id: id(),
   firstName: text(),

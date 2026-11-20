@@ -1,6 +1,8 @@
 # 0004 — Yeni şema + ETL ile veritabanı geçişi
 
-**Durum:** Kabul · **Tarih:** 2026-11-20
+**Durum:** Yerini aldı: [0008](0008-bagimsiz-urun.md) · **Tarih:** 2026-11-20
+
+> Veri taşıma kapsamdan çıkarıldı. Bu kayıt tarihçe için tutulur.
 
 ## Bağlam
 

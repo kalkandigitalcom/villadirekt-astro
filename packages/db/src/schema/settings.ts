@@ -7,10 +7,10 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  smallint,
   text,
-  uuid,
 } from "drizzle-orm/pg-core";
-import { id, timestamps } from "./_shared.ts";
+import { timestamps } from "./_shared.ts";
 import { locales } from "./system.ts";
 
 export const watermarkPosition = pgEnum("watermark_position", [
@@ -22,20 +22,16 @@ export const watermarkPosition = pgEnum("watermark_position", [
 ]);
 
 /**
- * Site ayarları — TEK satır (singleton). Eski satırın id'si korunur.
+ * Site ayarları — TEK satır (id = 1).
  *
- * Eski sistemden farklar:
  * - SIR YOK: mail API anahtarı gibi sırlar yalnız ortam değişkenindedir (GVN-04).
  * - Sistem parametreleri tipli ve sınırlı: ön ödeme oranı baz puan, azami gece 1–365.
  * - Çevrilebilir metinler (hero başlığı, footer, meta) `site_settings_translations`'ta.
- * Kesin kolon listesi canlı şema dökümüyle uzlaştırılacak (VRT-01).
  */
 export const siteSettings = pgTable(
   "site_settings",
   {
-    id: id(),
-    /** Tek satır garantisi: her zaman true ve benzersiz. */
-    singleton: boolean().notNull().default(true).unique(),
+    id: smallint().primaryKey().default(1),
 
     siteName: text(),
     siteLogoKey: text(),
@@ -76,7 +72,7 @@ export const siteSettings = pgTable(
     ...timestamps(),
   },
   (t) => [
-    check("site_settings_singleton", sql`${t.singleton}`),
+    check("site_settings_singleton", sql`${t.id} = 1`),
     check("site_settings_prepayment_rate", sql`${t.prepaymentRateBp} BETWEEN 1 AND 10000`),
     check("site_settings_max_stay_nights", sql`${t.maxStayNights} BETWEEN 1 AND 365`),
     check(
@@ -97,7 +93,7 @@ export const siteSettings = pgTable(
 export const siteSettingsTranslations = pgTable(
   "site_settings_translations",
   {
-    settingsId: uuid()
+    settingsId: smallint()
       .notNull()
       .references(() => siteSettings.id, { onDelete: "cascade" }),
     locale: text()

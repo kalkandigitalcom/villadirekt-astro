@@ -15,7 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, currency, daterange, encrypted, id, minor, timestamps } from "./_shared.ts";
-import { adminUsers } from "./identity.ts";
+import { users } from "./identity.ts";
 import { discountKind } from "./pricing.ts";
 import { locales } from "./system.ts";
 import { villas } from "./villas.ts";
@@ -52,7 +52,7 @@ export const paymentMethodTranslations = pgTable(
   (t) => [primaryKey({ columns: [t.paymentMethodId, t.locale] })],
 );
 
-/** Şirketin banka hesapları (misafire gösterilen bilgi; eski: payment_accounts). */
+/** Şirketin banka hesapları (havale seçen misafire gösterilir). */
 export const bankAccounts = pgTable("bank_accounts", {
   id: id(),
   paymentMethodId: uuid().references(() => paymentMethods.id, { onDelete: "set null" }),
@@ -85,7 +85,7 @@ export const reservationStatus = pgEnum("reservation_status", [
   "rejected",
   "cancelled",
 ]);
-export const reservationSource = pgEnum("reservation_source", ["public", "admin", "legacy"]);
+export const reservationSource = pgEnum("reservation_source", ["public", "admin"]);
 export const paymentPreference = pgEnum("payment_preference", ["prepayment", "full_payment"]);
 export const paymentLinkStatus = pgEnum("payment_link_status", [
   "pending",
@@ -107,8 +107,8 @@ export const reservations = pgTable(
   "reservations",
   {
     id: id(),
-    /** Görünen kod (ör. REZ-2026-0042). Yeni kayıtlarda trigger üretir; eski kodlar korunur. */
-    code: text(),
+    /** Görünen kod (ör. REZ-2026-0042). Veritabanı üretir. */
+    code: text().notNull(),
     villaId: uuid()
       .notNull()
       .references(() => villas.id, { onDelete: "restrict" }),
@@ -179,9 +179,7 @@ export const reservations = pgTable(
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex("reservations_code_key")
-      .on(t.code)
-      .where(sql`${t.code} IS NOT NULL`),
+    uniqueIndex("reservations_code_key").on(t.code),
     index("reservations_villa_stay_idx").using("gist", t.villaId, t.stay),
     index("reservations_status_created_idx").on(t.status, t.createdAt.desc()),
     index("reservations_created_idx").on(t.createdAt.desc()),
@@ -227,7 +225,7 @@ export const reservationStatusHistory = pgTable(
       .references(() => reservations.id, { onDelete: "cascade" }),
     fromStatus: reservationStatus(),
     toStatus: reservationStatus().notNull(),
-    changedByAdminId: uuid().references(() => adminUsers.id, { onDelete: "set null" }),
+    changedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
     reason: text(),
     changedAt: createdAt(),
   },
@@ -253,7 +251,7 @@ export const reservationShareLinks = pgTable(
       .notNull()
       .references(() => reservations.id, { onDelete: "cascade" }),
     tokenHash: text().notNull(),
-    createdByAdminId: uuid().references(() => adminUsers.id, { onDelete: "set null" }),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     revokedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),

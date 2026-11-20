@@ -5,9 +5,13 @@
 -- packages/db/test altında gerçek PostgreSQL'e karşı test edilir.
 --
 -- Hata kodları (API bunları kullanıcı mesajına çevirir):
---   23P01 exclusion_violation : tarih çakışması (rezervasyon, fiyat, indirim)
---   23514 check_violation     : iş kuralı ihlali (durum geçişi, varsayılan dil)
---   42501 insufficient_privilege : değiştirilemez kayıt (denetim kaydı)
+--   23P01 exclusion_violation    : tarih çakışması (rezervasyon, fiyat, indirim)
+--   23514 check_violation        : iş kuralı ihlali (durum geçişi, varsayılan dil, bölge döngüsü)
+--   42501 insufficient_privilege : yetki ihlali (yetki yükseltme, korunan rol, değiştirilemez kayıt)
+--
+-- Oturum değişkenleri (API her transaction başında SET LOCAL ile verir):
+--   app.actor_id      : işlemi yapan kullanıcı (yetki kontrolü, denetim kaydı, durum geçmişi)
+--   app.status_reason : rezervasyon durum değişikliği gerekçesi
 -- ════════════════════════════════════════════════════════════════════
 
 -- ─── 1. updated_at — tüm tablolarda tek tip ─────────────────────────
@@ -180,12 +184,12 @@ CREATE TRIGGER reservations_status_guard
   FOR EACH ROW EXECUTE FUNCTION reservations_status_guard();
 --> statement-breakpoint
 
--- Durum geçmişi (RZV-08). İşlemi yapan admin: SET LOCAL app.actor_id = '<uuid>'.
+-- Durum geçmişi (RZV-08). İşlemi yapan: SET LOCAL app.actor_id = '<uuid>'.
 CREATE OR REPLACE FUNCTION reservations_record_status() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'INSERT' OR NEW.status IS DISTINCT FROM OLD.status THEN
-    INSERT INTO reservation_status_history (reservation_id, from_status, to_status, changed_by_admin_id, reason)
+    INSERT INTO reservation_status_history (reservation_id, from_status, to_status, changed_by_user_id, reason)
     VALUES (
       NEW.id,
       CASE WHEN TG_OP = 'UPDATE' THEN OLD.status END,
@@ -204,25 +208,30 @@ CREATE TRIGGER reservations_record_status
 --> statement-breakpoint
 
 -- ─── 5. Rezervasyon kodu: REZ-YYYY-NNNN (yıl = İstanbul saatine göre oluşturma yılı) ──
+-- Kodu her zaman veritabanı üretir; dışarıdan verilen değer yok sayılır, sonradan değiştirilemez.
 CREATE OR REPLACE FUNCTION reservations_assign_code() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
   y smallint;
   n integer;
 BEGIN
-  IF NEW.code IS NULL THEN
-    y := extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::smallint;
-    INSERT INTO reservation_code_counters (year, last_value) VALUES (y, 1)
-    ON CONFLICT (year) DO UPDATE SET last_value = reservation_code_counters.last_value + 1
-    RETURNING last_value INTO n;
-    NEW.code := format('REZ-%s-%s', y, lpad(n::text, 4, '0'));
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.code IS DISTINCT FROM OLD.code THEN
+      RAISE EXCEPTION 'reservation_code_immutable' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
   END IF;
+  y := extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::smallint;
+  INSERT INTO reservation_code_counters (year, last_value) VALUES (y, 1)
+  ON CONFLICT (year) DO UPDATE SET last_value = reservation_code_counters.last_value + 1
+  RETURNING last_value INTO n;
+  NEW.code := format('REZ-%s-%s', y, lpad(n::text, 4, '0'));
   RETURN NEW;
 END
 $$;
 --> statement-breakpoint
 CREATE TRIGGER reservations_assign_code
-  BEFORE INSERT ON reservations
+  BEFORE INSERT OR UPDATE OF code ON reservations
   FOR EACH ROW EXECUTE FUNCTION reservations_assign_code();
 --> statement-breakpoint
 
@@ -250,6 +259,16 @@ BEGIN
     RAISE EXCEPTION 'site_settings_default_locale_disabled'
       USING ERRCODE = '23514', DETAIL = format('dil %s aktif değil', NEW.default_locale);
   END IF;
+  -- Bölgelerin varsayılan dilde adı zorunludur (bölüm 10); yeni varsayılan dilde eksik varsa reddedilir.
+  IF EXISTS (
+    SELECT 1 FROM regions r
+     WHERE NOT EXISTS (
+       SELECT 1 FROM region_translations t WHERE t.region_id = r.id AND t.locale = NEW.default_locale
+     )
+  ) THEN
+    RAISE EXCEPTION 'regions_default_translation_required'
+      USING ERRCODE = '23514', DETAIL = format('%s dilinde adı olmayan bölgeler var', NEW.default_locale);
+  END IF;
   RETURN NEW;
 END
 $$;
@@ -260,6 +279,7 @@ CREATE TRIGGER site_settings_default_locale_guard
 --> statement-breakpoint
 
 -- ─── 7. Denetim kaydı değiştirilemez ────────────────────────────────
+-- Not: yetki değişiklikleri bölüm 9'daki trigger'larla buraya OTOMATİK yazılır.
 -- Yalnız saklama süresi işi silebilir: SET LOCAL app.audit_retention = 'on'.
 CREATE OR REPLACE FUNCTION audit_events_append_only() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -282,3 +302,463 @@ ALTER TABLE menu_items
 --> statement-breakpoint
 ALTER TABLE pages
   ADD CONSTRAINT pages_menu_parent_fk FOREIGN KEY (menu_parent_id) REFERENCES menu_items (id) ON DELETE SET NULL;
+--> statement-breakpoint
+
+-- ════════════════════════════════════════════════════════════════════
+-- 9. YETKİLENDİRME (RBAC) — ADR 0010
+--
+-- API her uç noktada yetkiyi kontrol eder; aşağıdaki kurallar API'de bir hata olsa bile
+-- yetki tablolarının kötüye kullanılamamasını sağlar (savunma derinliği):
+--   a) Yetki tablolarına yazmak için işlemi yapan kişi (app.actor_id) zorunlu.
+--      Tek istisna kurulum/bootstrap: app.authz_system = 'on' (yalnız CLI ve migration).
+--   b) Kimse kendi rolünü veya kendi ek izin/kısıtlamasını değiştiremez.
+--   c) Kimse sahip olmadığı bir izni veremez (rol atama, ek izin, rol izni).
+--   d) Super Admin rolünü yalnız Super Admin atayabilir/kaldırabilir; rol değiştirilemez/silinemez.
+--   e) Super Admin'e kısıtlama tanımlanamaz.
+--   f) Son aktif Super Admin silinemez, pasife alınamaz, rolü alınamaz (eşzamanlı istekler dahil).
+--   g) Her yetki değişikliği denetim kaydına yazılır; etkilenen kullanıcıların yetki sürümü artar.
+-- ════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION authz_actor() RETURNS uuid
+LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('app.actor_id', true), '')::uuid
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION authz_system_mode() RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce(current_setting('app.authz_system', true), '') = 'on'
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION user_is_super_admin(uid uuid) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM user_roles ur
+      JOIN roles r ON r.id = ur.role_id
+      JOIN users u ON u.id = ur.user_id
+     WHERE ur.user_id = uid AND r.grants_all AND u.is_active
+  )
+$$;
+--> statement-breakpoint
+-- Etkin izin: domain `evaluateAuthorization` ile aynı kural (kısıtlama kazanır, süresi dolan yok sayılır).
+CREATE OR REPLACE FUNCTION user_has_permission(uid uuid, perm text) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT coalesce((
+    SELECT u.is_active AND (
+      user_is_super_admin(uid)
+      OR (
+        NOT EXISTS (
+          SELECT 1 FROM user_permission_overrides o
+           WHERE o.user_id = uid AND o.permission_key = perm AND o.effect = 'deny'
+             AND (o.expires_at IS NULL OR o.expires_at > now())
+        )
+        AND (
+          EXISTS (
+            SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id
+             WHERE ur.user_id = uid AND rp.permission_key = perm
+          )
+          OR EXISTS (
+            SELECT 1 FROM user_permission_overrides o
+             WHERE o.user_id = uid AND o.permission_key = perm AND o.effect = 'grant'
+               AND (o.expires_at IS NULL OR o.expires_at > now())
+          )
+        )
+      )
+    )
+    FROM users u WHERE u.id = uid
+  ), false)
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION authz_require_actor(required_permission text) RETURNS uuid
+LANGUAGE plpgsql STABLE AS $$
+DECLARE
+  actor uuid := authz_actor();
+BEGIN
+  IF actor IS NULL THEN
+    RAISE EXCEPTION 'authz_actor_required' USING ERRCODE = '42501';
+  END IF;
+  IF NOT user_has_permission(actor, required_permission) THEN
+    RAISE EXCEPTION 'authz_permission_denied'
+      USING ERRCODE = '42501', DETAIL = format('gerekli izin: %s', required_permission);
+  END IF;
+  RETURN actor;
+END
+$$;
+--> statement-breakpoint
+
+-- 9.1 Kullanıcı rolleri
+CREATE OR REPLACE FUNCTION authz_guard_user_roles() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  row_user uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD.user_id ELSE NEW.user_id END;
+  row_role uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD.role_id ELSE NEW.role_id END;
+  target_role roles%ROWTYPE;
+  actor uuid;
+  missing text;
+BEGIN
+  SELECT * INTO target_role FROM roles WHERE id = row_role;
+  IF target_role.grants_all THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended('authz_super_admins', 0));
+  END IF;
+  IF authz_system_mode() THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    RAISE EXCEPTION 'authz_user_roles_immutable' USING ERRCODE = '42501';
+  END IF;
+
+  actor := authz_require_actor('users.manage');
+  IF actor = row_user THEN
+    RAISE EXCEPTION 'authz_self_modification' USING ERRCODE = '42501';
+  END IF;
+
+  IF target_role.grants_all THEN
+    IF NOT user_is_super_admin(actor) THEN
+      RAISE EXCEPTION 'authz_super_admin_only' USING ERRCODE = '42501';
+    END IF;
+    IF TG_OP = 'INSERT' AND EXISTS (
+      SELECT 1 FROM user_permission_overrides o WHERE o.user_id = row_user AND o.effect = 'deny'
+    ) THEN
+      RAISE EXCEPTION 'authz_deny_on_super_admin'
+        USING ERRCODE = '42501', DETAIL = 'Önce kullanıcının kısıtlamalarını kaldırın';
+    END IF;
+  ELSE
+    SELECT rp.permission_key INTO missing
+      FROM role_permissions rp
+     WHERE rp.role_id = row_role AND NOT user_has_permission(actor, rp.permission_key)
+     LIMIT 1;
+    IF missing IS NOT NULL THEN
+      RAISE EXCEPTION 'authz_escalation'
+        USING ERRCODE = '42501', DETAIL = format('sahip olunmayan izin: %s', missing);
+    END IF;
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    NEW.granted_by_user_id := actor;
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER authz_guard_user_roles
+  BEFORE INSERT OR UPDATE OR DELETE ON user_roles
+  FOR EACH ROW EXECUTE FUNCTION authz_guard_user_roles();
+--> statement-breakpoint
+
+-- 9.2 Kullanıcıya özel ek izin / kısıtlama
+CREATE OR REPLACE FUNCTION authz_guard_overrides() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  row_user uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD.user_id ELSE NEW.user_id END;
+  row_perm text := CASE WHEN TG_OP = 'DELETE' THEN OLD.permission_key ELSE NEW.permission_key END;
+  actor uuid;
+BEGIN
+  IF TG_OP <> 'DELETE' AND NEW.effect = 'deny' AND user_is_super_admin(NEW.user_id) THEN
+    RAISE EXCEPTION 'authz_deny_on_super_admin' USING ERRCODE = '42501';
+  END IF;
+  IF authz_system_mode() THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  actor := authz_require_actor('users.manage');
+  IF actor = row_user THEN
+    RAISE EXCEPTION 'authz_self_modification' USING ERRCODE = '42501';
+  END IF;
+  IF NOT user_has_permission(actor, row_perm) THEN
+    RAISE EXCEPTION 'authz_escalation'
+      USING ERRCODE = '42501', DETAIL = format('sahip olunmayan izin: %s', row_perm);
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    NEW.granted_by_user_id := actor;
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER authz_guard_overrides
+  BEFORE INSERT OR UPDATE OR DELETE ON user_permission_overrides
+  FOR EACH ROW EXECUTE FUNCTION authz_guard_overrides();
+--> statement-breakpoint
+
+-- 9.3 Roller: Super Admin rolü (ve her sistem rolü) değiştirilemez, silinemez; yeni sistem rolü yalnız kurulumda.
+CREATE OR REPLACE FUNCTION authz_guard_roles() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF authz_system_mode() THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  PERFORM authz_require_actor('roles.manage');
+  IF TG_OP IN ('UPDATE', 'DELETE') AND OLD.is_system THEN
+    RAISE EXCEPTION 'authz_protected_role' USING ERRCODE = '42501', DETAIL = OLD.key;
+  END IF;
+  IF TG_OP IN ('INSERT', 'UPDATE') AND (NEW.is_system OR NEW.grants_all) THEN
+    RAISE EXCEPTION 'authz_protected_role' USING ERRCODE = '42501', DETAIL = NEW.key;
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER authz_guard_roles
+  BEFORE INSERT OR UPDATE OR DELETE ON roles
+  FOR EACH ROW EXECUTE FUNCTION authz_guard_roles();
+--> statement-breakpoint
+
+-- 9.4 Rol izinleri: yalnız sahip olunan izin eklenip çıkarılabilir; Super Admin rolüne izin satırı yazılmaz.
+CREATE OR REPLACE FUNCTION authz_guard_role_permissions() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  row_role uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD.role_id ELSE NEW.role_id END;
+  row_perm text := CASE WHEN TG_OP = 'DELETE' THEN OLD.permission_key ELSE NEW.permission_key END;
+  actor uuid;
+BEGIN
+  IF EXISTS (SELECT 1 FROM roles r WHERE r.id = row_role AND r.grants_all) THEN
+    RAISE EXCEPTION 'authz_protected_role' USING ERRCODE = '42501';
+  END IF;
+  IF authz_system_mode() THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    RAISE EXCEPTION 'authz_role_permissions_immutable' USING ERRCODE = '42501';
+  END IF;
+  actor := authz_require_actor('roles.manage');
+  IF NOT user_has_permission(actor, row_perm) THEN
+    RAISE EXCEPTION 'authz_escalation'
+      USING ERRCODE = '42501', DETAIL = format('sahip olunmayan izin: %s', row_perm);
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    NEW.granted_by_user_id := actor;
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER authz_guard_role_permissions
+  BEFORE INSERT OR UPDATE OR DELETE ON role_permissions
+  FOR EACH ROW EXECUTE FUNCTION authz_guard_role_permissions();
+--> statement-breakpoint
+
+-- 9.5 Son aktif Super Admin korunur. BEFORE trigger'lar sıralama kilidini alır (eşzamanlı
+-- iki "birbirini düşürme" isteği sırayla işlenir); AFTER trigger son durumu doğrular.
+CREATE OR REPLACE FUNCTION authz_lock_super_admins() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('authz_super_admins', 0));
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION authz_assert_super_admin_exists() RETURNS void
+LANGUAGE plpgsql STABLE AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM user_roles ur
+      JOIN roles r ON r.id = ur.role_id
+      JOIN users u ON u.id = ur.user_id
+     WHERE r.grants_all AND u.is_active
+  ) THEN
+    RAISE EXCEPTION 'authz_last_super_admin'
+      USING ERRCODE = '42501', DETAIL = 'En az bir aktif Super Admin kalmalıdır';
+  END IF;
+END
+$$;
+--> statement-breakpoint
+-- Kullanıcı pasife alınırken: Super Admin ise başka aktif Super Admin kalmalı.
+-- (Kullanıcı silinince rol satırları da silinir; o durum aşağıdaki user_roles trigger'ında yakalanır.)
+CREATE OR REPLACE FUNCTION authz_super_admin_remains_users() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.is_active AND NOT NEW.is_active AND EXISTS (
+    SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+     WHERE ur.user_id = NEW.id AND r.grants_all
+  ) THEN
+    PERFORM authz_assert_super_admin_exists();
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION authz_super_admin_remains_user_roles() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM roles r WHERE r.id = OLD.role_id AND r.grants_all) THEN
+    PERFORM authz_assert_super_admin_exists();
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER authz_lock_super_admins_users
+  BEFORE UPDATE OF is_active OR DELETE ON users
+  FOR EACH ROW EXECUTE FUNCTION authz_lock_super_admins();
+--> statement-breakpoint
+CREATE TRIGGER authz_super_admin_remains_users
+  AFTER UPDATE OF is_active ON users
+  FOR EACH ROW EXECUTE FUNCTION authz_super_admin_remains_users();
+--> statement-breakpoint
+CREATE TRIGGER authz_super_admin_remains_user_roles
+  AFTER DELETE ON user_roles
+  FOR EACH ROW EXECUTE FUNCTION authz_super_admin_remains_user_roles();
+--> statement-breakpoint
+
+-- 9.6 Denetim kaydı + yetki sürümü
+CREATE OR REPLACE FUNCTION authz_audit() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  old_row jsonb := CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN to_jsonb(OLD) END;
+  new_row jsonb := CASE WHEN TG_OP IN ('INSERT', 'UPDATE') THEN to_jsonb(NEW) END;
+  subject jsonb := coalesce(new_row, old_row);
+  entity_id text;
+BEGIN
+  IF TG_TABLE_NAME IN ('user_roles', 'user_permission_overrides') THEN
+    entity_id := subject ->> 'user_id';
+    UPDATE users SET authz_version = authz_version + 1 WHERE id = (subject ->> 'user_id')::uuid;
+  ELSIF TG_TABLE_NAME = 'role_permissions' THEN
+    entity_id := subject ->> 'role_id';
+    UPDATE users SET authz_version = authz_version + 1
+     WHERE id IN (SELECT ur.user_id FROM user_roles ur WHERE ur.role_id = (subject ->> 'role_id')::uuid);
+  ELSE
+    entity_id := subject ->> 'id';
+  END IF;
+
+  INSERT INTO audit_events (actor_id, actor_email, action, entity_type, entity_id, before, after)
+  VALUES (
+    authz_actor(),
+    (SELECT u.email FROM users u WHERE u.id = authz_actor()),
+    format('authz.%s.%s', TG_TABLE_NAME, lower(TG_OP)),
+    TG_TABLE_NAME,
+    entity_id,
+    old_row - 'password_hash',
+    new_row - 'password_hash'
+  );
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER authz_audit_user_roles AFTER INSERT OR UPDATE OR DELETE ON user_roles
+  FOR EACH ROW EXECUTE FUNCTION authz_audit();
+--> statement-breakpoint
+CREATE TRIGGER authz_audit_overrides AFTER INSERT OR UPDATE OR DELETE ON user_permission_overrides
+  FOR EACH ROW EXECUTE FUNCTION authz_audit();
+--> statement-breakpoint
+CREATE TRIGGER authz_audit_role_permissions AFTER INSERT OR UPDATE OR DELETE ON role_permissions
+  FOR EACH ROW EXECUTE FUNCTION authz_audit();
+--> statement-breakpoint
+CREATE TRIGGER authz_audit_roles AFTER INSERT OR UPDATE OR DELETE ON roles
+  FOR EACH ROW EXECUTE FUNCTION authz_audit();
+--> statement-breakpoint
+
+-- ════════════════════════════════════════════════════════════════════
+-- 10. HİYERARŞİK BÖLGELER — ADR 0009
+--   - path/depth yalnız bu trigger'larca yazılır (uygulama değiştiremez)
+--   - döngü ve derinlik sınırı (en fazla 6 seviye) zorlanır; ağaç değişiklikleri sıralanır
+--   - taşımada tüm alt bölgelerin yolu aynı transaction'da güncellenir
+--   - her bölgenin varsayılan dilde adı olmalıdır (transaction sonunda kontrol)
+-- ════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION regions_maintain_tree() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  parent_path uuid[];
+  parent_depth integer;
+  subtree_height integer := 0;
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.parent_id IS NOT DISTINCT FROM OLD.parent_id THEN
+    -- Alt ağaç yol güncellemesi yalnız aşağıdaki iç içe trigger'dan gelebilir.
+    IF pg_trigger_depth() > 1 THEN
+      RETURN NEW;
+    END IF;
+    IF NEW.id IS DISTINCT FROM OLD.id OR NEW.path IS DISTINCT FROM OLD.path OR NEW.depth IS DISTINCT FROM OLD.depth THEN
+      RAISE EXCEPTION 'regions_path_managed' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended('regions_tree', 0));
+
+  IF NEW.parent_id IS NULL THEN
+    parent_path := ARRAY[]::uuid[];
+    parent_depth := -1;
+  ELSE
+    SELECT r.path, r.depth INTO parent_path, parent_depth FROM regions r WHERE r.id = NEW.parent_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'regions_parent_not_found' USING ERRCODE = '23503';
+    END IF;
+    IF NEW.id = ANY (parent_path) THEN
+      RAISE EXCEPTION 'regions_cycle' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    SELECT coalesce(max(d.depth), OLD.depth) - OLD.depth INTO subtree_height
+      FROM regions d WHERE d.path @> ARRAY[OLD.id];
+  END IF;
+  IF parent_depth + 1 + subtree_height > 5 THEN
+    RAISE EXCEPTION 'regions_max_depth' USING ERRCODE = '23514', DETAIL = 'En fazla 6 seviye';
+  END IF;
+
+  NEW.path := parent_path || NEW.id;
+  NEW.depth := parent_depth + 1;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER regions_maintain_tree
+  BEFORE INSERT OR UPDATE ON regions
+  FOR EACH ROW EXECUTE FUNCTION regions_maintain_tree();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION regions_reparent_subtree() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE regions d
+     SET path = NEW.path || d.path[OLD.depth + 2 : cardinality(d.path)],
+         depth = d.depth - OLD.depth + NEW.depth
+   WHERE d.path @> ARRAY[OLD.id] AND d.id <> OLD.id;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER regions_reparent_subtree
+  AFTER UPDATE OF parent_id ON regions
+  FOR EACH ROW WHEN (OLD.parent_id IS DISTINCT FROM NEW.parent_id)
+  EXECUTE FUNCTION regions_reparent_subtree();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION regions_assert_default_name(region uuid) RETURNS void
+LANGUAGE plpgsql STABLE AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM regions WHERE id = region)
+     AND NOT EXISTS (
+       SELECT 1 FROM region_translations t JOIN site_settings s ON s.default_locale = t.locale
+        WHERE t.region_id = region
+     ) THEN
+    RAISE EXCEPTION 'regions_default_translation_required'
+      USING ERRCODE = '23514', DETAIL = format('bölge %s', region);
+  END IF;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION regions_require_default_name() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM regions_assert_default_name(NEW.id);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION region_translations_keep_default() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM regions_assert_default_name(OLD.region_id);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER regions_require_default_name
+  AFTER INSERT ON regions DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION regions_require_default_name();
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER region_translations_keep_default
+  AFTER DELETE OR UPDATE OF locale, region_id ON region_translations DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION region_translations_keep_default();
+--> statement-breakpoint
+-- Site arayüzü için: kendisi ve tüm üstleri aktif olan bölgeler.
+CREATE VIEW regions_effective AS
+SELECT r.*,
+       NOT EXISTS (SELECT 1 FROM regions a WHERE a.id = ANY (r.path) AND NOT a.is_active) AS effectively_active
+  FROM regions r;

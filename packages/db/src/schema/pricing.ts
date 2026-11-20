@@ -15,9 +15,8 @@ import { villas } from "./villas.ts";
 
 /**
  * Gecelik fiyat dönemleri. `period` yarı açık `[başlangıç, bitiş)`; dönemdeki her gecenin
- * fiyatı `nightly_minor`. Aynı villada dönemler ÇAKIŞAMAZ (EXCLUDE, migration 0002) —
- * eski sistemde çakışan dönemlerde "dizideki ilk" kazanıyordu (FYT-06).
- * 0 tutar "fiyatsız" demektir (eski davranışla aynı).
+ * fiyatı `nightly_minor`. Aynı villada dönemler ÇAKIŞAMAZ (EXCLUDE, migration 0001; FYT-06).
+ * 0 tutar "fiyatsız" demektir.
  */
 export const villaPrices = pgTable(
   "villa_prices",

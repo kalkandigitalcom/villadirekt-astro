@@ -11,12 +11,13 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, id } from "./_shared.ts";
-import { adminUsers } from "./identity.ts";
+import { users } from "./identity.ts";
 import { villas } from "./villas.ts";
 
 /*
  * KTB (Kültür ve Turizm Bakanlığı) turizm belgesi kontrolleri.
- * Eski sistemdeki yapı korunur (iyi tasarlanmıştı); durum makinesi Faz 6'da domain'e alınır.
+ * Toplu ve tekil kontrol çalıştırmaları, kontrol sonuçları ve villa bazında son durum.
+ * Durum makinesi entegrasyon fazında domain'e alınır.
  */
 
 export const licenseRunStatus = pgEnum("license_run_status", [
@@ -46,7 +47,7 @@ export const villaLicenseCheckRuns = pgTable(
     id: id(),
     trigger: licenseRunTrigger().notNull().default("full"),
     status: licenseRunStatus().notNull().default("queued"),
-    startedByAdminId: uuid().references(() => adminUsers.id, { onDelete: "set null" }),
+    startedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
     leaseOwner: text(),
     leaseUntil: timestamp({ withTimezone: true }),
     totalDocuments: integer().notNull().default(0),

@@ -17,7 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createdAt, currency, id, timestamps } from "./_shared.ts";
 import { SLUG_CHECK } from "./catalog.ts";
-import { adminUsers } from "./identity.ts";
+import { users } from "./identity.ts";
 import { locales } from "./system.ts";
 import { villas } from "./villas.ts";
 
@@ -52,7 +52,7 @@ export const pageTranslations = pgTable(
       .references(() => pages.id, { onDelete: "cascade" }),
     locale: localeRef(),
     title: text().notNull(),
-    slug: text(),
+    slug: text().notNull(),
     excerpt: text(),
     /** Zengin metin KAYDEDİLİRKEN sanitize edilir. */
     body: text(),
@@ -65,9 +65,7 @@ export const pageTranslations = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.pageId, t.locale] }),
-    uniqueIndex("page_translations_locale_slug_key")
-      .on(t.locale, t.slug)
-      .where(sql`${t.slug} IS NOT NULL`),
+    uniqueIndex("page_translations_locale_slug_key").on(t.locale, t.slug),
     slugFormat("page_translations_slug_format", t.slug),
     check("page_translations_sections_array", sql`jsonb_typeof(${t.sections}) = 'array'`),
   ],
@@ -79,7 +77,7 @@ export const menuSourceType = pgEnum("menu_source_type", [
   "custom",
   "page",
   "villa_type",
-  "location",
+  "region",
   "blog",
 ]);
 
@@ -148,7 +146,7 @@ export const blogPostTranslations = pgTable(
       .references(() => blogPosts.id, { onDelete: "cascade" }),
     locale: localeRef(),
     title: text().notNull(),
-    slug: text(),
+    slug: text().notNull(),
     excerpt: text(),
     body: text(),
     seoTitle: text(),
@@ -157,9 +155,7 @@ export const blogPostTranslations = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.postId, t.locale] }),
-    uniqueIndex("blog_post_translations_locale_slug_key")
-      .on(t.locale, t.slug)
-      .where(sql`${t.slug} IS NOT NULL`),
+    uniqueIndex("blog_post_translations_locale_slug_key").on(t.locale, t.slug),
     slugFormat("blog_post_translations_slug_format", t.slug),
   ],
 );
@@ -317,7 +313,7 @@ export const sitePopupTranslations = pgTable(
 export const redirectEntityKind = pgEnum("redirect_entity_kind", [
   "villa",
   "villa_type",
-  "location",
+  "region",
   "page",
   "blog_post",
 ]);
@@ -397,7 +393,7 @@ export const sharedVillaLists = pgTable(
     note: text(),
     villaIds: uuid().array().notNull(),
     searchParams: jsonb(),
-    createdByAdminId: uuid().references(() => adminUsers.id, { onDelete: "set null" }),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
     expiresAt: timestamp({ withTimezone: true }),
     revokedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
@@ -417,7 +413,7 @@ export const villaZipLinks = pgTable(
       .notNull()
       .references(() => villas.id, { onDelete: "cascade" }),
     token: text().notNull(),
-    createdByAdminId: uuid().references(() => adminUsers.id, { onDelete: "set null" }),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
     downloadCount: integer().notNull().default(0),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     revokedAt: timestamp({ withTimezone: true }),

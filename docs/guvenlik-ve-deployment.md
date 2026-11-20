@@ -60,7 +60,7 @@ Mevcut altyapı korunur: **Hetzner VPS + Coolify**, önünde **Cloudflare**.
 
 - **local:** `docker compose up -d` (PostgreSQL + Redis) + `pnpm dev:*`.
 - **staging:** üretimle aynı yapı, ayrı veritabanı; her `main` birleşmesinde otomatik deploy.
-  Veri aktarım provaları burada yapılır.
+  Yayın öncesi uçtan uca provalar burada yapılır.
 - **production:** etiketli sürüm (`v1.2.3`) ile, onaylı deploy.
 
 ### Sürüm akışı

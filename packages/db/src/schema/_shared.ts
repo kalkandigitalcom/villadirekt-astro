@@ -8,7 +8,7 @@ import { bigint, customType, pgEnum, timestamp, uuid } from "drizzle-orm/pg-core
  * (client ve drizzle-kit `casing: "snake_case"` ile yapılandırılmıştır).
  */
 
-/** Birincil anahtar. Eski kayıtların id'leri veri aktarımında AYNEN korunur. */
+/** Birincil anahtar (veritabanında üretilir). */
 export const id = () =>
   uuid()
     .primaryKey()

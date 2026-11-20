@@ -15,14 +15,13 @@ astro-villa-kiralama/
 │   │       └── jobs.ts            iş (job) giriş noktası
 │   ├── web/            Astro + React adaları — public site (SSR)
 │   ├── admin/          React + Vite + TanStack Router/Query — yönetim paneli (SPA)
-│   └── legacy-import/  Eski veritabanından veri aktarımı (ETL); eskiye yazmaz
 ├── packages/
 │   ├── domain/         Saf iş kuralları. Bağımlılığı YOK.
 │   ├── contracts/      Zod şemaları: API istek/yanıt sözleşmesi
 │   ├── db/             Drizzle şeması, migration'lar, bağlantı
 │   └── i18n/           (Faz 4) dil kaydı, sözlükler, yerelleştirilmiş URL üretimi
 ├── tools/
-│   ├── legacy/         eski sistemden veri aktarımı (ETL), test envanteri
+│   ├── legacy/         eski sistemle davranış karşılaştırması (fiyat eşdeğerliği), test envanteri
 │   └── docker/         yerel geliştirme yardımcıları
 └── docs/               mimari kararlar, analiz, yol haritası
 ```
@@ -77,22 +76,23 @@ servislerde kalan şey "doğru sırayla, doğru transaction içinde çağırmak"
 
 ### Modül listesi
 
-| Modül           | Kapsam                                                                                       |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| `auth`          | giriş, oturum yenileme, çıkış, TOTP, kurtarma kodları                                        |
-| `users`         | admin kullanıcıları, izinler                                                                 |
-| `catalog`       | villa, tipler, özellikler, kurallar, fiyata dahiller, lokasyonlar, mesafeler, mülk sahipleri |
-| `media`         | görseller, R2 presigned upload, ZIP paylaşım linkleri                                        |
-| `pricing`       | fiyat aralıkları, indirimler, döviz kurları, fiyat teklifi (quote)                           |
-| `availability`  | doluluk blokları, harici takvimler, kısa boşluklar                                           |
-| `reservations`  | public talep, admin CRUD, durum geçişleri, ödeme linkleri, voucher, paylaşım                 |
-| `finance`       | komisyon raporları                                                                           |
-| `content`       | sayfa, blog, menü, SSS, koleksiyonlar, popup, site ayarları, yönlendirmeler                  |
-| `i18n`          | site dilleri, çeviriler                                                                      |
-| `search`        | filtreli arama, AI arama ayrıştırıcısı                                                       |
-| `integrations`  | Kiraligim, KTB, TCMB                                                                         |
-| `notifications` | mail şablonları, outbox                                                                      |
-| `audit`         | aktivite kaydı                                                                               |
+| Modül           | Kapsam                                                                          |
+| --------------- | ------------------------------------------------------------------------------- |
+| `auth`          | giriş, oturum yenileme, çıkış, TOTP, kurtarma kodları                           |
+| `users`         | kullanıcılar, roller, izinler, kullanıcıya özel ek izin/kısıtlama (ADR 0010)    |
+| `regions`       | bölge ağacı: oluşturma, taşıma, sıralama, çeviriler (ADR 0009)                  |
+| `catalog`       | villa, tipler, özellikler, kurallar, fiyata dahiller, mesafeler, mülk sahipleri |
+| `media`         | görseller, R2 presigned upload, ZIP paylaşım linkleri                           |
+| `pricing`       | fiyat aralıkları, indirimler, döviz kurları, fiyat teklifi (quote)              |
+| `availability`  | doluluk blokları, harici takvimler, kısa boşluklar                              |
+| `reservations`  | public talep, admin CRUD, durum geçişleri, ödeme linkleri, voucher, paylaşım    |
+| `finance`       | komisyon raporları                                                              |
+| `content`       | sayfa, blog, menü, SSS, koleksiyonlar, popup, site ayarları, yönlendirmeler     |
+| `i18n`          | site dilleri, çeviriler                                                         |
+| `search`        | filtreli arama, AI arama ayrıştırıcısı                                          |
+| `integrations`  | Kiraligim, KTB, TCMB                                                            |
+| `notifications` | mail şablonları, outbox                                                         |
+| `audit`         | aktivite kaydı                                                                  |
 
 ## Paket tüketim modeli
 

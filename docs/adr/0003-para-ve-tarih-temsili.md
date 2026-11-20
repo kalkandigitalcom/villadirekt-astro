@@ -20,4 +20,4 @@ sessizce 1:1 çevriliyor. Tarihler yerel saat dilimli `Date`'e çevriliyor ve do
 ## Sonuçlar
 
 - Kuruş kaymaları ve gün kaymaları yapısal olarak ortadan kalkar.
-- Eski sistemle 1–2 kuruşluk yuvarlama farkları olabilir; ETL doğrulaması bunu tolerans içinde raporlar.
+- Eski sistemle 1–2 kuruşluk yuvarlama farkları olabilir; fiyat eşdeğerlik testi bunu belgelenmiş tolerans içinde kontrol eder.

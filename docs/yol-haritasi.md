@@ -33,31 +33,35 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 
 **Sonuç:** 463 domain testi yeşil; eski motorla 234 senaryoluk eşdeğerlik testi geçti; domain satır kapsaması her dosyada ≥ %96.
 
-## Faz 2 — Veritabanı şeması 🔨 (canlı şema dökümüyle uzlaştırma bekliyor)
+## Faz 2 — Veritabanı şeması 🔨 (onay bekliyor)
 
-- Eski veritabanı envanteri: kaynak koddan otomatik çıkarım (`tools/legacy/db/extract-inventory.py`);
-  canlı şema dökümüyle karşılaştırma ile kesinleşir.
-- Drizzle şeması: 76 tablo, `villa_blocks` doluluk modeli, çeviri tabloları `locales`'a bağlı.
-- Özel SQL: çakışma kısıtları, doluluk senkron trigger'ları, durum geçişleri, rezervasyon kodu,
-  durum geçmişi, varsayılan dil koruması, değiştirilemez denetim kaydı (`0001_integrity_rules.sql`).
-- Migration çalıştırıcısı + ledger (`runMigrations`).
-- Veri aktarım tasarımı + saf dönüşüm fonksiyonları (`apps/legacy-import`).
-- Tasarım ve eşleme: [`veritabani-tasarimi.md`](veritabani-tasarimi.md).
+- Bağımsız ürün kararı (ADR 0008): veri taşıma, eski şema eşlemesi ve ETL kapsamdan çıkarıldı.
+- Drizzle şeması: 78 tablo, `villa_blocks` doluluk modeli, çeviri tabloları `locales`'a bağlı.
+- **Hiyerarşik bölgeler** (ADR 0009): ağaç, döngü/derinlik koruması, taşıma, dil bazında ad/slug/SEO.
+- **RBAC** (ADR 0010): izin kataloğu, roller, çoklu rol, kullanıcıya özel ek izin/kısıtlama,
+  yetki yükseltme ve son Super Admin koruması, otomatik denetim kaydı.
+- Özel SQL: çakışma kısıtları, doluluk senkronu, durum geçişleri, rezervasyon kodu, durum geçmişi,
+  varsayılan dil koruması, değiştirilemez denetim kaydı, bölge ve yetki trigger'ları.
+- Migration çalıştırıcısı + ledger; referans verisi (izinler, roller) koddan üretilir.
+- Tasarım: [`veritabani-tasarimi.md`](veritabani-tasarimi.md) · senaryolar: [`test-ve-guvenlik-senaryolari.md`](test-ve-guvenlik-senaryolari.md).
 
-**Kabul:** boş veritabanına migration'lar sıfırdan uygulanıyor; kısıt testleri yeşil; envanter canlı
-şemayla uzlaştırılmış; karar bekleyen konular (KRR) yanıtlanmış.
+**Kabul:** boş veritabanına migration'lar sıfırdan uygulanıyor; bütünlük, bölge ve yetki testleri yeşil;
+karar bekleyen konular (KRR) yanıtlanmış.
 
 ## Faz 3 — API çekirdeği ve güvenlik
 
 - Hata modeli, doğrulama, istek kimliği, yapılandırılmış log.
-- Auth (giriş, refresh rotasyonu, çıkış, TOTP, kurtarma kodları, eski hash yükseltme).
-- İzin sistemi (varsayılan reddet + rota tarama testi), Redis rate limit, audit log.
+- Auth (giriş, refresh rotasyonu, çıkış, zorunlu TOTP, kurtarma kodları, ilk Super Admin kurulum CLI'ı).
+- Yetki katmanı: her rota izin bildirir (varsayılan ret + rota tarama testi), transaction başına
+  `app.actor_id`, etkin izin önbelleği (`authz_version`), `/me` izin listesi.
+- Kullanıcı, rol ve izin yönetimi uçları (ADR 0010); Redis rate limit, audit log.
 - SSRF korumalı HTTP istemcisi, outbox altyapısı, job giriş noktası.
 
-**Kabul:** güvenlik testleri (eski sec01/03/05, auth, totp testlerinin karşılıkları) yeşil.
+**Kabul:** güvenlik testleri (eski sec01/03/05, auth, totp karşılıkları + RBAC API senaryoları) yeşil.
 
 ## Faz 4 — Katalog, medya, fiyat, i18n (API)
 
+- Bölge ağacı uçları (ağaç, alt bölge ekleme, taşıma, sıralama, çeviriler; önbellek geçersiz kılma).
 - Villa CRUD (soft delete, klonlama, sıralama, özel erişim token'ı), sınıflandırmalar, mülk sahipleri.
 - R2 görsel yükleme, ZIP linkleri.
 - Fiyat aralıkları, indirimler, döviz kurları; **fiyat teklifi (quote) ucu**.
@@ -82,6 +86,7 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 ## Faz 7 — Admin paneli
 
 - Oturum, izin bazlı menü, ortak tablo/form bileşenleri.
+- Kullanıcı/rol/izin yönetimi ekranları, bölge ağacı (sürükle-bırak taşıma).
 - Modül ekranları (eski 31 bölüm), rezervasyon takvimi, fiyat takvimi, çeviri panelleri.
 
 ## Faz 8 — Public site
@@ -92,15 +97,10 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 - SEO: sitemap, hreflang, canonical, JSON-LD, robots, eski URL'ler için 301 yönlendirmeleri.
 - Performans bütçesi: villa detayı LCP < 2,5 sn (mobil), sayfa başına JS < 100 KB.
 
-## Faz 9 — Veri aktarımı
-
-- ETL aracı, dönüşüm testleri, staging'de tam prova, doğrulama raporu (bkz. veritabanı geçişi).
-- En az iki temiz prova.
-
-## Faz 10 — Sertleştirme ve yayın
+## Faz 9 — Sertleştirme ve yayın
 
 - Güvenlik gözden geçirmesi, yük testi, yedekten geri yükleme denemesi, izleme/alarmlar.
-- Geçiş günü planının uygulanması ve yayın sonrası izleme.
+- Yayın öncesi içerik girişi (admin panelinden), alan adı geçişi ve eski URL yönlendirmeleri, yayın sonrası izleme.
 
 ---
 
