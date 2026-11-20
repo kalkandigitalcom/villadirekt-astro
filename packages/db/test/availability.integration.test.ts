@@ -133,6 +133,19 @@ describe.skipIf(!TEST_DATABASE_URL)("doluluk: veritabanı seviyesinde çakışma
     ).rejects.toMatchObject({ code: "23P01" });
   });
 
+  it("KRR-22: otomatik ret süresi yalnız public talepte tanımlanabilir", async () => {
+    await expect(
+      insertReservation(db.sql, villaId, "[2027-02-01,2027-02-03)", {
+        expiresAt: "2027-01-01T00:00:00Z",
+      }),
+    ).rejects.toMatchObject({ code: "23514" });
+    const id = await insertReservation(db.sql, villaId, "[2027-02-05,2027-02-07)", {
+      source: "public",
+      expiresAt: "2027-01-01T00:00:00Z",
+    });
+    expect(id).toBeTruthy();
+  });
+
   it("pasif harici olay takvimi kapatmaz", async () => {
     const src = await addSource();
     await addExternal(src, "[2026-12-10,2026-12-12)", "p", false);

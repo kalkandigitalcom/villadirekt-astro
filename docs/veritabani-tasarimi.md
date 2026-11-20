@@ -236,6 +236,8 @@ başka bir Super Admin yönetir (KRR-20).
 | G25 | Eşzamanlı defter yazımları kaybolmaz ve kilitlenmez (FK kontrolünden önce satır kilidi)                          | trigger                              | aynı                               |
 | G26 | Silinmiş villaya rezervasyon girilemez/taşınamaz                                                                 | trigger                              | aynı                               |
 | G27 | Sonradan gelen harici olay, tarihi değişmeyen rezervasyonun onayını engellemez; tarih değişikliği kontrol edilir | `reservations_sync_block`            | `availability.integration.test.ts` |
+| G28 | Otomatik ret süresi yalnız public talepte tanımlanabilir (KRR-22)                                                | CHECK                                | `availability.integration.test.ts` |
+| G29 | Kiraligim webhook sırrı uygulama anahtarıyla şifreli; anahtar değişimi ve doğrulamasına dahil                    | şifreli bytea + `ENCRYPTED_COLUMNS`  | `encryption.test.ts`               |
 
 ## 8. Migration kuralı
 

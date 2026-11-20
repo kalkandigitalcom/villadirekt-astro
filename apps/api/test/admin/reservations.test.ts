@@ -705,10 +705,10 @@ describe.skipIf(!hasInfra)("Faz 5 — takvim, rezervasyon, ödeme", () => {
       expect(row?.source).toBe("public");
       expect(row?.termsAcceptedAt).not.toBeNull();
       expect(
-        (
-          await env.database.db.select().from(mailOutbox).where(eq(mailOutbox.entityId, row!.id))
-        ).map((m) => m.template),
-      ).toEqual(["reservation.received"]);
+        (await env.database.db.select().from(mailOutbox).where(eq(mailOutbox.entityId, row!.id)))
+          .map((m) => m.template)
+          .sort(),
+      ).toEqual(["admin.reservation_request", "reservation.received"]);
       expect((await request(villaId, d(7, 1), d(7, 3), { termsAccepted: false })).status).toBe(400);
       expect((await request(villaId, d(7, 1), d(7, 3), { website: "spam" })).status).toBe(400);
       expect((await request(villaId, "2020-01-01", "2020-01-03")).status).toBe(400);

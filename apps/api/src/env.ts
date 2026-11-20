@@ -79,6 +79,49 @@ const EnvSchema = z
       .transform((v) => v === "true"),
     /** 2FA uygulamasında görünen ad. */
     TOTP_ISSUER: z.string().min(1).max(40).default("Villa Yönetim"),
+    /** Public sitenin origin'i (misafire giden rezervasyon/voucher bağlantıları). */
+    PUBLIC_SITE_ORIGIN: z
+      .url({ protocol: /^https?$/ })
+      .transform((v) => new URL(v).origin)
+      .optional(),
+    /** API'nin internete açık origin'i (Kiraligim webhook adresi). */
+    PUBLIC_API_ORIGIN: z
+      .url({ protocol: /^https$/ })
+      .transform((v) => new URL(v).origin)
+      .optional(),
+    /** Mail taşıyıcısı: resend (üretim) veya memory (yalnız geliştirme/test; mailler gönderilmez). */
+    MAIL_DRIVER: z.enum(["resend", "memory"]).default("resend"),
+    RESEND_API_KEY: z
+      .string()
+      .regex(/^re_[A-Za-z0-9_]{8,}$/, "Resend anahtarı biçimi geçersiz")
+      .optional(),
+    /** Gönderen adres/ad (site ayarlarında tanımlıysa o önceliklidir). */
+    MAIL_FROM: z.email().optional(),
+    MAIL_FROM_NAME: z.string().max(80).optional(),
+    /** Yeni talep/mesaj bildirimlerinin gideceği adresler (virgülle). Boşsa site iletişim e-postası. */
+    MAIL_ADMIN_NOTIFY_TO: z
+      .string()
+      .default("")
+      .transform((v, ctx) => {
+        const list = v
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean);
+        for (const e of list)
+          if (!z.email().safeParse(e).success) {
+            ctx.addIssue({ code: "custom", message: `Geçersiz e-posta: ${e}` });
+            return z.NEVER;
+          }
+        return list;
+      }),
+    /** API sürecinde mail kuyruğunu sürekli gönder (birden çok kopya güvenli: SKIP LOCKED). */
+    MAIL_WORKER_ENABLED: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((v) => v === "true"),
+    KIRALIGIM_API_BASE: z.url({ protocol: /^https$/ }).default("https://app.kiraligim.com"),
+    /** Kiraligim acente anahtarı (kg_live_…). Boşsa Kiraligim entegrasyonu kapalıdır. */
+    KIRALIGIM_API_KEY: z.string().min(8).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.STORAGE_DRIVER === "memory" && env.NODE_ENV === "production")
@@ -103,6 +146,18 @@ const EnvSchema = z
         code: "custom",
         path: ["R2_PRIVATE_BUCKET"],
         message: "Herkese açık ve özel kova farklı olmalı",
+      });
+    if (env.MAIL_DRIVER === "memory" && env.NODE_ENV === "production")
+      ctx.addIssue({
+        code: "custom",
+        path: ["MAIL_DRIVER"],
+        message: "Üretimde bellek mail taşıyıcısı kullanılamaz",
+      });
+    if (env.MAIL_DRIVER === "resend" && !env.RESEND_API_KEY)
+      ctx.addIssue({
+        code: "custom",
+        path: ["RESEND_API_KEY"],
+        message: "Resend taşıyıcısı için zorunlu",
       });
     if (env.DATA_ENCRYPTION_PREVIOUS_KEYS.some((k) => k.id === env.DATA_ENCRYPTION_KEY_ID))
       ctx.addIssue({

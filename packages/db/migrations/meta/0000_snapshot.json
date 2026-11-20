@@ -1,5 +1,5 @@
 {
-  "id": "3e7ef9ec-c484-4548-b2c9-02a21a1607c5",
+  "id": "74a74277-3196-48d4-9c11-2b25d8cdc5c3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5142,7 +5142,7 @@
         },
         "webhook_secret_encrypted": {
           "name": "webhook_secret_encrypted",
-          "type": "text",
+          "type": "bytea",
           "primaryKey": false,
           "notNull": false
         },
@@ -6587,6 +6587,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "confirmed_at": {
           "name": "confirmed_at",
           "type": "timestamp with time zone",
@@ -6699,6 +6705,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "reservations_expiry_idx": {
+          "name": "reservations_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"reservations\".\"status\" = 'pending' AND \"reservations\".\"expires_at\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -6759,6 +6781,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "reservations_expiry_public_only": {
+          "name": "reservations_expiry_public_only",
+          "value": "\"reservations\".\"expires_at\" IS NULL OR \"reservations\".\"source\" = 'public'"
+        },
         "reservations_stay": {
           "name": "reservations_stay",
           "value": "NOT isempty(\"reservations\".\"stay\") AND NOT upper_inf(\"reservations\".\"stay\") AND NOT lower_inf(\"reservations\".\"stay\")"

@@ -33,6 +33,22 @@ hesaplanmıyordu.
 7. **Kişisel veri:** `guests.view_pii` yoksa ad, telefon, e-posta, adres maskelenir ve misafir adı/telefonla
    arama yapılamaz. Kimlik numarası şifreli saklanır; açık görüntüleme ayrı uçtur ve her seferinde denetlenir.
 
+8. **Bekleyen public talebin süresi (KRR-22, karar 2026-11-20).**
+   - Ödemesi alınmamış, bekleyen ve PUBLIC kanaldan gelen talep, oluşturulmasından **48 saat** sonra otomatik
+     reddedilir; takvim bloğu aynı transaction'da kalkar, misafire bilgilendirme maili (outbox) gider, durum
+     geçmişine gerekçe ("Ödeme süresi doldu (48 saat) — otomatik ret") ve denetim kaydı (`reservation.expired`) yazılır.
+   - Son tarih `reservations.expires_at` kolonundadır; yalnız public talepte dolu olabilir (DB CHECK). Admin kayıtları,
+     ödemesi alınmış (alınan > 0) ve onaylı talepler etkilenmez.
+   - Admin talep bazında son tarihi uzatabilir (`POST /reservations/:id/expiry`, `reservations.update`): yalnız süresi
+     işleyen talepte, mevcut tarihten sonraya, bugünden en fazla 30 gün ileri; gerekçe zorunlu; denetlenir
+     (`reservation.expiry_extend`, önceki/yeni tarih ve gerekçe).
+   - Zamanlanmış iş (`expire-pending-requests`, 10 dakikada bir) idempotenttir: her talep kendi transaction'ında, satır
+     `FOR UPDATE SKIP LOCKED` ile kilitlenip koşullar kilitli satırda yeniden denetlenir; reddedilmiş talep tekrar
+     işlenmez, eşzamanlı ikinci kopya kilitli satırı atlar, iş kilidi ikinci kopyayı hiç başlatmaz. İşlem sırasında
+     gelen ödeme satır kilidiyle sıralanır.
+   - Yorum kararı: admin tarafından yeniden açılan (reddedilen → bekleyen) talepte süre kaldırılır (`expires_at = NULL`);
+     talep artık admin yönetimindedir. Aksi hâlde geçmiş son tarih yüzünden hemen yeniden reddedilirdi.
+
 ## Yetki eşlemesi (KRR-16)
 
 | İşlem                                  | İzin                           |
@@ -47,4 +63,4 @@ hesaplanmıyordu.
 
 - Finansal geçmiş denetlenebilir; "alınan tutar neden bu?" sorusu defterden yanıtlanır.
 - İptal edilen rezervasyonun iadesi ayrı bir defter kaydıdır (otomatik iade yok; iade politikası iş kararı).
-- Mail gönderimi outbox'a yazılır; gönderim döngüsü Faz 6'da (iş giriş noktasıyla birlikte).
+- Mail gönderimi outbox üzerinden (ADR 0014).

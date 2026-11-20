@@ -2,6 +2,7 @@ import {
   AdminReservationCreateSchema,
   AdminReservationUpdateSchema,
   ConfirmPaymentSchema,
+  ExpiryExtendSchema,
   LedgerEntrySchema,
   PaymentLinkSchema,
   QuoteRequestSchema,
@@ -13,13 +14,13 @@ import {
   adminStayPolicy,
   fromDecimal,
   money,
+  planExpiryExtension,
   planStatusChange,
   validateLedger,
   type LedgerKind,
   type LedgerRejection,
 } from "@villa/domain";
 import {
-  mailOutbox,
   paymentMethods,
   reservationPayments,
   reservationStatusHistory,
@@ -34,6 +35,9 @@ import type { AppEnv } from "../http/context.ts";
 import { single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
+import { enqueueMail } from "../mail/outbox.ts";
+import { createShareLink, revokeShareLinks } from "../reservations/share.ts";
+import { voucherData } from "../reservations/voucher.ts";
 import {
   assertAvailable,
   bookingVilla,
@@ -186,15 +190,14 @@ async function insertLedgerEntry(
 
 async function enqueueGuestMail(
   tx: Tx,
-  row: { id: string; code: string; email: string | null; locale: string | null; guestName: string },
-  template: "reservation.received" | "reservation.confirmed" | "reservation.cancelled",
+  row: { id: string; email: string | null; locale: string | null },
+  template: "reservation.confirmed" | "reservation.cancelled" | "reservation.payment_link",
 ) {
   if (!row.email) return;
-  await tx.insert(mailOutbox).values({
+  await enqueueMail(tx, {
     template,
-    toEmail: row.email,
-    locale: row.locale ?? "tr",
-    payload: { reservationId: row.id, code: row.code, guestName: row.guestName },
+    to: row.email,
+    locale: row.locale,
     entityType: "reservations",
     entityId: row.id,
   });
@@ -561,7 +564,12 @@ export function reservationsRoutes(): AdminRouter {
         const updated = single(
           await tx
             .update(reservations)
-            .set({ status: input.to, revision: current.revision + 1 })
+            .set({
+              status: input.to,
+              revision: current.revision + 1,
+              // KRR-22: yeniden açılan talep admin yönetimindedir; otomatik ret süresi işlemez.
+              ...(input.to === "pending" ? { expiresAt: null } : {}),
+            })
             .where(eq(reservations.id, id))
             .returning(),
         );
@@ -738,6 +746,7 @@ export function reservationsRoutes(): AdminRouter {
           revision: current.revision + 1,
         })
         .where(eq(reservations.id, id));
+      await enqueueGuestMail(tx, current, "reservation.payment_link");
       await audit(tx, c, {
         action: "reservation.payment_link.set",
         actorId: auth.userId,
@@ -774,6 +783,121 @@ export function reservationsRoutes(): AdminRouter {
       });
     });
     return c.json(await detail(c, id));
+  });
+
+  /**
+   * KRR-22: bekleyen public talebin otomatik ret son tarihini uzatır. Yalnız ödemesi alınmamış, bekleyen,
+   * süresi işleyen talep; yeni tarih mevcut tarihten sonra ve en fazla 30 gün ileri. Gerekçe zorunlu; denetlenir.
+   */
+  r.on("POST", "/:id/expiry", access.permission("reservations.update"), async (c) => {
+    const { db, now } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const input = await parseBody(c, ExpiryExtendSchema);
+    const until = new Date(input.until);
+    await withActor(db, auth.userId, async (tx) => {
+      const current = await rowOr404(tx, id, { lock: true });
+      const plan = planExpiryExtension(
+        {
+          source: current.source,
+          status: current.status,
+          paidMinor: current.paidTryMinor,
+          expiresAt: current.expiresAt,
+        },
+        until,
+        now(),
+      );
+      if (!plan.ok)
+        throw plan.reason === "NOT_EXTENDABLE"
+          ? new AppError(
+              "CONFLICT",
+              "Yalnız ödemesi alınmamış, bekleyen public talebin süresi uzatılabilir.",
+            )
+          : new AppError("VALIDATION_FAILED", "Yeni son tarih geçersiz.", [
+              {
+                path: "until",
+                message:
+                  plan.reason === "NOT_LATER"
+                    ? "Mevcut son tarihten sonra olmalı"
+                    : plan.reason === "IN_PAST"
+                      ? "Gelecekte bir zaman olmalı"
+                      : "En fazla 30 gün ileri uzatılabilir",
+              },
+            ]);
+      await tx
+        .update(reservations)
+        .set({ expiresAt: until, revision: current.revision + 1 })
+        .where(eq(reservations.id, id));
+      await audit(tx, c, {
+        action: "reservation.expiry_extend",
+        actorId: auth.userId,
+        entityType: "reservations",
+        entityId: id,
+        entityTitle: current.code,
+        before: { expiresAt: current.expiresAt?.toISOString() ?? null },
+        after: { expiresAt: until.toISOString(), reason: input.reason },
+      });
+    });
+    return c.json(await detail(c, id));
+  });
+
+  /** Misafir paylaşım bağlantısı: token yalnız bu yanıtta görünür (veritabanında hash). */
+  r.on("POST", "/:id/share-links", access.permission("reservations.update"), async (c) => {
+    const { db, now, integrations } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    if (!integrations.publicSiteOrigin)
+      throw new AppError("CONFLICT", "Public site adresi (PUBLIC_SITE_ORIGIN) tanımlı değil.");
+    const url = await withActor(db, auth.userId, async (tx) => {
+      const current = await rowOr404(tx, id);
+      if (current.status === "rejected" || current.status === "cancelled")
+        throw new AppError(
+          "CONFLICT",
+          "Reddedilen/iptal edilen rezervasyon için bağlantı oluşturulmaz.",
+        );
+      const token = await createShareLink(tx, {
+        reservationId: id,
+        checkOut: parseRange(current.stay).end,
+        actorId: auth.userId,
+        now: now(),
+      });
+      await audit(tx, c, {
+        action: "reservation.share_link.create",
+        actorId: auth.userId,
+        entityType: "reservations",
+        entityId: id,
+        entityTitle: current.code,
+      });
+      return `${integrations.publicSiteOrigin}/rezervasyon-kontrol#${token}`;
+    });
+    return c.json({ url }, 201);
+  });
+
+  r.on("DELETE", "/:id/share-links", access.permission("reservations.update"), async (c) => {
+    const { db, now } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const revoked = await withActor(db, auth.userId, async (tx) => {
+      const current = await rowOr404(tx, id);
+      const n = await revokeShareLinks(tx, id, now());
+      await audit(tx, c, {
+        action: "reservation.share_link.revoke",
+        actorId: auth.userId,
+        entityType: "reservations",
+        entityId: id,
+        entityTitle: current.code,
+        after: { revoked: n },
+      });
+      return n;
+    });
+    return c.json({ revoked });
+  });
+
+  r.on("GET", "/:id/voucher", access.permission("reservations.view"), async (c) => {
+    const { db, now } = c.get("services");
+    const data = await voucherData(db, uuidParam(c, "id"), now());
+    if (!data) throw new AppError("NOT_FOUND", "Rezervasyon bulunamadı.");
+    return c.json(data);
   });
 
   return r;

@@ -2,6 +2,9 @@ import type { Database } from "@villa/db";
 import type { EffectiveAuthorization } from "@villa/domain";
 import type { Redis } from "ioredis";
 import type { DataCipher } from "../security/crypto.ts";
+import type { IntegrationConfig } from "../integrations/config.ts";
+import type { HttpClient } from "../integrations/http.ts";
+import type { MailTransport } from "../mail/transport.ts";
 import type { ObjectStorage } from "../storage/storage.ts";
 
 /** Admin uçlarının ihtiyaç duyduğu servisler. Giriş noktası (server.ts) kurar; testler gerçek PG/Redis verir. */
@@ -15,6 +18,10 @@ export interface AdminServices {
   totpIssuer: string;
   /** Test edilebilir saat. */
   now: () => Date;
+  /** Dış istekler (SSRF korumalı). */
+  http: HttpClient;
+  mailer: MailTransport;
+  integrations: IntegrationConfig;
 }
 
 export interface AuthContext {

@@ -8,6 +8,8 @@ import { createApp, type App } from "../../src/app.ts";
 import { createSuperAdmin } from "../../src/cli.ts";
 import type { AdminServices } from "../../src/http/context.ts";
 import { DataCipher } from "../../src/security/crypto.ts";
+import { MemoryTransport } from "../../src/mail/transport.ts";
+import { fakeHttp } from "../support/fake-http.ts";
 import { MemoryStorage } from "../../src/storage/memory.ts";
 import { base32Decode, hotp, totpStep } from "../../src/security/totp.ts";
 
@@ -29,6 +31,10 @@ export class Clock {
 
 export interface TestEnv {
   app: App;
+  /** Sahte dış istek yanıtları (URL önekine göre); `http.calls` yapılan istekleri tutar. */
+  routes: Parameters<typeof fakeHttp>[0];
+  http: ReturnType<typeof fakeHttp>;
+  mailer: MemoryTransport;
   storage: MemoryStorage;
   services: AdminServices;
   clock: Clock;
@@ -49,6 +55,9 @@ export async function createTestEnv(): Promise<TestEnv> {
   const redis = new Redis(TEST_REDIS_URL!, { keyPrefix: `${name}:`, lazyConnect: false });
   const clock = new Clock();
   const storage = new MemoryStorage();
+  const routes: Parameters<typeof fakeHttp>[0] = {};
+  const http = fakeHttp(routes);
+  const mailer = new MemoryTransport();
   const services: AdminServices = {
     storage,
     db: database.db,
@@ -58,6 +67,18 @@ export async function createTestEnv(): Promise<TestEnv> {
     trustProxy: true,
     totpIssuer: "Villa Test",
     now: clock.now,
+    http,
+    mailer,
+    integrations: {
+      publicSiteOrigin: "https://site.test.local",
+      publicApiOrigin: "https://api.test.local",
+      mail: {
+        from: "rezervasyon@site.test.local",
+        fromName: "Test Villa",
+        adminNotifyTo: ["ops@example.com"],
+      },
+      kiraligim: { base: "https://kiraligim.example.com", apiKey: "kg_test_key" },
+    },
   };
   const app = createApp({ version: "test", healthChecks: {}, admin: services });
   const roleIds: Record<string, string> = {};
@@ -65,6 +86,9 @@ export async function createTestEnv(): Promise<TestEnv> {
     roleIds[r.key] = r.id;
   return {
     app,
+    routes,
+    http,
+    mailer,
     storage,
     services,
     clock,

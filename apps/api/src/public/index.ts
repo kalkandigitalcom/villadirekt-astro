@@ -1,5 +1,8 @@
 import {
   CalendarQuerySchema,
+  ContactMessageSchema,
+  OfferRequestSchema,
+  ReservationCheckSchema,
   PublicReservationRequestSchema,
   QuoteRequestSchema,
 } from "@villa/contracts";
@@ -8,10 +11,15 @@ import {
   compareDates,
   mergeBlocks,
   nightCount,
+  normalizePhone,
   parseCalendarDate,
+  publicRequestExpiry,
   publicStayPolicy,
 } from "@villa/domain";
-import { mailOutbox, paymentMethods, reservations } from "@villa/db/schema";
+import { contactMessages, offerRequests, paymentMethods, reservations } from "@villa/db/schema";
+import { resolveShareToken } from "../reservations/share.ts";
+import { voucherData } from "../reservations/voucher.ts";
+import { adminRecipients, enqueueMail } from "../mail/outbox.ts";
 import { eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -58,6 +66,8 @@ const PUBLIC_LIMITS = {
     max: 5,
     windowSeconds: 3600,
   }),
+  inquiryPerIp: (ip: string): Limit => ({ key: `pub:inq:ip:${ip}`, max: 5, windowSeconds: 3600 }),
+  checkPerIp: (ip: string): Limit => ({ key: `pub:check:${ip}`, max: 30, windowSeconds: 60 }),
   reservationPerPhone: (phone: string): Limit => ({
     key: `pub:rez:tel:${phone}`,
     max: 3,
@@ -196,6 +206,7 @@ export function createPublicApi(services: AdminServices) {
             locale: input.locale,
             ...guest,
             termsAcceptedAt: now(),
+            expiresAt: publicRequestExpiry(now()),
             paymentMethodId: input.paymentMethodId,
             paymentPreference: input.paymentPreference,
             ...snapshot,
@@ -203,11 +214,18 @@ export function createPublicApi(services: AdminServices) {
           .returning(),
       );
       if (created.email)
-        await tx.insert(mailOutbox).values({
+        await enqueueMail(tx, {
           template: "reservation.received",
-          toEmail: created.email,
-          locale: created.locale ?? "tr",
-          payload: { reservationId: created.id, code: created.code, guestName: created.guestName },
+          to: created.email,
+          locale: created.locale,
+          entityType: "reservations",
+          entityId: created.id,
+        });
+      for (const to of await adminRecipients(tx, c.get("services").integrations.mail.adminNotifyTo))
+        await enqueueMail(tx, {
+          template: "admin.reservation_request",
+          to,
+          locale: "tr",
           entityType: "reservations",
           entityId: created.id,
         });
@@ -233,6 +251,7 @@ export function createPublicApi(services: AdminServices) {
         checkIn: stay.start,
         checkOut: stay.end,
         totalMinor: row.totalTryMinor,
+        expiresAt: row.expiresAt?.toISOString() ?? null,
         prepaymentMinor: row.prepaymentTryMinor,
         remainingMinor: row.remainingTryMinor,
         depositMinor: row.depositTryMinor,
@@ -240,6 +259,100 @@ export function createPublicApi(services: AdminServices) {
       },
       201,
     );
+  });
+
+  /** Teklif talebi (villa seçmeden "bana uygun villa bulun"). Yöneticiye bildirim maili. */
+  app.post("/offer-requests", async (c) => {
+    const { db, redis } = c.get("services");
+    await consume(redis, PUBLIC_LIMITS.inquiryPerIp(ipOf(c)));
+    const input = await parseBody(c, OfferRequestSchema);
+    if (input.website) throw new AppError("VALIDATION_FAILED", "Talep alınamadı.");
+    const phone = normalizePhone(input.phone);
+    const issues: { path: string; message: string }[] = [];
+    if (!phone)
+      issues.push({ path: "phone", message: "Telefon uluslararası biçimde olmalı (+90…)" });
+    if (input.startDate && input.endDate && input.endDate <= input.startDate)
+      issues.push({ path: "endDate", message: "Çıkış girişten sonra olmalı" });
+    if (input.budgetMin !== null && input.budgetMax !== null && input.budgetMax < input.budgetMin)
+      issues.push({ path: "budgetMax", message: "Üst bütçe alttan küçük olamaz" });
+    if (issues.length) throw new AppError("VALIDATION_FAILED", "Talep bilgileri geçersiz.", issues);
+    const { website: _w, ...values } = input;
+    const row = await db.transaction(async (tx) => {
+      const created = single(
+        await tx
+          .insert(offerRequests)
+          .values({ ...values, phone: phone ?? input.phone })
+          .returning(),
+      );
+      for (const to of await adminRecipients(tx, c.get("services").integrations.mail.adminNotifyTo))
+        await enqueueMail(tx, {
+          template: "admin.offer_request",
+          to,
+          locale: "tr",
+          entityType: "offer_requests",
+          entityId: created.id,
+          payload: {},
+        });
+      return created;
+    });
+    return c.json({ id: row.id, received: true }, 201);
+  });
+
+  app.post("/contact-messages", async (c) => {
+    const { db, redis } = c.get("services");
+    await consume(redis, PUBLIC_LIMITS.inquiryPerIp(ipOf(c)));
+    const input = await parseBody(c, ContactMessageSchema);
+    if (input.website) throw new AppError("VALIDATION_FAILED", "Mesaj alınamadı.");
+    const phone = input.phone ? normalizePhone(input.phone) : null;
+    if (input.phone && !phone)
+      throw new AppError("VALIDATION_FAILED", "Telefon geçersiz.", [
+        { path: "phone", message: "Telefon uluslararası biçimde olmalı" },
+      ]);
+    if (!input.email && !phone)
+      throw new AppError(
+        "VALIDATION_FAILED",
+        "Size dönebilmemiz için e-posta veya telefon gerekli.",
+        [{ path: "email", message: "E-posta veya telefon girin" }],
+      );
+    const row = await db.transaction(async (tx) => {
+      const created = single(
+        await tx
+          .insert(contactMessages)
+          .values({
+            fullName: input.fullName,
+            email: input.email,
+            phone,
+            message: input.message,
+            sourcePage: input.sourcePage,
+          })
+          .returning(),
+      );
+      for (const to of await adminRecipients(tx, c.get("services").integrations.mail.adminNotifyTo))
+        await enqueueMail(tx, {
+          template: "admin.contact_message",
+          to,
+          locale: "tr",
+          entityType: "contact_messages",
+          entityId: created.id,
+          payload: {},
+        });
+      return created;
+    });
+    return c.json({ id: row.id, received: true }, 201);
+  });
+
+  /**
+   * Misafirin rezervasyon kontrol/voucher sayfası. Token gövdede gelir (URL'de değil; bağlantı token'ı
+   * fragment'ta taşır, sunucu loglarına düşmez). Geçersiz/süresi dolmuş/iptal edilmiş token → 404 (ayrım yok).
+   */
+  app.post("/reservation-check", async (c) => {
+    const { db, redis, now } = c.get("services");
+    await consume(redis, PUBLIC_LIMITS.checkPerIp(ipOf(c)));
+    const input = await parseBody(c, ReservationCheckSchema);
+    const reservationId = await resolveShareToken(db, input.token, now());
+    const data = reservationId ? await voucherData(db, reservationId, now()) : null;
+    if (!data) throw new AppError("NOT_FOUND", "Bağlantı geçersiz veya süresi dolmuş.");
+    return c.json(data);
   });
 
   return { app };

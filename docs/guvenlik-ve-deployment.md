@@ -57,6 +57,17 @@ kaydına `cli.*` olarak işlenir.
   3/gün/telefon. Proxy arkasında yalnız `X-Real-IP` güvenilir (`TRUST_PROXY`).
 - Public yanıtlar kişisel veri ve blok türü taşımaz; tutar istemciden alınmaz.
 
+### Zamanlanmış işler, mail, dış istekler (Faz 6)
+
+- Coolify Scheduled Tasks: API imajında `node dist/jobs.js <iş>`; liste ve cron'lar ADR 0014'te. Cron için HTTP ucu
+  ve paylaşılan sır yoktur.
+- Ortam: `MAIL_DRIVER=resend` + `RESEND_API_KEY` (üretimde `memory` reddedilir), `MAIL_FROM`, `MAIL_ADMIN_NOTIFY_TO`,
+  `PUBLIC_SITE_ORIGIN`, `PUBLIC_API_ORIGIN` (Kiraligim webhook), `KIRALIGIM_API_KEY` (boşsa entegrasyon kapalı).
+- Resend'de gönderen alan adı doğrulanmalı (SPF, DKIM); doğrulanmamış alan → kalıcı hata olarak kuyrukta görünür.
+- Dış istekler yalnız https; sunucu çıkış kurallarında iç ağa erişim ayrıca kapatılmalı (uygulama denetimi ikinci katman).
+- Saklama süreleri ADR 0014 §8.
+- **Canlı öncesi:** gerçek Resend gönderimi, Coolify görevleri, üretim ağından TCMB/KTB/Kiraligim erişimi.
+
 ### Girdi, çıktı, veri
 
 - Tüm girdiler Zod ile doğrulanır (gövde, sorgu, parametre). Bilinmeyen alanlar reddedilir.

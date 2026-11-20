@@ -79,7 +79,7 @@ döngüsü ve job giriş noktası ilk kullanıldıkları fazlara (Faz 5–6) ta�
 villa klonlama ve ZIP görsel linkleri, site dili açma/kapama ve site ayarları ekranı (Faz 7), `@villa/i18n` arayüz
 metinleri (Faz 7–8).
 
-## Faz 5 — Doluluk ve rezervasyon (API) 🔨 (onay bekliyor)
+## Faz 5 — Doluluk ve rezervasyon (API) ✅ (onaylandı, `4a634e8`)
 
 - Doluluk takvimi (tek kaynak, harici çakışma uyarısı), sahip blokları, harici takvim kaynakları ve olaylar
   (aktif/pasif, elle kapatma korunur).
@@ -92,15 +92,23 @@ metinleri (Faz 7–8).
 
 **Faz 5'ten sonraya kalan:** mail gönderim döngüsü ve şablonları (Faz 6, iş giriş noktasıyla; mailler outbox'a
 yazılıyor), voucher ve paylaşım linki, teklif talepleri ve iletişim mesajları (Faz 6), finans/komisyon raporu
-(Faz 7 ekranıyla), iCal senkronu ve TCMB kurları (Faz 6 — planlandığı gibi). KRR-22 karar bekliyor.
+(Faz 7 ekranıyla), iCal senkronu ve TCMB kurları (Faz 6 — planlandığı gibi). KRR-22 kararı Faz 6'da uygulandı.
 
-## Faz 6 — Entegrasyonlar ve zamanlanmış işler
+## Faz 6 — Entegrasyonlar ve zamanlanmış işler 🔨 (onay bekliyor)
 
-- SSRF korumalı HTTP istemcisi, job giriş noktası (`dist/jobs.js`), mail outbox gönderim döngüsü ve şablonları.
-- Voucher, rezervasyon paylaşım linki, teklif talepleri ve iletişim mesajları (Faz 5'ten).
-- iCal senkronu, Kiraligim (senkron + webhook, aralık birleştirme), TCMB kurları, KTB belge kontrolü
-  (lisans durum makinesi),
-  kısa boşluk hesaplama, log/geçmiş veri temizliği.
+- İş giriş noktası `dist/jobs.js` (advisory lock, `job_runs`), admin iş/mail kuyruğu görünümü (ADR 0014).
+- SSRF korumalı dış istek istemcisi (bağlantı anında adres denetimi, yönlendirme, boyut/zaman sınırı).
+- Mail: Resend taşıyıcısı, tr/en şablonlar, outbox gönderici (API sürecinde + yedek iş), yönetici bildirimleri.
+- KRR-22: bekleyen public talebin 48 saatte otomatik reddi, admin uzatma (ADR 0013).
+- iCal senkronu, TCMB kurları, Kiraligim (senkron + webhook), KTB belge kontrolü, kısa boşluklar, saklama temizliği.
+- Faz 5'ten: paylaşım bağlantısı + voucher verisi + misafir rezervasyon kontrol ucu, teklif talepleri, iletişim mesajları.
+
+**Faz 6'dan sonraya kalan:** voucher PDF/HTML görünümü ve "rezervasyon kontrol" sayfası (public site, Faz 8; veri ucu
+hazır), mail şablonlarının panelden düzenlenmesi (şimdilik kodda), finans/komisyon raporu (Faz 7).
+
+**Canlıya çıkış ön koşulları:** gerçek R2 yükleme/silme testi (Faz 4'ten); gerçek Resend hesabıyla alan adı
+doğrulaması (SPF/DKIM) ve deneme gönderimi; Coolify Scheduled Tasks kurulumu (ADR 0014 tablosu); üretim ağından
+TCMB/KTB/Kiraligim erişim denemesi.
 
 ## Faz 7 — Admin paneli
 

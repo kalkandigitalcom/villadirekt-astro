@@ -7,7 +7,7 @@ const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), 
 const external = Object.keys(pkg.dependencies ?? {}).filter((name) => !name.startsWith("@villa/"));
 
 await build({
-  entryPoints: { server: "src/server.ts", cli: "src/cli.ts" },
+  entryPoints: { server: "src/server.ts", cli: "src/cli.ts", jobs: "src/jobs.ts" },
   outdir: "dist",
   bundle: true,
   platform: "node",

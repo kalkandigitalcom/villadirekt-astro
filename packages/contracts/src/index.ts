@@ -11,3 +11,4 @@ export * from "./auth.ts";
 export * from "./users.ts";
 export * from "./catalog.ts";
 export * from "./reservations.ts";
+export * from "./inquiries.ts";

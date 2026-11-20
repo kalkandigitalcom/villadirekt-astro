@@ -153,12 +153,15 @@ async function ownerBlockOr404(db: Db | Tx, id: string) {
   return row;
 }
 
-async function sourceOr404(db: Db | Tx, id: string) {
+async function sourceOr404(db: Db | Tx, id: string, options: { forWrite?: boolean } = {}) {
   const [row] = await db
     .select()
     .from(externalCalendarSources)
     .where(eq(externalCalendarSources.id, id));
   if (!row) throw new AppError("NOT_FOUND", "Harici takvim bulunamadı.");
+  // Kiraligim kayıtları yalnız entegrasyon üzerinden değişir (elle değişiklik senkronla çelişir).
+  if (options.forWrite && row.kind !== "ical")
+    throw new AppError("CONFLICT", "Kiraligim takvimi entegrasyon ekranından yönetilir.");
   return row;
 }
 
@@ -358,7 +361,7 @@ export function calendarRoutes(): AdminRouter {
     const auth = c.get("auth");
     const sourceId = uuidParam(c, "sourceId");
     const input = await parseBody(c, CalendarSourceUpdateSchema);
-    const before = await sourceOr404(db, sourceId);
+    const before = await sourceOr404(db, sourceId, { forWrite: true });
     const after = await withActor(db, auth.userId, async (tx) => {
       await lockCalendars(tx, before.villaId);
       const row = single(
@@ -400,7 +403,7 @@ export function calendarRoutes(): AdminRouter {
     const { db, redis } = c.get("services");
     const auth = c.get("auth");
     const sourceId = uuidParam(c, "sourceId");
-    const before = await sourceOr404(db, sourceId);
+    const before = await sourceOr404(db, sourceId, { forWrite: true });
     await withActor(db, auth.userId, async (tx) => {
       await lockCalendars(tx, before.villaId);
       await tx.delete(externalCalendarSources).where(eq(externalCalendarSources.id, sourceId));
@@ -441,7 +444,7 @@ export function calendarRoutes(): AdminRouter {
         const before = await eventOr404(db, eventId);
         const after = await withActor(db, auth.userId, async (tx) => {
           await lockCalendars(tx, before.villaId);
-          const source = await sourceOr404(tx, before.sourceId);
+          const source = await sourceOr404(tx, before.sourceId, { forWrite: true });
           const row = single(
             await tx
               .update(externalCalendarEvents)

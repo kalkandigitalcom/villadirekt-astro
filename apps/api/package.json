@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "cli": "node --env-file-if-exists=../../.env dist/cli.js"
+    "cli": "node --env-file-if-exists=../../.env dist/cli.js",
+    "jobs": "node --env-file-if-exists=../../.env dist/jobs.js"
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
@@ -18,9 +19,11 @@
     "@villa/domain": "workspace:*",
     "aws4fetch": "catalog:",
     "drizzle-orm": "catalog:",
+    "fast-xml-parser": "catalog:",
     "hono": "catalog:",
     "ioredis": "catalog:",
     "sharp": "catalog:",
+    "undici": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

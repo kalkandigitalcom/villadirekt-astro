@@ -642,7 +642,7 @@ CREATE TABLE "kiraligim_settings" (
 	"account_cursor" text,
 	"cursor_updated_at" timestamp with time zone,
 	"webhook_url" text,
-	"webhook_secret_encrypted" text,
+	"webhook_secret_encrypted" "bytea",
 	"webhook_registered_at" timestamp with time zone,
 	"last_sync_at" timestamp with time zone,
 	"last_sync_ok" boolean,
@@ -822,12 +822,14 @@ CREATE TABLE "reservations" (
 	"payment_link_url" text,
 	"payment_link_status" "payment_link_status",
 	"payment_link_sent_at" timestamp with time zone,
+	"expires_at" timestamp with time zone,
 	"confirmed_at" timestamp with time zone,
 	"cancelled_at" timestamp with time zone,
 	"revision" integer DEFAULT 1 NOT NULL,
 	"created_by_user_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "reservations_expiry_public_only" CHECK ("reservations"."expires_at" IS NULL OR "reservations"."source" = 'public'),
 	CONSTRAINT "reservations_stay" CHECK (NOT isempty("reservations"."stay") AND NOT upper_inf("reservations"."stay") AND NOT lower_inf("reservations"."stay")),
 	CONSTRAINT "reservations_guests_positive" CHECK ("reservations"."guests" IS NULL OR "reservations"."guests" > 0),
 	CONSTRAINT "reservations_amounts_nonneg" CHECK ("reservations"."accommodation_try_minor" >= 0 AND "reservations"."cleaning_try_minor" >= 0 AND "reservations"."pool_heating_try_minor" >= 0
@@ -1340,6 +1342,7 @@ CREATE UNIQUE INDEX "reservations_code_key" ON "reservations" USING btree ("code
 CREATE INDEX "reservations_villa_stay_idx" ON "reservations" USING gist ("villa_id","stay");--> statement-breakpoint
 CREATE INDEX "reservations_status_created_idx" ON "reservations" USING btree ("status","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "reservations_created_idx" ON "reservations" USING btree ("created_at" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "reservations_expiry_idx" ON "reservations" USING btree ("expires_at") WHERE "reservations"."status" = 'pending' AND "reservations"."expires_at" IS NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "blog_post_translations_locale_slug_key" ON "blog_post_translations" USING btree ("locale","slug");--> statement-breakpoint
 CREATE INDEX "blog_posts_published_idx" ON "blog_posts" USING btree ("is_active","published_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "blog_posts_category_idx" ON "blog_posts" USING btree ("category");--> statement-breakpoint

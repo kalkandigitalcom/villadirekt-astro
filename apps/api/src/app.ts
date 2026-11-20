@@ -6,6 +6,7 @@ import type { RouteSpec } from "./admin/router.ts";
 import type { AdminServices } from "./http/context.ts";
 import { handleError, handleNotFound } from "./http/errors.ts";
 import { createPublicApi } from "./public/index.ts";
+import { createWebhookApi } from "./webhooks.ts";
 import { healthRoutes, type HealthCheck } from "./routes/health.ts";
 
 export interface AppDependencies {
@@ -13,6 +14,8 @@ export interface AppDependencies {
   healthChecks: Record<string, HealthCheck>;
   /** Verilmezse /admin/v1 bağlanmaz (yalnız sağlık uçlarını deneyen testler için). */
   admin?: AdminServices;
+  /** Testler arka plandaki webhook senkronunu bekleyebilsin diye. */
+  webhookOptions?: { onTrigger?: (p: Promise<unknown>) => void };
 }
 
 /**
@@ -35,6 +38,7 @@ export function createApp(deps: AppDependencies) {
     app.route("/admin/v1", admin.app);
     adminRoutes = admin.routes;
     app.route("/public/v1", createPublicApi(deps.admin).app);
+    app.route("/webhooks", createWebhookApi(deps.admin, deps.webhookOptions ?? {}));
   }
   app.notFound(handleNotFound).onError(handleError);
   return Object.assign(app, { adminRoutes });

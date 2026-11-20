@@ -169,3 +169,36 @@ Bölge ağacı ve yetkilendirme için senaryo kataloğu. Her senaryo bir katmana
 | RS-22 | Public: pasif villa; doluluk yanıtında kişisel veri; istemci tutar gönderir | 404 / yok / yok sayılır                                       | API             | ✅    |
 | RS-23 | Public: koşul onayı yok, bot tuzağı dolu, geçmiş tarih                      | 400                                                           | API             | ✅    |
 | RS-24 | Public: aynı telefondan 4. talep                                            | 429                                                           | API             | ✅    |
+
+## 8. Zamanlanmış işler, mail ve entegrasyonlar (Faz 6)
+
+| #     | Senaryo                                                                                           | Beklenen                                                             | Katman               | Durum |
+| ----- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------- | ----- |
+| EX-01 | KRR-22: public talep 47. saat / 48. saat                                                          | Dokunulmaz / ret + takvim açılır + mail + denetim + gerekçeli geçmiş | domain, API, DB      | ✅    |
+| EX-02 | İş ikinci kez çalışır; iki kopya aynı anda; kilitsiz iki çağrı                                    | Tekrar işlem yok; tek mail                                           | API, DB              | ✅    |
+| EX-03 | Admin kaydı, ödemesi alınmış talep, onaylı talep                                                  | Etkilenmez                                                           | API                  | ✅    |
+| EX-04 | Süre uzatma: geçmiş, mevcuttan önce, > 30 gün, gerekçesiz, yetkisiz, reddedilmiş talep            | 400 / 400 / 400 / 400 / 403 / 409; geçerli uzatma denetlenir         | domain, API          | ✅    |
+| EX-05 | Yeniden açılan talep                                                                              | Süre kaldırılır, otomatik ret yok                                    | API                  | ✅    |
+| EX-06 | Otomatik süre yalnız public talepte (DB)                                                          | Admin kaydında reddedilir                                            | DB                   | ✅    |
+| J-01  | İş hatası mesajında sır                                                                           | DB'ye yalnız kod                                                     | API                  | ✅    |
+| J-02  | Aynı iş iki kez başlatılır                                                                        | İkincisi "atlandı"                                                   | API, DB              | ✅    |
+| S-01  | Özel/loopback/metadata/IPv6-eşlemeli adresler, http, port, kullanıcı bilgisi                      | Reddedilir                                                           | birim                | ✅    |
+| S-02  | Ad iç adrese çözülür (rebinding)                                                                  | Bağlantı kurulmaz                                                    | birim (gerçek soket) | ✅    |
+| S-03  | iCal kaynağı iç IP                                                                                | Senkron reddedilir, kayıt değişmez                                   | API                  | ✅    |
+| M-01  | Misafir adında HTML; javascript: bağlantı                                                         | Kaçışlı; bağlantı girmez                                             | birim, API           | ✅    |
+| M-02  | Geçici sağlayıcı hatası; kalıcı hata; yeniden deneme                                              | Artan bekleme; bırakılır; admin yeniden kuyruğa alır                 | API                  | ✅    |
+| M-03  | Üç gönderici aynı anda                                                                            | Her mail bir kez (idempotency anahtarı tekil)                        | API, DB              | ✅    |
+| M-04  | Davet bağlantısı gönderildikten sonra                                                             | Yük silinmiş                                                         | API                  | ✅    |
+| M-05  | Paylaşım bağlantısı                                                                               | Mailde ham, DB'de hash; iptal edilince 404                           | API                  | ✅    |
+| I-01  | iCal: ekleme, güncelleme, kaybolan, geçmiş, iptal, tekrar UID, tarih kayması                      | Doğru senkron                                                        | birim, API           | ✅    |
+| I-02  | iCal: 500, hata sayfası                                                                           | Olaylar değişmez, hata kodu kaynağa                                  | API                  | ✅    |
+| I-03  | Elle kapatılan olay; kaynak kapat/aç                                                              | Kapalı kalır                                                         | API                  | ✅    |
+| T-01  | TCMB: ilk/aynı kur; %20 sapma; bozuk XML; XML varlık                                              | Yazılır/geçmiş şişmez; uygulanmaz; değişmez; işlenmez                | birim, API           | ✅    |
+| K-01  | Kiraligim bağlama + snapshot; iCal uçlarından değişiklik                                          | Doluluk yazılır; 409                                                 | API                  | ✅    |
+| K-02  | Webhook: geçerli, yanlış imza, eski zaman, olay kimliği uyuşmaz, tekrar olay                      | 204 / 401 / 401 / 400 / tetiklemez                                   | API                  | ✅    |
+| K-03  | Değişiklik uygulama (idempotent); cursor süresi doldu; bağlantı kesme                             | Aralık kuralı; yeniden snapshot; doluluk kalkar                      | birim, API           | ✅    |
+| KT-01 | KTB: geçerli, bulunamadı, desteklenmeyen biçim, 403                                               | Durum makinesi; tarama durur, işlenmeyen değişmez                    | domain, birim, API   | ✅    |
+| G-01  | Kısa boşluk yeniden hesap                                                                         | 2–6 gece aralıkları                                                  | API                  | ✅    |
+| R-01  | Saklama temizliği; denetim kaydının bayraksız silinmesi                                           | Yalnız süresi dolanlar; reddedilir                                   | API, DB              | ✅    |
+| Q-01  | Teklif/mesaj: bot tuzağı, ters tarih, iletişimsiz mesaj, yönetici bildirimi, maskeli liste, yetki | 400 / 400 / 400 / kuyrukta / maskeli / 403                           | API                  | ✅    |
+| E-01  | Üretimde bellek mail taşıyıcısı; anahtarsız Resend; geçersiz bildirim adresi                      | Açılış reddedilir                                                    | birim                | ✅    |

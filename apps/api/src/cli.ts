@@ -147,6 +147,7 @@ export const ENCRYPTED_COLUMNS = [
   { table: "users", column: "totp_secret" },
   { table: "property_owners", column: "iban_encrypted" },
   { table: "reservations", column: "identity_number_encrypted" },
+  { table: "kiraligim_settings", column: "webhook_secret_encrypted" },
 ] as const;
 
 export interface EncryptionReport {

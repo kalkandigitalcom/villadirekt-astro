@@ -180,6 +180,12 @@ export const reservations = pgTable(
     paymentLinkStatus: paymentLinkStatus(),
     paymentLinkSentAt: timestamp({ withTimezone: true }),
 
+    /**
+     * Ödemesiz bekleyen PUBLIC talebin son geçerlilik anı (KRR-22: oluşturma + 48 saat). Süre dolunca
+     * zamanlanmış iş talebi "reddedildi" yapar ve takvimi açar. Admin talep bazında uzatabilir (denetlenir).
+     * Admin kayıtlarında ve yeniden açılan taleplerde NULL (otomatik ret uygulanmaz).
+     */
+    expiresAt: timestamp({ withTimezone: true }),
     confirmedAt: timestamp({ withTimezone: true }),
     cancelledAt: timestamp({ withTimezone: true }),
     /** İyimser eşzamanlılık: düzenlemede artar; eski revizyonla kayıt reddedilir. */
@@ -192,6 +198,10 @@ export const reservations = pgTable(
     index("reservations_villa_stay_idx").using("gist", t.villaId, t.stay),
     index("reservations_status_created_idx").on(t.status, t.createdAt.desc()),
     index("reservations_created_idx").on(t.createdAt.desc()),
+    index("reservations_expiry_idx")
+      .on(t.expiresAt)
+      .where(sql`${t.status} = 'pending' AND ${t.expiresAt} IS NOT NULL`),
+    check("reservations_expiry_public_only", sql`${t.expiresAt} IS NULL OR ${t.source} = 'public'`),
     check(
       "reservations_stay",
       sql`NOT isempty(${t.stay}) AND NOT upper_inf(${t.stay}) AND NOT lower_inf(${t.stay})`,

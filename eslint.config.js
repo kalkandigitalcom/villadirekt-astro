@@ -98,7 +98,7 @@ export default tseslint.config(
     rules: { "@typescript-eslint/no-non-null-assertion": "off" },
   },
   {
-    files: ["apps/api/src/server.ts", "apps/api/build.mjs", "tools/**"],
+    files: ["apps/api/src/server.ts", "apps/api/src/jobs.ts", "apps/api/build.mjs", "tools/**"],
     rules: { "no-console": "off" },
   },
 );

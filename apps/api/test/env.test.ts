@@ -12,6 +12,7 @@ const valid = {
   R2_PUBLIC_BUCKET: "media-public",
   R2_PRIVATE_BUCKET: "media-private",
   MEDIA_PUBLIC_BASE_URL: "https://media.example.com",
+  RESEND_API_KEY: "re_test_12345678",
 };
 
 describe("loadEnv", () => {
@@ -55,6 +56,7 @@ describe("loadEnv", () => {
       ADMIN_ORIGIN: valid.ADMIN_ORIGIN,
       DATA_ENCRYPTION_KEY: valid.DATA_ENCRYPTION_KEY,
       STORAGE_DRIVER: "memory",
+      MAIL_DRIVER: "memory",
     });
     expect(dev.STORAGE_DRIVER).toBe("memory");
   });
@@ -77,5 +79,23 @@ describe("loadEnv", () => {
     expect(() =>
       loadEnv({ ...valid, DATA_ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") }),
     ).toThrow(/DATA_ENCRYPTION_KEY/);
+  });
+
+  it("mail: üretimde bellek taşıyıcısı ve anahtarsız Resend reddedilir; bildirim adresleri doğrulanır", () => {
+    expect(() => loadEnv({ ...valid, NODE_ENV: "production", MAIL_DRIVER: "memory" })).toThrow(
+      /MAIL_DRIVER/,
+    );
+    const { RESEND_API_KEY: _k, ...noKey } = valid;
+    expect(() => loadEnv(noKey)).toThrow(/RESEND_API_KEY/);
+    expect(loadEnv({ ...noKey, MAIL_DRIVER: "memory" }).MAIL_DRIVER).toBe("memory");
+    expect(
+      loadEnv({ ...valid, MAIL_ADMIN_NOTIFY_TO: "a@x.com, b@y.com" }).MAIL_ADMIN_NOTIFY_TO,
+    ).toEqual(["a@x.com", "b@y.com"]);
+    expect(() => loadEnv({ ...valid, MAIL_ADMIN_NOTIFY_TO: "a@x.com,yanlis" })).toThrow(
+      /MAIL_ADMIN_NOTIFY_TO/,
+    );
+    expect(() => loadEnv({ ...valid, PUBLIC_API_ORIGIN: "http://api.example.com" })).toThrow(
+      /PUBLIC_API_ORIGIN/,
+    );
   });
 });

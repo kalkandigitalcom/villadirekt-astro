@@ -117,6 +117,7 @@ describe.skipIf(!hasInfra)("şifreleme anahtarı yönetimi", () => {
       "users.totp_secret": 1,
       "property_owners.iban_encrypted": 1,
       "reservations.identity_number_encrypted": 0,
+      "kiraligim_settings.webhook_secret_encrypted": 0,
     });
     expect(
       (await verifyEncryptedData(env.database.db, lostAndNew)).every((r) => r.total === 0),

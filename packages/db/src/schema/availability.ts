@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { createdAt, daterange, id, timestamps } from "./_shared.ts";
+import { createdAt, daterange, encrypted, id, timestamps } from "./_shared.ts";
 import { users } from "./identity.ts";
 import { reservations } from "./reservations.ts";
 import { villas } from "./villas.ts";
@@ -184,7 +184,7 @@ export const kiraligimSettings = pgTable(
     accountCursor: text(),
     cursorUpdatedAt: timestamp({ withTimezone: true }),
     webhookUrl: text(),
-    webhookSecretEncrypted: text(),
+    webhookSecretEncrypted: encrypted(),
     webhookRegisteredAt: timestamp({ withTimezone: true }),
     lastSyncAt: timestamp({ withTimezone: true }),
     lastSyncOk: boolean(),

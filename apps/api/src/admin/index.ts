@@ -15,6 +15,8 @@ import { regionsRoutes } from "./regions-routes.ts";
 import { villasRoutes } from "./villas-routes.ts";
 import { calendarRoutes, exchangeRateRoutes, villaCalendarRoutes } from "./calendar-routes.ts";
 import { reservationsRoutes } from "./reservations-routes.ts";
+import { inquiriesRoutes } from "./inquiries-routes.ts";
+import { calendarSyncRoutes, integrationRoutes, systemRoutes } from "./system-routes.ts";
 
 /**
  * /admin/v1 — admin paneli API'si. Tüm istekler: servisler + istemci IP'si, `no-store`,
@@ -38,6 +40,10 @@ export function createAdminApi(services: AdminServices) {
     calendarRoutes(),
     exchangeRateRoutes(),
     reservationsRoutes(),
+    calendarSyncRoutes(),
+    inquiriesRoutes(),
+    systemRoutes(),
+    integrationRoutes(),
   ];
   const app = new Hono<AppEnv>()
     .use(attachServices(services))

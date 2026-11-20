@@ -147,3 +147,9 @@ export const PublicReservationRequestSchema = StayInputSchema.extend(GuestInputS
     website: z.string().max(0).optional(),
   },
 );
+
+/** KRR-22: bekleyen public talebin son tarihini uzatma (ISO tarih-saat, saat dilimli). */
+export const ExpiryExtendSchema = z.object({
+  until: z.iso.datetime({ offset: true }),
+  reason: z.string().trim().min(3).max(500),
+});
