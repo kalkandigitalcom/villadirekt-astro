@@ -19,6 +19,7 @@ import {
   validateLedger,
   type LedgerKind,
   type LedgerRejection,
+  sitePath,
 } from "@villa/domain";
 import {
   paymentMethods,
@@ -56,6 +57,7 @@ import {
   type BookingVilla,
   type ReservationRow,
 } from "../reservations/service.ts";
+import { localeSettings } from "./content.ts";
 import { access, AdminRouter } from "./router.ts";
 import { parseRange } from "./villas-routes.ts";
 
@@ -868,7 +870,9 @@ export function reservationsRoutes(): AdminRouter {
         entityId: id,
         entityTitle: current.code,
       });
-      return `${integrations.publicSiteOrigin}/rezervasyon-kontrol#${token}`;
+      // Token URL fragment'ında (#): sunucu loglarına ve Referer'a düşmez. Misafirin dilinde açılır.
+      const { defaultLocale } = await localeSettings(tx);
+      return `${integrations.publicSiteOrigin}${sitePath(current.locale ?? defaultLocale, "reservation_check")}#${token}`;
     });
     return c.json({ url }, 201);
   });

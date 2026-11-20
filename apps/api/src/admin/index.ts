@@ -1,3 +1,6 @@
+import { assetsRoutes, coverRoutes } from "./assets.ts";
+import { blogCategoriesRoutes, blogPostsRoutes, pagesRoutes } from "./content-routes.ts";
+import { menuRoutes, sharedListsRoutes } from "./menu-routes.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { attachServices } from "../http/client.ts";
@@ -49,6 +52,13 @@ export function createAdminApi(services: AdminServices) {
     settingsRoutes(),
     paymentRoutes(),
     reportsRoutes(),
+    assetsRoutes(),
+    ...coverRoutes(),
+    pagesRoutes(),
+    blogCategoriesRoutes(),
+    blogPostsRoutes(),
+    menuRoutes(),
+    sharedListsRoutes(),
   ];
   const app = new Hono<AppEnv>()
     .use(attachServices(services))

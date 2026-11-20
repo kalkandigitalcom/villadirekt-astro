@@ -1,0 +1,58 @@
+---
+import type { Home, Site } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import Img from "../components/Img.astro";
+import VillaCard from "../components/VillaCard.astro";
+import PostCard from "../components/PostCard.astro";
+interface Props { site: Site; data: Home; }
+const { site, data } = Astro.props;
+const L = t(site.locale);
+const hero = site.hero;
+const shade = `shade-${Math.round(Math.min(0.9, Math.max(0, hero.overlayOpacity ?? 0.35)) * 10)}`;
+---
+
+{hero.enabled && (
+  <section class="hero">
+    {hero.background && <Img image={hero.background} priority sizes="100vw" alt="" />}
+    <div class={`shade ${shade}`}></div>
+    <div class="container">
+      {hero.badge && <span class="badge">{hero.badge}</span>}
+      <h1>{hero.title ?? site.siteName}</h1>
+      {hero.subtitle && <p>{hero.subtitle}</p>}
+      {(hero.primaryCta || hero.secondaryCta) && (
+        <div class="actions">
+          {hero.primaryCta && <a class="btn" href={hero.primaryCta.href}>{hero.primaryCta.text}</a>}
+          {hero.secondaryCta && <a class="btn btn-light" href={hero.secondaryCta.href}>{hero.secondaryCta.text}</a>}
+        </div>
+      )}
+    </div>
+  </section>
+)}
+<div class="container">
+  {!hero.enabled && <h1>{site.siteName}</h1>}
+  {data.villaTypes.length > 0 && (
+    <section class="section" aria-labelledby="types">
+      <h2 id="types">{L.villaTypes}</h2>
+      <div class="grid">
+        {data.villaTypes.map((vt) => (
+          <article class="card">
+            <a class="cover" href={vt.path} tabindex="-1" aria-hidden="true">{vt.image && <Img image={vt.image} sizes="(max-width: 600px) 100vw, 380px" alt="" />}</a>
+            <div class="body"><h3><a href={vt.path}>{vt.name}</a></h3></div>
+          </article>
+        ))}
+      </div>
+    </section>
+  )}
+  {data.villas.length > 0 && (
+    <section class="section" aria-labelledby="villas">
+      <h2 id="villas">{L.villas}</h2>
+      <div class="grid">{data.villas.map((v, i) => <VillaCard villa={v} locale={site.locale} priority={!hero.enabled && i < 2} />)}</div>
+    </section>
+  )}
+  {data.posts.length > 0 && (
+    <section class="section" aria-labelledby="posts">
+      <h2 id="posts">{L.latestPosts}</h2>
+      <div class="grid">{data.posts.map((p) => <PostCard post={p} locale={site.locale} />)}</div>
+    </section>
+  )}
+</div>

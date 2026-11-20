@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import postgres from "postgres";
 import { createSuperAdmin } from "../src/cli.ts";
+import { saveBody } from "../test/admin/fixtures.ts";
 import { base32Decode, hotp, totpStep } from "../src/security/totp.ts";
 
 const DB_URL = must("E2E_DATABASE_URL");
@@ -43,6 +44,9 @@ interface User {
   lastStep: number;
 }
 interface State {
+  privatePath?: string;
+  sharedListPath?: string;
+  reservationCheckUrl?: string;
   password: string;
   superAdmin: User;
   viewer: User;
@@ -186,8 +190,136 @@ async function seedHttp() {
     phone: "+905321112233",
     guests: 2,
   })) as { id: string };
+
+  // ── Public site içeriği (Faz 8) ──
+  await root.client.req("PATCH", "/settings/locales/en", { isEnabled: true });
+  const settings = (await root.client.req("GET", "/settings")) as Record<string, unknown> & {
+    updatedAt: string;
+    prepaymentPercent: number;
+    maxStayNights: number;
+  };
+  await root.client.req("PUT", "/settings", {
+    ...settings,
+    expectedUpdatedAt: settings.updatedAt,
+    siteName: "Kalkan Villaları",
+    contactEmail: "info@e2e.test",
+    contactPhone: "+90 242 000 00 00",
+    multilingualEnabled: true,
+    translations: [
+      {
+        locale: "tr",
+        heroTitle: "Kalkan'da size özel villalar",
+        heroSubtitle: "Denize yakın, havuzlu villalar",
+        defaultMetaDescription: "Kalkan ve Kaş'ta kiralık villalar.",
+      },
+      {
+        locale: "en",
+        heroTitle: "Private villas in Kalkan",
+        defaultMetaDescription: "Holiday villas in Kalkan and Kaş.",
+      },
+    ],
+  });
+  await root.client.req("PATCH", `/regions/${region.id}`, {
+    translations: [{ locale: "en", name: "Kalkan" }],
+  });
+  const villaDoc = (await root.client.req("GET", `/villas/${villa.id}`)) as Record<string, unknown>;
+  // Slug değişikliği: eski adres yönlendirmesi oluşur (e2e-villa → e2e-deniz-villasi)
+  await root.client.req("PUT", `/villas/${villa.id}`, {
+    ...saveBody(villaDoc),
+    translations: [
+      {
+        locale: "tr",
+        title: "E2E Deniz Villası",
+        slug: "e2e-deniz-villasi",
+        description: "Denize 300 metre.\n\nÖzel havuz ve geniş bahçe.",
+      },
+      {
+        locale: "en",
+        title: "E2E Sea Villa",
+        slug: "e2e-sea-villa",
+        description: "300 metres to the sea.",
+      },
+    ],
+  });
+  const page = (await root.client.req("POST", "/pages", {
+    isActive: true,
+    translations: [
+      {
+        locale: "tr",
+        title: "Hakkımızda",
+        body: "<p>Kalkan'da 15 yıldır <strong>villa kiralama</strong>.</p><script>alert(1)</script>",
+        seoDescription: "Biz kimiz",
+      },
+      {
+        locale: "en",
+        title: "About us",
+        slug: "about-us",
+        body: "<p>Villa rentals in Kalkan.</p>",
+      },
+    ],
+  })) as { id: string };
+  const cat = (await root.client.req("POST", "/blog/categories", {
+    translations: [
+      { locale: "tr", name: "Kalkan Rehberi" },
+      { locale: "en", name: "Kalkan Guide" },
+    ],
+  })) as { id: string };
+  await root.client.req("POST", "/blog/posts", {
+    categoryId: cat.id,
+    isActive: true,
+    author: "Editör",
+    translations: [
+      {
+        locale: "tr",
+        title: "Kalkan'ın En Güzel Plajları",
+        excerpt: "Kaputaş ve diğerleri",
+        body: "<h2>Kaputaş</h2><p>Turkuaz deniz.</p>",
+      },
+    ],
+  });
+  await root.client.req("POST", "/menu", {
+    sourceType: "page",
+    sourceId: page.id,
+    translations: [
+      { locale: "tr", name: "Hakkımızda" },
+      { locale: "en", name: "About" },
+    ],
+  });
+  await root.client.req("POST", "/menu", {
+    sourceType: "region",
+    sourceId: region.id,
+    translations: [
+      { locale: "tr", name: "Kalkan Villaları" },
+      { locale: "en", name: "Kalkan villas" },
+    ],
+  });
+  await root.client.req("POST", "/menu", {
+    sourceType: "blog",
+    translations: [
+      { locale: "tr", name: "Blog" },
+      { locale: "en", name: "Blog" },
+    ],
+  });
+  const draftVilla = (await root.client.req("POST", "/villas", {
+    realTitle: "Gizli Villa",
+    translations: [{ locale: "tr", title: "Gizli Koy Villası" }],
+  })) as { id: string };
+  const privateLink = (await root.client.req("POST", `/villas/${draftVilla.id}/private-link`)) as {
+    path: string;
+  };
+  const sharedList = (await root.client.req("POST", "/shared-lists", {
+    title: "Ayşe Hanım için seçtiklerimiz",
+    villaIds: [villa.id, draftVilla.id],
+  })) as { path: string };
+  const share = (await root.client.req("POST", `/reservations/${resv.id}/share-links`)) as {
+    url: string;
+  };
+
   await database.close();
   writeState({
+    privatePath: privateLink.path,
+    sharedListPath: sharedList.path,
+    reservationCheckUrl: share.url,
     password: state.password,
     superAdmin: root.user,
     viewer: viewer.user,

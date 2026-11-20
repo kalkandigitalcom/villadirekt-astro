@@ -43,14 +43,21 @@ Sürüm (`v1`) URL'dedir. Kırıcı değişiklik → yeni sürüm; eski sürüm 
   (`http://api:4000/public/v1/...`) çağırır. Tarayıcı API'yi görmez; tek istek, düşük gecikme.
 - **Adalar (takvim, fiyat teklifi, rezervasyon formu, arama, favoriler):** tarayıcıdan aynı origin
   altındaki `/api/public/v1/...` yoluna istek atar; proxy API'ye iletir. CORS gerekmez.
+- **Köprü (Faz 8, ADR 0016):** `apps/web/src/pages/api/public/v1/[...path].ts` yalnız izin listesindeki uçları
+  (rezervasyon kontrol, teklif, rezervasyon talebi, teklif/iletişim formu, doluluk) iletir; gövde ≤ 16 KB, çerez ve
+  diğer başlıklar iletilmez, ziyaretçi IP'si `X-Real-IP` olarak geçer (API'de `TRUST_PROXY=true`, API iç ağda).
+  Üretimde aynı işi reverse proxy yapabilir.
+- **Ortam:** site sunucusunda `API_INTERNAL_URL` (ör. `http://api:4000`) ve `SITE_ORIGIN` (kanonik adres); API'de
+  `PUBLIC_SITE_ORIGIN` aynı adres olmalı (mail ve paylaşım bağlantıları). Sır yoktur.
 - **Önbellek:**
-  - API, sık okunan public verileri (villa listesi, villa detayı, ayarlar, menü, sınıflandırmalar)
-    Redis'te tutar. Admin bir kaydı değiştirdiğinde ilgili anahtarlar **aynı istekte** silinir
-    (etiket bazlı geçersiz kılma: `villa:{id}`, `taxonomy`, `settings`, `menu`).
+  - API, sık okunan public verileri Redis'te **sürüm etiketli** tutar (`cachedJson`): anahtar, etiketlerin
+    (`settings`, `content`, `catalog`, `villas` …) güncel sürümünü içerir. Admin bir kaydı değiştirdiğinde ilgili
+    etiketin sürümü **aynı istekte** artırılır (`bumpCache`); eski girdiler okunmaz olur, TTL ile silinir. Redis
+    erişilemezse değer doğrudan hesaplanır ve uyarı loglanır.
   - Doluluk ve fiyat teklifi önbelleğe **alınmaz** veya çok kısa tutulur (rezervasyon doğruluğu öncelikli).
   - Astro SSR yanıtları `Cache-Control: public, s-maxage=60, stale-while-revalidate=300` ile
-    Cloudflare'de önbelleklenir; içerik değişikliği en geç 1 dakikada yansır. (İhtiyaç olursa
-    Cloudflare API ile anında temizleme Faz 8'de eklenir.)
+    Cloudflare'de önbelleklenir; içerik değişikliği en geç 1 dakikada yansır. Tokenlı sayfalar
+    (gizli villa, paylaşım listesi) `private, no-store`. (Anında CDN temizleme ihtiyaç olursa Faz 9.)
 - **Rezervasyon talebi:** istemci yalnız _niyet_ gönderir (villa, tarihler, kişi sayısı, havuz ısıtma
   seçimi, misafir bilgileri). Tüm tutarları sunucu hesaplar ve yanıtta döner.
 

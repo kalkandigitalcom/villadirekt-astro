@@ -13,3 +13,4 @@ export * from "./catalog.ts";
 export * from "./reservations.ts";
 export * from "./inquiries.ts";
 export * from "./settings.ts";
+export * from "./content.ts";

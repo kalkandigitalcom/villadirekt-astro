@@ -78,16 +78,20 @@ kaydına `cli.*` olarak işlenir.
 
 Bu maddeler faz ilerlemesini engellemez; **yayından önce** hepsi işaretlenmiş olmalıdır (karar 2026-11-20).
 
-| #    | Madde                                                                                                        | Kaynak   | Durum |
-| ---- | ------------------------------------------------------------------------------------------------------------ | -------- | ----- |
-| CL-1 | Gerçek R2 kovaları: imzalı yükleme (özel kova CORS dahil), işleme, herkese açık URL, silme kuyruğu uçtan uca | Faz 4    | 📋    |
-| CL-2 | Resend: gönderen alan adı SPF ve DKIM doğrulaması                                                            | Faz 6    | 📋    |
-| CL-3 | Resend: gerçek e-posta gönderimi (rezervasyon, davet, şifre sıfırlama, yönetici bildirimi) ve kuyruk izleme  | Faz 6    | 📋    |
-| CL-4 | Üretim ağından TCMB erişimi (`tcmb-rates` işi elle çalıştırılıp kur alınmalı)                                | Faz 6    | 📋    |
-| CL-5 | Üretim ağından KTB belge sorgusu (tekil kontrol)                                                             | Faz 6    | 📋    |
-| CL-6 | Üretim anahtarıyla Kiraligim: ilan listesi, villa bağlama, webhook kaydı ve imzalı olay                      | Faz 6    | 📋    |
-| CL-7 | Coolify Scheduled Tasks kurulumu (ADR 0014 tablosu) ve ilk çalışmaların "Görevler" ekranında görülmesi       | Faz 6    | 📋    |
-| CL-8 | Panel adresi = `ADMIN_ORIGIN`; HTTPS; ilk Super Admin CLI ile oluşturulup 2FA kurulumu                       | Faz 3, 7 | 📋    |
+| #     | Madde                                                                                                                | Kaynak   | Durum |
+| ----- | -------------------------------------------------------------------------------------------------------------------- | -------- | ----- |
+| CL-1  | Gerçek R2 kovaları: imzalı yükleme (özel kova CORS dahil), işleme, herkese açık URL, silme kuyruğu uçtan uca         | Faz 4    | 📋    |
+| CL-2  | Resend: gönderen alan adı SPF ve DKIM doğrulaması                                                                    | Faz 6    | 📋    |
+| CL-3  | Resend: gerçek e-posta gönderimi (rezervasyon, davet, şifre sıfırlama, yönetici bildirimi) ve kuyruk izleme          | Faz 6    | 📋    |
+| CL-4  | Üretim ağından TCMB erişimi (`tcmb-rates` işi elle çalıştırılıp kur alınmalı)                                        | Faz 6    | 📋    |
+| CL-5  | Üretim ağından KTB belge sorgusu (tekil kontrol)                                                                     | Faz 6    | 📋    |
+| CL-6  | Üretim anahtarıyla Kiraligim: ilan listesi, villa bağlama, webhook kaydı ve imzalı olay                              | Faz 6    | 📋    |
+| CL-7  | Coolify Scheduled Tasks kurulumu (ADR 0014 tablosu) ve ilk çalışmaların "Görevler" ekranında görülmesi               | Faz 6    | 📋    |
+| CL-8  | Panel adresi = `ADMIN_ORIGIN`; HTTPS; ilk Super Admin CLI ile oluşturulup 2FA kurulumu                               | Faz 3, 7 | 📋    |
+| CL-9  | Public site: `SITE_ORIGIN` (canonical/hreflang/sitemap) ve API'de `PUBLIC_SITE_ORIGIN` aynı üretim adresi            | Faz 8    | 📋    |
+| CL-10 | Public site → API yalnız iç ağdan (`API_INTERNAL_URL`); API'de `TRUST_PROXY=true` ve API dışarıya kapalı             | Faz 8    | 📋    |
+| CL-11 | CDN/proxy `Cache-Control`'a uyuyor: tokenlı sayfalar önbelleğe alınmıyor, `s-maxage=60` diğerlerinde                 | Faz 8    | 📋    |
+| CL-12 | Logo/vitrin/kapak görselleri gerçek R2 ile panelden yüklenip sitede görüldü (CL-1'in içerik görselleri için tekrarı) | Faz 8    | 📋    |
 
 ### Girdi, çıktı, veri
 

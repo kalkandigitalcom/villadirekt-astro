@@ -351,7 +351,7 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
       expect(guestMail?.subject).toContain(code);
       expect(guestMail?.html).toContain("&lt;b&gt;Ali&lt;/b&gt;");
       expect(guestMail?.from).toBe('"Test Villa" <rezervasyon@site.test.local>');
-      const link = /https:\/\/site\.test\.local\/rezervasyon-kontrol#([A-Za-z0-9_-]+)/.exec(
+      const link = /https:\/\/site\.test\.local\/tr\/rezervasyon-kontrol#([A-Za-z0-9_-]+)/.exec(
         guestMail?.html ?? "",
       );
       expect(link).not.toBeNull();

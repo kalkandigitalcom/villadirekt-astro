@@ -8,6 +8,7 @@
  */
 export * from "./_shared.ts";
 export * from "./system.ts";
+export * from "./media.ts";
 export * from "./settings.ts";
 export * from "./identity.ts";
 export * from "./catalog.ts";

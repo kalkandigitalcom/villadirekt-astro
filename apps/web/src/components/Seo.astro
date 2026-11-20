@@ -1,0 +1,47 @@
+---
+import { clampDescription, hreflangLinks, pageTitle } from "@villa/domain";
+import type { Alternate, Img } from "../lib/api.ts";
+import { localeTag } from "../lib/i18n.ts";
+import { env } from "../lib/env.ts";
+
+/**
+ * SEO başlıkları: başlık, açıklama, canonical, hreflang (yalnız çevrilmiş diller + x-default), robots,
+ * Open Graph/Twitter, JSON-LD. JSON-LD içindeki "<" kaçışlanır (betik bağlamından çıkılamaz).
+ */
+export interface SeoProps {
+  title: string;
+  description?: string | null | undefined;
+  path: string;
+  alternates?: Alternate[] | undefined;
+  defaultLocale: string;
+  locale: string;
+  siteName: string | null;
+  noindex?: boolean | undefined;
+  image?: Img | null | undefined;
+  type?: "website" | "article" | undefined;
+  jsonLd?: Record<string, unknown>[] | undefined;
+}
+const p = Astro.props as SeoProps;
+const title = pageTitle(p.title, p.siteName);
+const description = clampDescription(p.description ?? null);
+const canonical = `${env.siteOrigin}${p.path}`;
+const links = p.noindex ? [] : hreflangLinks(env.siteOrigin, p.alternates ?? [], p.defaultLocale);
+const ld = (p.jsonLd ?? []).map((x) => JSON.stringify({ "@context": "https://schema.org", ...x }).replace(/</g, "\\u003c"));
+---
+
+<title>{title}</title>
+{description && <meta name="description" content={description} />}
+<link rel="canonical" href={canonical} />
+{p.noindex ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow, max-image-preview:large" />}
+{links.map((l) => <link rel="alternate" hreflang={l.hreflang} href={l.href} />)}
+<meta property="og:type" content={p.type ?? "website"} />
+<meta property="og:title" content={title} />
+{description && <meta property="og:description" content={description} />}
+<meta property="og:url" content={canonical} />
+<meta property="og:locale" content={localeTag(p.locale).replace("-", "_")} />
+{p.siteName && <meta property="og:site_name" content={p.siteName} />}
+{p.image && <meta property="og:image" content={p.image.src} />}
+{p.image && <meta property="og:image:width" content={String(p.image.width)} />}
+{p.image && <meta property="og:image:height" content={String(p.image.height)} />}
+<meta name="twitter:card" content={p.image ? "summary_large_image" : "summary"} />
+{ld.map((json) => <script is:inline type="application/ld+json" set:html={json} />)}

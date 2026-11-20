@@ -1,0 +1,84 @@
+---
+import type { Villa } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import Img from "../components/Img.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+interface Props { data: Villa; locale: string; }
+const { data, locale } = Astro.props;
+const L = t(locale);
+const [main, ...rest] = data.images;
+const top = rest.slice(0, 2);
+const more = rest.slice(2);
+const paragraphs = (data.description ?? "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+// Harita: konum bilgisi olan villada OpenStreetMap gömülü görünümü (çerez/izleme yok).
+const map = data.location
+  ? `https://www.openstreetmap.org/export/embed.html?bbox=${data.location.lng - 0.02},${data.location.lat - 0.012},${data.location.lng + 0.02},${data.location.lat + 0.012}&layer=mapnik&marker=${data.location.lat},${data.location.lng}`
+  : null;
+---
+
+<div class="container">
+  {data.region.length > 0 && <Breadcrumbs items={[...data.region, { name: data.title, path: "" }]} label={L.location} />}
+  {data.privateLink && <p class="notice" role="note">{L.privateNotice}</p>}
+  <h1>{data.title}</h1>
+  {data.badge && <span class="badge">{data.badge}</span>}
+  <ul class="facts" aria-label={data.title}>
+    {data.maxGuests && <li>{data.maxGuests} {L.guests}</li>}
+    {data.bedrooms && <li>{data.bedrooms} {L.bedrooms}</li>}
+    {data.bathrooms && <li>{data.bathrooms} {L.bathrooms}</li>}
+    {data.minimumStayNights && <li>{L.minStay}: {data.minimumStayNights} {L.nights}</li>}
+  </ul>
+  {main && (
+    <div class="gallery">
+      <Img image={main} priority class="main" sizes="(max-width: 720px) 100vw, 780px" />
+      {top.map((img) => <Img image={img} sizes="(max-width: 720px) 100vw, 390px" />)}
+    </div>
+  )}
+  {more.length > 0 && <div class="gallery-more">{more.map((img) => <Img image={img} sizes="(max-width: 720px) 50vw, 220px" />)}</div>}
+
+  <div class="detail">
+    <div>
+      {paragraphs.length > 0 && <div class="prose">{paragraphs.map((p) => <p>{p}</p>)}</div>}
+      {data.features.length > 0 && <section><h2>{L.features}</h2><ul class="chips">{data.features.map((f) => <li>{f}</li>)}</ul></section>}
+      {data.inclusions.length > 0 && <section><h2>{L.inclusions}</h2><ul>{data.inclusions.map((x) => <li>{x}</li>)}</ul></section>}
+      {data.rules.length > 0 && <section><h2>{L.rules}</h2><ul>{data.rules.map((x) => <li>{x}</li>)}</ul></section>}
+      {data.videos.length > 0 && (
+        <section>
+          <h2>{L.videos}</h2>
+          {data.videos.map((id) => (
+            <iframe class="embed" src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`} title={`${data.title} video`} loading="lazy" allow="encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+          ))}
+        </section>
+      )}
+      {map && (
+        <section>
+          <h2>{L.location}</h2>
+          <iframe class="embed" src={map} title={`${data.title} — ${L.location}`} loading="lazy" referrerpolicy="no-referrer"></iframe>
+        </section>
+      )}
+    </div>
+    <aside class="stack">
+      <div class="panel">
+        <dl class="kv">
+          {data.maxGuests && <><dt>{L.guests}</dt><dd>{data.maxGuests}</dd></>}
+          {data.bedrooms && <><dt>{L.bedrooms}</dt><dd>{data.bedrooms}</dd></>}
+          {data.bathrooms && <><dt>{L.bathrooms}</dt><dd>{data.bathrooms}</dd></>}
+          {data.bedroomLayout && <><dt></dt><dd class="muted">{data.bedroomLayout}</dd></>}
+          {data.tourismDocumentNumber && <><dt>{L.license}</dt><dd>{data.tourismDocumentNumber}</dd></>}
+        </dl>
+        {data.types.length > 0 && <ul class="chips">{data.types.map((x) => <li><a href={x.path}>{x.name}</a></li>)}</ul>}
+      </div>
+      {data.pools.length > 0 && (
+        <div class="panel">
+          <h2>{L.pools}</h2>
+          <ul>{data.pools.map((p) => <li>{[p.poolType, p.widthM && p.lengthM ? `${p.widthM}×${p.lengthM} m` : null, p.depthM ? `${p.depthM} m` : null].filter(Boolean).join(" · ")}</li>)}</ul>
+        </div>
+      )}
+      {data.distances.length > 0 && (
+        <div class="panel">
+          <h2>{L.distances}</h2>
+          <dl class="kv">{data.distances.map((d) => <><dt>{d.title}</dt><dd>{d.distance}</dd></>)}</dl>
+        </div>
+      )}
+    </aside>
+  </div>
+</div>

@@ -775,3 +775,69 @@ textarea {
   border-radius: 4px;
   overflow-wrap: anywhere;
 }
+
+/* ── İçerik (Faz 8) ── */
+.field-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.asset-picker {
+  gap: 6px;
+}
+.asset-thumb {
+  max-height: 96px;
+  max-width: 220px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px;
+  object-fit: contain;
+}
+.rte-tools {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rte-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  min-height: 240px;
+}
+.rte-preview {
+  width: 100%;
+  min-height: 280px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+.locale-tabs {
+  margin-bottom: 8px;
+}
+.menu-tree {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.menu-tree li {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  background: var(--surface);
+}
+.menu-tree ul {
+  list-style: none;
+  padding-left: 20px;
+  margin-top: 8px;
+}
+.copy-box {
+  display: flex;
+  gap: 6px;
+}
+.copy-box input {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+}
+@media (max-width: 720px) {
+  .menu-tree .row {
+    flex-wrap: wrap;
+  }
+}

@@ -14,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { encrypted, id, timestamps } from "./_shared.ts";
+import { assetRef } from "./media.ts";
 import { locales } from "./system.ts";
 
 /** URL parçası biçimi: küçük harf, rakam, tek tire; 1–160 karakter. */
@@ -56,9 +57,9 @@ export const regions = pgTable(
     isActive: boolean().notNull().default(true),
     /** Arama filtresinde seçenek olarak gösterilsin mi. */
     showInFilter: boolean().notNull().default(true),
-    coverImageKey: text(),
     latitude: numeric({ precision: 9, scale: 6 }),
     longitude: numeric({ precision: 9, scale: 6 }),
+    coverAssetId: assetRef(),
     ...timestamps(),
   },
   (t) => [
@@ -105,9 +106,9 @@ export const regionTranslations = pgTable(
 
 export const villaTypes = pgTable("villa_types", {
   id: id(),
-  coverImageKey: text(),
   showOnHomepage: boolean().notNull().default(true),
   sortOrder: integer().notNull().default(0),
+  coverAssetId: assetRef(),
   ...timestamps(),
 });
 

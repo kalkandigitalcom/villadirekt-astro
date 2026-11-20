@@ -14,12 +14,15 @@ import { AppError } from "../http/errors.ts";
  *   eski slug'ına geri dönerse o yönlendirme kaldırılır; başka bir kayıt o adresi alırsa
  *   yönlendirme yeni sahibine bırakılır (canlı sayfa yönlendirmeden önceliklidir).
  */
-export type SlugEntity = "villa" | "villa_type" | "region";
+export type SlugEntity = "villa" | "villa_type" | "region" | "page" | "blog_post" | "blog_category";
 
 const SLUG_TABLES: Record<SlugEntity, { table: string; idColumn: string }> = {
   villa: { table: "villa_translations", idColumn: "villa_id" },
   villa_type: { table: "villa_type_translations", idColumn: "type_id" },
   region: { table: "region_translations", idColumn: "region_id" },
+  page: { table: "page_translations", idColumn: "page_id" },
+  blog_post: { table: "blog_post_translations", idColumn: "post_id" },
+  blog_category: { table: "blog_category_translations", idColumn: "category_id" },
 };
 
 export interface LocaleSettings {

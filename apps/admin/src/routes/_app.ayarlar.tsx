@@ -17,16 +17,17 @@ import {
 } from "../components/ui.tsx";
 import { methodLabel, usePaymentMethods } from "../features/reservations/hooks.ts";
 import type { PaymentMethodOption } from "../features/reservations/types.ts";
+import { AssetPicker, type AssetView } from "../features/content/asset-picker.tsx";
 import { useLocales } from "../features/villas/hooks.ts";
 import { ApiError, del, get, patch, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime, PAYMENT_METHOD } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
 
-type Tab = "genel" | "diller" | "odeme" | "hesaplar" | "kurlar";
+type Tab = "genel" | "gorseller" | "diller" | "odeme" | "hesaplar" | "kurlar";
 export const Route = createFileRoute("/_app/ayarlar")({
   validateSearch: z.object({
-    tab: z.enum(["genel", "diller", "odeme", "hesaplar", "kurlar"]).optional(),
+    tab: z.enum(["genel", "gorseller", "diller", "odeme", "hesaplar", "kurlar"]).optional(),
   }),
   component: guarded(["settings.view", "payments.view"], SettingsPage),
 });
@@ -44,6 +45,7 @@ function SettingsPage() {
         onChange={(t) => void navigate({ search: { tab: t } })}
         tabs={[
           { value: "genel", label: "Genel", hidden: !can("settings.view") },
+          { value: "gorseller", label: "Görseller", hidden: !can("settings.view") },
           { value: "diller", label: "Diller", hidden: !can("settings.view") },
           { value: "odeme", label: "Ödeme yöntemleri", hidden: !can("payments.view") },
           { value: "hesaplar", label: "Banka / WU hesapları", hidden: !can("payments.view") },
@@ -54,6 +56,11 @@ function SettingsPage() {
           },
         ]}
       />
+      {tab === "gorseller" ? (
+        <RequirePermission perms={["settings.view"]}>
+          <SiteImagesTab />
+        </RequirePermission>
+      ) : null}
       {tab === "genel" ? (
         <RequirePermission perms={["settings.view"]}>
           <GeneralSettings />
@@ -1049,5 +1056,90 @@ function RateDialog({ currency, onClose }: { currency: string; onClose: () => vo
         </p>
       </div>
     </Modal>
+  );
+}
+
+type ImageKey =
+  | "siteLogo"
+  | "footerLogo"
+  | "defaultOgImage"
+  | "heroBackground"
+  | "pageHeroBackground"
+  | "watermarkLogo";
+const IMAGE_SLOTS: { key: ImageKey; label: string; purpose: string; hint: string }[] = [
+  {
+    key: "siteLogo",
+    label: "Site logosu",
+    purpose: "site_logo",
+    hint: "Saydam PNG önerilir; en az 32 px.",
+  },
+  {
+    key: "footerLogo",
+    label: "Alt bilgi logosu",
+    purpose: "footer_logo",
+    hint: "Koyu zemin için açık renkli logo.",
+  },
+  {
+    key: "defaultOgImage",
+    label: "Varsayılan paylaşım görseli",
+    purpose: "og_image",
+    hint: "1200×630 önerilir; görseli olmayan sayfalarda kullanılır.",
+  },
+  {
+    key: "heroBackground",
+    label: "Anasayfa vitrin görseli",
+    purpose: "hero_background",
+    hint: "En az 800 px; geniş yatay görsel.",
+  },
+  {
+    key: "pageHeroBackground",
+    label: "Sayfa başlığı arka planı",
+    purpose: "page_hero_background",
+    hint: "İç sayfaların üst bölümü.",
+  },
+  {
+    key: "watermarkLogo",
+    label: "Filigran logosu",
+    purpose: "watermark_logo",
+    hint: "Villa görsellerine eklenir (Genel sekmesinde açılır).",
+  },
+];
+
+/** Site görselleri: her biri medya varlığı (ADR 0016). Kaydedince eski görsel silinir; site önbelleği yenilenir. */
+function SiteImagesTab() {
+  const can = useCan();
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["settings", "images"],
+    queryFn: () => get<Record<ImageKey, AssetView | null>>("/settings/images"),
+  });
+  const save = useAction(
+    (body: Record<string, string | null>) =>
+      put<Record<ImageKey, AssetView | null>>("/settings/images", body),
+    {
+      success: "Görsel kaydedildi.",
+      onSuccess: (r) => qc.setQueryData(["settings", "images"], r),
+    },
+  );
+  return (
+    <QueryView query={q}>
+      {(d) => (
+        <Card title="Site görselleri">
+          <div className="card-body grid grid-2">
+            {IMAGE_SLOTS.map((slot) => (
+              <AssetPicker
+                key={slot.key}
+                label={slot.label}
+                purpose={slot.purpose}
+                hint={slot.hint}
+                value={d[slot.key]}
+                disabled={!can("settings.update") || save.isPending}
+                onChange={(a) => save.mutate({ [`${slot.key}AssetId`]: a?.id ?? null })}
+              />
+            ))}
+          </div>
+        </Card>
+      )}
+    </QueryView>
   );
 }

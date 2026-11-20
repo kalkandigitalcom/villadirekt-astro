@@ -21,6 +21,16 @@ export const NAV: { group: string; items: { to: string; label: string; perms: st
       { to: "/bolgeler", label: "Bölgeler", perms: ["regions.view"] },
       { to: "/katalog", label: "Katalog", perms: ["catalog.view"] },
       { to: "/sahipler", label: "Mülk sahipleri", perms: ["owners.view"] },
+      { to: "/paylasim-listeleri", label: "Paylaşım listeleri", perms: ["villas.view"] },
+    ],
+  },
+  {
+    group: "İçerik",
+    items: [
+      { to: "/icerik/sayfalar", label: "Sayfalar", perms: ["content.view"] },
+      { to: "/icerik/blog", label: "Blog yazıları", perms: ["content.view"] },
+      { to: "/icerik/blog-kategorileri", label: "Blog kategorileri", perms: ["content.view"] },
+      { to: "/icerik/menu", label: "Menü", perms: ["content.view"] },
     ],
   },
   {

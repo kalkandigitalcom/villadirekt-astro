@@ -1,4 +1,4 @@
-import { siteSettings, storageDeletions, villaImages } from "@villa/db/schema";
+import { mediaAssets, siteSettings, storageDeletions, villaImages } from "@villa/db/schema";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -231,10 +231,23 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
       })
         .png()
         .toBuffer();
-      await env.storage.put("public", "site/watermark.png", logo, "image/png");
+      // Filigran logosu bir medya varlığıdır (ADR 0016)
+      await env.storage.put("public", "site/watermark.webp", logo, "image/png");
+      const [asset] = await env.database.db
+        .insert(mediaAssets)
+        .values({
+          purpose: "watermark_logo",
+          status: "ready",
+          fileBase: "filigran",
+          originalKey: "originals/assets/filigran",
+          variants: [{ width: 300, height: 100, key: "site/watermark.webp", bytes: logo.length }],
+          width: 300,
+          height: 100,
+        })
+        .returning({ id: mediaAssets.id });
       await env.database.db.update(siteSettings).set({
         watermarkEnabled: true,
-        watermarkLogoKey: "site/watermark.png",
+        watermarkLogoAssetId: asset!.id,
         watermarkPosition: "bottom-right",
         watermarkOpacity: "1",
         watermarkSizePercent: 20,

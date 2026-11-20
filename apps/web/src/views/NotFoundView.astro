@@ -1,0 +1,11 @@
+---
+import { t } from "../lib/i18n.ts";
+interface Props { locale: string; }
+const L = t(Astro.props.locale);
+---
+
+<div class="container section">
+  <h1>{L.notFoundTitle}</h1>
+  <p>{L.notFoundText}</p>
+  <p><a class="btn" href={`/${Astro.props.locale}/`}>{L.backHome}</a></p>
+</div>

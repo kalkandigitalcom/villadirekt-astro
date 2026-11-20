@@ -1,0 +1,24 @@
+---
+import type { VillaCard } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import Img from "./Img.astro";
+interface Props { villa: VillaCard; locale: string; priority?: boolean; }
+const { villa, locale, priority = false } = Astro.props;
+const L = t(locale);
+---
+
+<article class="card">
+  <a class="cover" href={villa.path} tabindex="-1" aria-hidden="true">
+    {villa.image && <Img image={villa.image} sizes="(max-width: 600px) 100vw, 380px" priority={priority} alt="" />}
+  </a>
+  <div class="body">
+    {villa.badge && <span class="badge">{villa.badge}</span>}
+    <h3><a href={villa.path}>{villa.title}</a></h3>
+    {villa.regionName && <span class="muted">{villa.regionName}</span>}
+    <ul class="facts">
+      {villa.maxGuests && <li>{villa.maxGuests} {L.guests}</li>}
+      {villa.bedrooms && <li>{villa.bedrooms} {L.bedrooms}</li>}
+      {villa.bathrooms && <li>{villa.bathrooms} {L.bathrooms}</li>}
+    </ul>
+  </div>
+</article>

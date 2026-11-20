@@ -1,6 +1,7 @@
 import { ImageOrderSchema, ImageUpdateSchema, ImageUploadRequestSchema } from "@villa/contracts";
 import { IMAGE_LIMITS, imageFileBase, isAllowedImageType, storageKeys } from "@villa/domain";
 import {
+  mediaAssets,
   siteSettings,
   storageDeletions,
   villaImageTranslations,
@@ -73,7 +74,12 @@ export async function listImages(c: Context<AppEnv>, villaId: string) {
 
 /** Silme kuyruğundaki nesneleri silmeyi dener; başarısız olanlar kuyrukta kalır (temizlik işi tekrar dener). */
 export async function flushStorageDeletions(services: AdminServices, limit = 200) {
-  const queued = await services.db.select().from(storageDeletions).limit(limit);
+  // Az denenmiş olanlar önce: sürekli başarısız birkaç kayıt diğerlerinin önünü kesmez.
+  const queued = await services.db
+    .select()
+    .from(storageDeletions)
+    .orderBy(asc(storageDeletions.attempts), asc(storageDeletions.createdAt))
+    .limit(limit);
   for (const item of queued) {
     try {
       await services.storage.delete(item.bucket as Bucket, item.key);
@@ -93,14 +99,25 @@ async function loadWatermark(services: AdminServices): Promise<Watermark | null>
   const [s] = await services.db
     .select({
       enabled: siteSettings.watermarkEnabled,
-      key: siteSettings.watermarkLogoKey,
+      assetId: siteSettings.watermarkLogoAssetId,
       opacity: siteSettings.watermarkOpacity,
       position: siteSettings.watermarkPosition,
       size: siteSettings.watermarkSizePercent,
     })
     .from(siteSettings);
-  if (!s?.enabled || !s.key) return null;
-  const logo = await services.storage.get("public", s.key, 5 * 1024 * 1024);
+  if (!s?.enabled) return null;
+  // Filigran logosu bir medya varlığıdır (ADR 0016): en büyük WebP boyutu (saydamlık korunur) kullanılır.
+  const [asset] = s.assetId
+    ? await services.db
+        .select({ variants: mediaAssets.variants, status: mediaAssets.status })
+        .from(mediaAssets)
+        .where(eq(mediaAssets.id, s.assetId))
+    : [];
+  const key =
+    asset?.status === "ready"
+      ? ((asset.variants as Variant[] | null) ?? []).sort((a, b) => b.width - a.width)[0]?.key
+      : undefined;
+  const logo = key ? await services.storage.get("public", key, 5 * 1024 * 1024) : null;
   if (!logo)
     throw new AppError(
       "CONFLICT",

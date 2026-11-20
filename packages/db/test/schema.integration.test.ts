@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { runMigrations } from "../src/migrate.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MIGRATIONS_FOLDER, runMigrations } from "../src/migrate.ts";
 import {
   createTestDatabase,
   pgErrorCode,
@@ -20,7 +22,17 @@ describe.skipIf(!TEST_DATABASE_URL)("şema ve migration'lar", () => {
     const [row] = await db.sql<
       { count: number }[]
     >`SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations`;
-    expect(row!.count).toBe(3);
+    // Günlükteki her migration bir kez uygulanmış olmalı (Faz 8'den itibaren artımlı migration'lar var).
+    const journal = JSON.parse(
+      readFileSync(join(MIGRATIONS_FOLDER, "meta/_journal.json"), "utf8"),
+    ) as { entries: unknown[] };
+    expect(row!.count).toBe(journal.entries.length);
+    expect(journal.entries.length).toBeGreaterThanOrEqual(6);
+    await runMigrations(db.url); // tekrar: değişiklik yok
+    const [again] = await db.sql<
+      { count: number }[]
+    >`SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations`;
+    expect(again!.count).toBe(journal.entries.length);
   });
 
   it("updated_at kolonu olan HER tabloda güncelleme trigger'ı vardır", async () => {

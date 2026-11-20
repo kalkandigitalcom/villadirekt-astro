@@ -20,3 +20,4 @@ Bir karar değişirse eski kayıt silinmez; "Yerini aldı: 00XX" olarak işaretl
 | [0013](0013-rezervasyon-ve-odeme-defteri.md) | Rezervasyon, takvim kilidi, ödeme defteri, KRR-22                   | Kabul             |
 | [0014](0014-entegrasyonlar-ve-isler.md)      | Zamanlanmış işler, mail, SSRF korumalı dış istekler, entegrasyonlar | Kabul             |
 | [0015](0015-admin-paneli.md)                 | Admin paneli, döviz kuru kaynağı (Manuel/TCMB), yönetim raporları   | Kabul             |
+| [0016](0016-icerik-ve-public-site.md)        | İçerik, site görselleri, menü, public site (SSR, SEO, yönlendirme)  | Kabul             |

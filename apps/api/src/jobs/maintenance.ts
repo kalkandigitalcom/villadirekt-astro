@@ -4,9 +4,11 @@ import {
   jobRuns,
   kiraligimWebhookEvents,
   mailOutbox,
+  mediaAssets,
   reservationShareLinks,
   sessions,
   shortGaps,
+  storageDeletions,
   userTokens,
   villaBlocks,
   villaLicenseCheckRuns,
@@ -14,6 +16,8 @@ import {
 } from "@villa/db/schema";
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { bumpCache } from "../http/cache.ts";
+import { UNREFERENCED_ASSET_SQL } from "../admin/assets.ts";
+import { flushStorageDeletions } from "../admin/media-routes.ts";
 import { parseRange } from "../admin/villas-routes.ts";
 import { today } from "../reservations/service.ts";
 import type { JobDefinition, JobServices } from "./runner.ts";
@@ -80,6 +84,7 @@ export const RETENTION_DAYS = {
   userTokens: 30,
   shareLinks: 90,
   licenseRuns: 365,
+  orphanAssets: 1,
 } as const;
 
 export async function cleanup(services: JobServices) {
@@ -149,6 +154,16 @@ export async function cleanup(services: JobServices) {
       )
       .returning({ id: villaLicenseCheckRuns.id }),
   );
+  // Hiçbir kayda bağlanmamış site/içerik görselleri (yüklenip kullanılmamış, bırakılmış veya işlenememiş):
+  // 1 gün beklenir (form henüz kaydedilmemiş olabilir). Dosyaları trigger ile silme kuyruğuna girer.
+  result["orphanAssets"] = count(
+    await db
+      .delete(mediaAssets)
+      .where(
+        and(lt(mediaAssets.createdAt, ago(RETENTION_DAYS.orphanAssets)), UNREFERENCED_ASSET_SQL),
+      )
+      .returning({ id: mediaAssets.id }),
+  );
   // Denetim kaydı ekleme-yalnızdır; yalnız bu iş, saklama bayrağıyla, süresi dolanları silebilir.
   result["auditEvents"] = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('app.audit_retention', 'on', true)`);
@@ -159,6 +174,18 @@ export async function cleanup(services: JobServices) {
         .returning({ id: auditEvents.id }),
     );
   });
+  // Depo silme kuyruğu: anında silme başarısız olduysa (depo geçici erişilemez) burada tekrar denenir (ADR 0012).
+  const queuedBefore =
+    (await db.select({ n: sql<number>`count(*)::int` }).from(storageDeletions))[0]?.n ?? 0;
+  for (let i = 0; i < 10; i++) {
+    await flushStorageDeletions(services, 500);
+    const [left] = await db.select({ n: sql<number>`count(*)::int` }).from(storageDeletions);
+    if ((left?.n ?? 0) === 0 || i === 9) {
+      result["storageDeleted"] = queuedBefore - (left?.n ?? 0);
+      result["storagePending"] = left?.n ?? 0;
+      break;
+    }
+  }
   return result;
 }
 

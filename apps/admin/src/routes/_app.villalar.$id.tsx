@@ -132,10 +132,13 @@ function PublishPanel({ villa, onChanged }: { villa: VillaDetail; onChanged: () 
     success: "Villa geri yüklendi (taslak).",
     ...inv,
   });
-  const privateLink = useAction(() => post<{ path: string }>(`/villas/${villa.id}/private-link`), {
-    success: "Gizli bağlantı oluşturuldu.",
-    onSuccess: (r) => (setLink(r.path), onChanged()),
-  });
+  const privateLink = useAction(
+    () => post<{ path: string; url: string | null }>(`/villas/${villa.id}/private-link`),
+    {
+      success: "Gizli bağlantı oluşturuldu.",
+      onSuccess: (r) => (setLink(r.url ?? r.path), onChanged()),
+    },
+  );
   const revokeLink = useAction(() => del(`/villas/${villa.id}/private-link`), {
     success: "Gizli bağlantı kaldırıldı.",
     onSuccess: onChanged,

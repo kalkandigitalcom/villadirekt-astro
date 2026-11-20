@@ -1,0 +1,179 @@
+import { z } from "zod";
+
+/**
+ * İÇERİK YÖNETİMİ (Faz 8, ADR 0016): site görselleri, sayfalar, blog ve kategorileri, menü,
+ * paylaşımlı villa listeleri. Çeviriler ve slug'lar diğer modüllerle aynı kuralları izler
+ * (dil açık olmalı, varsayılan dil zorunlu, slug dil içinde benzersiz, değişince 301 yönlendirme).
+ * Zengin metin (`body`) sunucuda izinli etiket listesine göre temizlenerek saklanır.
+ */
+const locale = z.string().regex(/^[a-z]{2}$/, "Geçersiz dil kodu");
+const slug = z
+  .string()
+  .trim()
+  .max(160)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Yalnız küçük harf, rakam ve tire");
+const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
+const uuid = z.uuid();
+const isoDateTime = z.iso.datetime({ offset: true });
+
+/* ───────────── Medya varlıkları ───────────── */
+
+export const ASSET_PURPOSES = [
+  "site_logo",
+  "footer_logo",
+  "hero_background",
+  "page_hero_background",
+  "watermark_logo",
+  "page_cover",
+  "blog_cover",
+  "og_image",
+  "region_cover",
+  "villa_type_cover",
+] as const;
+export const AssetPurposeSchema = z.enum(ASSET_PURPOSES);
+export type AssetPurpose = z.infer<typeof AssetPurposeSchema>;
+
+export const AssetUploadRequestSchema = z.object({
+  purpose: AssetPurposeSchema,
+  contentType: z.string().max(100),
+  byteSize: z.number().int().positive(),
+  /** Dosya adı tabanı için (SEO); verilmezse amaçtan üretilir. */
+  name: z.string().trim().max(120).optional(),
+});
+export const AssetUpdateSchema = z.object({ alt: optionalText(250) });
+
+/* ───────────── Site görselleri ───────────── */
+
+export const SiteImagesSchema = z.object({
+  siteLogoAssetId: uuid.nullable().optional(),
+  footerLogoAssetId: uuid.nullable().optional(),
+  defaultOgImageAssetId: uuid.nullable().optional(),
+  heroBackgroundAssetId: uuid.nullable().optional(),
+  pageHeroBackgroundAssetId: uuid.nullable().optional(),
+  watermarkLogoAssetId: uuid.nullable().optional(),
+});
+export type SiteImagesInput = z.infer<typeof SiteImagesSchema>;
+
+/* ───────────── Ortak liste sorgusu ───────────── */
+
+export const ContentListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(["all", "active", "draft"]).default("all"),
+  categoryId: uuid.optional(),
+  sort: z.enum(["updated_desc", "title_asc", "published_desc"]).default("updated_desc"),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+/* ───────────── Sayfalar ───────────── */
+
+export const PageTranslationInput = z.object({
+  locale,
+  title: z.string().trim().min(1).max(160),
+  slug: slug.optional(),
+  excerpt: optionalText(500),
+  body: optionalText(200_000),
+  seoTitle: optionalText(160),
+  seoDescription: optionalText(320),
+});
+
+export const PageSaveSchema = z.object({
+  /** Güncellemede iyimser kilit: okunan `updatedAt` aynen geri gönderilir. */
+  expectedUpdatedAt: isoDateTime.optional(),
+  isActive: z.boolean().default(false),
+  noindex: z.boolean().default(false),
+  coverAssetId: uuid.nullable().default(null),
+  translations: z.array(PageTranslationInput).min(1).max(10),
+});
+
+/* ───────────── Blog ───────────── */
+
+export const BlogCategoryTranslationInput = z.object({
+  locale,
+  name: z.string().trim().min(1).max(120),
+  slug: slug.optional(),
+  description: optionalText(2000),
+  seoTitle: optionalText(160),
+  seoDescription: optionalText(320),
+});
+
+export const BlogCategorySaveSchema = z.object({
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(100_000).default(0),
+  translations: z.array(BlogCategoryTranslationInput).min(1).max(10),
+});
+
+export const BlogPostTranslationInput = z.object({
+  locale,
+  title: z.string().trim().min(1).max(200),
+  slug: slug.optional(),
+  excerpt: optionalText(600),
+  body: optionalText(200_000),
+  seoTitle: optionalText(160),
+  seoDescription: optionalText(320),
+});
+
+export const BlogPostSaveSchema = z.object({
+  expectedUpdatedAt: isoDateTime.optional(),
+  categoryId: uuid.nullable().default(null),
+  author: optionalText(120),
+  isActive: z.boolean().default(false),
+  noindex: z.boolean().default(false),
+  /** Yayın tarihi; yayına alınırken boşsa şimdiki zaman yazılır. İleri tarih planlı yayındır. */
+  publishedAt: isoDateTime.nullable().default(null),
+  coverAssetId: uuid.nullable().default(null),
+  ogImageAssetId: uuid.nullable().default(null),
+  translations: z.array(BlogPostTranslationInput).min(1).max(10),
+});
+
+/* ───────────── Menü ───────────── */
+
+export const MENU_SOURCES = [
+  "custom",
+  "page",
+  "villa_type",
+  "region",
+  "blog",
+  "blog_category",
+] as const;
+
+export const MenuItemSaveSchema = z
+  .object({
+    parentId: uuid.nullable().default(null),
+    sourceType: z.enum(MENU_SOURCES),
+    sourceId: uuid.nullable().default(null),
+    /** Yalnız `custom`: site içi yol ("/tr/iletisim") veya https adresi. */
+    href: z.string().trim().max(500).nullable().default(null),
+    isActive: z.boolean().default(true),
+    translations: z
+      .array(z.object({ locale, name: z.string().trim().min(1).max(80) }))
+      .min(1)
+      .max(10),
+  })
+  .superRefine((v, ctx) => {
+    if (v.sourceType === "custom") {
+      if (!v.href) ctx.addIssue({ code: "custom", path: ["href"], message: "Bağlantı zorunlu" });
+      else if (!/^\/(?!\/)[^\s]*$/.test(v.href) && !/^https:\/\/[^\s]+$/.test(v.href))
+        ctx.addIssue({
+          code: "custom",
+          path: ["href"],
+          message: "Site içi yol (/…) veya https:// adresi olmalı",
+        });
+    } else if (v.sourceType !== "blog" && !v.sourceId)
+      ctx.addIssue({ code: "custom", path: ["sourceId"], message: "Kaynak seçilmeli" });
+  });
+
+export const MenuOrderSchema = z.object({
+  parentId: uuid.nullable(),
+  ids: z.array(uuid).min(1).max(200),
+});
+
+/* ───────────── Paylaşımlı villa listeleri ───────────── */
+
+export const SharedVillaListSaveSchema = z.object({
+  title: optionalText(160),
+  note: optionalText(2000),
+  villaIds: z.array(uuid).min(1).max(200),
+  /** Boşsa süresiz (iptal edilene kadar). */
+  expiresAt: isoDateTime.nullable().default(null),
+});

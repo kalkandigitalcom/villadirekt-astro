@@ -19,7 +19,7 @@ const totals = {
   cancelledRetainedMinor: 0,
   depositHeldMinor: 0,
 };
-const villas = { "GET /villas": { body: [] } };
+const villas = { "GET /villas/options": { body: { items: [] } } };
 
 describe("oturum", () => {
   it("oturum yoksa giriş sayfasına dönüş adresiyle yönlendirir", async () => {

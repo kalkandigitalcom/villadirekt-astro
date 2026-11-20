@@ -7,6 +7,14 @@
     "verbatimModuleSyntax": true,
     "noPropertyAccessFromIndexSignature": true
   },
-  "include": [".astro/types.d.ts", "src", "test", "astro.config.mjs", "vitest.config.ts"],
+  "include": [
+    ".astro/types.d.ts",
+    "src",
+    "test",
+    "e2e",
+    "astro.config.mjs",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ],
   "exclude": ["dist"]
 }

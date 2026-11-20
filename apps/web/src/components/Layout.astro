@@ -1,0 +1,104 @@
+---
+import "../styles/global.css";
+import type { Site } from "../lib/api.ts";
+import { LOCALE_NAMES, t } from "../lib/i18n.ts";
+import Seo, { type SeoProps } from "./Seo.astro";
+import Img from "./Img.astro";
+
+/** Ortak düzen: SEO başlıkları, üst bar + menü (JS'siz; mobilde <details>), dil seçici, alt bilgi. */
+interface Props {
+  site: Site;
+  seo: Omit<SeoProps, "siteName" | "defaultLocale" | "locale">;
+}
+const { site, seo } = Astro.props;
+const locale = site.locale;
+const L = t(locale);
+const langLinks = site.locales.length > 1 ? site.locales.map((l) => ({ locale: l, href: seo.alternates?.find((a) => a.locale === l)?.path ?? `/${l}/` })) : [];
+const year = new Date().getFullYear();
+const menu = site.menu;
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <Seo {...seo} siteName={site.siteName} defaultLocale={site.defaultLocale} locale={locale} />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">{L.skipToContent}</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href={`/${locale}/`} aria-label={site.siteName ?? L.home}>
+          {site.logo ? <Img image={site.logo} sizes="200px" priority alt={site.siteName ?? ""} /> : <span>{site.siteName ?? "Villa"}</span>}
+        </a>
+        <div class="desktop-nav">
+          <nav class="nav" aria-label={L.menu}>
+            <ul>
+              {menu.map((m) => (
+                <li>
+                  {m.children.length > 0 ? (
+                    <details>
+                      <summary>{m.name}</summary>
+                      <ul>
+                        {m.href && <li><a href={m.href}>{m.name}</a></li>}
+                        {m.children.map((ch) => <li><a href={ch.href} {...(ch.external ? { rel: "noopener", target: "_blank" } : {})}>{ch.name}</a></li>)}
+                      </ul>
+                    </details>
+                  ) : (
+                    <a href={m.href ?? "#"} {...(m.external ? { rel: "noopener", target: "_blank" } : {})}>{m.name}</a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+        {langLinks.length > 0 && (
+          <nav class="lang" aria-label={L.language}>
+            {langLinks.map((l) => (
+              <a href={l.href} hreflang={l.locale} lang={l.locale} {...(l.locale === locale ? { "aria-current": "page" } : {})}>{l.locale.toUpperCase()}<span class="sr-only"> {LOCALE_NAMES[l.locale] ?? ""}</span></a>
+            ))}
+          </nav>
+        )}
+        <details class="menu-toggle">
+          <summary aria-label={L.menu}>☰ {L.menu}</summary>
+          <nav class="nav" aria-label={L.menu}>
+            <ul>
+              {menu.map((m) => (
+                <li>
+                  {m.href && <a href={m.href}>{m.name}</a>}
+                  {m.children.length > 0 && (
+                    <ul>{m.children.map((ch) => <li><a href={ch.href}>{ch.name}</a></li>)}</ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <div>
+          {site.footerLogo ? <Img image={site.footerLogo} sizes="200px" alt={site.siteName ?? ""} /> : <strong>{site.siteName}</strong>}
+          {site.businessHours && <p>{site.businessHours}</p>}
+        </div>
+        {(site.contact.phone || site.contact.email || site.contact.address) && (
+          <address>
+            <strong>{L.contact}</strong><br />
+            {site.contact.phone && <><a href={`tel:${site.contact.phone.replace(/\s+/g, "")}`}>{site.contact.phone}</a><br /></>}
+            {site.contact.email && <><a href={`mailto:${site.contact.email}`}>{site.contact.email}</a><br /></>}
+            {site.contact.address}
+          </address>
+        )}
+        <p>{site.footerCopyright ?? `© ${year} ${site.siteName ?? ""}. ${L.footerRights}`}</p>
+      </div>
+    </footer>
+  </body>
+</html>

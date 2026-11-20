@@ -1,0 +1,29 @@
+---
+import type { Listing } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import Img from "../components/Img.astro";
+import VillaCard from "../components/VillaCard.astro";
+import Pagination from "../components/Pagination.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+/** Bölge ve villa tipi sayfası: başlık, açıklama, alt bölgeler, villa kartları, sayfalama. */
+interface Props { data: Listing; locale: string; basePath: string; }
+const { data, locale, basePath } = Astro.props;
+const L = t(locale);
+---
+
+<div class="container">
+  {data.breadcrumb && data.breadcrumb.length > 1 && <Breadcrumbs items={data.breadcrumb} label={L.location} />}
+  <h1>{data.name}</h1>
+  {data.cover && <Img image={data.cover} priority sizes="(max-width: 1180px) 100vw, 1180px" />}
+  {data.description && <div class="prose">{data.description.split(/\n{2,}/).map((p) => <p>{p}</p>)}</div>}
+  {data.children && data.children.length > 0 && (
+    <nav aria-label={L.subRegions}>
+      <h2>{L.subRegions}</h2>
+      <ul class="chips">{data.children.map((ch) => <li><a href={ch.path}>{ch.name}</a></li>)}</ul>
+    </nav>
+  )}
+  <section class="section">
+    {data.villas.length === 0 ? <p class="empty">{L.noVillas}</p> : <div class="grid">{data.villas.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2 && !data.cover} />)}</div>}
+  </section>
+  <Pagination page={data.page} perPage={data.perPage} total={data.total} basePath={basePath} locale={locale} />
+</div>

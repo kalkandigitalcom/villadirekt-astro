@@ -60,4 +60,26 @@ export const storageKeys = {
   original: (villaId: string, imageId: string) => `originals/villas/${villaId}/${imageId}`,
   variant: (villaId: string, imageId: string, fileBase: string, width: number) =>
     `villas/${villaId}/${imageId}/${fileBase}-${width}.webp`,
+  assetOriginal: (assetId: string) => `originals/assets/${assetId}`,
+  assetVariant: (assetId: string, fileBase: string, width: number) =>
+    `site/${assetId}/${fileBase}-${width}.webp`,
 };
+
+/**
+ * SİTE VE İÇERİK GÖRSELLERİ (ADR 0016): amaç bazlı en küçük boyut ve üretilen genişlikler.
+ * Logolar küçük ve az sayıda boyutla; arka plan ve kapaklar geniş ekranlar için.
+ */
+export const ASSET_RULES = {
+  site_logo: { minDimension: 32, widths: [640, 320] },
+  footer_logo: { minDimension: 32, widths: [640, 320] },
+  watermark_logo: { minDimension: 32, widths: [1024] },
+  hero_background: { minDimension: 800, widths: [2560, 1920, 1280, 800] },
+  page_hero_background: { minDimension: 800, widths: [2560, 1920, 1280, 800] },
+  page_cover: { minDimension: 600, widths: [1920, 1280, 800, 400] },
+  blog_cover: { minDimension: 600, widths: [1920, 1280, 800, 400] },
+  region_cover: { minDimension: 600, widths: [1920, 1280, 800, 400] },
+  villa_type_cover: { minDimension: 600, widths: [1920, 1280, 800, 400] },
+  /** Open Graph önerisi 1200×630; daha küçük paylaşım önizlemesinde bulanık görünür. */
+  og_image: { minDimension: 600, widths: [1200] },
+} as const satisfies Record<string, { minDimension: number; widths: readonly number[] }>;
+export type AssetPurposeKey = keyof typeof ASSET_RULES;

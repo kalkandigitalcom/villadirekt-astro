@@ -17,6 +17,7 @@ import {
   publicStayPolicy,
 } from "@villa/domain";
 import { contactMessages, offerRequests, paymentMethods, reservations } from "@villa/db/schema";
+import { registerPublicContent } from "./content.ts";
 import { resolveShareToken } from "../reservations/share.ts";
 import { voucherData } from "../reservations/voucher.ts";
 import { adminRecipients, enqueueMail } from "../mail/outbox.ts";
@@ -354,6 +355,8 @@ export function createPublicApi(services: AdminServices) {
     if (!data) throw new AppError("NOT_FOUND", "Bağlantı geçersiz veya süresi dolmuş.");
     return c.json(data);
   });
+
+  registerPublicContent(app);
 
   return { app };
 }

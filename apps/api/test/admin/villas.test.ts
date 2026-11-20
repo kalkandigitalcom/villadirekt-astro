@@ -240,10 +240,13 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
       .where(eq(villas.id, id));
     expect(row!.isActive).toBe(false);
     expect(row!.deletedAt).not.toBeNull();
-    const list = await json<{ id: string }[]>(await admin.client.get("/villas"));
-    expect(list.some((v) => v.id === id)).toBe(false);
-    const deleted = await json<{ id: string }[]>(await admin.client.get("/villas?status=deleted"));
-    expect(deleted.some((v) => v.id === id)).toBe(true);
+    const list = await json<{ items: { id: string }[] }>(await admin.client.get("/villas"));
+    expect(list.items.some((v) => v.id === id)).toBe(false);
+    const deleted = await json<{ items: { id: string }[]; total: number }>(
+      await admin.client.get("/villas?status=deleted"),
+    );
+    expect(deleted.items.some((v) => v.id === id)).toBe(true);
+    expect(deleted.total).toBe(deleted.items.length);
     expect((await admin.client.put(`/villas/${id}`, { expectedRevision: 1 })).status).toBe(400);
     expect(
       (
@@ -265,14 +268,41 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
     const parent = await createRegion(root, "Antalya Ana");
     const child = await createRegion(root, "Kaş Alt", parent);
     const v = await createVilla(editor, "Şirin Çiçek Villası", child);
-    const byRegion = await json<{ id: string }[]>(
+    const byRegion = await json<{ items: { id: string }[]; total: number }>(
       await editor.client.get(`/villas?regionId=${parent}`),
     );
-    expect(byRegion.map((x) => x.id)).toEqual([v.id]);
-    const bySearch = await json<{ id: string }[]>(
+    expect(byRegion.items.map((x) => x.id)).toEqual([v.id]);
+    expect(byRegion.total).toBe(1);
+    const bySearch = await json<{ items: { id: string }[] }>(
       await editor.client.get(`/villas?search=${encodeURIComponent("sirin cicek")}`),
     );
-    expect(bySearch.map((x) => x.id)).toContain(v.id);
+    expect(bySearch.items.map((x) => x.id)).toContain(v.id);
+  });
+
+  it("liste: gerçek toplam ve sayfalama; sıralama; seçim listesi tam ve silinmişleri içermez", async () => {
+    const reg = await createRegion(root, "Sayfalama Bölge");
+    const made: { id: string }[] = [];
+    for (const name of ["Cennet", "Akdeniz", "Beyaz"])
+      made.push(await createVilla(editor, `${name} Sayfa Villa`, reg));
+    const page1 = await json<{ items: { id: string; realTitle: string }[]; total: number }>(
+      await editor.client.get(`/villas?regionId=${reg}&limit=2&offset=0&sort=title_asc`),
+    );
+    expect(page1.total).toBe(3);
+    expect(page1.items.map((x) => x.realTitle)).toEqual([
+      "Akdeniz Sayfa Villa",
+      "Beyaz Sayfa Villa",
+    ]);
+    const page2 = await json<{ items: { realTitle: string }[]; total: number }>(
+      await editor.client.get(`/villas?regionId=${reg}&limit=2&offset=2&sort=title_asc`),
+    );
+    expect(page2.items.map((x) => x.realTitle)).toEqual(["Cennet Sayfa Villa"]);
+    expect((await editor.client.get("/villas?sort=bilinmeyen")).status).toBe(400);
+    await expectStatus(await root.client.delete(`/villas/${made[0]!.id}`), 204);
+    const options = await json<{ items: { id: string }[] }>(
+      await editor.client.get("/villas/options"),
+    );
+    expect(options.items.some((x) => x.id === made[1]!.id)).toBe(true);
+    expect(options.items.some((x) => x.id === made[0]!.id)).toBe(false);
   });
 
   it("gizli bağlantı: token bir kez döner, veritabanında hash; yenisi eskisini geçersiz kılar", async () => {

@@ -188,6 +188,8 @@ export const VillaListQuerySchema = z.object({
   /** Alt bölgeler dahil. */
   regionId: uuid.optional(),
   status: z.enum(["all", "active", "draft", "deleted"]).default("all"),
+  /** manual: sitedeki sıra; updated_desc: son değişen; title_asc: ada göre. */
+  sort: z.enum(["manual", "updated_desc", "title_asc"]).default("manual"),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });

@@ -1,3 +1,4 @@
+import { CoverField } from "../features/content/cover.tsx";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
@@ -230,6 +231,14 @@ function RegionDialog({
           onChange={setActive}
         />
         <Checkbox label="Arama filtresinde göster" checked={showInFilter} onChange={setShow} />
+        {node ? (
+          <CoverField
+            base="/regions"
+            id={node.id}
+            purpose="region_cover"
+            permission="regions.update"
+          />
+        ) : null}
       </div>
     </Modal>
   );

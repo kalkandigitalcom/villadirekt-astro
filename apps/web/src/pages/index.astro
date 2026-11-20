@@ -1,12 +1,14 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
-import { Counter } from "../islands/Counter.tsx";
+import { apiGet } from "../lib/api.ts";
+/** Kök: varsayılan dile yönlendirir (varsayılan dil ayarlardan değişebildiği için geçici yönlendirme). */
+let target = "/tr/";
+try {
+  const loc = await apiGet<{ defaultLocale: string }>("/locales");
+  if (loc) target = `/${loc.defaultLocale}/`;
+} catch {
+  Astro.response.status = 503;
+}
+if (Astro.response.status !== 503) return Astro.redirect(target, 302);
 ---
 
-<BaseLayout title="Villa Kiralama">
-  <main>
-    <h1>Villa Kiralama</h1>
-    <p>Yeni public site iskeleti.</p>
-    <Counter client:visible />
-  </main>
-</BaseLayout>
+<p>Service temporarily unavailable.</p>

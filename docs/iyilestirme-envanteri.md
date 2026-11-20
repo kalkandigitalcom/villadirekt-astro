@@ -211,12 +211,30 @@ Davranışın eski sistemden farklı olduğu her madde **D** veya **G** olarak i
 
 | ID     | Tür | Önem   | Madde                                                               | Çözüm                                                                              | Test                                      | Durum               |
 | ------ | --- | ------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------- | ------------------- |
-| ARY-01 | G   | Orta   | Public site varsayılan olarak sıfır JS; etkileşim adalarla          | Astro + React adaları                                                              | Performans bütçesi                        | 📋 Faz 8            |
+| ARY-01 | G   | Orta   | Public site varsayılan olarak sıfır JS; etkileşim adalarla          | İçerik sayfaları sıfır JS; adalar (arama, takvim, form) Faz 8 devamında            | `site.spec.ts` (betik yok)                | 🔨 Faz 8            |
 | ARY-02 | G   | Orta   | Admin'de alan bazlı hata mesajları (VALIDATION_FAILED → form alanı) | `ApiErrorBody.issues`                                                              | Bileşen testi                             | ✅ Faz 7            |
 | ARY-03 | G   | Yüksek | Eski: menü gizleme tek güvenlik katmanıydı                          | Menü/buton gizleme + her uçta API izni; izinsiz sayfa sorgu bile atmaz (`guarded`) | `screens.test.tsx`, `permissions.spec.ts` | ✅ Faz 7            |
 | ARY-04 | G   | Orta   | Eski: iki yönetici aynı ayarı kaydedince son yazan kazanıyordu      | Site ayarlarında `expectedUpdatedAt` → 409 + "güncel veriyi yükle"                 | `faz7-api.test.ts`, `admin.spec.ts`       | ✅ Faz 7            |
 | ARY-05 | G   | Orta   | Mobilde kullanılamayan tablolar                                     | ≤720 px kart düzeni, açık ARIA tablo rolleri, yatay kaydırma yok                   | `mobile.spec.ts`                          | ✅ Faz 7            |
 | ARY-06 | D   | Orta   | Eski: manuel kur TCMB işiyle eziliyordu                             | Kaynak ayrımı (Manuel/TCMB), manuel kilit, TCMB'ye dönüş, denetim                  | `faz7-api.test.ts`, `admin.spec.ts`       | ✅ Faz 7 (ADR 0015) |
+
+## 9a. İçerik, site görselleri ve public site (Faz 8, ADR 0016)
+
+| ID     | Tür | Önem   | Konu                                                                               | Yeni davranış                                                                                         | Test                                 | Durum |
+| ------ | --- | ------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------ | ----- |
+| ICR-01 | D   | Kritik | Zengin metin (sayfa/blog) temizlenmeden basılıyordu (XSS)                          | Kayıtta izin listeli temizleme; yalnız http(s)/mailto/tel bağlantı                                    | `faz8.test.ts`, `content.spec.ts`    | ✅    |
+| ICR-02 | G   | Yüksek | Editör içeriği doğrudan yayınlayabiliyordu                                         | Yayın/yayından kaldırma ve yayındaki içeriği silme `content.publish` ister                            | `faz8.test.ts`, `content.test.tsx`   | ✅    |
+| ICR-03 | D   | Yüksek | Sayfa slug'ı site bölümü adıyla (`blog`, `villa`…) çakışabiliyordu                 | Ayrılmış slug'lar reddedilir (domain listesi)                                                         | `faz8.test.ts`, `content.spec.ts`    | ✅    |
+| ICR-04 | D   | Yüksek | Slug değişince eski adres 404 oluyordu                                             | Eski slug 301; public site yönlendirme tablosunu sorar                                                | `faz8.test.ts`, `site.spec.ts`       | ✅    |
+| ICR-05 | D   | Kritik | Kapalı dilin çevirisi kayıtta sessizce siliniyordu (form kapalı dili gönderemez)   | Yalnız açık dillerin çevirileri silinir; menü adları da aynı; panel dil listesi yüklenmeden kaydetmez | `faz8.test.ts`, `content.test.tsx`   | ✅    |
+| ICR-06 | G   | Orta   | Görseller düz anahtar metniyle bağlanıyordu (yanlış amaç, silinmiş dosya)          | `media_assets` + FK; yalnız işlenmiş ve doğru amaçlı varlık bağlanır; amaç başına izin                | `faz8.test.ts`                       | ✅    |
+| ICR-07 | D   | Yüksek | ADR 0012'deki silme kuyruğu boşaltma işi aslında yoktu (R2'de dosyalar birikirdi)  | `cleanup` işi kuyruğu boşaltır; bağlanmamış eski varlıkları siler                                     | `faz8.test.ts`                       | ✅    |
+| ICR-08 | D   | Orta   | Villa listesi toplam vermiyordu; sayfalama "sonraki" tahminiyle çalışıyordu        | `{items, total}` + sıralama; gerçek sayfa sayısı                                                      | `villas.test.ts`, `content.test.tsx` | ✅    |
+| ICR-09 | D   | Orta   | Villa seçim kutuları `limit=100` ile ilk 100 villayı gösteriyordu (sessiz eksik)   | Ayrı `/villas/options` ucu tüm silinmemiş villaları döner                                             | `villas.test.ts`, `screens.test.tsx` | ✅    |
+| ICR-10 | D   | Orta   | Mail'deki rezervasyon kontrol bağlantısı dile ve site adres kuralına bağlı değildi | `sitePath` ile `/{dil}/rezervasyon-kontrol#token`                                                     | `faz6.test.ts`                       | ✅    |
+| ICR-11 | D   | Orta   | Gizli villa bağlantısı panelde yer tutucu adres gösteriyordu                       | API tam site adresini döner (`PUBLIC_SITE_ORIGIN` + `sitePath`)                                       | `faz8.test.ts`                       | ✅    |
+| ICR-12 | G   | Yüksek | API erişilemezken public site 404 verebilirdi (arama motoru sayfayı silerdi)       | 503; 404 yalnız gerçekten olmayan sayfa için ve `noindex`                                             | `site.spec.ts`                       | ✅    |
+| ICR-13 | G   | Yüksek | Tokenlı sayfalar (gizli villa, liste) önbelleğe/aramaya girebilirdi                | `private, no-store` + `X-Robots-Tag: noindex`; sitemap'e girmez; IP başına hız sınırı                 | `faz8.test.ts`, `site.spec.ts`       | ✅    |
 
 ---
 

@@ -230,3 +230,33 @@ Bileşen testleri: `apps/admin/test/screens.test.tsx` (jsdom, gerçek router, sa
 | A7-03 | Ödeme: IBAN doğrulama, izne göre maskeleme, kullanılan yöntem silinemez                | 400 / maskeli / 409                                             | API     | ✅    |
 | A7-04 | Panel özeti bölümleri izne göre; finans toplamları ve CSV formül kaçışı                | Yetkisiz bölüm `null`                                           | API     | ✅    |
 | A7-05 | Tekil teklif/mesaj ucu: maskeleme, yetki, 404                                          | Aynı kurallar                                                   | API     | ✅    |
+
+## 10. İçerik yönetimi ve public site (Faz 8)
+
+API: `apps/api/test/admin/faz8.test.ts` (gerçek veritabanı + Redis). Admin bileşen testleri:
+`apps/admin/test/content.test.tsx`. Site birim testleri: `apps/web/test/load.test.ts`. E2E: `apps/admin/e2e/content.spec.ts`
+(admin → public site) ve `apps/web/e2e/*.spec.ts` (Playwright; masaüstü ve mobil; `e2e/run.sh` API, panel ve siteyi
+tek kullanımlık veritabanıyla kurar).
+
+| #     | Senaryo                                                                                                        | Beklenen                                                 | Katman        | Durum |
+| ----- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------- | ----- |
+| C8-01 | Site görseli: amaç izni, küçük görsel, yanlış amaçlı varlığı bağlama, değiştirince eskisinin silinmesi         | 403 / 400 / 400 / silme kuyruğunda                       | API           | ✅    |
+| C8-02 | Hiçbir kayda bağlanmamış eski varlık; bağlı varlık                                                             | Temizlik işi siler / dokunmaz; kuyruk boşaltılır         | API           | ✅    |
+| C8-03 | Editör: taslak oluşturur; yayınlayamaz, yayındakini silemez; Görüntüleyici yazamaz                             | 201 / 403 / 403 / 403; arayüzde kutu kapalı, buton yok   | API, UI, E2E  | ✅    |
+| C8-04 | Zararlı HTML (`<script>`, `javascript:` bağlantı, olay öznitelikleri)                                          | Kayıtta temizlenir; sitede yok                           | API, E2E      | ✅    |
+| C8-05 | Ayrılmış (`blog`, `villa` …) ve çakışan slug                                                                   | 400, ilgili dil sekmesinde alan hatası                   | API, UI, E2E  | ✅    |
+| C8-06 | Slug değişir → eski adres; kayıt silinir                                                                       | 301 yeni adrese / yönlendirmeler silinir, 404            | API, E2E      | ✅    |
+| C8-07 | Eşzamanlı düzenleme                                                                                            | 409 + "güncel hâli yükle"; okunan sürüm gönderilir       | API, UI       | ✅    |
+| C8-08 | Kapalı dilin çevirisi kayıtta; dil listesi yüklenmeden kaydet                                                  | Korunur / buton kapalı                                   | API, UI       | ✅    |
+| C8-09 | Blog: planlı yazı, pasif kategori, kategori filtresi, ilgili yazılar; admin arama/filtre/sıralama/toplam       | Planlı yazı tarihine kadar görünmez; doğru toplam        | API, E2E      | ✅    |
+| C8-10 | Menü: güvenli `href`, iki seviye, yayında olmayan hedef, kaynak silinince, sıralama                            | 400 / 400 / gizli / öğe kalkar / tam liste şartı         | API, UI       | ✅    |
+| C8-11 | Villa sayfası: taslak/silinmiş/pasif bölge; iç bilgi sızıntısı (gerçek ad, komisyon, sahip)                    | 404; yanıtta yok                                         | API, E2E      | ✅    |
+| C8-12 | Gizli villa bağlantısı: taslak villa açılır; yenilenince eski token; yanlış token                              | 200 noindex + no-store / 404 / 404                       | API, E2E      | ✅    |
+| C8-13 | Paylaşım listesi: rol, yalnız yayındaki villalar, admin sırası, iptal ve süre dolumu; bağlantı bir kez görünür | 403 Görüntüleyiciye / taslak yok / 404                   | API, UI, E2E  | ✅    |
+| C8-14 | Rezervasyon kontrol: token adres parçasında; voucher; geçersiz token                                           | Token sunucu isteğinde yok; voucher görünür; hata mesajı | E2E           | ✅    |
+| C8-15 | Sitemap/robots: taslak, `noindex`, tokenlı yollar; hreflang                                                    | Girmez; yalnız çevirisi olan diller                      | API, E2E      | ✅    |
+| C8-16 | API erişilemez / 5xx; bulunamayan sayfa; `?page=1`; aralık dışı sayfa                                          | 503 (önbelleksiz) / 404 noindex / 301 kanonik / 404      | birim, E2E    | ✅    |
+| C8-17 | Güvenlik başlıkları: CSP (`unsafe-inline` yok, ihlal yok), çerçeveleme yasak, nosniff; içerik sayfasında JS    | Var / betik yok                                          | E2E           | ✅    |
+| C8-18 | Villa listesi gerçek toplam ve sayfalama; seçim kutularında 100'den fazla villa                                | Toplam doğru; `/villas/options` tümü                     | API, UI, E2E  | ✅    |
+| C8-19 | Mobil: site menüsü ve sayfalar; panel içerik ekranları yatay taşmaz                                            | Kullanılabilir                                           | E2E           | ✅    |
+| C8-20 | Görsel yükleme gerçek depolama ile (R2)                                                                        | Panelden yükle → sitede gör                              | Canlı (CL-12) | 📋    |

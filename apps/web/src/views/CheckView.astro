@@ -1,0 +1,133 @@
+---
+import { localeTag, t } from "../lib/i18n.ts";
+/**
+ * Misafir rezervasyon kontrol / voucher. Token adresin # kısmındadır (sunucuya, loglara, Referer'a gitmez);
+ * tarayıcı onu gövdede API'ye gönderir. Sonuç textContent ile basılır (HTML enjeksiyonu yok).
+ */
+interface Props { locale: string; }
+const { locale } = Astro.props;
+const L = t(locale);
+const tr = locale === "tr";
+const labels = {
+  code: tr ? "Rezervasyon kodu" : "Reservation code",
+  villa: tr ? "Villa" : "Villa",
+  guest: tr ? "Misafir" : "Guest",
+  dates: tr ? "Tarihler" : "Dates",
+  guests: L.guests,
+  total: tr ? "Toplam" : "Total",
+  prepayment: tr ? "Ön ödeme" : "Prepayment",
+  paid: tr ? "Ödenen" : "Paid",
+  balance: tr ? "Kalan" : "Balance",
+  deposit: tr ? "Hasar depozitosu" : "Security deposit",
+  status: tr ? "Durum" : "Status",
+  pay: tr ? "Ödeme yap" : "Pay now",
+  expires: tr ? "Ödeme için son tarih" : "Payment deadline",
+  statuses: tr
+    ? { pending: "Ödeme bekleniyor", confirmed: "Onaylandı", cancelled: "İptal edildi", rejected: "Reddedildi" }
+    : { pending: "Awaiting payment", confirmed: "Confirmed", cancelled: "Cancelled", rejected: "Declined" },
+  nights: L.nights,
+  missing: L.checkMissing,
+  invalid: L.checkInvalid,
+  error: L.checkError,
+};
+---
+
+<div class="container voucher-page">
+  <h1>{L.checkTitle}</h1>
+  <p class="muted no-print">{L.checkIntro}</p>
+  <p id="check-status" role="status" aria-live="polite">{L.checkLoading}</p>
+  <noscript><p class="notice">{tr ? "Bu sayfa için JavaScript gerekir." : "This page requires JavaScript."}</p></noscript>
+  <section id="voucher" class="voucher panel" hidden data-labels={JSON.stringify(labels)} data-locale={localeTag(locale)}>
+    <dl class="kv" id="voucher-fields"></dl>
+    <p class="actions no-print">
+      <a id="pay-link" class="btn" hidden rel="noopener noreferrer" target="_blank"></a>
+      <button type="button" class="btn btn-light" id="print-btn">{L.print}</button>
+    </p>
+  </section>
+</div>
+
+<script>
+  type Voucher = {
+    code: string; status: string; guestName: string; guests: number; villaTitle: string;
+    checkIn: string; checkOut: string; nights: number; totalMinor: number; prepaymentMinor: number;
+    paidMinor: number; balanceMinor: number; depositMinor: number | null; paymentLinkUrl: string | null; expiresAt: string | null;
+  };
+  const box = document.getElementById("voucher") as HTMLElement;
+  const status = document.getElementById("check-status") as HTMLElement;
+  const L = JSON.parse(box.dataset["labels"] ?? "{}") as Record<string, string> & { statuses: Record<string, string> };
+  const tag = box.dataset["locale"] ?? "tr-TR";
+  const money = (minor: number) => new Intl.NumberFormat(tag, { style: "currency", currency: "TRY" }).format(minor / 100);
+  const day = (iso: string) => new Intl.DateTimeFormat(tag, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  const readToken = () => {
+    try {
+      return decodeURIComponent(location.hash.replace(/^#/, ""));
+    } catch {
+      return "";
+    }
+  };
+
+  function row(dl: HTMLElement, label: string, value: string) {
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    dl.append(dt, dd);
+  }
+
+  async function load() {
+    // Aynı sekmede başka bir bağlantı açılırsa (yalnız # değişir) önceki sonuç temizlenir.
+    box.hidden = true;
+    (document.getElementById("voucher-fields") as HTMLElement).replaceChildren();
+    (document.getElementById("pay-link") as HTMLAnchorElement).hidden = true;
+    const token = readToken();
+    if (!/^[A-Za-z0-9_-]{20,200}$/.test(token)) {
+      status.textContent = L["missing"] ?? "";
+      return;
+    }
+    let res: Response;
+    try {
+      res = await fetch("/api/public/v1/reservation-check", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ token }),
+        credentials: "omit",
+      });
+    } catch {
+      status.textContent = L["error"] ?? "";
+      return;
+    }
+    if (res.status === 404) {
+      status.textContent = L["invalid"] ?? "";
+      return;
+    }
+    if (!res.ok) {
+      status.textContent = L["error"] ?? "";
+      return;
+    }
+    const v = (await res.json()) as Voucher;
+    const dl = document.getElementById("voucher-fields") as HTMLElement;
+    row(dl, L["code"] ?? "", v.code);
+    row(dl, L["status"] ?? "", L.statuses[v.status] ?? v.status);
+    row(dl, L["villa"] ?? "", v.villaTitle);
+    row(dl, L["guest"] ?? "", v.guestName);
+    row(dl, L["dates"] ?? "", `${day(v.checkIn)} – ${day(v.checkOut)} (${v.nights} ${L["nights"]})`);
+    row(dl, L["guests"] ?? "", String(v.guests));
+    row(dl, L["total"] ?? "", money(v.totalMinor));
+    row(dl, L["prepayment"] ?? "", money(v.prepaymentMinor));
+    row(dl, L["paid"] ?? "", money(v.paidMinor));
+    row(dl, L["balance"] ?? "", money(v.balanceMinor));
+    if (v.depositMinor) row(dl, L["deposit"] ?? "", money(v.depositMinor));
+    if (v.expiresAt) row(dl, L["expires"] ?? "", new Date(v.expiresAt).toLocaleString(tag, { timeZone: "Europe/Istanbul" }));
+    const pay = document.getElementById("pay-link") as HTMLAnchorElement;
+    if (v.paymentLinkUrl && /^https:\/\//.test(v.paymentLinkUrl)) {
+      pay.href = v.paymentLinkUrl;
+      pay.textContent = L["pay"] ?? "";
+      pay.hidden = false;
+    }
+    status.textContent = "";
+    box.hidden = false;
+  }
+  document.getElementById("print-btn")?.addEventListener("click", () => window.print());
+  window.addEventListener("hashchange", () => void load());
+  void load();
+</script>

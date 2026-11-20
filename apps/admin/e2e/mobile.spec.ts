@@ -42,3 +42,22 @@ test("ayarlar formu ve diyalog mobilde kullanılabilir", async ({ page }) => {
   expect(box && viewport && box.width <= viewport.width).toBe(true);
   await dlg.getByRole("button", { name: "Vazgeç" }).click();
 });
+
+test("içerik düzenleyici ve menü ekranı mobilde taşmaz", async ({ page }) => {
+  for (const path of [
+    "/icerik/sayfalar/yeni",
+    "/icerik/menu",
+    "/icerik/blog",
+    "/villalar",
+    "/ayarlar?tab=gorseller",
+  ]) {
+    await page.goto(path);
+    await expect(page.locator("main h1")).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow, path).toBeLessThanOrEqual(1);
+  }
+  await page.goto("/icerik/sayfalar/yeni");
+  await expect(page.getByLabel(/^Başlık/)).toBeInViewport();
+});

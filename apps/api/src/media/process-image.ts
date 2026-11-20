@@ -98,7 +98,17 @@ async function watermarkLayer(mark: Watermark, width: number, height: number) {
   return { input: logo.data, left: Math.max(0, left), top: Math.max(0, top) };
 }
 
-export function processImage(input: Buffer, watermark: Watermark | null): Promise<ProcessedImage> {
+/** Amaç bazlı sınırlar (site görselleri: logo küçük olabilir, kapaklar daha az boyut ister). Varsayılan: villa görseli. */
+export interface ProcessOptions {
+  minDimension?: number;
+  widths?: readonly number[];
+}
+
+export function processImage(
+  input: Buffer,
+  watermark: Watermark | null,
+  options: ProcessOptions = {},
+): Promise<ProcessedImage> {
   return withSlot(async () => {
     let meta: Metadata;
     try {
@@ -116,9 +126,16 @@ export function processImage(input: Buffer, watermark: Watermark | null): Promis
     const rotated = (meta.orientation ?? 1) >= 5;
     const width = (rotated ? meta.height : meta.width) ?? 0;
     const height = (rotated ? meta.width : meta.height) ?? 0;
-    const issue = checkImageDimensions(width, height);
+    const minDimension = options.minDimension ?? IMAGE_LIMITS.minDimension;
+    // Büyüklük sınırı her amaç için aynıdır; küçüklük sınırı amaca göre.
+    const issue =
+      Math.min(width, height) < minDimension
+        ? "TOO_SMALL"
+        : checkImageDimensions(width, height) === "TOO_LARGE"
+          ? "TOO_LARGE"
+          : null;
     if (issue === "TOO_SMALL")
-      throw new ImageRejected(issue, `Görsel en az ${IMAGE_LIMITS.minDimension} piksel olmalı.`);
+      throw new ImageRejected(issue, `Görsel en az ${minDimension} piksel olmalı.`);
     if (issue === "TOO_LARGE")
       throw new ImageRejected(
         issue,
@@ -126,7 +143,15 @@ export function processImage(input: Buffer, watermark: Watermark | null): Promis
       );
 
     const variants: ProcessedVariant[] = [];
-    for (const target of variantWidthsFor(width)) {
+    const targets = options.widths
+      ? (() => {
+          // Hedeflerden küçük/eşit olanlar + (en büyük hedeften darsa) orijinal genişlik: logo bulanıklaşmaz.
+          const w = options.widths.filter((x) => x <= width);
+          const max = Math.max(...options.widths);
+          return width < max && !w.includes(width) ? [width, ...w] : w;
+        })()
+      : variantWidthsFor(width);
+    for (const target of targets) {
       const resized = await sharp(input, { limitInputPixels: IMAGE_LIMITS.maxPixels })
         .rotate()
         .resize({ width: target, withoutEnlargement: true })

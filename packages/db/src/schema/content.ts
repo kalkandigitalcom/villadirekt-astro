@@ -18,6 +18,7 @@ import {
 import { createdAt, currency, id, timestamps } from "./_shared.ts";
 import { SLUG_CHECK } from "./catalog.ts";
 import { users } from "./identity.ts";
+import { assetRef } from "./media.ts";
 import { locales } from "./system.ts";
 import { villas } from "./villas.ts";
 
@@ -35,7 +36,7 @@ const slugFormat = (name: string, column: unknown) =>
 
 export const pages = pgTable("pages", {
   id: id(),
-  coverImageKey: text(),
+  coverAssetId: assetRef(),
   isActive: boolean().notNull().default(false),
   noindex: boolean().notNull().default(false),
   showInMenu: boolean().notNull().default(false),
@@ -79,6 +80,7 @@ export const menuSourceType = pgEnum("menu_source_type", [
   "villa_type",
   "region",
   "blog",
+  "blog_category",
 ]);
 
 export const menuItems = pgTable(
@@ -99,7 +101,7 @@ export const menuItems = pgTable(
     check("menu_items_not_own_parent", sql`${t.parentId} IS NULL OR ${t.parentId} <> ${t.id}`),
     check(
       "menu_items_source",
-      sql`(${t.sourceType} = 'custom' AND ${t.href} IS NOT NULL) OR (${t.sourceType} <> 'custom' AND ${t.sourceId} IS NOT NULL)`,
+      sql`(${t.sourceType} = 'custom' AND ${t.href} IS NOT NULL) OR (${t.sourceType} = 'blog' AND ${t.sourceId} IS NULL) OR (${t.sourceType} NOT IN ('custom', 'blog') AND ${t.sourceId} IS NOT NULL)`,
     ),
   ],
 );
@@ -119,14 +121,43 @@ export const menuItemTranslations = pgTable(
 
 /* ───────────── Blog ───────────── */
 
+/** Blog kategorileri (dil bazlı ad ve slug; ADR 0016). Kategori silinirse yazılar kategorisiz kalır. */
+export const blogCategories = pgTable("blog_categories", {
+  id: id(),
+  isActive: boolean().notNull().default(true),
+  sortOrder: integer().notNull().default(0),
+  ...timestamps(),
+});
+
+export const blogCategoryTranslations = pgTable(
+  "blog_category_translations",
+  {
+    categoryId: uuid()
+      .notNull()
+      .references(() => blogCategories.id, { onDelete: "cascade" }),
+    locale: localeRef(),
+    name: text().notNull(),
+    slug: text().notNull(),
+    description: text(),
+    seoTitle: text(),
+    seoDescription: text(),
+    ...timestamps(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.categoryId, t.locale] }),
+    uniqueIndex("blog_category_translations_locale_slug_key").on(t.locale, t.slug),
+    slugFormat("blog_category_translations_slug_format", t.slug),
+  ],
+);
+
 export const blogPosts = pgTable(
   "blog_posts",
   {
     id: id(),
     author: text(),
-    category: text(),
-    coverImageKey: text(),
-    ogImageKey: text(),
+    categoryId: uuid().references(() => blogCategories.id, { onDelete: "set null" }),
+    coverAssetId: assetRef(),
+    ogImageAssetId: assetRef(),
     isActive: boolean().notNull().default(false),
     noindex: boolean().notNull().default(false),
     publishedAt: timestamp({ withTimezone: true }),
@@ -134,7 +165,7 @@ export const blogPosts = pgTable(
   },
   (t) => [
     index("blog_posts_published_idx").on(t.isActive, t.publishedAt.desc()),
-    index("blog_posts_category_idx").on(t.category),
+    index("blog_posts_category_idx").on(t.categoryId),
   ],
 );
 
@@ -316,6 +347,7 @@ export const redirectEntityKind = pgEnum("redirect_entity_kind", [
   "region",
   "page",
   "blog_post",
+  "blog_category",
 ]);
 
 /** Slug değiştiğinde eski adres kalıcı olarak yeni adrese yönlendirilir (SEO kaybı olmaz). */
@@ -388,7 +420,8 @@ export const sharedVillaLists = pgTable(
   "shared_villa_lists",
   {
     id: id(),
-    token: text().notNull(),
+    /** Bağlantı token'ının SHA-256 hash'i; token yalnız oluşturulurken bir kez gösterilir. */
+    tokenHash: text().notNull(),
     title: text(),
     note: text(),
     villaIds: uuid().array().notNull(),
@@ -399,7 +432,7 @@ export const sharedVillaLists = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    uniqueIndex("shared_villa_lists_token_key").on(t.token),
+    uniqueIndex("shared_villa_lists_token_hash_key").on(t.tokenHash),
     check("shared_villa_lists_size", sql`cardinality(${t.villaIds}) BETWEEN 1 AND 200`),
   ],
 );

@@ -22,6 +22,27 @@
       "when": 1795170802877,
       "tag": "0002_reference_data",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795176193635,
+      "tag": "0003_faz8_drop_legacy_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795176356964,
+      "tag": "0004_faz8_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795176357701,
+      "tag": "0005_faz8_rules",
+      "breakpoints": true
     }
   ]
 }

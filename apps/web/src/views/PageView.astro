@@ -1,0 +1,13 @@
+---
+import type { Page } from "../lib/api.ts";
+import Img from "../components/Img.astro";
+interface Props { data: Page; }
+const { data } = Astro.props;
+---
+
+<article class="container">
+  <h1>{data.title}</h1>
+  {data.excerpt && <p class="muted">{data.excerpt}</p>}
+  {data.cover && <Img image={data.cover} priority sizes="(max-width: 1180px) 100vw, 1180px" />}
+  {data.body && <div class="prose" set:html={data.body} />}
+</article>

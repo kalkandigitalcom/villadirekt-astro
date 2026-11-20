@@ -110,7 +110,7 @@ hazır), mail şablonlarının panelden düzenlenmesi (şimdilik kodda), finans/
 doğrulaması (SPF/DKIM) ve deneme gönderimi; Coolify Scheduled Tasks kurulumu (ADR 0014 tablosu); üretim ağından
 TCMB/KTB/Kiraligim erişim denemesi.
 
-## Faz 7 — Admin paneli 🔨 (onay bekliyor)
+## Faz 7 — Admin paneli ✅ (onaylandı, `4b29604`)
 
 - Oturum (şifre + 2FA kurulum/doğrulama, kurtarma kodu, davet, şifre sıfırlama), izin bazlı menü, mobil çekmece,
   ortak tablo/form/diyalog bileşenleri ve ekran durumları (ADR 0015).
@@ -128,18 +128,30 @@ TCMB/KTB/Kiraligim erişim denemesi.
 **Faz 7'den sonraya kalan:** logo/vitrin görseli yükleme ve içerik (sayfa, blog, menü) yönetimi public site ile (Faz 8);
 mail şablonlarının panelden düzenlenmesi; fiyat takviminin sürükle-seç düzenleyicisi (şimdilik aralık formu).
 
-## Faz 8 — Public site
+## Faz 8 — Public site 🔨 (1. bölüm teslim — onay bekliyor)
 
-- Dil bazlı yönlendirme ve slug'lar, anasayfa, arama (filtre + AI ayrıştırıcı `@villa/domain/search` + sesli), villa detayı
-  (takvim, fiyat teklifi, rezervasyon formu), kısa boşluklar, favoriler, paylaşılan listeler,
-  CMS sayfaları, blog, iletişim, teklif al, rezervasyon kontrol.
-- SEO: sitemap, hreflang, canonical, JSON-LD, robots, eski URL'ler için 301 yönlendirmeleri.
-- Performans bütçesi: villa detayı LCP < 2,5 sn (mobil), sayfa başına JS < 100 KB.
+**1. bölüm (ADR 0016):** site görselleri (logo, alt bilgi logosu, vitrin, sayfa üst görseli, filigran, OG; bölge ve villa
+tipi kapakları), dinamik sayfalar, blog ve kategoriler, menü, içerik/SEO alanları; public site (Astro SSR): anasayfa,
+CMS sayfası, blog listesi/yazısı/kategorisi, villa detayı (salt görüntüleme), bölge ve villa tipi listeleri, gizli villa,
+paylaşım listesi, rezervasyon kontrol + voucher; eski slug 301/308; sitemap, robots, hreflang, canonical, JSON-LD;
+güvenlik başlıkları ve CSP. Admin denetimi: villa listesi gerçek toplam + sıralama, seçim kutuları tüm villalar,
+içerik ekranlarında arama/filtre/sıralama, RBAC ve mobil kontrolleri.
+
+**Faz 8'in kalan bölümü (sonraki onayla):**
+
+- Arama (filtre + AI ayrıştırıcı `@villa/domain/search` + sesli) ve arama sonuç sayfası; villa detayında takvim,
+  fiyat teklifi ve rezervasyon formu (React adaları, köprü hazır); kısa boşluklar; favoriler; iletişim ve teklif al
+  formları.
+- Mail şablonlarının panelden düzenlenmesi; zengin metin düzenleyicinin geliştirilmesi (şimdilik araç çubuklu HTML
+  alanı + güvenli önizleme).
+- Performans bütçesi ölçümü (Lighthouse/LCP): villa detayı LCP < 2,5 sn (mobil), sayfa başına JS < 100 KB. İçerik
+  sayfaları şu an sıfır JS.
 
 ## Faz 9 — Sertleştirme ve yayın
 
 - Güvenlik gözden geçirmesi, yük testi, yedekten geri yükleme denemesi, izleme/alarmlar.
-- Yayın öncesi içerik girişi (admin panelinden), alan adı geçişi ve eski URL yönlendirmeleri, yayın sonrası izleme.
+- Yayın öncesi içerik girişi (admin panelinden), alan adı geçişi ve eski sitenin URL'lerinin yeni adreslere eşlenmesi
+  (yönlendirme tablosu hazır; eşleme listesi içerik girildikten sonra), yayın sonrası izleme.
 
 ---
 

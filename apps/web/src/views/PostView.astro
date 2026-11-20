@@ -1,0 +1,27 @@
+---
+import type { Post } from "../lib/api.ts";
+import { formatDate, t } from "../lib/i18n.ts";
+import Img from "../components/Img.astro";
+import PostCard from "../components/PostCard.astro";
+interface Props { data: Post; locale: string; }
+const { data, locale } = Astro.props;
+const L = t(locale);
+---
+
+<article class="container">
+  <p class="muted">
+    <time datetime={data.publishedAt}>{formatDate(data.publishedAt, locale)}</time>
+    {data.category && <> · <a href={data.category.path}>{data.category.name}</a></>}
+    {data.author && <> · {data.author}</>}
+  </p>
+  <h1>{data.title}</h1>
+  {data.excerpt && <p class="muted">{data.excerpt}</p>}
+  {data.cover && <Img image={data.cover} priority sizes="(max-width: 1180px) 100vw, 1180px" />}
+  {data.body && <div class="prose" set:html={data.body} />}
+  {data.related.length > 0 && (
+    <section class="section" aria-labelledby="related">
+      <h2 id="related">{L.related}</h2>
+      <div class="grid">{data.related.map((p) => <PostCard post={p} locale={locale} />)}</div>
+    </section>
+  )}
+</article>

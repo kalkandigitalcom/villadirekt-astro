@@ -68,6 +68,9 @@ test("eşzamanlı ayar kaydı: ikinci yönetici 409 uyarısı alır, güncel ver
   const pa = await a.newPage();
   const pb = await b.newPage();
   await Promise.all([pa.goto("/ayarlar"), pb.goto("/ayarlar")]);
+  // Ortak tohum değeri (public site testleri bunu bekler); test sonunda geri yazılır.
+  await expect(pa.getByLabel(/^Site adı/)).not.toHaveValue("");
+  const original = await pa.getByLabel(/^Site adı/).inputValue();
   await pa.getByLabel(/^Site adı/).fill("Birinci Ad");
   await pb.getByLabel(/^Site adı/).fill("İkinci Ad");
   await pa.getByRole("button", { name: "Kaydet" }).click();
@@ -77,6 +80,10 @@ test("eşzamanlı ayar kaydı: ikinci yönetici 409 uyarısı alır, güncel ver
   await pb.getByRole("button", { name: "Güncel ayarları yükle" }).click();
   await expect(pb.getByLabel(/^Site adı/)).toHaveValue("Birinci Ad");
   await pb.getByLabel(/^Site adı/).fill("İkinci Ad");
+  await pb.getByRole("button", { name: "Kaydet" }).click();
+  await expect(pb.getByText("Ayarlar kaydedildi.")).toBeVisible();
+  await expect(pb.getByText("Ayarlar kaydedildi.")).toBeHidden();
+  await pb.getByLabel(/^Site adı/).fill(original);
   await pb.getByRole("button", { name: "Kaydet" }).click();
   await expect(pb.getByText("Ayarlar kaydedildi.")).toBeVisible();
   await a.close();

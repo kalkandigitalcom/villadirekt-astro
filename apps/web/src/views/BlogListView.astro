@@ -1,0 +1,28 @@
+---
+import { sitePath } from "@villa/domain";
+import type { BlogList } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import PostCard from "../components/PostCard.astro";
+import Pagination from "../components/Pagination.astro";
+interface Props { data: BlogList; locale: string; categories: { name: string; path: string }[]; }
+const { data, locale, categories } = Astro.props;
+const L = t(locale);
+const base = data.category?.path ?? sitePath(locale, "blog");
+---
+
+<div class="container">
+  <h1>{data.category?.name ?? L.blog}</h1>
+  {data.category?.description && <p class="muted">{data.category.description}</p>}
+  {categories.length > 0 && (
+    <nav aria-label={L.categories}>
+      <ul class="chips">
+        <li><a href={sitePath(locale, "blog")}>{L.blog}</a></li>
+        {categories.map((c) => <li><a href={c.path} {...(c.path === data.category?.path ? { "aria-current": "page" } : {})}>{c.name}</a></li>)}
+      </ul>
+    </nav>
+  )}
+  <section class="section">
+    {data.items.length === 0 ? <p class="empty">{L.noPosts}</p> : <div class="grid">{data.items.map((p) => <PostCard post={p} locale={locale} />)}</div>}
+  </section>
+  <Pagination page={data.page} perPage={data.perPage} total={data.total} basePath={base} locale={locale} />
+</div>

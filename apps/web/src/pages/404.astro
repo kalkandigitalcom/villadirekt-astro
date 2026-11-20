@@ -1,0 +1,20 @@
+---
+/** Hiçbir rotaya uymayan adres (ör. /x/y/z dışı). Ayrıntılı 404 [locale]/[...path] içinde verilir. */
+Astro.response.status = 404;
+---
+
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Sayfa bulunamadı / Page not found</title>
+  </head>
+  <body>
+    <main>
+      <h1>Sayfa bulunamadı</h1>
+      <p><a href="/">Anasayfa</a></p>
+    </main>
+  </body>
+</html>

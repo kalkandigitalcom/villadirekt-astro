@@ -42,6 +42,14 @@ export const ALL = [
   "integrations.view",
   "integrations.update",
   "guests.view_pii",
+  "content.view",
+  "content.create",
+  "content.update",
+  "content.publish",
+  "content.delete",
+  "villas.update",
+  "media.create",
+  "media.update",
 ];
 
 export const me = (permissions: string[] = ALL) => ({

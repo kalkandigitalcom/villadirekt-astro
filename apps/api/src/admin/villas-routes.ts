@@ -15,6 +15,7 @@ import {
   type CalendarDate,
   type Currency,
   type PriceRule,
+  sitePath,
 } from "@villa/domain";
 import {
   features,
@@ -35,7 +36,7 @@ import {
   villaVideos,
   villas,
 } from "@villa/db/schema";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Context } from "hono";
 import { audit } from "../http/audit.ts";
@@ -399,16 +400,58 @@ export function villasRoutes(): AdminRouter {
       })
       .from(villas)
       .where(and(...filters))
-      .orderBy(asc(villas.sortOrder), desc(villas.updatedAt))
+      .orderBy(
+        ...(q.sort === "title_asc"
+          ? [sql`lower(coalesce(${villas.realTitle}, ''))`, asc(villas.id)]
+          : q.sort === "updated_desc"
+            ? [desc(villas.updatedAt), asc(villas.id)]
+            : [asc(villas.sortOrder), desc(villas.updatedAt), asc(villas.id)]),
+      )
       .limit(q.limit)
       .offset(q.offset);
-    return c.json(
-      rows.map(({ coverVariants, ...row }) => {
+    // Gerçek toplam (aynı filtrelerle): sayfalama artık tahmine dayanmaz.
+    const [total] = await db
+      .select({ n: count() })
+      .from(villas)
+      .where(and(...filters));
+    return c.json({
+      items: rows.map(({ coverVariants, ...row }) => {
         const thumb = coverVariants?.find((v) => v.width <= 400) ?? coverVariants?.at(-1);
         return { ...row, coverUrl: thumb ? storage.publicUrl(thumb.key) : null };
       }),
-    );
+      total: total?.n ?? 0,
+    });
   });
+
+  /**
+   * Seçim kutuları (rezervasyon, takvim, finans filtresi, paylaşım listesi) için hafif ve TAM liste.
+   * Eski kullanım `limit=100` ile 100'den fazla villada seçenekleri sessizce eksik bırakıyordu.
+   */
+  r.on(
+    "GET",
+    "/options",
+    access.anyOf("villas.view", "reservations.view", "availability.view", "finance.view"),
+    async (c) => {
+      const { db } = c.get("services");
+      const { defaultLocale } = await localeSettings(db);
+      const rows = await db
+        .select({
+          id: villas.id,
+          realTitle: villas.realTitle,
+          isActive: villas.isActive,
+          deletedAt: villas.deletedAt,
+          maxGuests: villas.maxGuests,
+          title: sql<
+            string | null
+          >`(SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" AND t.locale = ${defaultLocale})`,
+        })
+        .from(villas)
+        .where(isNull(villas.deletedAt))
+        .orderBy(sql`lower(coalesce(${villas.realTitle}, ''))`, asc(villas.id))
+        .limit(5000);
+      return c.json({ items: rows });
+    },
+  );
 
   r.on("GET", "/:id", access.permission("villas.view"), async (c) =>
     c.json(await villaDetail(c, uuidParam(c, "id"))),
@@ -703,7 +746,11 @@ export function villasRoutes(): AdminRouter {
         entityId: id,
       });
     });
-    return c.json({ token, path: `/v/${token}` }, 201);
+    // Tam site adresi (varsayılan dilde); token yalnız bu yanıtta görünür.
+    const { defaultLocale } = await localeSettings(db);
+    const path = sitePath(defaultLocale, "private_villa", token);
+    const origin = c.get("services").integrations.publicSiteOrigin;
+    return c.json({ token, path, url: origin ? `${origin}${path}` : null }, 201);
   });
 
   r.on("DELETE", "/:id/private-link", access.permission("villas.update"), async (c) => {

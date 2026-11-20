@@ -22,12 +22,14 @@
     "fast-xml-parser": "catalog:",
     "hono": "catalog:",
     "ioredis": "catalog:",
+    "sanitize-html": "catalog:",
     "sharp": "catalog:",
     "undici": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/sanitize-html": "catalog:",
     "esbuild": "catalog:",
     "postgres": "catalog:",
     "tsx": "catalog:",

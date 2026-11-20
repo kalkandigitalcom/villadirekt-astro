@@ -1,0 +1,25 @@
+---
+import type { Img } from "../lib/api.ts";
+/** Duyarlı görsel: srcset + sizes, genişlik/yükseklik (CLS yok), öncelik ve tembel yükleme. */
+interface Props {
+  image: Img;
+  sizes?: string;
+  priority?: boolean;
+  alt?: string | null | undefined;
+  class?: string;
+}
+const { image, sizes = "100vw", priority = false, alt, class: className } = Astro.props;
+---
+
+<img
+  src={image.src}
+  srcset={image.srcset}
+  sizes={sizes}
+  width={image.width}
+  height={image.height}
+  alt={alt ?? image.alt ?? ""}
+  loading={priority ? "eager" : "lazy"}
+  decoding={priority ? "sync" : "async"}
+  fetchpriority={priority ? "high" : "auto"}
+  class={className}
+/>

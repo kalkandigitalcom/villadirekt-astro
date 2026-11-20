@@ -8,7 +8,8 @@
     "build": "astro build",
     "start": "node dist/server/entry.mjs",
     "typecheck": "astro check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "bash ../admin/e2e/run.sh --web-only"
   },
   "dependencies": {
     "@astrojs/node": "catalog:",
@@ -26,6 +27,7 @@
     "@types/react-dom": "catalog:",
     "jsdom": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@playwright/test": "catalog:"
   }
 }

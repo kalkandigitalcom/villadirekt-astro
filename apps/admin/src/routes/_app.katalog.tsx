@@ -1,3 +1,4 @@
+import { CoverField } from "../features/content/cover.tsx";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
@@ -201,6 +202,14 @@ function ItemDialog({
       <div className="stack">
         <TranslationFields value={tr} onChange={setTr} withSlug={withSlug} errors={m.fieldErrors} />
         {withSlug ? <Checkbox label="Anasayfada göster" checked={home} onChange={setHome} /> : null}
+        {withSlug && item ? (
+          <CoverField
+            base="/villa-types"
+            id={item.id}
+            purpose="villa_type_cover"
+            permission="catalog.update"
+          />
+        ) : null}
       </div>
     </Modal>
   );

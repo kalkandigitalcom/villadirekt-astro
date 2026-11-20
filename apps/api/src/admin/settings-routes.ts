@@ -4,7 +4,9 @@ import {
   LocaleUpdateSchema,
   PaymentMethodSchema,
   PaymentMethodUpdateSchema,
+  SiteImagesSchema,
   SiteSettingsSchema,
+  type AssetPurpose,
   WesternUnionAccountSchema,
   WesternUnionAccountUpdateSchema,
 } from "@villa/contracts";
@@ -22,11 +24,13 @@ import { asc, eq } from "drizzle-orm";
 import type { Context } from "hono";
 import { audit } from "../http/audit.ts";
 import { bumpCache } from "../http/cache.ts";
-import type { AppEnv } from "../http/context.ts";
+import type { AdminServices, AppEnv } from "../http/context.ts";
 import { single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, uuidParam } from "../http/validate.ts";
+import { assertAttachable, assetViews, releaseAssets, replacedAssets } from "./assets.ts";
 import { assertTranslationLocales, localeSettings } from "./content.ts";
+import { flushStorageDeletions } from "./media-routes.ts";
 import { access, AdminRouter } from "./router.ts";
 
 /**
@@ -75,12 +79,81 @@ function ibanOrThrow(raw: string) {
 const canEditPayments = (c: Context<AppEnv>) =>
   c.get("auth").authz.permissions.has("payments.update");
 
+const SITE_IMAGE_FIELDS = [
+  "siteLogoAssetId",
+  "footerLogoAssetId",
+  "defaultOgImageAssetId",
+  "heroBackgroundAssetId",
+  "pageHeroBackgroundAssetId",
+  "watermarkLogoAssetId",
+] as const;
+type SiteImageField = (typeof SITE_IMAGE_FIELDS)[number];
+const SITE_IMAGE_PURPOSE: Record<SiteImageField, AssetPurpose> = {
+  siteLogoAssetId: "site_logo",
+  footerLogoAssetId: "footer_logo",
+  defaultOgImageAssetId: "og_image",
+  heroBackgroundAssetId: "hero_background",
+  pageHeroBackgroundAssetId: "page_hero_background",
+  watermarkLogoAssetId: "watermark_logo",
+};
+
+async function siteImagesView(services: Pick<AdminServices, "db" | "storage">) {
+  const s = single(await services.db.select().from(siteSettings));
+  const views = await assetViews(
+    services,
+    SITE_IMAGE_FIELDS.map((f) => s[f]),
+  );
+  return Object.fromEntries(
+    SITE_IMAGE_FIELDS.map((f) => [
+      f.replace(/AssetId$/, ""),
+      s[f] ? (views.get(s[f]) ?? null) : null,
+    ]),
+  );
+}
+
 export function settingsRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/settings");
 
   r.on("GET", "/", access.permission("settings.view"), async (c) =>
     c.json(await settingsView(c.get("services").db)),
   );
+
+  /** Site görselleri (logo, alt bilgi logosu, varsayılan paylaşım görseli, vitrin, filigran) — ADR 0016. */
+  r.on("GET", "/images", access.permission("settings.view"), async (c) => {
+    const services = c.get("services");
+    return c.json(await siteImagesView(services));
+  });
+
+  r.on("PUT", "/images", access.permission("settings.update"), async (c) => {
+    const services = c.get("services");
+    const { db, redis } = services;
+    const auth = c.get("auth");
+    const input = await parseBody(c, SiteImagesSchema);
+    await withActor(db, auth.userId, async (tx) => {
+      const before = single(await tx.select().from(siteSettings).for("update"));
+      const set: Partial<Record<SiteImageField, string | null>> = {};
+      for (const field of SITE_IMAGE_FIELDS) {
+        const value = input[field];
+        if (value === undefined) continue;
+        await assertAttachable(tx, value, [SITE_IMAGE_PURPOSE[field]], field);
+        set[field] = value;
+      }
+      if (Object.keys(set).length === 0) return;
+      await tx.update(siteSettings).set(set);
+      await releaseAssets(tx, replacedAssets(before, set, [...SITE_IMAGE_FIELDS]));
+      await audit(tx, c, {
+        action: "settings.images",
+        actorId: auth.userId,
+        entityType: "site_settings",
+        entityId: "1",
+        before: Object.fromEntries(SITE_IMAGE_FIELDS.map((f) => [f, before[f]])),
+        after: set,
+      });
+    });
+    await flushStorageDeletions(services);
+    await bumpCache(redis, "settings", "content");
+    return c.json(await siteImagesView(services));
+  });
 
   r.on("PUT", "/", access.permission("settings.update"), async (c) => {
     const { db, redis } = c.get("services");

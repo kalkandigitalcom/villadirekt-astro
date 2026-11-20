@@ -1,0 +1,192 @@
+---
+import { sitePath } from "@villa/domain";
+import Layout from "../../components/Layout.astro";
+import type { SeoProps } from "../../components/Seo.astro";
+import type { BlogList, Home, Listing, Page, Post, SharedList, Site, Villa } from "../../lib/api.ts";
+import { apiGet } from "../../lib/api.ts";
+import { t } from "../../lib/i18n.ts";
+import { env } from "../../lib/env.ts";
+import { cacheHeader, loadPage } from "../../lib/load.ts";
+import HomeView from "../../views/HomeView.astro";
+import PageView from "../../views/PageView.astro";
+import BlogListView from "../../views/BlogListView.astro";
+import PostView from "../../views/PostView.astro";
+import VillaView from "../../views/VillaView.astro";
+import ListingView from "../../views/ListingView.astro";
+import SharedListView from "../../views/SharedListView.astro";
+import CheckView from "../../views/CheckView.astro";
+import NotFoundView from "../../views/NotFoundView.astro";
+import UnavailableView from "../../views/UnavailableView.astro";
+
+/**
+ * TEK GİRİŞ NOKTASI: /{dil}/… adresleri. Adres çözümü domain kuralıyla (sitePath/routeSegments),
+ * veri API'den, görünüm ilgili bileşenden. Eski slug → 301/308; yok → 404; API yok → 503.
+ */
+const { locale = "", path } = Astro.params;
+const url = Astro.url;
+const loaded = await loadPage(locale, path, url, Astro.clientAddress);
+if (loaded.kind === "redirect") return Astro.redirect(loaded.location, loaded.status);
+
+Astro.response.status = loaded.status;
+Astro.response.headers.set("Cache-Control", cacheHeader(loaded.cache));
+if (loaded.cache === "private") Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
+
+const site = loaded.site as Site | null;
+const view = loaded.view;
+const L = t(site?.locale ?? "tr");
+const orgLd = site
+  ? { "@type": "Organization", name: site.siteName ?? undefined, url: `${env.siteOrigin}/`, ...(site.logo ? { logo: site.logo.src } : {}), ...(site.contact.phone ? { telephone: site.contact.phone } : {}), ...(site.contact.email ? { email: site.contact.email } : {}) }
+  : null;
+const crumbLd = (items: { name: string; path: string }[]) => ({
+  "@type": "BreadcrumbList",
+  itemListElement: items.map((i, idx) => ({ "@type": "ListItem", position: idx + 1, name: i.name, item: `${env.siteOrigin}${i.path}` })),
+});
+
+let seo: Omit<SeoProps, "siteName" | "defaultLocale" | "locale"> | null = null;
+let categories: { name: string; path: string }[] = [];
+if (site && view.kind !== "unavailable") {
+  const d = loaded.data;
+  const pageSuffix = loaded.page && loaded.page > 1 ? ` — ${L.page} ${loaded.page}` : "";
+  const pathWithPage = (p: string) => (loaded.page && loaded.page > 1 ? `${p}?page=${loaded.page}` : p);
+  const alt = <T extends { alternates: { locale: string; path: string }[] }>(x: T) => x.alternates;
+  switch (view.kind) {
+    case "home": {
+      const home = d as Home;
+      seo = {
+        title: site.seo.title ?? site.hero.title ?? site.siteName ?? "Villa",
+        description: site.seo.description ?? site.hero.subtitle,
+        path: sitePath(site.locale, "home"),
+        alternates: site.locales.map((l) => ({ locale: l, path: sitePath(l, "home") })),
+        image: site.seo.image ?? site.hero.background,
+        jsonLd: [
+          { "@type": "WebSite", name: site.siteName ?? undefined, url: `${env.siteOrigin}${sitePath(site.locale, "home")}`, inLanguage: site.locale },
+          ...(orgLd ? [orgLd] : []),
+          ...(home.villas.length ? [{ "@type": "ItemList", itemListElement: home.villas.map((v, i) => ({ "@type": "ListItem", position: i + 1, url: `${env.siteOrigin}${v.path}`, name: v.title })) }] : []),
+        ],
+      };
+      break;
+    }
+    case "page": {
+      const p = d as Page;
+      seo = { title: p.seoTitle ?? p.title, description: p.seoDescription ?? p.excerpt, path: sitePath(site.locale, "page", view.slug), alternates: alt(p), noindex: p.noindex, image: p.cover ?? site.seo.image };
+      break;
+    }
+    case "blog":
+    case "blog_category": {
+      const b = d as BlogList;
+      const base = b.category?.path ?? sitePath(site.locale, "blog");
+      seo = {
+        title: (b.category?.seoTitle ?? b.category?.name ?? L.blog) + pageSuffix,
+        description: b.category?.seoDescription ?? b.category?.description ?? site.seo.description,
+        path: pathWithPage(base),
+        alternates: loaded.page && loaded.page > 1 ? [] : (b.category?.alternates ?? site.locales.map((l) => ({ locale: l, path: sitePath(l, "blog") }))),
+        image: site.seo.image,
+      };
+      const cats = await apiGet<{ items: { name: string; path: string }[] }>(`/blog/${site.locale}/categories`);
+      categories = cats?.items ?? [];
+      break;
+    }
+    case "blog_post": {
+      const p = d as Post;
+      const image = p.ogImage ?? p.cover ?? site.seo.image;
+      seo = {
+        title: p.seoTitle ?? p.title,
+        description: p.seoDescription ?? p.excerpt,
+        path: sitePath(site.locale, "blog_post", view.slug),
+        alternates: alt(p),
+        noindex: p.noindex,
+        image,
+        type: "article",
+        jsonLd: [
+          {
+            "@type": "BlogPosting",
+            headline: p.title,
+            datePublished: p.publishedAt,
+            dateModified: p.updatedAt,
+            inLanguage: site.locale,
+            mainEntityOfPage: `${env.siteOrigin}${sitePath(site.locale, "blog_post", view.slug)}`,
+            ...(image ? { image: [image.src] } : {}),
+            ...(p.author ? { author: { "@type": "Person", name: p.author } } : orgLd ? { author: orgLd } : {}),
+            ...(orgLd ? { publisher: orgLd } : {}),
+          },
+          crumbLd([{ name: L.blog, path: sitePath(site.locale, "blog") }, ...(p.category ? [p.category] : []), { name: p.title, path: sitePath(site.locale, "blog_post", view.slug) }]),
+        ],
+      };
+      break;
+    }
+    case "villa":
+    case "private_villa": {
+      const v = d as Villa;
+      const path = view.kind === "villa" ? sitePath(site.locale, "villa", view.slug) : sitePath(v.locale, "villa", v.slug);
+      seo = {
+        title: v.seoTitle ?? v.title,
+        description: v.seoDescription ?? v.description,
+        path,
+        alternates: v.alternates,
+        noindex: v.noindex,
+        image: v.images[0] ?? site.seo.image,
+        jsonLd: v.noindex
+          ? []
+          : [
+              {
+                "@type": "House",
+                name: v.title,
+                ...(v.description ? { description: v.description.slice(0, 500) } : {}),
+                url: `${env.siteOrigin}${path}`,
+                ...(v.images.length ? { image: v.images.slice(0, 8).map((i) => i.src) } : {}),
+                ...(v.maxGuests ? { occupancy: { "@type": "QuantitativeValue", maxValue: v.maxGuests } } : {}),
+                ...(v.bedrooms ? { numberOfBedrooms: v.bedrooms } : {}),
+                ...(v.bathrooms ? { numberOfBathroomsTotal: v.bathrooms } : {}),
+                ...(v.location ? { geo: { "@type": "GeoCoordinates", latitude: v.location.lat, longitude: v.location.lng } } : {}),
+                ...(v.features.length ? { amenityFeature: v.features.map((f) => ({ "@type": "LocationFeatureSpecification", name: f, value: true })) } : {}),
+                ...(v.region.length ? { address: { "@type": "PostalAddress", addressLocality: v.region.at(-1)?.name, addressCountry: "TR" } } : {}),
+              },
+              ...(v.region.length ? [crumbLd([...v.region, { name: v.title, path }])] : []),
+            ],
+      };
+      break;
+    }
+    case "region":
+    case "villa_type": {
+      const l = d as Listing;
+      const base = sitePath(site.locale, view.kind, view.slug);
+      seo = {
+        title: (l.seoTitle ?? l.name) + pageSuffix,
+        description: l.seoDescription ?? l.description ?? null,
+        path: pathWithPage(base),
+        alternates: loaded.page && loaded.page > 1 ? [] : l.alternates,
+        image: l.cover ?? site.seo.image,
+        jsonLd: l.breadcrumb && l.breadcrumb.length > 1 ? [crumbLd(l.breadcrumb)] : [],
+      };
+      break;
+    }
+    case "shared_list": {
+      const s = d as SharedList;
+      seo = { title: s.title ?? L.sharedListFor, path: `/${site.locale}/`, noindex: true };
+      break;
+    }
+    case "reservation_check":
+      seo = { title: L.checkTitle, path: sitePath(site.locale, "reservation_check"), noindex: true };
+      break;
+    case "not_found":
+      seo = { title: L.notFoundTitle, path: url.pathname, noindex: true };
+      break;
+  }
+}
+---
+
+{view.kind === "unavailable" || !site || !seo ? (
+  <UnavailableView />
+) : (
+  <Layout site={site} seo={seo}>
+    {view.kind === "home" && <HomeView site={site} data={loaded.data as Home} />}
+    {view.kind === "page" && <PageView data={loaded.data as Page} />}
+    {(view.kind === "blog" || view.kind === "blog_category") && <BlogListView data={loaded.data as BlogList} locale={site.locale} categories={categories} />}
+    {view.kind === "blog_post" && <PostView data={loaded.data as Post} locale={site.locale} />}
+    {(view.kind === "villa" || view.kind === "private_villa") && <VillaView data={loaded.data as Villa} locale={site.locale} />}
+    {(view.kind === "region" || view.kind === "villa_type") && <ListingView data={loaded.data as Listing} locale={site.locale} basePath={sitePath(site.locale, view.kind, view.slug)} />}
+    {view.kind === "shared_list" && <SharedListView data={loaded.data as SharedList} locale={site.locale} />}
+    {view.kind === "reservation_check" && <CheckView locale={site.locale} />}
+    {view.kind === "not_found" && <NotFoundView locale={site.locale} />}
+  </Layout>
+)}

@@ -16,7 +16,8 @@ const Search = z.object({
   search: z.string().optional(),
   regionId: z.string().optional(),
   status: z.enum(["all", "active", "draft", "deleted"]).optional(),
-  offset: z.number().int().min(0).optional(),
+  sort: z.enum(["manual", "updated_desc", "title_asc"]).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
 });
 export const Route = createFileRoute("/_app/villalar/")({
   validateSearch: Search,
@@ -47,7 +48,8 @@ function VillasPage() {
     void navigate({ search: (prev) => ({ ...prev, ...p, offset: p.offset ?? 0 }) });
   const q = useQuery({
     queryKey: ["villas", "list", s],
-    queryFn: () => get<VillaRow[]>(`/villas${qs({ ...s, limit: LIMIT })}`),
+    queryFn: () =>
+      get<{ items: VillaRow[]; total: number }>(`/villas${qs({ ...s, limit: LIMIT })}`),
     placeholderData: keepPreviousData,
   });
   return (
@@ -85,6 +87,16 @@ function VillasPage() {
             { value: "deleted", label: "Silinmiş" },
           ]}
         />
+        <SelectField
+          label="Sıralama"
+          value={s.sort ?? "manual"}
+          onChange={(e) => set({ sort: e.target.value as never })}
+          options={[
+            { value: "manual", label: "Site sırası" },
+            { value: "updated_desc", label: "Son değişen" },
+            { value: "title_asc", label: "Ada göre (A–Z)" },
+          ]}
+        />
         {regions.data ? (
           <SelectField
             label="Bölge (alt bölgeler dahil)"
@@ -99,11 +111,12 @@ function VillasPage() {
       </div>
       <QueryView
         query={q}
-        isEmpty={(d) => d.length === 0}
+        isEmpty={(d) => d.items.length === 0}
         empty={<EmptyState title="Villa bulunamadı" />}
       >
-        {(rows) => (
+        {({ items: rows, total }) => (
           <>
+            <p className="muted">{total} villa</p>
             <DataTable
               rows={rows}
               rowKey={(v) => v.id}
@@ -177,9 +190,7 @@ function VillasPage() {
             <Pagination
               offset={s.offset ?? 0}
               limit={LIMIT}
-              total={
-                rows.length < LIMIT ? (s.offset ?? 0) + rows.length : (s.offset ?? 0) + LIMIT + 1
-              }
+              total={total}
               onChange={(offset) => set({ offset })}
             />
           </>

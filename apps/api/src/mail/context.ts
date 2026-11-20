@@ -8,6 +8,7 @@ import {
   villaTranslations,
   westernUnionAccounts,
 } from "@villa/db/schema";
+import { sitePath } from "@villa/domain";
 import type { Database } from "@villa/db";
 import { and, asc, eq } from "drizzle-orm";
 import { parseRange } from "../admin/villas-routes.ts";
@@ -100,7 +101,7 @@ export async function loadReservationView(
       actorId: null,
       now: options.now,
     });
-    shareUrl = `${options.publicSiteOrigin}/rezervasyon-kontrol#${token}`;
+    shareUrl = `${options.publicSiteOrigin}${sitePath(options.locale, "reservation_check")}#${token}`;
   }
   return {
     code: r.code,

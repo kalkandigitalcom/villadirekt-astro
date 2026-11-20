@@ -11,6 +11,7 @@ import {
   text,
 } from "drizzle-orm/pg-core";
 import { timestamps } from "./_shared.ts";
+import { assetRef } from "./media.ts";
 import { locales } from "./system.ts";
 
 export const watermarkPosition = pgEnum("watermark_position", [
@@ -34,8 +35,11 @@ export const siteSettings = pgTable(
     id: smallint().primaryKey().default(1),
 
     siteName: text(),
-    siteLogoKey: text(),
-    footerLogoKey: text(),
+    /** Görseller medya varlıklarıdır (ADR 0016). */
+    siteLogoAssetId: assetRef(),
+    footerLogoAssetId: assetRef(),
+    /** Paylaşımlarda (Open Graph) varsayılan görsel. */
+    defaultOgImageAssetId: assetRef(),
     contactEmail: text(),
     contactPhone: text(),
     contactAddress: text(),
@@ -56,15 +60,15 @@ export const siteSettings = pgTable(
 
     // Anasayfa hero (dil bağımsız kısım)
     heroEnabled: boolean().notNull().default(true),
-    heroBackgroundKey: text(),
+    heroBackgroundAssetId: assetRef(),
+    pageHeroBackgroundAssetId: assetRef(),
     heroOverlayOpacity: numeric({ precision: 3, scale: 2 }),
     heroPrimaryCtaHref: text(),
     heroSecondaryCtaHref: text(),
-    pageHeroBackgroundKey: text(),
 
     // Görsel filigran
     watermarkEnabled: boolean().notNull().default(false),
-    watermarkLogoKey: text(),
+    watermarkLogoAssetId: assetRef(),
     watermarkOpacity: numeric({ precision: 3, scale: 2 }),
     watermarkPosition: watermarkPosition(),
     watermarkSizePercent: integer(),

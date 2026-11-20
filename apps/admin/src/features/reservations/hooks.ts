@@ -5,7 +5,8 @@ import type { PaymentMethodOption, VillaOption } from "./types.ts";
 export const useVillaOptions = (enabled = true) =>
   useQuery({
     queryKey: ["villas", "options"],
-    queryFn: () => get<VillaOption[]>("/villas?status=all&limit=100"),
+    // Tam liste (silinmemiş tüm villalar); eski "limit=100" seçenekleri sessizce eksik bırakıyordu.
+    queryFn: async () => (await get<{ items: VillaOption[] }>("/villas/options")).items,
     enabled,
     staleTime: 60_000,
   });
