@@ -991,6 +991,25 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
       await expectStatus(await rm.client.get("/inquiries/offers"), 200),
     );
     expect(full.items.find((o) => o.id === offer.id)?.fullName).toBe("Mehmet Kaya");
+    // Faz 7: e-postadaki bağlantının açtığı tekil kayıt uçları (aynı maskeleme kuralı)
+    expect(
+      (
+        await json<{ fullName: string }>(
+          await expectStatus(await rm.client.get(`/inquiries/offers/${offer.id}`), 200),
+        )
+      ).fullName,
+    ).toBe("Mehmet Kaya");
+    expect(
+      (
+        await json<{ fullName: string }>(
+          await expectStatus(await viewer.client.get(`/inquiries/messages/${msg.id}`), 200),
+        )
+      ).fullName,
+    ).toBe("Z*** A***");
+    expect((await finance.client.get(`/inquiries/messages/${msg.id}`)).status).toBe(403);
+    expect(
+      (await rm.client.get("/inquiries/offers/00000000-0000-4000-8000-000000000000")).status,
+    ).toBe(404);
     await expectStatus(
       await rm.client.patch(`/inquiries/offers/${offer.id}`, { status: "contacted" }),
       200,

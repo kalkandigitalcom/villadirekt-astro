@@ -209,10 +209,14 @@ Davranışın eski sistemden farklı olduğu her madde **D** veya **G** olarak i
 
 ## 9. Arayüz ve deneyim
 
-| ID     | Tür | Önem | Madde                                                               | Çözüm                 | Test               | Durum    |
-| ------ | --- | ---- | ------------------------------------------------------------------- | --------------------- | ------------------ | -------- |
-| ARY-01 | G   | Orta | Public site varsayılan olarak sıfır JS; etkileşim adalarla          | Astro + React adaları | Performans bütçesi | 📋 Faz 8 |
-| ARY-02 | G   | Orta | Admin'de alan bazlı hata mesajları (VALIDATION_FAILED → form alanı) | `ApiErrorBody.issues` | Bileşen testi      | 📋 Faz 7 |
+| ID     | Tür | Önem   | Madde                                                               | Çözüm                                                                              | Test                                      | Durum               |
+| ------ | --- | ------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------- | ------------------- |
+| ARY-01 | G   | Orta   | Public site varsayılan olarak sıfır JS; etkileşim adalarla          | Astro + React adaları                                                              | Performans bütçesi                        | 📋 Faz 8            |
+| ARY-02 | G   | Orta   | Admin'de alan bazlı hata mesajları (VALIDATION_FAILED → form alanı) | `ApiErrorBody.issues`                                                              | Bileşen testi                             | ✅ Faz 7            |
+| ARY-03 | G   | Yüksek | Eski: menü gizleme tek güvenlik katmanıydı                          | Menü/buton gizleme + her uçta API izni; izinsiz sayfa sorgu bile atmaz (`guarded`) | `screens.test.tsx`, `permissions.spec.ts` | ✅ Faz 7            |
+| ARY-04 | G   | Orta   | Eski: iki yönetici aynı ayarı kaydedince son yazan kazanıyordu      | Site ayarlarında `expectedUpdatedAt` → 409 + "güncel veriyi yükle"                 | `faz7-api.test.ts`, `admin.spec.ts`       | ✅ Faz 7            |
+| ARY-05 | G   | Orta   | Mobilde kullanılamayan tablolar                                     | ≤720 px kart düzeni, açık ARIA tablo rolleri, yatay kaydırma yok                   | `mobile.spec.ts`                          | ✅ Faz 7            |
+| ARY-06 | D   | Orta   | Eski: manuel kur TCMB işiyle eziliyordu                             | Kaynak ayrımı (Manuel/TCMB), manuel kilit, TCMB'ye dönüş, denetim                  | `faz7-api.test.ts`, `admin.spec.ts`       | ✅ Faz 7 (ADR 0015) |
 
 ---
 
@@ -231,6 +235,8 @@ Davranışın eski sistemden farklı olduğu her madde **D** veya **G** olarak i
 | KRR-20 | Super Admin hesabının korunması      | Silme, pasife alma, e-posta, şifre ve 2FA sıfırlama yalnız başka bir Super Admin; "şifremi unuttum" Super Admin'e kapalı (acil durum: sunucu komutu)               | DB trigger + API ✅                                    |
 | KRR-21 | Editör görsel silebilsin mi?         | Varsayılan hayır; yükleme, sıralama ve düzenleme ayrı izinler (`media.create`, `media.update`); silme (`media.delete`) Super Admin'in rolle verebileceği ayrı izin | Rol matrisi ✅                                         |
 | KRR-19 | Villa–bölge ilişkisi                 | Her villa tek bir (en özel) bölgeye bağlı; üst bölgeler aramada otomatik kapsanır                                                                                  | `villas.region_id` + alt ağaç sorgusu ✅               |
+| KRR-23 | Manuel ve TCMB kuru                  | Manuel kur TCMB işiyle ezilmez; kaynak ayrımı Manuel/TCMB; admin manuel kuru kaldırıp TCMB'ye döner; denetlenir                                                    | ADR 0015 ✅                                            |
+| KRR-24 | Yeniden açılan reddedilmiş talep     | Otomatik son tarih kaldırılır; talep admin yönetiminde (mevcut uygulama onaylandı)                                                                                 | ADR 0013 madde 8 ✅                                    |
 | KRR-22 | Ödemesiz bekleyen public talep       | Oluşturmadan 48 saat sonra otomatik ret + takvim açılır + misafire mail; yalnız public/bekleyen/ödemesiz; admin talep bazında uzatır (denetlenir); iş idempotent   | `expires_at` + `expire-pending-requests` ✅ (ADR 0013) |
 
 ## Karar bekleyen konular

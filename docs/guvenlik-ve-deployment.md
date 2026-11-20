@@ -68,6 +68,27 @@ kaydına `cli.*` olarak işlenir.
 - Saklama süreleri ADR 0014 §8.
 - **Canlı öncesi:** gerçek Resend gönderimi, Coolify görevleri, üretim ağından TCMB/KTB/Kiraligim erişimi.
 
+### Admin paneli (Faz 7)
+
+- Admin SPA, API ile **aynı origin** altında sunulur (`/api` → API); oturum çerezi `__Host-`, HttpOnly, SameSite=Strict.
+  `ADMIN_ORIGIN` panelin gerçek adresiyle birebir aynı olmalı (CSRF Origin kontrolü).
+- Arayüzdeki gizleme yalnız kolaylıktır; tüm izinler API'de (ADR 0015). Kur kaynağı ve manuel kur kuralı ADR 0015.
+
+## Canlıya geçiş kontrol listesi (ön koşullar)
+
+Bu maddeler faz ilerlemesini engellemez; **yayından önce** hepsi işaretlenmiş olmalıdır (karar 2026-11-20).
+
+| #    | Madde                                                                                                        | Kaynak   | Durum |
+| ---- | ------------------------------------------------------------------------------------------------------------ | -------- | ----- |
+| CL-1 | Gerçek R2 kovaları: imzalı yükleme (özel kova CORS dahil), işleme, herkese açık URL, silme kuyruğu uçtan uca | Faz 4    | 📋    |
+| CL-2 | Resend: gönderen alan adı SPF ve DKIM doğrulaması                                                            | Faz 6    | 📋    |
+| CL-3 | Resend: gerçek e-posta gönderimi (rezervasyon, davet, şifre sıfırlama, yönetici bildirimi) ve kuyruk izleme  | Faz 6    | 📋    |
+| CL-4 | Üretim ağından TCMB erişimi (`tcmb-rates` işi elle çalıştırılıp kur alınmalı)                                | Faz 6    | 📋    |
+| CL-5 | Üretim ağından KTB belge sorgusu (tekil kontrol)                                                             | Faz 6    | 📋    |
+| CL-6 | Üretim anahtarıyla Kiraligim: ilan listesi, villa bağlama, webhook kaydı ve imzalı olay                      | Faz 6    | 📋    |
+| CL-7 | Coolify Scheduled Tasks kurulumu (ADR 0014 tablosu) ve ilk çalışmaların "Görevler" ekranında görülmesi       | Faz 6    | 📋    |
+| CL-8 | Panel adresi = `ADMIN_ORIGIN`; HTTPS; ilk Super Admin CLI ile oluşturulup 2FA kurulumu                       | Faz 3, 7 | 📋    |
+
 ### Girdi, çıktı, veri
 
 - Tüm girdiler Zod ile doğrulanır (gövde, sorgu, parametre). Bilinmeyen alanlar reddedilir.

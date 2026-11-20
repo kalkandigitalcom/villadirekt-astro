@@ -1,0 +1,424 @@
+import {
+  BankAccountSchema,
+  BankAccountUpdateSchema,
+  LocaleUpdateSchema,
+  PaymentMethodSchema,
+  PaymentMethodUpdateSchema,
+  SiteSettingsSchema,
+  WesternUnionAccountSchema,
+  WesternUnionAccountUpdateSchema,
+} from "@villa/contracts";
+import { isValidIban, maskIban, normalizeIban, percentToBasisPoints } from "@villa/domain";
+import {
+  bankAccounts,
+  locales,
+  paymentMethods,
+  paymentMethodTranslations,
+  siteSettings,
+  siteSettingsTranslations,
+  westernUnionAccounts,
+} from "@villa/db/schema";
+import { asc, eq } from "drizzle-orm";
+import type { Context } from "hono";
+import { audit } from "../http/audit.ts";
+import { bumpCache } from "../http/cache.ts";
+import type { AppEnv } from "../http/context.ts";
+import { single, withActor, type Tx } from "../http/db.ts";
+import { AppError } from "../http/errors.ts";
+import { parseBody, uuidParam } from "../http/validate.ts";
+import { assertTranslationLocales, localeSettings } from "./content.ts";
+import { access, AdminRouter } from "./router.ts";
+
+/**
+ * SİTE AYARLARI, DİLLER, ÖDEME YÖNTEMLERİ VE HESAPLAR.
+ * - Ayarlar tek satır; kayıt iyimser eşzamanlılıkla (`expectedUpdatedAt`) — iki admin aynı anda kaydederse
+ *   ikincisi 409 alır. Sır (API anahtarı) burada yok; yalnız ortam değişkeninde.
+ * - Sistem parametreleri sınırlı (azami gece 1–365, ön ödeme oranı); veritabanı CHECK'leri son güvencedir.
+ * - IBAN doğrulanır; listede maskeli, düzenleme için açık değer yalnız `payments.update` iznine.
+ */
+type Db = AppEnv["Variables"]["services"]["db"];
+
+async function settingsView(db: Db | Tx) {
+  const s = single(await db.select().from(siteSettings));
+  const translations = await db
+    .select()
+    .from(siteSettingsTranslations)
+    .orderBy(asc(siteSettingsTranslations.locale));
+  return {
+    ...s,
+    prepaymentPercent: s.prepaymentRateBp / 100,
+    watermarkOpacity: s.watermarkOpacity === null ? null : Number(s.watermarkOpacity),
+    heroOverlayOpacity: s.heroOverlayOpacity === null ? null : Number(s.heroOverlayOpacity),
+    translations: translations.map(({ settingsId: _s, createdAt: _c, updatedAt: _u, ...t }) => t),
+  };
+}
+
+async function methodsView(db: Db | Tx) {
+  const rows = await db.select().from(paymentMethods).orderBy(asc(paymentMethods.sortOrder));
+  const tr = await db.select().from(paymentMethodTranslations);
+  return rows.map((m) => ({
+    ...m,
+    translations: tr
+      .filter((t) => t.paymentMethodId === m.id)
+      .map((t) => ({ locale: t.locale, name: t.name })),
+  }));
+}
+
+function ibanOrThrow(raw: string) {
+  if (!isValidIban(raw))
+    throw new AppError("VALIDATION_FAILED", "IBAN geçersiz.", [
+      { path: "iban", message: "IBAN kontrol basamağı hatalı" },
+    ]);
+  return normalizeIban(raw);
+}
+
+const canEditPayments = (c: Context<AppEnv>) =>
+  c.get("auth").authz.permissions.has("payments.update");
+
+export function settingsRoutes(): AdminRouter {
+  const r = new AdminRouter("/admin/v1/settings");
+
+  r.on("GET", "/", access.permission("settings.view"), async (c) =>
+    c.json(await settingsView(c.get("services").db)),
+  );
+
+  r.on("PUT", "/", access.permission("settings.update"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const input = await parseBody(c, SiteSettingsSchema);
+    const ls = await localeSettings(db);
+    const enabled = await db
+      .select({ code: locales.code })
+      .from(locales)
+      .where(eq(locales.isEnabled, true));
+    if (!enabled.some((l) => l.code === input.defaultLocale))
+      throw new AppError("VALIDATION_FAILED", "Varsayılan dil açık bir dil olmalı.", [
+        { path: "defaultLocale", message: "Dil kapalı veya tanımsız" },
+      ]);
+    assertTranslationLocales(input.translations, ls, { requireDefault: false });
+    const after = await withActor(db, auth.userId, async (tx) => {
+      const [current] = await tx.select().from(siteSettings).for("update");
+      if (!current) throw new Error("site_settings yok");
+      if (current.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString())
+        throw new AppError(
+          "CONFLICT",
+          "Ayarlar siz düzenlerken başka biri tarafından değiştirildi. Sayfayı yenileyin.",
+        );
+      const before = await settingsView(tx);
+      const {
+        translations,
+        expectedUpdatedAt: _e,
+        prepaymentPercent,
+        watermarkOpacity,
+        ...rest
+      } = input;
+      await tx
+        .update(siteSettings)
+        .set({
+          ...rest,
+          prepaymentRateBp: percentToBasisPoints(prepaymentPercent),
+          watermarkOpacity: watermarkOpacity === null ? null : watermarkOpacity.toFixed(2),
+        })
+        .where(eq(siteSettings.id, 1));
+      await tx.delete(siteSettingsTranslations);
+      if (translations.length)
+        await tx
+          .insert(siteSettingsTranslations)
+          .values(translations.map((t) => ({ settingsId: 1, ...t })));
+      const view = await settingsView(tx);
+      await audit(tx, c, {
+        action: "settings.update",
+        actorId: auth.userId,
+        entityType: "site_settings",
+        entityId: "1",
+        before,
+        after: view,
+      });
+      return view;
+    });
+    await bumpCache(redis, "settings", "villas");
+    return c.json(after);
+  });
+
+  r.on(
+    "GET",
+    "/locales",
+    access.anyOf("settings.view", "content.view", "villas.view"),
+    async (c) => {
+      const { db } = c.get("services");
+      const rows = await db.select().from(locales).orderBy(asc(locales.sortOrder));
+      const ls = await localeSettings(db);
+      return c.json({ defaultLocale: ls.defaultLocale, items: rows });
+    },
+  );
+
+  r.on("PATCH", "/locales/:code", access.permission("settings.update"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const code = c.req.param("code") ?? "";
+    const input = await parseBody(c, LocaleUpdateSchema);
+    await withActor(db, auth.userId, async (tx) => {
+      const [row] = await tx.select().from(locales).where(eq(locales.code, code));
+      if (!row) throw new AppError("NOT_FOUND", "Dil bulunamadı.");
+      await tx.update(locales).set({ isEnabled: input.isEnabled }).where(eq(locales.code, code));
+      await audit(tx, c, {
+        action: "settings.locale",
+        actorId: auth.userId,
+        entityType: "locales",
+        entityId: code,
+        before: { isEnabled: row.isEnabled },
+        after: input,
+      });
+    });
+    await bumpCache(redis, "settings", "villas", "regions", "catalog");
+    return c.json({ code, ...input });
+  });
+
+  return r;
+}
+
+export function paymentRoutes(): AdminRouter {
+  const r = new AdminRouter("/admin/v1/payments");
+
+  r.on("GET", "/methods", access.anyOf("payments.view", "reservations.view"), async (c) =>
+    c.json({ items: await methodsView(c.get("services").db) }),
+  );
+
+  r.on("POST", "/methods", access.permission("payments.create"), async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const input = await parseBody(c, PaymentMethodSchema);
+    assertTranslationLocales(input.translations, await localeSettings(db), {
+      requireDefault: true,
+    });
+    const id = await withActor(db, auth.userId, async (tx) => {
+      const m = single(
+        await tx
+          .insert(paymentMethods)
+          .values({ type: input.type, isActive: input.isActive, sortOrder: input.sortOrder })
+          .returning(),
+      );
+      await tx
+        .insert(paymentMethodTranslations)
+        .values(input.translations.map((t) => ({ paymentMethodId: m.id, ...t })));
+      await audit(tx, c, {
+        action: "payment_method.create",
+        actorId: auth.userId,
+        entityType: "payment_methods",
+        entityId: m.id,
+        after: input,
+      });
+      return m.id;
+    });
+    return c.json(
+      (await methodsView(db)).find((m) => m.id === id),
+      201,
+    );
+  });
+
+  r.on("PATCH", "/methods/:id", access.permission("payments.update"), async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const input = await parseBody(c, PaymentMethodUpdateSchema);
+    if (input.translations)
+      assertTranslationLocales(input.translations, await localeSettings(db), {
+        requireDefault: true,
+      });
+    await withActor(db, auth.userId, async (tx) => {
+      const before = (await methodsView(tx)).find((m) => m.id === id);
+      if (!before) throw new AppError("NOT_FOUND", "Ödeme yöntemi bulunamadı.");
+      const { translations, ...rest } = input;
+      if (Object.keys(rest).length)
+        await tx.update(paymentMethods).set(rest).where(eq(paymentMethods.id, id));
+      if (translations) {
+        await tx
+          .delete(paymentMethodTranslations)
+          .where(eq(paymentMethodTranslations.paymentMethodId, id));
+        await tx
+          .insert(paymentMethodTranslations)
+          .values(translations.map((t) => ({ paymentMethodId: id, ...t })));
+      }
+      await audit(tx, c, {
+        action: "payment_method.update",
+        actorId: auth.userId,
+        entityType: "payment_methods",
+        entityId: id,
+        before,
+        after: input,
+      });
+    });
+    return c.json((await methodsView(db)).find((m) => m.id === id));
+  });
+
+  /** Rezervasyonda kullanılmış yöntem silinemez (pasife alınır) — yabancı anahtar korur. */
+  r.on("DELETE", "/methods/:id", access.permission("payments.delete"), async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    await withActor(db, auth.userId, async (tx) => {
+      const gone = await tx
+        .delete(paymentMethods)
+        .where(eq(paymentMethods.id, id))
+        .returning({ id: paymentMethods.id });
+      if (!gone.length) throw new AppError("NOT_FOUND", "Ödeme yöntemi bulunamadı.");
+      await audit(tx, c, {
+        action: "payment_method.delete",
+        actorId: auth.userId,
+        entityType: "payment_methods",
+        entityId: id,
+      });
+    });
+    return c.body(null, 204);
+  });
+
+  /* ─── Banka hesapları ─── */
+
+  r.on("GET", "/bank-accounts", access.permission("payments.view"), async (c) => {
+    const rows = await c
+      .get("services")
+      .db.select()
+      .from(bankAccounts)
+      .orderBy(asc(bankAccounts.sortOrder));
+    const full = canEditPayments(c);
+    return c.json({ items: rows.map((b) => ({ ...b, iban: full ? b.iban : maskIban(b.iban) })) });
+  });
+
+  r.on("POST", "/bank-accounts", access.permission("payments.create"), async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const input = await parseBody(c, BankAccountSchema);
+    const iban = ibanOrThrow(input.iban);
+    const row = await withActor(db, auth.userId, async (tx) => {
+      const created = single(
+        await tx
+          .insert(bankAccounts)
+          .values({ ...input, iban })
+          .returning(),
+      );
+      await audit(tx, c, {
+        action: "bank_account.create",
+        actorId: auth.userId,
+        entityType: "bank_accounts",
+        entityId: created.id,
+        after: { bankName: input.bankName, iban: maskIban(iban) },
+      });
+      return created;
+    });
+    return c.json(row, 201);
+  });
+
+  r.on("PATCH", "/bank-accounts/:id", access.permission("payments.update"), async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const input = await parseBody(c, BankAccountUpdateSchema);
+    const values = { ...input, ...(input.iban ? { iban: ibanOrThrow(input.iban) } : {}) };
+    const row = await withActor(db, auth.userId, async (tx) => {
+      const [updated] = await tx
+        .update(bankAccounts)
+        .set(values)
+        .where(eq(bankAccounts.id, id))
+        .returning();
+      if (!updated) throw new AppError("NOT_FOUND", "Banka hesabı bulunamadı.");
+      await audit(tx, c, {
+        action: "bank_account.update",
+        actorId: auth.userId,
+        entityType: "bank_accounts",
+        entityId: id,
+        after: { ...input, ...(values.iban ? { iban: maskIban(values.iban) } : {}) },
+      });
+      return updated;
+    });
+    return c.json(row);
+  });
+
+  r.on("DELETE", "/bank-accounts/:id", access.permission("payments.delete"), async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    await withActor(db, auth.userId, async (tx) => {
+      const gone = await tx
+        .delete(bankAccounts)
+        .where(eq(bankAccounts.id, id))
+        .returning({ id: bankAccounts.id });
+      if (!gone.length) throw new AppError("NOT_FOUND", "Banka hesabı bulunamadı.");
+      await audit(tx, c, {
+        action: "bank_account.delete",
+        actorId: auth.userId,
+        entityType: "bank_accounts",
+        entityId: id,
+      });
+    });
+    return c.body(null, 204);
+  });
+
+  /* ─── Western Union ─── */
+
+  r.on("GET", "/western-union", access.permission("payments.view"), async (c) =>
+    c.json({ items: await c.get("services").db.select().from(westernUnionAccounts) }),
+  );
+
+  r.on("POST", "/western-union", access.permission("payments.create"), async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const input = await parseBody(c, WesternUnionAccountSchema);
+    const row = await withActor(db, auth.userId, async (tx) => {
+      const created = single(await tx.insert(westernUnionAccounts).values(input).returning());
+      await audit(tx, c, {
+        action: "western_union.create",
+        actorId: auth.userId,
+        entityType: "western_union_accounts",
+        entityId: created.id,
+      });
+      return created;
+    });
+    return c.json(row, 201);
+  });
+
+  r.on("PATCH", "/western-union/:id", access.permission("payments.update"), async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const input = await parseBody(c, WesternUnionAccountUpdateSchema);
+    const row = await withActor(db, auth.userId, async (tx) => {
+      const [updated] = await tx
+        .update(westernUnionAccounts)
+        .set(input)
+        .where(eq(westernUnionAccounts.id, id))
+        .returning();
+      if (!updated) throw new AppError("NOT_FOUND", "Hesap bulunamadı.");
+      await audit(tx, c, {
+        action: "western_union.update",
+        actorId: auth.userId,
+        entityType: "western_union_accounts",
+        entityId: id,
+        after: input,
+      });
+      return updated;
+    });
+    return c.json(row);
+  });
+
+  r.on("DELETE", "/western-union/:id", access.permission("payments.delete"), async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    await withActor(db, auth.userId, async (tx) => {
+      const gone = await tx
+        .delete(westernUnionAccounts)
+        .where(eq(westernUnionAccounts.id, id))
+        .returning({ id: westernUnionAccounts.id });
+      if (!gone.length) throw new AppError("NOT_FOUND", "Hesap bulunamadı.");
+      await audit(tx, c, {
+        action: "western_union.delete",
+        actorId: auth.userId,
+        entityType: "western_union_accounts",
+        entityId: id,
+      });
+    });
+    return c.body(null, 204);
+  });
+
+  return r;
+}

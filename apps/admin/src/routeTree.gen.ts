@@ -9,50 +9,647 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as DavetRouteImport } from './routes/davet'
+import { Route as GirisRouteImport } from './routes/giris'
+import { Route as SifreSifirlaRouteImport } from './routes/sifre-sifirla'
+import { Route as SifremiUnuttumRouteImport } from './routes/sifremi-unuttum'
+import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppAyarlarRouteImport } from './routes/_app.ayarlar'
+import { Route as AppBolgelerRouteImport } from './routes/_app.bolgeler'
+import { Route as AppDenetimRouteImport } from './routes/_app.denetim'
+import { Route as AppEntegrasyonlarRouteImport } from './routes/_app.entegrasyonlar'
+import { Route as AppFinansRouteImport } from './routes/_app.finans'
+import { Route as AppKatalogRouteImport } from './routes/_app.katalog'
+import { Route as AppProfilRouteImport } from './routes/_app.profil'
+import { Route as AppRollerRouteImport } from './routes/_app.roller'
+import { Route as AppSahiplerRouteImport } from './routes/_app.sahipler'
+import { Route as AppSistemRouteImport } from './routes/_app.sistem'
+import { Route as AppTakvimRouteImport } from './routes/_app.takvim'
+import { Route as AppKullanicilarIndexRouteImport } from './routes/_app.kullanicilar.index'
+import { Route as AppKullanicilarIdRouteImport } from './routes/_app.kullanicilar.$id'
+import { Route as AppMesajlarIndexRouteImport } from './routes/_app.mesajlar.index'
+import { Route as AppMesajlarIdRouteImport } from './routes/_app.mesajlar.$id'
+import { Route as AppRezervasyonlarIndexRouteImport } from './routes/_app.rezervasyonlar.index'
+import { Route as AppRezervasyonlarYeniRouteImport } from './routes/_app.rezervasyonlar.yeni'
+import { Route as AppTeklifTalepleriIndexRouteImport } from './routes/_app.teklif-talepleri.index'
+import { Route as AppTeklifTalepleriIdRouteImport } from './routes/_app.teklif-talepleri.$id'
+import { Route as AppVillalarIndexRouteImport } from './routes/_app.villalar.index'
+import { Route as AppVillalarIdRouteImport } from './routes/_app.villalar.$id'
+import { Route as AppRezervasyonlarIdIndexRouteImport } from './routes/_app.rezervasyonlar.$id.index'
+import { Route as AppRezervasyonlarIdDuzenleRouteImport } from './routes/_app.rezervasyonlar.$id.duzenle'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DavetRoute = DavetRouteImport.update({
+  id: '/davet',
+  path: '/davet',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GirisRoute = GirisRouteImport.update({
+  id: '/giris',
+  path: '/giris',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SifreSifirlaRoute = SifreSifirlaRouteImport.update({
+  id: '/sifre-sifirla',
+  path: '/sifre-sifirla',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SifremiUnuttumRoute = SifremiUnuttumRouteImport.update({
+  id: '/sifremi-unuttum',
+  path: '/sifremi-unuttum',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAyarlarRoute = AppAyarlarRouteImport.update({
+  id: '/ayarlar',
+  path: '/ayarlar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBolgelerRoute = AppBolgelerRouteImport.update({
+  id: '/bolgeler',
+  path: '/bolgeler',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDenetimRoute = AppDenetimRouteImport.update({
+  id: '/denetim',
+  path: '/denetim',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEntegrasyonlarRoute = AppEntegrasyonlarRouteImport.update({
+  id: '/entegrasyonlar',
+  path: '/entegrasyonlar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFinansRoute = AppFinansRouteImport.update({
+  id: '/finans',
+  path: '/finans',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKatalogRoute = AppKatalogRouteImport.update({
+  id: '/katalog',
+  path: '/katalog',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProfilRoute = AppProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRollerRoute = AppRollerRouteImport.update({
+  id: '/roller',
+  path: '/roller',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSahiplerRoute = AppSahiplerRouteImport.update({
+  id: '/sahipler',
+  path: '/sahipler',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSistemRoute = AppSistemRouteImport.update({
+  id: '/sistem',
+  path: '/sistem',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTakvimRoute = AppTakvimRouteImport.update({
+  id: '/takvim',
+  path: '/takvim',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKullanicilarIndexRoute = AppKullanicilarIndexRouteImport.update({
+  id: '/kullanicilar/',
+  path: '/kullanicilar/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKullanicilarIdRoute = AppKullanicilarIdRouteImport.update({
+  id: '/kullanicilar/$id',
+  path: '/kullanicilar/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMesajlarIndexRoute = AppMesajlarIndexRouteImport.update({
+  id: '/mesajlar/',
+  path: '/mesajlar/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMesajlarIdRoute = AppMesajlarIdRouteImport.update({
+  id: '/mesajlar/$id',
+  path: '/mesajlar/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRezervasyonlarIndexRoute = AppRezervasyonlarIndexRouteImport.update({
+  id: '/rezervasyonlar/',
+  path: '/rezervasyonlar/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRezervasyonlarYeniRoute = AppRezervasyonlarYeniRouteImport.update({
+  id: '/rezervasyonlar/yeni',
+  path: '/rezervasyonlar/yeni',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTeklifTalepleriIndexRoute = AppTeklifTalepleriIndexRouteImport.update({
+  id: '/teklif-talepleri/',
+  path: '/teklif-talepleri/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTeklifTalepleriIdRoute = AppTeklifTalepleriIdRouteImport.update({
+  id: '/teklif-talepleri/$id',
+  path: '/teklif-talepleri/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppVillalarIndexRoute = AppVillalarIndexRouteImport.update({
+  id: '/villalar/',
+  path: '/villalar/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppVillalarIdRoute = AppVillalarIdRouteImport.update({
+  id: '/villalar/$id',
+  path: '/villalar/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRezervasyonlarIdIndexRoute =
+  AppRezervasyonlarIdIndexRouteImport.update({
+    id: '/rezervasyonlar/$id/',
+    path: '/rezervasyonlar/$id/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppRezervasyonlarIdDuzenleRoute =
+  AppRezervasyonlarIdDuzenleRouteImport.update({
+    id: '/rezervasyonlar/$id/duzenle',
+    path: '/rezervasyonlar/$id/duzenle',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
+  '/davet': typeof DavetRoute
+  '/giris': typeof GirisRoute
+  '/sifre-sifirla': typeof SifreSifirlaRoute
+  '/sifremi-unuttum': typeof SifremiUnuttumRoute
+  '/ayarlar': typeof AppAyarlarRoute
+  '/bolgeler': typeof AppBolgelerRoute
+  '/denetim': typeof AppDenetimRoute
+  '/entegrasyonlar': typeof AppEntegrasyonlarRoute
+  '/finans': typeof AppFinansRoute
+  '/katalog': typeof AppKatalogRoute
+  '/profil': typeof AppProfilRoute
+  '/roller': typeof AppRollerRoute
+  '/sahipler': typeof AppSahiplerRoute
+  '/sistem': typeof AppSistemRoute
+  '/takvim': typeof AppTakvimRoute
+  '/kullanicilar/$id': typeof AppKullanicilarIdRoute
+  '/mesajlar/$id': typeof AppMesajlarIdRoute
+  '/rezervasyonlar/yeni': typeof AppRezervasyonlarYeniRoute
+  '/teklif-talepleri/$id': typeof AppTeklifTalepleriIdRoute
+  '/villalar/$id': typeof AppVillalarIdRoute
+  '/kullanicilar/': typeof AppKullanicilarIndexRoute
+  '/mesajlar/': typeof AppMesajlarIndexRoute
+  '/rezervasyonlar/': typeof AppRezervasyonlarIndexRoute
+  '/teklif-talepleri/': typeof AppTeklifTalepleriIndexRoute
+  '/villalar/': typeof AppVillalarIndexRoute
+  '/rezervasyonlar/$id/duzenle': typeof AppRezervasyonlarIdDuzenleRoute
+  '/rezervasyonlar/$id/': typeof AppRezervasyonlarIdIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/davet': typeof DavetRoute
+  '/giris': typeof GirisRoute
+  '/sifre-sifirla': typeof SifreSifirlaRoute
+  '/sifremi-unuttum': typeof SifremiUnuttumRoute
+  '/ayarlar': typeof AppAyarlarRoute
+  '/bolgeler': typeof AppBolgelerRoute
+  '/denetim': typeof AppDenetimRoute
+  '/entegrasyonlar': typeof AppEntegrasyonlarRoute
+  '/finans': typeof AppFinansRoute
+  '/katalog': typeof AppKatalogRoute
+  '/profil': typeof AppProfilRoute
+  '/roller': typeof AppRollerRoute
+  '/sahipler': typeof AppSahiplerRoute
+  '/sistem': typeof AppSistemRoute
+  '/takvim': typeof AppTakvimRoute
+  '/': typeof AppIndexRoute
+  '/kullanicilar/$id': typeof AppKullanicilarIdRoute
+  '/mesajlar/$id': typeof AppMesajlarIdRoute
+  '/rezervasyonlar/yeni': typeof AppRezervasyonlarYeniRoute
+  '/teklif-talepleri/$id': typeof AppTeklifTalepleriIdRoute
+  '/villalar/$id': typeof AppVillalarIdRoute
+  '/kullanicilar': typeof AppKullanicilarIndexRoute
+  '/mesajlar': typeof AppMesajlarIndexRoute
+  '/rezervasyonlar': typeof AppRezervasyonlarIndexRoute
+  '/teklif-talepleri': typeof AppTeklifTalepleriIndexRoute
+  '/villalar': typeof AppVillalarIndexRoute
+  '/rezervasyonlar/$id/duzenle': typeof AppRezervasyonlarIdDuzenleRoute
+  '/rezervasyonlar/$id': typeof AppRezervasyonlarIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/davet': typeof DavetRoute
+  '/giris': typeof GirisRoute
+  '/sifre-sifirla': typeof SifreSifirlaRoute
+  '/sifremi-unuttum': typeof SifremiUnuttumRoute
+  '/_app/ayarlar': typeof AppAyarlarRoute
+  '/_app/bolgeler': typeof AppBolgelerRoute
+  '/_app/denetim': typeof AppDenetimRoute
+  '/_app/entegrasyonlar': typeof AppEntegrasyonlarRoute
+  '/_app/finans': typeof AppFinansRoute
+  '/_app/katalog': typeof AppKatalogRoute
+  '/_app/profil': typeof AppProfilRoute
+  '/_app/roller': typeof AppRollerRoute
+  '/_app/sahipler': typeof AppSahiplerRoute
+  '/_app/sistem': typeof AppSistemRoute
+  '/_app/takvim': typeof AppTakvimRoute
+  '/_app/': typeof AppIndexRoute
+  '/_app/kullanicilar/$id': typeof AppKullanicilarIdRoute
+  '/_app/mesajlar/$id': typeof AppMesajlarIdRoute
+  '/_app/rezervasyonlar/yeni': typeof AppRezervasyonlarYeniRoute
+  '/_app/teklif-talepleri/$id': typeof AppTeklifTalepleriIdRoute
+  '/_app/villalar/$id': typeof AppVillalarIdRoute
+  '/_app/kullanicilar/': typeof AppKullanicilarIndexRoute
+  '/_app/mesajlar/': typeof AppMesajlarIndexRoute
+  '/_app/rezervasyonlar/': typeof AppRezervasyonlarIndexRoute
+  '/_app/teklif-talepleri/': typeof AppTeklifTalepleriIndexRoute
+  '/_app/villalar/': typeof AppVillalarIndexRoute
+  '/_app/rezervasyonlar/$id/duzenle': typeof AppRezervasyonlarIdDuzenleRoute
+  '/_app/rezervasyonlar/$id/': typeof AppRezervasyonlarIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/davet'
+    | '/giris'
+    | '/sifre-sifirla'
+    | '/sifremi-unuttum'
+    | '/ayarlar'
+    | '/bolgeler'
+    | '/denetim'
+    | '/entegrasyonlar'
+    | '/finans'
+    | '/katalog'
+    | '/profil'
+    | '/roller'
+    | '/sahipler'
+    | '/sistem'
+    | '/takvim'
+    | '/kullanicilar/$id'
+    | '/mesajlar/$id'
+    | '/rezervasyonlar/yeni'
+    | '/teklif-talepleri/$id'
+    | '/villalar/$id'
+    | '/kullanicilar/'
+    | '/mesajlar/'
+    | '/rezervasyonlar/'
+    | '/teklif-talepleri/'
+    | '/villalar/'
+    | '/rezervasyonlar/$id/duzenle'
+    | '/rezervasyonlar/$id/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/davet'
+    | '/giris'
+    | '/sifre-sifirla'
+    | '/sifremi-unuttum'
+    | '/ayarlar'
+    | '/bolgeler'
+    | '/denetim'
+    | '/entegrasyonlar'
+    | '/finans'
+    | '/katalog'
+    | '/profil'
+    | '/roller'
+    | '/sahipler'
+    | '/sistem'
+    | '/takvim'
+    | '/'
+    | '/kullanicilar/$id'
+    | '/mesajlar/$id'
+    | '/rezervasyonlar/yeni'
+    | '/teklif-talepleri/$id'
+    | '/villalar/$id'
+    | '/kullanicilar'
+    | '/mesajlar'
+    | '/rezervasyonlar'
+    | '/teklif-talepleri'
+    | '/villalar'
+    | '/rezervasyonlar/$id/duzenle'
+    | '/rezervasyonlar/$id'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/davet'
+    | '/giris'
+    | '/sifre-sifirla'
+    | '/sifremi-unuttum'
+    | '/_app/ayarlar'
+    | '/_app/bolgeler'
+    | '/_app/denetim'
+    | '/_app/entegrasyonlar'
+    | '/_app/finans'
+    | '/_app/katalog'
+    | '/_app/profil'
+    | '/_app/roller'
+    | '/_app/sahipler'
+    | '/_app/sistem'
+    | '/_app/takvim'
+    | '/_app/'
+    | '/_app/kullanicilar/$id'
+    | '/_app/mesajlar/$id'
+    | '/_app/rezervasyonlar/yeni'
+    | '/_app/teklif-talepleri/$id'
+    | '/_app/villalar/$id'
+    | '/_app/kullanicilar/'
+    | '/_app/mesajlar/'
+    | '/_app/rezervasyonlar/'
+    | '/_app/teklif-talepleri/'
+    | '/_app/villalar/'
+    | '/_app/rezervasyonlar/$id/duzenle'
+    | '/_app/rezervasyonlar/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  DavetRoute: typeof DavetRoute
+  GirisRoute: typeof GirisRoute
+  SifreSifirlaRoute: typeof SifreSifirlaRoute
+  SifremiUnuttumRoute: typeof SifremiUnuttumRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/davet': {
+      id: '/davet'
+      path: '/davet'
+      fullPath: '/davet'
+      preLoaderRoute: typeof DavetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/giris': {
+      id: '/giris'
+      path: '/giris'
+      fullPath: '/giris'
+      preLoaderRoute: typeof GirisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sifre-sifirla': {
+      id: '/sifre-sifirla'
+      path: '/sifre-sifirla'
+      fullPath: '/sifre-sifirla'
+      preLoaderRoute: typeof SifreSifirlaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sifremi-unuttum': {
+      id: '/sifremi-unuttum'
+      path: '/sifremi-unuttum'
+      fullPath: '/sifremi-unuttum'
+      preLoaderRoute: typeof SifremiUnuttumRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ayarlar': {
+      id: '/_app/ayarlar'
+      path: '/ayarlar'
+      fullPath: '/ayarlar'
+      preLoaderRoute: typeof AppAyarlarRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/bolgeler': {
+      id: '/_app/bolgeler'
+      path: '/bolgeler'
+      fullPath: '/bolgeler'
+      preLoaderRoute: typeof AppBolgelerRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/denetim': {
+      id: '/_app/denetim'
+      path: '/denetim'
+      fullPath: '/denetim'
+      preLoaderRoute: typeof AppDenetimRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/entegrasyonlar': {
+      id: '/_app/entegrasyonlar'
+      path: '/entegrasyonlar'
+      fullPath: '/entegrasyonlar'
+      preLoaderRoute: typeof AppEntegrasyonlarRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/finans': {
+      id: '/_app/finans'
+      path: '/finans'
+      fullPath: '/finans'
+      preLoaderRoute: typeof AppFinansRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/katalog': {
+      id: '/_app/katalog'
+      path: '/katalog'
+      fullPath: '/katalog'
+      preLoaderRoute: typeof AppKatalogRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/profil': {
+      id: '/_app/profil'
+      path: '/profil'
+      fullPath: '/profil'
+      preLoaderRoute: typeof AppProfilRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/roller': {
+      id: '/_app/roller'
+      path: '/roller'
+      fullPath: '/roller'
+      preLoaderRoute: typeof AppRollerRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/sahipler': {
+      id: '/_app/sahipler'
+      path: '/sahipler'
+      fullPath: '/sahipler'
+      preLoaderRoute: typeof AppSahiplerRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/sistem': {
+      id: '/_app/sistem'
+      path: '/sistem'
+      fullPath: '/sistem'
+      preLoaderRoute: typeof AppSistemRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/takvim': {
+      id: '/_app/takvim'
+      path: '/takvim'
+      fullPath: '/takvim'
+      preLoaderRoute: typeof AppTakvimRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kullanicilar/': {
+      id: '/_app/kullanicilar/'
+      path: '/kullanicilar'
+      fullPath: '/kullanicilar/'
+      preLoaderRoute: typeof AppKullanicilarIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kullanicilar/$id': {
+      id: '/_app/kullanicilar/$id'
+      path: '/kullanicilar/$id'
+      fullPath: '/kullanicilar/$id'
+      preLoaderRoute: typeof AppKullanicilarIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/mesajlar/': {
+      id: '/_app/mesajlar/'
+      path: '/mesajlar'
+      fullPath: '/mesajlar/'
+      preLoaderRoute: typeof AppMesajlarIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/mesajlar/$id': {
+      id: '/_app/mesajlar/$id'
+      path: '/mesajlar/$id'
+      fullPath: '/mesajlar/$id'
+      preLoaderRoute: typeof AppMesajlarIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rezervasyonlar/': {
+      id: '/_app/rezervasyonlar/'
+      path: '/rezervasyonlar'
+      fullPath: '/rezervasyonlar/'
+      preLoaderRoute: typeof AppRezervasyonlarIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rezervasyonlar/yeni': {
+      id: '/_app/rezervasyonlar/yeni'
+      path: '/rezervasyonlar/yeni'
+      fullPath: '/rezervasyonlar/yeni'
+      preLoaderRoute: typeof AppRezervasyonlarYeniRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/teklif-talepleri/': {
+      id: '/_app/teklif-talepleri/'
+      path: '/teklif-talepleri'
+      fullPath: '/teklif-talepleri/'
+      preLoaderRoute: typeof AppTeklifTalepleriIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/teklif-talepleri/$id': {
+      id: '/_app/teklif-talepleri/$id'
+      path: '/teklif-talepleri/$id'
+      fullPath: '/teklif-talepleri/$id'
+      preLoaderRoute: typeof AppTeklifTalepleriIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/villalar/': {
+      id: '/_app/villalar/'
+      path: '/villalar'
+      fullPath: '/villalar/'
+      preLoaderRoute: typeof AppVillalarIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/villalar/$id': {
+      id: '/_app/villalar/$id'
+      path: '/villalar/$id'
+      fullPath: '/villalar/$id'
+      preLoaderRoute: typeof AppVillalarIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rezervasyonlar/$id/': {
+      id: '/_app/rezervasyonlar/$id/'
+      path: '/rezervasyonlar/$id'
+      fullPath: '/rezervasyonlar/$id/'
+      preLoaderRoute: typeof AppRezervasyonlarIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rezervasyonlar/$id/duzenle': {
+      id: '/_app/rezervasyonlar/$id/duzenle'
+      path: '/rezervasyonlar/$id/duzenle'
+      fullPath: '/rezervasyonlar/$id/duzenle'
+      preLoaderRoute: typeof AppRezervasyonlarIdDuzenleRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
 
+interface AppRouteChildren {
+  AppAyarlarRoute: typeof AppAyarlarRoute
+  AppBolgelerRoute: typeof AppBolgelerRoute
+  AppDenetimRoute: typeof AppDenetimRoute
+  AppEntegrasyonlarRoute: typeof AppEntegrasyonlarRoute
+  AppFinansRoute: typeof AppFinansRoute
+  AppKatalogRoute: typeof AppKatalogRoute
+  AppProfilRoute: typeof AppProfilRoute
+  AppRollerRoute: typeof AppRollerRoute
+  AppSahiplerRoute: typeof AppSahiplerRoute
+  AppSistemRoute: typeof AppSistemRoute
+  AppTakvimRoute: typeof AppTakvimRoute
+  AppIndexRoute: typeof AppIndexRoute
+  AppKullanicilarIdRoute: typeof AppKullanicilarIdRoute
+  AppMesajlarIdRoute: typeof AppMesajlarIdRoute
+  AppRezervasyonlarYeniRoute: typeof AppRezervasyonlarYeniRoute
+  AppTeklifTalepleriIdRoute: typeof AppTeklifTalepleriIdRoute
+  AppVillalarIdRoute: typeof AppVillalarIdRoute
+  AppKullanicilarIndexRoute: typeof AppKullanicilarIndexRoute
+  AppMesajlarIndexRoute: typeof AppMesajlarIndexRoute
+  AppRezervasyonlarIndexRoute: typeof AppRezervasyonlarIndexRoute
+  AppTeklifTalepleriIndexRoute: typeof AppTeklifTalepleriIndexRoute
+  AppVillalarIndexRoute: typeof AppVillalarIndexRoute
+  AppRezervasyonlarIdDuzenleRoute: typeof AppRezervasyonlarIdDuzenleRoute
+  AppRezervasyonlarIdIndexRoute: typeof AppRezervasyonlarIdIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAyarlarRoute: AppAyarlarRoute,
+  AppBolgelerRoute: AppBolgelerRoute,
+  AppDenetimRoute: AppDenetimRoute,
+  AppEntegrasyonlarRoute: AppEntegrasyonlarRoute,
+  AppFinansRoute: AppFinansRoute,
+  AppKatalogRoute: AppKatalogRoute,
+  AppProfilRoute: AppProfilRoute,
+  AppRollerRoute: AppRollerRoute,
+  AppSahiplerRoute: AppSahiplerRoute,
+  AppSistemRoute: AppSistemRoute,
+  AppTakvimRoute: AppTakvimRoute,
+  AppIndexRoute: AppIndexRoute,
+  AppKullanicilarIdRoute: AppKullanicilarIdRoute,
+  AppMesajlarIdRoute: AppMesajlarIdRoute,
+  AppRezervasyonlarYeniRoute: AppRezervasyonlarYeniRoute,
+  AppTeklifTalepleriIdRoute: AppTeklifTalepleriIdRoute,
+  AppVillalarIdRoute: AppVillalarIdRoute,
+  AppKullanicilarIndexRoute: AppKullanicilarIndexRoute,
+  AppMesajlarIndexRoute: AppMesajlarIndexRoute,
+  AppRezervasyonlarIndexRoute: AppRezervasyonlarIndexRoute,
+  AppTeklifTalepleriIndexRoute: AppTeklifTalepleriIndexRoute,
+  AppVillalarIndexRoute: AppVillalarIndexRoute,
+  AppRezervasyonlarIdDuzenleRoute: AppRezervasyonlarIdDuzenleRoute,
+  AppRezervasyonlarIdIndexRoute: AppRezervasyonlarIdIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  DavetRoute: DavetRoute,
+  GirisRoute: GirisRoute,
+  SifreSifirlaRoute: SifreSifirlaRoute,
+  SifremiUnuttumRoute: SifremiUnuttumRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

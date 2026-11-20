@@ -1,5 +1,5 @@
 {
-  "id": "74a74277-3196-48d4-9c11-2b25d8cdc5c3",
+  "id": "65af8f84-bfa3-4f9c-83eb-e5eb32fd48f1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4270,7 +4270,8 @@
         },
         "source": {
           "name": "source",
-          "type": "text",
+          "type": "rate_source",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -4339,7 +4340,8 @@
         },
         "source": {
           "name": "source",
-          "type": "text",
+          "type": "rate_source",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -4348,6 +4350,24 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "tcmb_rate": {
+          "name": "tcmb_rate",
+          "type": "numeric(18, 8)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tcmb_fetched_at": {
+          "name": "tcmb_fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "manual_set_by_user_id": {
+          "name": "manual_set_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -4365,7 +4385,21 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "exchange_rates_manual_set_by_user_id_users_id_fk": {
+          "name": "exchange_rates_manual_set_by_user_id_users_id_fk",
+          "tableFrom": "exchange_rates",
+          "tableTo": "users",
+          "columnsFrom": [
+            "manual_set_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -4377,6 +4411,14 @@
         "exchange_rates_positive": {
           "name": "exchange_rates_positive",
           "value": "\"exchange_rates\".\"rate\" > 0"
+        },
+        "exchange_rates_tcmb_positive": {
+          "name": "exchange_rates_tcmb_positive",
+          "value": "\"exchange_rates\".\"tcmb_rate\" IS NULL OR \"exchange_rates\".\"tcmb_rate\" > 0"
+        },
+        "exchange_rates_tcmb_consistent": {
+          "name": "exchange_rates_tcmb_consistent",
+          "value": "\"exchange_rates\".\"source\" <> 'tcmb' OR (\"exchange_rates\".\"tcmb_rate\" IS NOT NULL AND \"exchange_rates\".\"rate\" = \"exchange_rates\".\"tcmb_rate\")"
         }
       },
       "isRLSEnabled": false
@@ -9711,6 +9753,14 @@
       "values": [
         "percent",
         "fixed"
+      ]
+    },
+    "public.rate_source": {
+      "name": "rate_source",
+      "schema": "public",
+      "values": [
+        "manual",
+        "tcmb"
       ]
     },
     "public.block_kind": {

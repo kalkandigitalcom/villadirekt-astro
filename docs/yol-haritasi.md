@@ -94,7 +94,7 @@ metinleri (Faz 7–8).
 yazılıyor), voucher ve paylaşım linki, teklif talepleri ve iletişim mesajları (Faz 6), finans/komisyon raporu
 (Faz 7 ekranıyla), iCal senkronu ve TCMB kurları (Faz 6 — planlandığı gibi). KRR-22 kararı Faz 6'da uygulandı.
 
-## Faz 6 — Entegrasyonlar ve zamanlanmış işler 🔨 (onay bekliyor)
+## Faz 6 — Entegrasyonlar ve zamanlanmış işler ✅ (onaylandı, `13b1347`)
 
 - İş giriş noktası `dist/jobs.js` (advisory lock, `job_runs`), admin iş/mail kuyruğu görünümü (ADR 0014).
 - SSRF korumalı dış istek istemcisi (bağlantı anında adres denetimi, yönlendirme, boyut/zaman sınırı).
@@ -110,11 +110,23 @@ hazır), mail şablonlarının panelden düzenlenmesi (şimdilik kodda), finans/
 doğrulaması (SPF/DKIM) ve deneme gönderimi; Coolify Scheduled Tasks kurulumu (ADR 0014 tablosu); üretim ağından
 TCMB/KTB/Kiraligim erişim denemesi.
 
-## Faz 7 — Admin paneli
+## Faz 7 — Admin paneli 🔨 (onay bekliyor)
 
-- Oturum, izin bazlı menü, ortak tablo/form bileşenleri.
-- Kullanıcı/rol/izin yönetimi ekranları, bölge ağacı (sürükle-bırak taşıma).
-- Modül ekranları (eski 31 bölüm), rezervasyon takvimi, fiyat takvimi, çeviri panelleri.
+- Oturum (şifre + 2FA kurulum/doğrulama, kurtarma kodu, davet, şifre sıfırlama), izin bazlı menü, mobil çekmece,
+  ortak tablo/form/diyalog bileşenleri ve ekran durumları (ADR 0015).
+- Panel özeti; rezervasyon listesi/detayı/oluşturma/düzenleme (ödeme onayı, defter, iptal/ret/yeniden açma, süre
+  uzatma, ödeme linki, paylaşım, voucher, kimlik görüntüleme); takvim (sahip blokları, iCal kaynakları).
+- Villalar (genel, görseller, fiyatlar, yayın), bölgeler, katalog, mülk sahipleri.
+- Finans ve komisyon raporu (+ CSV), teklif talepleri, iletişim mesajları.
+- Kullanıcılar, roller ve izin matrisi, denetim kaydı, profil.
+- Ayarlar: genel site ayarları (eşzamanlı kayıt korumalı), diller, ödeme yöntemleri, banka/WU hesapları, döviz
+  kurları (Manuel/TCMB kaynağı, TCMB'ye dönüş).
+- Sistem görevleri (son çalışma, elle başlatma) ve e-posta kuyruğu (hatalı mailler, yeniden deneme); entegrasyonlar
+  (Kiraligim bağlantı/webhook/senkron, KTB belge durumu ve tekil kontrol).
+- Testler: arayüz bileşen testleri (jsdom) + Playwright E2E (gerçek API ve veritabanı; masaüstü ve mobil).
+
+**Faz 7'den sonraya kalan:** logo/vitrin görseli yükleme ve içerik (sayfa, blog, menü) yönetimi public site ile (Faz 8);
+mail şablonlarının panelden düzenlenmesi; fiyat takviminin sürükle-seç düzenleyicisi (şimdilik aralık formu).
 
 ## Faz 8 — Public site
 

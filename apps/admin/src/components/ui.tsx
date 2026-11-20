@@ -1,0 +1,329 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
+import type { Tone } from "../lib/format.ts";
+
+/* Ortak arayüz bileşenleri: erişilebilir (etiket–alan bağlı, hata `aria-invalid` + `aria-describedby`). */
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "danger" | "ghost";
+  size?: "sm" | "md";
+  busy?: boolean;
+};
+
+export function Button({
+  variant = "secondary",
+  size = "md",
+  busy,
+  disabled,
+  children,
+  className,
+  type,
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      type={type ?? "button"}
+      className={`btn btn-${variant} btn-${size} ${className ?? ""}`}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      {...rest}
+    >
+      {busy ? <span className="spinner spinner-sm" aria-hidden /> : null}
+      {children}
+    </button>
+  );
+}
+
+export function Field({
+  label,
+  error,
+  hint,
+  children,
+  required,
+}: {
+  label: string;
+  error?: string | undefined;
+  hint?: string | undefined;
+  required?: boolean | undefined;
+  children: (props: {
+    id: string;
+    "aria-invalid"?: boolean;
+    "aria-describedby"?: string;
+  }) => ReactNode;
+}) {
+  const id = useId();
+  const describedBy = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
+  return (
+    <div className={`field ${error ? "field-error" : ""}`}>
+      <label htmlFor={id}>
+        {label}
+        {required ? <span aria-hidden> *</span> : null}
+      </label>
+      {children({
+        id,
+        ...(error ? { "aria-invalid": true } : {}),
+        ...(describedBy ? { "aria-describedby": describedBy } : {}),
+      })}
+      {error ? (
+        <p className="field-msg" id={`${id}-err`} role="alert">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="field-hint" id={`${id}-hint`}>
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function TextField({
+  label,
+  error,
+  hint,
+  required,
+  ...input
+}: InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  error?: string | undefined;
+  hint?: string | undefined;
+}) {
+  return (
+    <Field label={label} error={error} hint={hint} required={required ?? false}>
+      {(p) => <input {...p} required={required} {...input} />}
+    </Field>
+  );
+}
+
+export function SelectField({
+  label,
+  error,
+  hint,
+  options,
+  ...select
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  label: string;
+  error?: string | undefined;
+  hint?: string | undefined;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <Field label={label} error={error} hint={hint}>
+      {(p) => (
+        <select {...p} {...select}>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+export function TextAreaField({
+  label,
+  error,
+  hint,
+  ...ta
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  label: string;
+  error?: string | undefined;
+  hint?: string | undefined;
+}) {
+  return (
+    <Field label={label} error={error} hint={hint}>
+      {(p) => <textarea rows={4} {...p} {...ta} />}
+    </Field>
+  );
+}
+
+export function Checkbox({
+  label,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean | undefined;
+}) {
+  return (
+    <label className="checkbox">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function Badge({
+  tone = "neutral",
+  children,
+}: {
+  tone?: Tone | undefined;
+  children: ReactNode;
+}) {
+  return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+export function Card({
+  title,
+  actions,
+  children,
+  className,
+}: {
+  title?: ReactNode | undefined;
+  actions?: ReactNode | undefined;
+  children: ReactNode;
+  className?: string | undefined;
+}) {
+  return (
+    <section className={`card ${className ?? ""}`}>
+      {title || actions ? (
+        <header className="card-header">
+          {title ? <h2>{title}</h2> : <span />}
+          {actions ? <div className="card-actions">{actions}</div> : null}
+        </header>
+      ) : null}
+      <div className="card-body">{children}</div>
+    </section>
+  );
+}
+
+export function Tabs<T extends string>({
+  value,
+  onChange,
+  tabs,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  tabs: { value: T; label: string; hidden?: boolean }[];
+}) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs
+        .filter((t) => !t.hidden)
+        .map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            role="tab"
+            aria-selected={value === t.value}
+            className={value === t.value ? "active" : ""}
+            onClick={() => onChange(t.value)}
+          >
+            {t.label}
+          </button>
+        ))}
+    </div>
+  );
+}
+
+/** Modal: native <dialog>; Esc ile kapanır, odak içeride kalır. */
+export function Modal({
+  open,
+  title,
+  onClose,
+  children,
+  footer,
+  wide,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode | undefined;
+  wide?: boolean | undefined;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      if (typeof d.showModal === "function") d.showModal();
+      else d.setAttribute("open", "");
+    } else if (!open && d.open) {
+      if (typeof d.close === "function") d.close();
+      else d.removeAttribute("open");
+    }
+  }, [open]);
+  if (!open) return null;
+  return (
+    <dialog
+      ref={ref}
+      className={`modal ${wide ? "modal-wide" : ""}`}
+      aria-label={title}
+      onCancel={(e) => (e.preventDefault(), onClose())}
+    >
+      <header className="modal-header">
+        <h2>{title}</h2>
+        <button type="button" className="icon-btn" aria-label="Kapat" onClick={onClose}>
+          ×
+        </button>
+      </header>
+      <div className="modal-body">{children}</div>
+      {footer ? <footer className="modal-footer">{footer}</footer> : null}
+    </dialog>
+  );
+}
+
+export function Pagination({
+  offset,
+  limit,
+  total,
+  onChange,
+}: {
+  offset: number;
+  limit: number;
+  total: number;
+  onChange: (offset: number) => void;
+}) {
+  if (total <= limit) return null;
+  const page = Math.floor(offset / limit) + 1;
+  const pages = Math.ceil(total / limit);
+  return (
+    <nav className="pagination" aria-label="Sayfalar">
+      <Button size="sm" disabled={page <= 1} onClick={() => onChange(offset - limit)}>
+        ‹ Önceki
+      </Button>
+      <span>
+        {page} / {pages} · {total} kayıt
+      </span>
+      <Button size="sm" disabled={page >= pages} onClick={() => onChange(offset + limit)}>
+        Sonraki ›
+      </Button>
+    </nav>
+  );
+}
+
+export function Spinner({ label = "Yükleniyor" }: { label?: string }) {
+  return <span className="spinner" role="status" aria-label={label} />;
+}
+
+export function KeyValue({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <dl className="kv">
+      {items.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

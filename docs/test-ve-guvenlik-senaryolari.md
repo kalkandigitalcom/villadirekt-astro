@@ -202,3 +202,31 @@ Bölge ağacı ve yetkilendirme için senaryo kataloğu. Her senaryo bir katmana
 | R-01  | Saklama temizliği; denetim kaydının bayraksız silinmesi                                           | Yalnız süresi dolanlar; reddedilir                                   | API, DB              | ✅    |
 | Q-01  | Teklif/mesaj: bot tuzağı, ters tarih, iletişimsiz mesaj, yönetici bildirimi, maskeli liste, yetki | 400 / 400 / 400 / kuyrukta / maskeli / 403                           | API                  | ✅    |
 | E-01  | Üretimde bellek mail taşıyıcısı; anahtarsız Resend; geçersiz bildirim adresi                      | Açılış reddedilir                                                    | birim                | ✅    |
+
+## 9. Admin paneli (Faz 7)
+
+Bileşen testleri: `apps/admin/test/screens.test.tsx` (jsdom, gerçek router, sahte ağ). E2E: `apps/admin/e2e/*.spec.ts`
+(Playwright; gerçek API + tek kullanımlık veritabanı; `pnpm --filter @villa/admin e2e`).
+
+| #     | Senaryo                                                                                | Beklenen                                                        | Katman  | Durum |
+| ----- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------- | ----- |
+| UI-01 | Oturum yok / `/me` 500                                                                 | Giriş sayfasına dönüş adresiyle (döngüsüz) / hata + tekrar dene | UI      | ✅    |
+| UI-02 | Gerçek giriş: şifre + TOTP                                                             | Panel açılır; oturum çerezi HttpOnly                            | E2E     | ✅    |
+| UI-03 | İzinsiz modül: menü, doğrudan adres, arayüz atlanıp API çağrısı                        | Gizli / "yetkiniz yok" ve sorgu yok / 403                       | UI, E2E | ✅    |
+| UI-04 | Arayüz izin verse de API 403                                                           | Yetkisiz durumu                                                 | UI      | ✅    |
+| UI-05 | Yükleniyor, boş, hata→tekrar dene, bulunamadı (silinmiş kayıt bağlantısı)              | Doğru durum ekranı                                              | UI      | ✅    |
+| UI-06 | Rezervasyon oluştur (canlı fiyat) → ödeme onayı → iptal (gerekçe zorunlu) → denetim    | Durumlar ve denetim kaydı                                       | E2E     | ✅    |
+| UI-07 | Çakışan tarihe rezervasyon                                                             | API reddeder, form sayfasında hata                              | E2E     | ✅    |
+| UI-08 | İki yönetici aynı anda ayar kaydeder                                                   | İkinci 409 + güncel veriyi yükle; tekrar kaydedebilir           | UI, E2E | ✅    |
+| UI-09 | Alan doğrulama hatası                                                                  | İlgili alanın altında                                           | UI      | ✅    |
+| UI-10 | Manuel kur gir / TCMB'ye dön; TCMB kuru yokken dönüş                                   | "Manuel" rozeti, denetim / DELETE çağrısı / buton kapalı        | UI, E2E | ✅    |
+| UI-11 | Görev listesi (başarısız, hiç çalışmamış), elle başlatma; mail yeniden deneme 409      | Durumlar; izinsiz buton yok; hata mesajı                        | UI      | ✅    |
+| UI-12 | Okunmamış mesaj açılınca                                                               | Bir kez okundu işaretlenir                                      | UI      | ✅    |
+| UI-13 | Finans: filtre, yalnız iptalde kalan tutar olan aralık, CSV                            | Aralık API'ye; boş sayılmaz; dosya iner                         | UI, E2E | ✅    |
+| UI-14 | Kişisel veri izni olmayan rol                                                          | Misafir adı/telefonu açık görünmez                              | E2E     | ✅    |
+| UI-15 | Mobil (Pixel 7): çekmece menü, kart tablolar, diyalog ekrana sığar, yatay kaydırma yok | Kullanılabilir                                                  | E2E     | ✅    |
+| A7-01 | Kur kaynağı: TCMB işi manuel kuru ezmez; kaldırınca TCMB'ye döner; TCMB yokken 409     | Denetim `exchange_rate.manual_set/removed`                      | API     | ✅    |
+| A7-02 | Ayarlar: eşzamanlı kayıt 409, kapalı dil varsayılan olamaz                             | 409                                                             | API     | ✅    |
+| A7-03 | Ödeme: IBAN doğrulama, izne göre maskeleme, kullanılan yöntem silinemez                | 400 / maskeli / 409                                             | API     | ✅    |
+| A7-04 | Panel özeti bölümleri izne göre; finans toplamları ve CSV formül kaçışı                | Yetkisiz bölüm `null`                                           | API     | ✅    |
+| A7-05 | Tekil teklif/mesaj ucu: maskeleme, yetki, 404                                          | Aynı kurallar                                                   | API     | ✅    |

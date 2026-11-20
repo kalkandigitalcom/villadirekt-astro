@@ -1,0 +1,207 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { z } from "zod";
+import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
+import { EmptyState, QueryView } from "../components/states.tsx";
+import { DataTable } from "../components/table.tsx";
+import { Badge, Button, Checkbox, Modal, Tabs } from "../components/ui.tsx";
+import {
+  cleanTranslations,
+  TranslationFields,
+  type NameTranslation,
+} from "../features/translations.tsx";
+import {
+  CATALOG_KINDS,
+  nameOf,
+  useCatalog,
+  type CatalogItem,
+  type CatalogPath,
+} from "../features/villas/hooks.ts";
+import { del, patch, post, put } from "../lib/api.ts";
+import { useCan } from "../lib/auth.ts";
+import { useAction } from "../lib/mutation.ts";
+
+export const Route = createFileRoute("/_app/katalog")({
+  validateSearch: z.object({
+    tur: z.enum(["villa-types", "features", "house-rules", "price-inclusions"]).optional(),
+  }),
+  component: guarded(["catalog.view"], CatalogPage),
+});
+
+/** Villa tipleri, özellikler, ev kuralları, fiyata dahiller. Kullanımdaki kayıt silinemez (sunucu 409). */
+function CatalogPage() {
+  const { tur = "villa-types" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const kind = CATALOG_KINDS.find((k) => k.path === tur) ?? CATALOG_KINDS[0];
+  const can = useCan();
+  const q = useCatalog(kind.path);
+  const [edit, setEdit] = useState<CatalogItem | "new" | null>(null);
+  const inv = [["catalog", kind.path]];
+  const order = useAction((ids: string[]) => put(`/${kind.path}/order`, { ids }), {
+    success: "Sıra kaydedildi.",
+    invalidate: inv,
+  });
+  const remove = useAction((id: string) => del(`/${kind.path}/${id}`), {
+    success: "Silindi.",
+    invalidate: inv,
+  });
+  return (
+    <RequirePermission perms={["catalog.view"]}>
+      <PageHeader
+        title="Katalog"
+        actions={
+          can("catalog.create") ? (
+            <Button variant="primary" onClick={() => setEdit("new")}>
+              Yeni kayıt
+            </Button>
+          ) : null
+        }
+      />
+      <Tabs<CatalogPath>
+        value={kind.path}
+        onChange={(t) => void navigate({ search: { tur: t } })}
+        tabs={CATALOG_KINDS.map((k) => ({ value: k.path, label: k.label }))}
+      />
+      <QueryView query={q} isEmpty={(d) => d.length === 0} empty={<EmptyState title="Kayıt yok" />}>
+        {(rows) => (
+          <DataTable
+            rows={rows}
+            rowKey={(r) => r.id}
+            columns={[
+              {
+                key: "name",
+                header: "Ad",
+                render: (r) => (
+                  <span>
+                    {nameOf(r.translations)}{" "}
+                    <span className="muted">{r.translations.map((t) => t.locale).join(", ")}</span>
+                  </span>
+                ),
+              },
+              ...(kind.slug
+                ? [
+                    {
+                      key: "home",
+                      header: "Anasayfa",
+                      render: (r: CatalogItem) =>
+                        r.showOnHomepage ? <Badge tone="info">Gösteriliyor</Badge> : "—",
+                    },
+                  ]
+                : []),
+              {
+                key: "usage",
+                header: "Kullanan villa",
+                align: "right" as const,
+                render: (r) => r.usage,
+              },
+              {
+                key: "act",
+                header: "İşlem",
+                render: (r) => {
+                  const i = rows.indexOf(r);
+                  const ids = rows.map((x) => x.id);
+                  const sw = (a: number, b: number) => {
+                    const x = [...ids];
+                    [x[a], x[b]] = [x[b] as string, x[a] as string];
+                    return x;
+                  };
+                  return (
+                    <span className="row">
+                      {can("catalog.update") ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label="Yukarı"
+                            disabled={i === 0}
+                            onClick={() => order.mutate(sw(i, i - 1))}
+                          >
+                            ↑
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label="Aşağı"
+                            disabled={i === rows.length - 1}
+                            onClick={() => order.mutate(sw(i, i + 1))}
+                          >
+                            ↓
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setEdit(r)}>
+                            Düzenle
+                          </Button>
+                        </>
+                      ) : null}
+                      {can("catalog.delete") ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={r.usage > 0}
+                          title={r.usage > 0 ? "Kullanımda; önce villalardan kaldırın" : undefined}
+                          onClick={() => confirm("Silinsin mi?") && remove.mutate(r.id)}
+                        >
+                          Sil
+                        </Button>
+                      ) : null}
+                    </span>
+                  );
+                },
+              },
+            ]}
+          />
+        )}
+      </QueryView>
+      {edit ? (
+        <ItemDialog
+          path={kind.path}
+          withSlug={kind.slug}
+          item={edit === "new" ? null : edit}
+          onClose={() => setEdit(null)}
+        />
+      ) : null}
+    </RequirePermission>
+  );
+}
+
+function ItemDialog({
+  path,
+  withSlug,
+  item,
+  onClose,
+}: {
+  path: CatalogPath;
+  withSlug: boolean;
+  item: CatalogItem | null;
+  onClose: () => void;
+}) {
+  const [tr, setTr] = useState<NameTranslation[]>(item?.translations.map((t) => ({ ...t })) ?? []);
+  const [home, setHome] = useState(item?.showOnHomepage ?? false);
+  const body = () => ({
+    translations: cleanTranslations(tr),
+    ...(withSlug ? { showOnHomepage: home } : {}),
+  });
+  const m = useAction(
+    () => (item ? patch(`/${path}/${item.id}`, body()) : post(`/${path}`, body())),
+    { success: "Kaydedildi.", invalidate: [["catalog", path]], onSuccess: onClose },
+  );
+  return (
+    <Modal
+      open
+      title={item ? "Düzenle" : "Yeni kayıt"}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="primary" busy={m.isPending} onClick={() => m.mutate(undefined)}>
+            Kaydet
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        <TranslationFields value={tr} onChange={setTr} withSlug={withSlug} errors={m.fieldErrors} />
+        {withSlug ? <Checkbox label="Anasayfada göster" checked={home} onChange={setHome} /> : null}
+      </div>
+    </Modal>
+  );
+}

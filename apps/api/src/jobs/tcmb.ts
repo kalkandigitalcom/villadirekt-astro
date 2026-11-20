@@ -10,6 +10,7 @@ import type { JobDefinition, JobServices } from "./runner.ts";
  * - Kur değişmediyse geçmişe yeni satır eklenmez (idempotent; gün içinde tekrar çalışabilir).
  * - %20'den fazla sapma → o para birimi atlanır (diğerleri yazılır); iş "başarısız" ve sapma koduyla
  *   kaydedilir ki fark edilsin; admin kuru elle girebilir.
+ * - Manuel kur aktifse etkin kur değişmez; yalnız son TCMB kuru saklanır (karar 2026-11-20).
  * - Rezervasyonlar kayıt anındaki kuru sakladığı için yeni kur mevcut rezervasyonları değiştirmez.
  */
 export async function refreshTcmb(services: JobServices) {
@@ -30,6 +31,7 @@ export async function refreshTcmb(services: JobServices) {
   const fetchedAt = now();
   const changed: string[] = [];
   const rejected: string[] = [];
+  const kept: string[] = [];
   await db.transaction(async (tx) => {
     for (const currency of TCMB_CURRENCIES) {
       const rate = bulletin.rates[currency];
@@ -38,18 +40,32 @@ export async function refreshTcmb(services: JobServices) {
         .from(exchangeRates)
         .where(eq(exchangeRates.currency, currency))
         .for("update");
-      if (current && Number(current.rate) === Number(rate)) continue;
-      if (deviates(current?.rate ?? null, rate)) {
+      if (current?.tcmbRate && Number(current.tcmbRate) === Number(rate)) continue;
+      if (deviates(current?.tcmbRate ?? null, rate)) {
         rejected.push(currency);
         continue;
       }
-      await tx
-        .insert(exchangeRates)
-        .values({ currency, rate, source: "tcmb", fetchedAt })
-        .onConflictDoUpdate({
-          target: exchangeRates.currency,
-          set: { rate, source: "tcmb", fetchedAt },
+      if (!current)
+        await tx.insert(exchangeRates).values({
+          currency,
+          rate,
+          source: "tcmb",
+          fetchedAt,
+          tcmbRate: rate,
+          tcmbFetchedAt: fetchedAt,
         });
+      else if (current.source === "manual") {
+        // Manuel kur aktif: etkin kura dokunulmaz; yalnız son TCMB kuru saklanır (geri dönüş için).
+        await tx
+          .update(exchangeRates)
+          .set({ tcmbRate: rate, tcmbFetchedAt: fetchedAt })
+          .where(eq(exchangeRates.currency, currency));
+        kept.push(currency);
+      } else
+        await tx
+          .update(exchangeRates)
+          .set({ rate, fetchedAt, tcmbRate: rate, tcmbFetchedAt: fetchedAt })
+          .where(eq(exchangeRates.currency, currency));
       await tx.insert(exchangeRateHistory).values({ currency, rate, source: "tcmb", fetchedAt });
       changed.push(currency);
     }
@@ -62,6 +78,7 @@ export async function refreshTcmb(services: JobServices) {
   return {
     bulletinDate: bulletin.date,
     changed,
+    manualKept: kept,
     unchanged: TCMB_CURRENCIES.filter((c) => !changed.includes(c)),
   };
 }

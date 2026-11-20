@@ -46,6 +46,25 @@ export function inquiriesRoutes(): AdminRouter {
     });
   });
 
+  r.on("GET", "/offers/:id", access.permission("inquiries.view"), async (c) => {
+    const { db } = c.get("services");
+    const [o] = await db
+      .select()
+      .from(offerRequests)
+      .where(eq(offerRequests.id, uuidParam(c, "id")));
+    if (!o) throw new AppError("NOT_FOUND", "Teklif talebi bulunamadı.");
+    return c.json(
+      pii(c)
+        ? o
+        : {
+            ...o,
+            fullName: maskName(o.fullName),
+            phone: maskPhone(o.phone),
+            email: maskEmail(o.email),
+          },
+    );
+  });
+
   r.on("PATCH", "/offers/:id", access.permission("inquiries.update"), async (c) => {
     const { db } = c.get("services");
     const id = uuidParam(c, "id");
@@ -117,6 +136,25 @@ export function inquiriesRoutes(): AdminRouter {
       ),
       total: total?.n ?? 0,
     });
+  });
+
+  r.on("GET", "/messages/:id", access.permission("inquiries.view"), async (c) => {
+    const { db } = c.get("services");
+    const [m] = await db
+      .select()
+      .from(contactMessages)
+      .where(eq(contactMessages.id, uuidParam(c, "id")));
+    if (!m) throw new AppError("NOT_FOUND", "Mesaj bulunamadı.");
+    return c.json(
+      pii(c)
+        ? m
+        : {
+            ...m,
+            fullName: maskName(m.fullName),
+            phone: maskPhone(m.phone),
+            email: maskEmail(m.email),
+          },
+    );
   });
 
   r.on("PATCH", "/messages/:id", access.permission("inquiries.update"), async (c) => {

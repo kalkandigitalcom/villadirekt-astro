@@ -6,11 +6,11 @@ import {
   numeric,
   pgEnum,
   pgTable,
-  text,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
 import { currency, daterange, id, minor, timestamps } from "./_shared.ts";
+import { users } from "./identity.ts";
 import { villas } from "./villas.ts";
 
 /**
@@ -76,22 +76,38 @@ export const villaDiscounts = pgTable(
   ],
 );
 
+export const rateSource = pgEnum("rate_source", ["manual", "tcmb"]);
+
 /**
  * Güncel kurlar: 1 birim = `rate` TRY. TRY satırı yoktur (pivot).
  * Kur yoksa fiyat HESAPLANMAZ (PRA-02); tahmini değer üretilmez.
+ *
+ * Kaynak ayrımı (karar 2026-11-20): `rate` fiyatlamada kullanılan ETKİN kurdur; `source` onun kaynağıdır.
+ * TCMB işi son TCMB kurunu her zaman `tcmb_rate`'e yazar; `rate`'i yalnız kaynak 'tcmb' ise değiştirir.
+ * Manuel kur aktifken (source = 'manual') otomatik iş etkin kuru DEĞİŞTİRMEZ. Admin manuel kuru kaldırınca
+ * etkin kur son TCMB kuruna döner.
  */
 export const exchangeRates = pgTable(
   "exchange_rates",
   {
     currency: currency().primaryKey(),
     rate: numeric({ precision: 18, scale: 8 }).notNull(),
-    source: text().notNull(),
+    source: rateSource().notNull(),
     fetchedAt: timestamp({ withTimezone: true }).notNull(),
+    /** Son TCMB kuru (manuel kur aktifken de güncellenir). */
+    tcmbRate: numeric({ precision: 18, scale: 8 }),
+    tcmbFetchedAt: timestamp({ withTimezone: true }),
+    manualSetByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
     ...timestamps(),
   },
   (t) => [
     check("exchange_rates_not_try", sql`${t.currency} <> 'TRY'`),
     check("exchange_rates_positive", sql`${t.rate} > 0`),
+    check("exchange_rates_tcmb_positive", sql`${t.tcmbRate} IS NULL OR ${t.tcmbRate} > 0`),
+    check(
+      "exchange_rates_tcmb_consistent",
+      sql`${t.source} <> 'tcmb' OR (${t.tcmbRate} IS NOT NULL AND ${t.rate} = ${t.tcmbRate})`,
+    ),
   ],
 );
 
@@ -102,7 +118,7 @@ export const exchangeRateHistory = pgTable(
     id: id(),
     currency: currency().notNull(),
     rate: numeric({ precision: 18, scale: 8 }).notNull(),
-    source: text().notNull(),
+    source: rateSource().notNull(),
     fetchedAt: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [

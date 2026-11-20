@@ -11,6 +11,7 @@ CREATE TYPE "public"."user_token_purpose" AS ENUM('invite', 'password_reset');--
 CREATE TYPE "public"."image_status" AS ENUM('pending', 'ready', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."pool_kind" AS ENUM('main', 'indoor', 'child');--> statement-breakpoint
 CREATE TYPE "public"."discount_kind" AS ENUM('percent', 'fixed');--> statement-breakpoint
+CREATE TYPE "public"."rate_source" AS ENUM('manual', 'tcmb');--> statement-breakpoint
 CREATE TYPE "public"."block_kind" AS ENUM('reservation', 'owner', 'external');--> statement-breakpoint
 CREATE TYPE "public"."calendar_source_kind" AS ENUM('ical', 'kiraligim');--> statement-breakpoint
 CREATE TYPE "public"."kiraligim_connection_status" AS ENUM('active', 'paused', 'disconnected');--> statement-breakpoint
@@ -541,7 +542,7 @@ CREATE TABLE "exchange_rate_history" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"currency" "currency" NOT NULL,
 	"rate" numeric(18, 8) NOT NULL,
-	"source" text NOT NULL,
+	"source" "rate_source" NOT NULL,
 	"fetched_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "exchange_rate_history_not_try" CHECK ("exchange_rate_history"."currency" <> 'TRY'),
 	CONSTRAINT "exchange_rate_history_positive" CHECK ("exchange_rate_history"."rate" > 0)
@@ -550,12 +551,17 @@ CREATE TABLE "exchange_rate_history" (
 CREATE TABLE "exchange_rates" (
 	"currency" "currency" PRIMARY KEY NOT NULL,
 	"rate" numeric(18, 8) NOT NULL,
-	"source" text NOT NULL,
+	"source" "rate_source" NOT NULL,
 	"fetched_at" timestamp with time zone NOT NULL,
+	"tcmb_rate" numeric(18, 8),
+	"tcmb_fetched_at" timestamp with time zone,
+	"manual_set_by_user_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "exchange_rates_not_try" CHECK ("exchange_rates"."currency" <> 'TRY'),
-	CONSTRAINT "exchange_rates_positive" CHECK ("exchange_rates"."rate" > 0)
+	CONSTRAINT "exchange_rates_positive" CHECK ("exchange_rates"."rate" > 0),
+	CONSTRAINT "exchange_rates_tcmb_positive" CHECK ("exchange_rates"."tcmb_rate" IS NULL OR "exchange_rates"."tcmb_rate" > 0),
+	CONSTRAINT "exchange_rates_tcmb_consistent" CHECK ("exchange_rates"."source" <> 'tcmb' OR ("exchange_rates"."tcmb_rate" IS NOT NULL AND "exchange_rates"."rate" = "exchange_rates"."tcmb_rate"))
 );
 --> statement-breakpoint
 CREATE TABLE "villa_discounts" (
@@ -1229,6 +1235,7 @@ ALTER TABLE "villa_type_links" ADD CONSTRAINT "villa_type_links_type_id_villa_ty
 ALTER TABLE "villa_videos" ADD CONSTRAINT "villa_videos_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villas" ADD CONSTRAINT "villas_region_id_regions_id_fk" FOREIGN KEY ("region_id") REFERENCES "public"."regions"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villas" ADD CONSTRAINT "villas_owner_id_property_owners_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."property_owners"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "exchange_rates" ADD CONSTRAINT "exchange_rates_manual_set_by_user_id_users_id_fk" FOREIGN KEY ("manual_set_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_discounts" ADD CONSTRAINT "villa_discounts_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_prices" ADD CONSTRAINT "villa_prices_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "external_calendar_events" ADD CONSTRAINT "external_calendar_events_source_id_external_calendar_sources_id_fk" FOREIGN KEY ("source_id") REFERENCES "public"."external_calendar_sources"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

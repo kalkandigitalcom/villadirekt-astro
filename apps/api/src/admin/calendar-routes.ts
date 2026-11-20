@@ -486,6 +486,31 @@ export function calendarRoutes(): AdminRouter {
 
 const CURRENCIES = ["EUR", "USD", "GBP"] as const;
 
+function currencyParam(raw: string | undefined) {
+  const currency = (raw ?? "").toUpperCase();
+  if (!(CURRENCIES as readonly string[]).includes(currency))
+    throw new AppError("VALIDATION_FAILED", "Para birimi geçersiz.", [
+      { path: "currency", message: "EUR, USD veya GBP" },
+    ]);
+  return currency as (typeof CURRENCIES)[number];
+}
+
+const rateView = (r: typeof exchangeRates.$inferSelect) => ({
+  currency: r.currency,
+  rate: r.rate,
+  source: r.source,
+  fetchedAt: r.fetchedAt,
+  tcmbRate: r.tcmbRate,
+  tcmbFetchedAt: r.tcmbFetchedAt,
+  manual: r.source === "manual",
+});
+
+/**
+ * KUR YÖNETİMİ. Etkin kur = manuel kur (aktifse) ya da son TCMB kuru.
+ * - PUT: manuel kur girer (kaynak "manual"); TCMB işi bu kaydın etkin kurunu artık değiştirmez.
+ * - DELETE …/manual: manuel kuru kaldırır, etkin kur son TCMB kuruna döner (TCMB kuru yoksa 409).
+ * Her iki işlem denetlenir ve geçmişe yazılır. Rezervasyonlar kayıt anındaki kuru sakladığından etkilenmez.
+ */
 export function exchangeRateRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/exchange-rates");
 
@@ -497,21 +522,14 @@ export function exchangeRateRoutes(): AdminRouter {
       .from(exchangeRateHistory)
       .orderBy(desc(exchangeRateHistory.fetchedAt))
       .limit(60);
-    return c.json({ current, history });
+    return c.json({ current: current.map(rateView), history });
   });
 
-  /** Elle kur girişi (TCMB işi Faz 6). Rezervasyonlar kayıt anındaki kuru saklar; yeni kur eskileri etkilemez. */
   r.on("PUT", "/:currency", access.permission("settings.update"), async (c) => {
     const { db, redis, now } = c.get("services");
     const auth = c.get("auth");
-    const currency = (c.req.param("currency") ?? "").toUpperCase();
-    if (!(CURRENCIES as readonly string[]).includes(currency))
-      throw new AppError("VALIDATION_FAILED", "Para birimi geçersiz.", [
-        { path: "currency", message: "EUR, USD veya GBP" },
-      ]);
-    const cur = currency as (typeof CURRENCIES)[number];
+    const cur = currencyParam(c.req.param("currency"));
     const input = await parseBody(c, ExchangeRateSchema);
-    // Kur, motorun kabul ettiği biçimde mi (8 ondalık, > 0)?
     try {
       buildRates({ [cur]: input.rate });
     } catch {
@@ -521,29 +539,84 @@ export function exchangeRateRoutes(): AdminRouter {
     }
     const fetchedAt = now();
     await withActor(db, auth.userId, async (tx) => {
-      const [before] = await tx.select().from(exchangeRates).where(eq(exchangeRates.currency, cur));
+      const [before] = await tx
+        .select()
+        .from(exchangeRates)
+        .where(eq(exchangeRates.currency, cur))
+        .for("update");
       await tx
         .insert(exchangeRates)
-        .values({ currency: cur, rate: input.rate, source: input.source, fetchedAt })
+        .values({
+          currency: cur,
+          rate: input.rate,
+          source: "manual",
+          fetchedAt,
+          manualSetByUserId: auth.userId,
+        })
         .onConflictDoUpdate({
           target: exchangeRates.currency,
-          set: { rate: input.rate, source: input.source, fetchedAt },
+          set: { rate: input.rate, source: "manual", fetchedAt, manualSetByUserId: auth.userId },
         });
       await tx
         .insert(exchangeRateHistory)
-        .values({ currency: cur, rate: input.rate, source: input.source, fetchedAt });
+        .values({ currency: cur, rate: input.rate, source: "manual", fetchedAt });
       await audit(tx, c, {
-        action: "exchange_rate.update",
+        action: "exchange_rate.manual_set",
         actorId: auth.userId,
         entityType: "exchange_rates",
         entityId: cur,
         before: before ? { rate: before.rate, source: before.source } : undefined,
-        after: { rate: input.rate, source: input.source },
+        after: { rate: input.rate, source: "manual", note: input.note },
       });
     });
     await bumpCache(redis, "villas");
     return c.json(
-      single(await db.select().from(exchangeRates).where(eq(exchangeRates.currency, cur))),
+      rateView(
+        single(await db.select().from(exchangeRates).where(eq(exchangeRates.currency, cur))),
+      ),
+    );
+  });
+
+  r.on("DELETE", "/:currency/manual", access.permission("settings.update"), async (c) => {
+    const { db, redis, now } = c.get("services");
+    const auth = c.get("auth");
+    const cur = currencyParam(c.req.param("currency"));
+    await withActor(db, auth.userId, async (tx) => {
+      const [before] = await tx
+        .select()
+        .from(exchangeRates)
+        .where(eq(exchangeRates.currency, cur))
+        .for("update");
+      if (!before || before.source !== "manual")
+        throw new AppError("CONFLICT", "Bu para biriminde aktif manuel kur yok.");
+      if (!before.tcmbRate)
+        throw new AppError(
+          "CONFLICT",
+          "Henüz TCMB kuru alınmadı; manuel kur kaldırılırsa fiyat hesaplanamaz. Önce TCMB görevini çalıştırın.",
+        );
+      await tx
+        .update(exchangeRates)
+        .set({
+          rate: before.tcmbRate,
+          source: "tcmb",
+          fetchedAt: before.tcmbFetchedAt ?? now(),
+          manualSetByUserId: null,
+        })
+        .where(eq(exchangeRates.currency, cur));
+      await audit(tx, c, {
+        action: "exchange_rate.manual_removed",
+        actorId: auth.userId,
+        entityType: "exchange_rates",
+        entityId: cur,
+        before: { rate: before.rate, source: "manual" },
+        after: { rate: before.tcmbRate, source: "tcmb" },
+      });
+    });
+    await bumpCache(redis, "villas");
+    return c.json(
+      rateView(
+        single(await db.select().from(exchangeRates).where(eq(exchangeRates.currency, cur))),
+      ),
     );
   });
 

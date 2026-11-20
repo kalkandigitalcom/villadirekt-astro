@@ -129,7 +129,8 @@ export const CalendarSourceUpdateSchema = z.object({
 export const ExchangeRateSchema = z.object({
   /** 1 birim = N TRY (en fazla 8 ondalık). */
   rate: z.string().regex(/^\d{1,10}(\.\d{1,8})?$/, "Geçersiz kur"),
-  source: z.string().trim().min(2).max(40).default("manual"),
+  /** Manuel kurun gerekçesi (denetim kaydına yazılır). */
+  note: z.string().trim().max(200).nullable().default(null),
 });
 
 /* ─── Public ─── */

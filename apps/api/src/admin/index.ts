@@ -16,6 +16,8 @@ import { villasRoutes } from "./villas-routes.ts";
 import { calendarRoutes, exchangeRateRoutes, villaCalendarRoutes } from "./calendar-routes.ts";
 import { reservationsRoutes } from "./reservations-routes.ts";
 import { inquiriesRoutes } from "./inquiries-routes.ts";
+import { reportsRoutes } from "./reports-routes.ts";
+import { paymentRoutes, settingsRoutes } from "./settings-routes.ts";
 import { calendarSyncRoutes, integrationRoutes, systemRoutes } from "./system-routes.ts";
 
 /**
@@ -44,6 +46,9 @@ export function createAdminApi(services: AdminServices) {
     inquiriesRoutes(),
     systemRoutes(),
     integrationRoutes(),
+    settingsRoutes(),
+    paymentRoutes(),
+    reportsRoutes(),
   ];
   const app = new Hono<AppEnv>()
     .use(attachServices(services))

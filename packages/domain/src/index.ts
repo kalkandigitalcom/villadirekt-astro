@@ -19,3 +19,4 @@ export * from "./regions/index.ts";
 export * from "./authorization/index.ts";
 export * from "./media/index.ts";
 export * from "./villa/index.ts";
+export * from "./finance/index.ts";
