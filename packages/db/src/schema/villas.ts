@@ -92,9 +92,12 @@ export const villas = pgTable(
      */
     privateAccessTokenHash: text(),
 
-    isActive: boolean().notNull().default(true),
+    isActive: boolean().notNull().default(false),
     noindex: boolean().notNull().default(false),
     sortOrder: integer().notNull().default(0),
+    /** İyimser eşzamanlılık: her kayıtta artar; iki kişi aynı villayı düzenlerse ikinci kayıt reddedilir. */
+    revision: integer().notNull().default(1),
+    publishedAt: timestamp({ withTimezone: true }),
     deletedAt: timestamp({ withTimezone: true }),
     ...timestamps(),
   },
@@ -133,6 +136,7 @@ export const villas = pgTable(
       sql`${t.prepaymentRateBp} IS NULL OR ${t.prepaymentRateBp} BETWEEN 1 AND 10000`,
     ),
     check("villas_commission_rate", sql`${t.commissionRateBp} BETWEEN 0 AND 10000`),
+    check("villas_deleted_not_active", sql`${t.deletedAt} IS NULL OR NOT ${t.isActive}`),
     check(
       "villas_coordinates",
       sql`(${t.latitude} IS NULL OR ${t.latitude} BETWEEN -90 AND 90) AND (${t.longitude} IS NULL OR ${t.longitude} BETWEEN -180 AND 180)`,
@@ -202,7 +206,15 @@ export const villaPools = pgTable(
   ],
 );
 
-/** Görseller. Dosya R2'de; burada yalnız nesne anahtarı. Villa başına en fazla bir kapak. */
+export const imageStatus = pgEnum("image_status", ["pending", "ready", "failed"]);
+
+/**
+ * Görseller (ADR 0012). Yaşam döngüsü:
+ *   pending → istemciye imzalı yükleme bağlantısı verildi (dosya özel depoda, henüz işlenmedi)
+ *   ready   → sunucu doğruladı, EXIF temizlendi, WebP boyutları herkese açık depoya yazıldı
+ *   failed  → dosya görsel değil / sınır dışı (hata mesajı saklanır; dosyalar silinir)
+ * Yalnız `ready` görsel kapak olabilir ve sitede görünür. Villa başına en fazla bir kapak.
+ */
 export const villaImages = pgTable(
   "villa_images",
   {
@@ -210,18 +222,57 @@ export const villaImages = pgTable(
     villaId: uuid()
       .notNull()
       .references(() => villas.id, { onDelete: "cascade" }),
-    storageKey: text().notNull(),
-    isCover: boolean().notNull().default(false),
-    sortOrder: integer().notNull().default(0),
+    status: imageStatus().notNull().default("pending"),
+    /** SEO dosya adı tabanı (villa slug'ı + sıra), ör. "kalkan-deniz-villasi-0003". */
+    fileBase: text().notNull(),
+    /** Doğrulanmış orijinal (özel depo). */
+    originalKey: text(),
+    /** Üretilen WebP boyutları: [{ width, height, key, bytes }] (herkese açık depo). */
+    variants: jsonb(),
+    contentType: text(),
+    byteSize: integer(),
     width: integer(),
     height: integer(),
-    createdAt: createdAt(),
+    isCover: boolean().notNull().default(false),
+    sortOrder: integer().notNull().default(0),
+    errorMessage: text(),
+    createdByUserId: uuid(),
+    processedAt: timestamp({ withTimezone: true }),
+    ...timestamps(),
   },
   (t) => [
     index("villa_images_villa_sort_idx").on(t.villaId, t.sortOrder),
+    index("villa_images_pending_idx")
+      .on(t.createdAt)
+      .where(sql`${t.status} = 'pending'`),
     uniqueIndex("villa_images_one_cover_per_villa")
       .on(t.villaId)
       .where(sql`${t.isCover}`),
+    check("villa_images_cover_ready", sql`NOT ${t.isCover} OR ${t.status} = 'ready'`),
+    check(
+      "villa_images_ready_shape",
+      sql`${t.status} <> 'ready' OR (${t.variants} IS NOT NULL AND jsonb_typeof(${t.variants}) = 'array' AND ${t.width} > 0 AND ${t.height} > 0 AND ${t.originalKey} IS NOT NULL)`,
+    ),
+    check("villa_images_bytes", sql`${t.byteSize} IS NULL OR ${t.byteSize} > 0`),
+  ],
+);
+
+/** Görsel alt metni (erişilebilirlik ve görsel SEO) her dil için. */
+export const villaImageTranslations = pgTable(
+  "villa_image_translations",
+  {
+    imageId: uuid()
+      .notNull()
+      .references(() => villaImages.id, { onDelete: "cascade" }),
+    locale: text()
+      .notNull()
+      .references(() => locales.code),
+    alt: text().notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.imageId, t.locale] }),
+    check("villa_image_translations_alt", sql`char_length(btrim(${t.alt})) BETWEEN 1 AND 200`),
   ],
 );
 

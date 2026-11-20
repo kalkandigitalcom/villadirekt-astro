@@ -962,3 +962,72 @@ CREATE VIEW regions_effective AS
 SELECT r.*,
        NOT EXISTS (SELECT 1 FROM regions a WHERE a.id = ANY (r.path) AND NOT a.is_active) AS effectively_active
   FROM regions r;
+--> statement-breakpoint
+
+-- ════════════════════════════════════════════════════════════════════
+-- 11. VİLLA YAYINI VE GÖRSEL DOSYALARI — ADR 0012
+-- ════════════════════════════════════════════════════════════════════
+
+-- 11.1 Yayındaki (aktif) villanın varsayılan dilde başlığı/slug'ı olmalı; o çeviri silinemez.
+CREATE OR REPLACE FUNCTION villas_assert_publishable(villa uuid) RETURNS void
+LANGUAGE plpgsql STABLE AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM villas v WHERE v.id = villa AND v.is_active)
+     AND NOT EXISTS (
+       SELECT 1 FROM villa_translations t JOIN site_settings s ON s.default_locale = t.locale
+        WHERE t.villa_id = villa
+     ) THEN
+    RAISE EXCEPTION 'villas_default_translation_required'
+      USING ERRCODE = '23514', DETAIL = format('villa %s', villa);
+  END IF;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION villas_check_publishable() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM villas_assert_publishable(NEW.id);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER villas_check_publishable
+  AFTER INSERT OR UPDATE OF is_active ON villas DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (NEW.is_active) EXECUTE FUNCTION villas_check_publishable();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION villa_translations_keep_default() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM villas_assert_publishable(OLD.villa_id);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER villa_translations_keep_default
+  AFTER DELETE OR UPDATE OF locale, villa_id ON villa_translations DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION villa_translations_keep_default();
+--> statement-breakpoint
+-- 11.2 Görsel kaydı silinince (tek tek veya villa ile birlikte) dosyaları silme kuyruğuna girer:
+-- veritabanı kaydı ile depo dosyası birbirinden kopamaz (yetim dosya veya kırık görsel kalmaz).
+CREATE OR REPLACE FUNCTION villa_images_queue_deletion() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO storage_deletions (bucket, key, reason)
+  SELECT b, k, 'villa_image_deleted'
+    FROM (
+      SELECT 'private' AS b, format('uploads/%s', OLD.id) AS k
+      UNION ALL SELECT 'private', OLD.original_key WHERE OLD.original_key IS NOT NULL
+      UNION ALL SELECT 'public', v ->> 'key' FROM jsonb_array_elements(coalesce(OLD.variants, '[]'::jsonb)) v
+    ) x
+   WHERE k IS NOT NULL
+  ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER villa_images_queue_deletion
+  AFTER DELETE ON villa_images
+  FOR EACH ROW EXECUTE FUNCTION villa_images_queue_deletion();
+--> statement-breakpoint
+-- 11.3 Kapak yalnız hazır görsel olabilir (CHECK) ve kapak silinemez değil: silinirse villa kapaksız kalır,
+-- yayın kontrolü bunu yakalar. Görsel sırası/kapak değişikliği API transaction'ında yapılır.

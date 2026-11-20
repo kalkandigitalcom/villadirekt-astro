@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -122,4 +123,38 @@ export const auditEvents = pgTable(
     index("audit_events_actor_idx").on(t.actorId, t.createdAt.desc()),
     index("audit_events_entity_idx").on(t.entityType, t.entityId),
   ],
+);
+
+/**
+ * Depodan silinecek nesneler (outbox). Veritabanı kaydı silindiği transaction'da buraya yazılır;
+ * nesne silindikten sonra satır kaldırılır. Depo o an erişilemezse temizlik işi tekrar dener —
+ * ne yetim dosya ne de dosyası olmayan kayıt kalır.
+ */
+export const storageDeletions = pgTable(
+  "storage_deletions",
+  {
+    bucket: text().notNull(),
+    key: text().notNull(),
+    reason: text().notNull(),
+    attempts: integer().notNull().default(0),
+    lastError: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.bucket, t.key] })],
+);
+
+/**
+ * Şifreleme anahtarı parmak izleri. Anahtarın KENDİSİ asla burada değildir; yalnız
+ * HMAC(anahtar, sabit) parmak izi. API açılırken ortamdaki anahtarın parmak izini karşılaştırır:
+ * yanlış anahtarla açılıp okunamaz veri yazması engellenir.
+ */
+export const encryptionKeys = pgTable(
+  "encryption_keys",
+  {
+    keyId: smallint().primaryKey(),
+    fingerprint: text().notNull(),
+    createdAt: createdAt(),
+    retiredAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [check("encryption_keys_id_range", sql`${t.keyId} BETWEEN 1 AND 255`)],
 );

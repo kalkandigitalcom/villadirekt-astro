@@ -4,6 +4,9 @@ import { Redis } from "ioredis";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
 import { DataCipher } from "./security/crypto.ts";
+import { verifyEncryptionKeys } from "./security/key-check.ts";
+import { MemoryStorage } from "./storage/memory.ts";
+import { R2Storage } from "./storage/r2.ts";
 
 const env = loadEnv(process.env);
 
@@ -18,6 +21,30 @@ redis.on("error", (err) =>
   console.error(JSON.stringify({ level: "error", msg: "redis error", error: err.message })),
 );
 
+const cipher = new DataCipher(Buffer.from(env.DATA_ENCRYPTION_KEY, "base64"), {
+  keyId: env.DATA_ENCRYPTION_KEY_ID,
+  previous: env.DATA_ENCRYPTION_PREVIOUS_KEYS,
+});
+// Yanlış anahtarla açılıp okunamayacak veri yazmaya başlamaz.
+await verifyEncryptionKeys(database.db, cipher);
+
+function required(value: string | undefined, name: string): string {
+  if (!value) throw new Error(`${name} tanımlı değil`);
+  return value;
+}
+
+const storage =
+  env.STORAGE_DRIVER === "memory"
+    ? new MemoryStorage()
+    : new R2Storage({
+        accountId: required(env.R2_ACCOUNT_ID, "R2_ACCOUNT_ID"),
+        accessKeyId: required(env.R2_ACCESS_KEY_ID, "R2_ACCESS_KEY_ID"),
+        secretAccessKey: required(env.R2_SECRET_ACCESS_KEY, "R2_SECRET_ACCESS_KEY"),
+        publicBucket: required(env.R2_PUBLIC_BUCKET, "R2_PUBLIC_BUCKET"),
+        privateBucket: required(env.R2_PRIVATE_BUCKET, "R2_PRIVATE_BUCKET"),
+        publicBaseUrl: required(env.MEDIA_PUBLIC_BASE_URL, "MEDIA_PUBLIC_BASE_URL"),
+      });
+
 const app = createApp({
   version: env.APP_VERSION,
   healthChecks: {
@@ -27,7 +54,8 @@ const app = createApp({
   admin: {
     db: database.db,
     redis,
-    cipher: new DataCipher(Buffer.from(env.DATA_ENCRYPTION_KEY, "base64")),
+    cipher,
+    storage,
     adminOrigin: env.ADMIN_ORIGIN,
     trustProxy: env.TRUST_PROXY,
     totpIssuer: env.TOTP_ISSUER,

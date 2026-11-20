@@ -6,7 +6,7 @@ eski id veya tablo uyumu yoktur. Eski sistem yalnız iş kuralı referansıdır.
 | Kaynak                                | İçerik                                                                                                                               |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `packages/db/src/schema/*.ts`         | Tabloların tek kaynağı (Drizzle); tipler buradan türetilir                                                                           |
-| `migrations/0000_initial_schema.sql`  | Üretilen şema (79 tablo) + eklentiler (`citext`, `btree_gist`, `pg_trgm`)                                                            |
+| `migrations/0000_initial_schema.sql`  | Üretilen şema (82 tablo) + eklentiler (`citext`, `btree_gist`, `pg_trgm`)                                                            |
 | `migrations/0001_integrity_rules.sql` | Drizzle'ın ifade edemediği kurallar: EXCLUDE, trigger'lar, RBAC, bölge ağacı                                                         |
 | `migrations/0002_reference_data.sql`  | Diller, tekil site ayarı, izin kataloğu, başlangıç rolleri — **koddan üretilir** (`pnpm --filter @villa/db generate:reference-data`) |
 
@@ -34,13 +34,13 @@ eski id veya tablo uyumu yoktur. Eski sistem yalnız iş kuralı referansıdır.
 | Kimlik ve yetki | `users`, `sessions`, `totp_recovery_codes`, `permissions`, `roles`, `role_permissions`, `user_roles`, `user_permission_overrides`                                                                                                     |
 | Bölgeler        | `regions`, `region_translations`                                                                                                                                                                                                      |
 | Katalog         | `villa_types`, `features`, `house_rules`, `price_inclusions` (+ çevirileri), `property_owners`                                                                                                                                        |
-| Villa           | `villas`, `villa_translations`, `villa_images`, `villa_videos`, `villa_pools`, `villa_distances`, `villa_*_links` (4)                                                                                                                 |
+| Villa           | `villas`, `villa_translations`, `villa_images`, `villa_image_translations`, `villa_videos`, `villa_pools`, `villa_distances`, `villa_*_links` (4)                                                                                     |
 | Fiyat ve kur    | `villa_prices`, `villa_discounts`, `exchange_rates`, `exchange_rate_history`                                                                                                                                                          |
 | Doluluk         | `villa_blocks`, `external_calendar_sources`, `external_calendar_events`, `short_gaps`, `kiraligim_*` (3)                                                                                                                              |
 | Rezervasyon     | `reservations`, `reservation_status_history`, `reservation_code_counters`, `reservation_share_links`, `payment_methods` (+ çeviri), `bank_accounts`, `western_union_accounts`                                                         |
 | İçerik          | `pages`, `menu_items`, `blog_posts`, `faqs`, `homepage_collections`, `discount_collections`, `site_popup` (+ çevirileri), `url_redirects`, `villa_reviews`, `shared_*_lists`, `villa_zip_links`, `offer_requests`, `contact_messages` |
 | Uyum (KTB)      | `villa_license_states`, `villa_license_checks`, `villa_license_check_runs`                                                                                                                                                            |
-| Sistem          | `locales`, `site_settings` (+ çeviri; tek satır, `id = 1`), `audit_events`, `mail_outbox`, `job_runs`                                                                                                                                 |
+| Sistem          | `locales`, `site_settings` (+ çeviri; tek satır, `id = 1`), `audit_events`, `mail_outbox`, `job_runs`, `storage_deletions`, `encryption_keys`                                                                                         |
 
 ## 3. Hiyerarşik bölgeler (ADR 0009)
 
@@ -207,24 +207,29 @@ başka bir Super Admin yönetir (KRR-20).
 
 ## 7. Veritabanı seviyesinde garantiler
 
-| #   | Garanti                                                                        | Mekanizma                          | Test                               |
-| --- | ------------------------------------------------------------------------------ | ---------------------------------- | ---------------------------------- |
-| G1  | Aynı villada rezervasyon/sahip blokları çakışamaz (eşzamanlı istekler dahil)   | `villa_blocks` EXCLUDE             | `availability.integration.test.ts` |
-| G2  | Rezervasyon/sahip bloğu aktif harici olayla çakışamaz                          | trigger + villa bazlı işlem kilidi | aynı                               |
-| G3  | Rezervasyon durumu/tarihi değişince takvim aynı transaction'da güncellenir     | `reservations_sync_block`          | aynı                               |
-| G4  | Uygulama takvime sahte rezervasyon/harici blok yazamaz                         | `villa_blocks_guard`               | aynı                               |
-| G5  | Fiyat ve indirim dönemleri çakışamaz                                           | EXCLUDE                            | `schema.integration.test.ts`       |
-| G6  | İzinsiz durum geçişi yapılamaz; onay için ödeme şart                           | trigger + CHECK                    | `availability.integration.test.ts` |
-| G7  | Durum geçmişi her değişiklikte, işlemi yapanla kaydedilir                      | trigger (`app.actor_id`)           | aynı                               |
-| G8  | Rezervasyon kodu DB'de üretilir, benzersiz, yıl bazlı sıralı, değiştirilemez   | trigger + sayaç tablosu            | aynı                               |
-| G9  | Varsayılan dil kapatılamaz/silinemez; yalnız aktif dil varsayılan olur         | trigger                            | `schema.integration.test.ts`       |
-| G10 | Denetim kaydı değiştirilemez                                                   | trigger                            | aynı                               |
-| G11 | Sistem parametreleri sınırlı (azami gece 1–365, oranlar); site ayarı tek satır | CHECK                              | aynı                               |
-| G12 | Bölge ağacı tutarlı: döngü yok, ≤ 6 seviye, taşımada alt ağaç güncel           | trigger + kilit + CHECK            | `regions.integration.test.ts`      |
-| G13 | Yetki yükseltme, kendi yetkisini değiştirme, korunan rol ihlali yok            | trigger                            | `authz.integration.test.ts`        |
-| G14 | En az bir aktif Super Admin her zaman vardır (eşzamanlı istekler dahil)        | trigger + kilit                    | aynı                               |
-| G15 | Her yetki değişikliği denetlenir; etkilenen kullanıcıların yetki sürümü artar  | trigger                            | aynı                               |
-| G16 | Kod ile veritabanındaki izin kataloğu/başlangıç rolleri aynı                   | koddan üretilen migration          | aynı                               |
+| #   | Garanti                                                                                                 | Mekanizma                          | Test                               |
+| --- | ------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------- |
+| G1  | Aynı villada rezervasyon/sahip blokları çakışamaz (eşzamanlı istekler dahil)                            | `villa_blocks` EXCLUDE             | `availability.integration.test.ts` |
+| G2  | Rezervasyon/sahip bloğu aktif harici olayla çakışamaz                                                   | trigger + villa bazlı işlem kilidi | aynı                               |
+| G3  | Rezervasyon durumu/tarihi değişince takvim aynı transaction'da güncellenir                              | `reservations_sync_block`          | aynı                               |
+| G4  | Uygulama takvime sahte rezervasyon/harici blok yazamaz                                                  | `villa_blocks_guard`               | aynı                               |
+| G5  | Fiyat ve indirim dönemleri çakışamaz                                                                    | EXCLUDE                            | `schema.integration.test.ts`       |
+| G6  | İzinsiz durum geçişi yapılamaz; onay için ödeme şart                                                    | trigger + CHECK                    | `availability.integration.test.ts` |
+| G7  | Durum geçmişi her değişiklikte, işlemi yapanla kaydedilir                                               | trigger (`app.actor_id`)           | aynı                               |
+| G8  | Rezervasyon kodu DB'de üretilir, benzersiz, yıl bazlı sıralı, değiştirilemez                            | trigger + sayaç tablosu            | aynı                               |
+| G9  | Varsayılan dil kapatılamaz/silinemez; yalnız aktif dil varsayılan olur                                  | trigger                            | `schema.integration.test.ts`       |
+| G10 | Denetim kaydı değiştirilemez                                                                            | trigger                            | aynı                               |
+| G11 | Sistem parametreleri sınırlı (azami gece 1–365, oranlar); site ayarı tek satır                          | CHECK                              | aynı                               |
+| G12 | Bölge ağacı tutarlı: döngü yok, ≤ 6 seviye, taşımada alt ağaç güncel                                    | trigger + kilit + CHECK            | `regions.integration.test.ts`      |
+| G13 | Yetki yükseltme, kendi yetkisini değiştirme, korunan rol ihlali yok                                     | trigger                            | `authz.integration.test.ts`        |
+| G14 | En az bir aktif Super Admin her zaman vardır (eşzamanlı istekler dahil)                                 | trigger + kilit                    | aynı                               |
+| G15 | Her yetki değişikliği denetlenir; etkilenen kullanıcıların yetki sürümü artar                           | trigger                            | aynı                               |
+| G16 | Kod ile veritabanındaki izin kataloğu/başlangıç rolleri aynı                                            | koddan üretilen migration          | aynı                               |
+| G17 | Super Admin hesabını yalnız başka bir Super Admin yönetir; kimse kendi hesabını yönetimden değiştiremez | trigger                            | `accounts.integration.test.ts`     |
+| G18 | Hesap güvenlik değişikliğinde oturumlar kapanır, yetki sürümü artar                                     | trigger                            | aynı                               |
+| G19 | Yayındaki villanın varsayılan dilde çevirisi vardır; silinmiş villa yayında olamaz                      | ertelenmiş trigger + CHECK         | `villas.integration.test.ts`       |
+| G20 | Yalnız hazır görsel kapak olur; villa başına tek kapak                                                  | CHECK + benzersiz indeks           | aynı                               |
+| G21 | Silinen görselin dosyaları aynı transaction'da silme kuyruğuna girer                                    | trigger                            | aynı                               |
 
 ## 8. Migration kuralı
 

@@ -8,6 +8,7 @@ CREATE TYPE "public"."mail_status" AS ENUM('pending', 'sending', 'sent', 'failed
 CREATE TYPE "public"."watermark_position" AS ENUM('top-left', 'top-right', 'bottom-left', 'bottom-right', 'center');--> statement-breakpoint
 CREATE TYPE "public"."permission_override_effect" AS ENUM('grant', 'deny');--> statement-breakpoint
 CREATE TYPE "public"."user_token_purpose" AS ENUM('invite', 'password_reset');--> statement-breakpoint
+CREATE TYPE "public"."image_status" AS ENUM('pending', 'ready', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."pool_kind" AS ENUM('main', 'indoor', 'child');--> statement-breakpoint
 CREATE TYPE "public"."discount_kind" AS ENUM('percent', 'fixed');--> statement-breakpoint
 CREATE TYPE "public"."block_kind" AS ENUM('reservation', 'owner', 'external');--> statement-breakpoint
@@ -43,6 +44,14 @@ CREATE TABLE "audit_events" (
 	"user_agent" text,
 	"route" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "encryption_keys" (
+	"key_id" smallint PRIMARY KEY NOT NULL,
+	"fingerprint" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"retired_at" timestamp with time zone,
+	CONSTRAINT "encryption_keys_id_range" CHECK ("encryption_keys"."key_id" BETWEEN 1 AND 255)
 );
 --> statement-breakpoint
 CREATE TABLE "job_runs" (
@@ -81,6 +90,16 @@ CREATE TABLE "mail_outbox" (
 	"last_error" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "mail_outbox_attempts_nonneg" CHECK ("mail_outbox"."attempts" >= 0)
+);
+--> statement-breakpoint
+CREATE TABLE "storage_deletions" (
+	"bucket" text NOT NULL,
+	"key" text NOT NULL,
+	"reason" text NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"last_error" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "storage_deletions_bucket_key_pk" PRIMARY KEY("bucket","key")
 );
 --> statement-breakpoint
 CREATE TABLE "site_settings" (
@@ -378,15 +397,37 @@ CREATE TABLE "villa_feature_links" (
 	CONSTRAINT "villa_feature_links_villa_id_feature_id_pk" PRIMARY KEY("villa_id","feature_id")
 );
 --> statement-breakpoint
+CREATE TABLE "villa_image_translations" (
+	"image_id" uuid NOT NULL,
+	"locale" text NOT NULL,
+	"alt" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "villa_image_translations_image_id_locale_pk" PRIMARY KEY("image_id","locale"),
+	CONSTRAINT "villa_image_translations_alt" CHECK (char_length(btrim("villa_image_translations"."alt")) BETWEEN 1 AND 200)
+);
+--> statement-breakpoint
 CREATE TABLE "villa_images" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"villa_id" uuid NOT NULL,
-	"storage_key" text NOT NULL,
-	"is_cover" boolean DEFAULT false NOT NULL,
-	"sort_order" integer DEFAULT 0 NOT NULL,
+	"status" "image_status" DEFAULT 'pending' NOT NULL,
+	"file_base" text NOT NULL,
+	"original_key" text,
+	"variants" jsonb,
+	"content_type" text,
+	"byte_size" integer,
 	"width" integer,
 	"height" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"is_cover" boolean DEFAULT false NOT NULL,
+	"sort_order" integer DEFAULT 0 NOT NULL,
+	"error_message" text,
+	"created_by_user_id" uuid,
+	"processed_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "villa_images_cover_ready" CHECK (NOT "villa_images"."is_cover" OR "villa_images"."status" = 'ready'),
+	CONSTRAINT "villa_images_ready_shape" CHECK ("villa_images"."status" <> 'ready' OR ("villa_images"."variants" IS NOT NULL AND jsonb_typeof("villa_images"."variants") = 'array' AND "villa_images"."width" > 0 AND "villa_images"."height" > 0 AND "villa_images"."original_key" IS NOT NULL)),
+	CONSTRAINT "villa_images_bytes" CHECK ("villa_images"."byte_size" IS NULL OR "villa_images"."byte_size" > 0)
 );
 --> statement-breakpoint
 CREATE TABLE "villa_inclusion_links" (
@@ -475,9 +516,11 @@ CREATE TABLE "villas" (
 	"map_type" text,
 	"tourism_document_number" text,
 	"private_access_token_hash" text,
-	"is_active" boolean DEFAULT true NOT NULL,
+	"is_active" boolean DEFAULT false NOT NULL,
 	"noindex" boolean DEFAULT false NOT NULL,
 	"sort_order" integer DEFAULT 0 NOT NULL,
+	"revision" integer DEFAULT 1 NOT NULL,
+	"published_at" timestamp with time zone,
 	"deleted_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -488,6 +531,7 @@ CREATE TABLE "villas" (
 	CONSTRAINT "villas_minimum_stay" CHECK ("villas"."minimum_stay_nights" IS NULL OR "villas"."minimum_stay_nights" >= 1),
 	CONSTRAINT "villas_prepayment_rate" CHECK ("villas"."prepayment_rate_bp" IS NULL OR "villas"."prepayment_rate_bp" BETWEEN 1 AND 10000),
 	CONSTRAINT "villas_commission_rate" CHECK ("villas"."commission_rate_bp" BETWEEN 0 AND 10000),
+	CONSTRAINT "villas_deleted_not_active" CHECK ("villas"."deleted_at" IS NULL OR NOT "villas"."is_active"),
 	CONSTRAINT "villas_coordinates" CHECK (("villas"."latitude" IS NULL OR "villas"."latitude" BETWEEN -90 AND 90) AND ("villas"."longitude" IS NULL OR "villas"."longitude" BETWEEN -180 AND 180)),
 	CONSTRAINT "villas_layouts_are_arrays" CHECK (("villas"."bedroom_layout" IS NULL OR jsonb_typeof("villas"."bedroom_layout") = 'array') AND ("villas"."bathroom_layout" IS NULL OR jsonb_typeof("villas"."bathroom_layout") = 'array'))
 );
@@ -1139,6 +1183,8 @@ ALTER TABLE "villa_type_translations" ADD CONSTRAINT "villa_type_translations_lo
 ALTER TABLE "villa_distances" ADD CONSTRAINT "villa_distances_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_feature_links" ADD CONSTRAINT "villa_feature_links_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_feature_links" ADD CONSTRAINT "villa_feature_links_feature_id_features_id_fk" FOREIGN KEY ("feature_id") REFERENCES "public"."features"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "villa_image_translations" ADD CONSTRAINT "villa_image_translations_image_id_villa_images_id_fk" FOREIGN KEY ("image_id") REFERENCES "public"."villa_images"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "villa_image_translations" ADD CONSTRAINT "villa_image_translations_locale_locales_code_fk" FOREIGN KEY ("locale") REFERENCES "public"."locales"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_images" ADD CONSTRAINT "villa_images_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_inclusion_links" ADD CONSTRAINT "villa_inclusion_links_villa_id_villas_id_fk" FOREIGN KEY ("villa_id") REFERENCES "public"."villas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "villa_inclusion_links" ADD CONSTRAINT "villa_inclusion_links_inclusion_id_price_inclusions_id_fk" FOREIGN KEY ("inclusion_id") REFERENCES "public"."price_inclusions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1225,6 +1271,7 @@ CREATE UNIQUE INDEX "villa_type_translations_locale_slug_key" ON "villa_type_tra
 CREATE INDEX "villa_distances_villa_idx" ON "villa_distances" USING btree ("villa_id","sort_order");--> statement-breakpoint
 CREATE INDEX "villa_feature_links_feature_idx" ON "villa_feature_links" USING btree ("feature_id");--> statement-breakpoint
 CREATE INDEX "villa_images_villa_sort_idx" ON "villa_images" USING btree ("villa_id","sort_order");--> statement-breakpoint
+CREATE INDEX "villa_images_pending_idx" ON "villa_images" USING btree ("created_at") WHERE "villa_images"."status" = 'pending';--> statement-breakpoint
 CREATE UNIQUE INDEX "villa_images_one_cover_per_villa" ON "villa_images" USING btree ("villa_id") WHERE "villa_images"."is_cover";--> statement-breakpoint
 CREATE UNIQUE INDEX "villa_translations_locale_slug_key" ON "villa_translations" USING btree ("locale","slug");--> statement-breakpoint
 CREATE INDEX "villa_translations_title_search_trgm" ON "villa_translations" USING gin ("title_search" gin_trgm_ops);--> statement-breakpoint

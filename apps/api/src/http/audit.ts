@@ -7,10 +7,10 @@ import type { Tx } from "./db.ts";
 
 export interface AuditEntry {
   action: string;
-  actorId?: string | null;
-  entityType?: string;
-  entityId?: string;
-  entityTitle?: string;
+  actorId?: string | null | undefined;
+  entityType?: string | undefined;
+  entityId?: string | undefined;
+  entityTitle?: string | null | undefined;
   before?: unknown;
   after?: unknown;
 }

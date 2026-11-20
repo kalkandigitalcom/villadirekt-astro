@@ -6,24 +6,24 @@ Bölge ağacı ve yetkilendirme için senaryo kataloğu. Her senaryo bir katmana
 
 ## 1. Bölgeler
 
-| #    | Senaryo                                                                                  | Beklenen                                       | Katman | Durum |
-| ---- | ---------------------------------------------------------------------------------------- | ---------------------------------------------- | ------ | ----- |
-| B-01 | Kök ve alt bölge oluşturma                                                               | `path`/`depth` üst bölgeden hesaplanır         | D, DB  | ✅    |
-| B-02 | `path` veya `depth` doğrudan güncelleme / elle verilen değer                             | Reddedilir (`42501`) / yok sayılır             | DB     | ✅    |
-| B-03 | Bölgeyi başka üst bölgeye, köke taşıma                                                   | Tüm alt ağacın yolu aynı transaction'da güncel | D, DB  | ✅    |
-| B-04 | Kendisinin veya kendi alt bölgesinin altına taşıma                                       | Döngü reddi (`23514`)                          | D, DB  | ✅    |
-| B-05 | 7. seviye oluşturma; 2 seviyeli alt ağacı 5. seviyeye taşıma                             | Derinlik reddi (`23514`)                       | D, DB  | ✅    |
-| B-06 | Olmayan üst bölge                                                                        | `23503`                                        | D, DB  | ✅    |
-| B-07 | Varsayılan dilde adı olmadan bölge / adı silme / adı eksikken varsayılan dili değiştirme | `23514`                                        | DB     | ✅    |
-| B-08 | Alt bölgesi veya villası olan bölgeyi silme                                              | `23503`; yaprak silinebilir                    | DB     | ✅    |
-| B-09 | Aynı dilde aynı slug; geçersiz slug biçimi; farklı dilde aynı slug                       | `23505`; `23514`; izinli                       | D, DB  | ✅    |
-| B-10 | Üst bölge araması                                                                        | Alt ağaçtaki tüm villalar, başka bölge yok     | DB     | ✅    |
-| B-11 | Pasif üst bölgenin alt bölgesi                                                           | Etkin aktif değil                              | D, DB  | ✅    |
-| B-12 | Eşzamanlı çapraz taşıma (A→B altına, B→A altına)                                         | Yalnız biri başarılı, ağaç geçerli             | DB     | ✅    |
-| B-13 | Taşıma sonrası arama sonuçları, menü ve site haritası güncel                             | Önbellek geçersiz kılınır                      | API    | 📋 F4 |
-| B-14 | `regions.manage` olmadan oluşturma/taşıma/silme                                          | `403`                                          | API    | 📋 F4 |
-| B-15 | Bölge slug'ı değişince eski URL                                                          | 301 yeni adrese                                | API    | 📋 F4 |
-| B-16 | Admin ağacında taşıma sonrası sıra ve görünüm                                            | Ağaç yeniden çizilir, hata alan bazında        | UI     | 📋 F7 |
+| #    | Senaryo                                                                                  | Beklenen                                       | Katman | Durum                               |
+| ---- | ---------------------------------------------------------------------------------------- | ---------------------------------------------- | ------ | ----------------------------------- |
+| B-01 | Kök ve alt bölge oluşturma                                                               | `path`/`depth` üst bölgeden hesaplanır         | D, DB  | ✅                                  |
+| B-02 | `path` veya `depth` doğrudan güncelleme / elle verilen değer                             | Reddedilir (`42501`) / yok sayılır             | DB     | ✅                                  |
+| B-03 | Bölgeyi başka üst bölgeye, köke taşıma                                                   | Tüm alt ağacın yolu aynı transaction'da güncel | D, DB  | ✅                                  |
+| B-04 | Kendisinin veya kendi alt bölgesinin altına taşıma                                       | Döngü reddi (`23514`)                          | D, DB  | ✅                                  |
+| B-05 | 7. seviye oluşturma; 2 seviyeli alt ağacı 5. seviyeye taşıma                             | Derinlik reddi (`23514`)                       | D, DB  | ✅                                  |
+| B-06 | Olmayan üst bölge                                                                        | `23503`                                        | D, DB  | ✅                                  |
+| B-07 | Varsayılan dilde adı olmadan bölge / adı silme / adı eksikken varsayılan dili değiştirme | `23514`                                        | DB     | ✅                                  |
+| B-08 | Alt bölgesi veya villası olan bölgeyi silme                                              | `23503`; yaprak silinebilir                    | DB     | ✅                                  |
+| B-09 | Aynı dilde aynı slug; geçersiz slug biçimi; farklı dilde aynı slug                       | `23505`; `23514`; izinli                       | D, DB  | ✅                                  |
+| B-10 | Üst bölge araması                                                                        | Alt ağaçtaki tüm villalar, başka bölge yok     | DB     | ✅                                  |
+| B-11 | Pasif üst bölgenin alt bölgesi                                                           | Etkin aktif değil                              | D, DB  | ✅                                  |
+| B-12 | Eşzamanlı çapraz taşıma (A→B altına, B→A altına)                                         | Yalnız biri başarılı, ağaç geçerli             | DB     | ✅                                  |
+| B-13 | Taşıma sonrası arama sonuçları, menü ve site haritası güncel                             | Önbellek geçersiz kılınır                      | API    | ✅ (önbellek sürümü) · 📋 public F8 |
+| B-14 | `regions.manage` olmadan oluşturma/taşıma/silme                                          | `403`                                          | API    | ✅                                  |
+| B-15 | Bölge slug'ı değişince eski URL                                                          | 301 yeni adrese                                | API    | ✅ (kayıt) · 📋 yönlendirme F8      |
+| B-16 | Admin ağacında taşıma sonrası sıra ve görünüm                                            | Ağaç yeniden çizilir, hata alan bazında        | UI     | 📋 F7                               |
 
 ## 2. Yetkilendirme — etkin izin
 
@@ -101,3 +101,42 @@ Bölge ağacı ve yetkilendirme için senaryo kataloğu. Her senaryo bir katmana
 | K-21 | 2FA kodu RFC 6238 test vektörleri; ±1 adım; base32; AES-GCM bozulma tespiti   | ✅                                                         | Birim   | ✅                     |
 | K-22 | Hesap/2FA/şifre değişikliğinde yetki sürümü artışı ve oturum kapanması        | ✅                                                         | DB      | ✅                     |
 | K-23 | Redis erişilemez                                                              | Giriş ve admin uçları hata verir (fail-closed)             | API     | 📋 F9 (yük/kaos testi) |
+
+## 6. Katalog, villa, görsel, fiyat (Faz 4)
+
+| #    | Senaryo                                                                     | Beklenen                                                 | Katman      | Durum |
+| ---- | --------------------------------------------------------------------------- | -------------------------------------------------------- | ----------- | ----- |
+| V-01 | Varsayılan dil olmadan villa/bölge/katalog kaydı; kapalı dil                | 400 alan bazlı                                           | API         | ✅    |
+| V-02 | Villa belgesinde geçersiz referans (bölge, özellik…)                        | 400; hiçbir alan kaydedilmez (tek transaction)           | API         | ✅    |
+| V-03 | İki kullanıcı aynı villayı eski revizyonla kaydeder                         | İkincisi 409; ilk değişiklik korunur                     | API         | ✅    |
+| V-04 | Başka kaydın slug'ı elle verilir                                            | 409 alan bazlı; otomatik slug'da -2 eklenir              | API         | ✅    |
+| V-05 | Slug değişir / eski slug'a dönülür                                          | 301 yönlendirme eklenir / kaldırılır                     | API         | ✅    |
+| V-06 | Editör komisyonu veya mülk sahibini değiştirir                              | 403 alan bazlı                                           | API         | ✅    |
+| V-07 | Eksik villayı yayınlama; Editör yayınlama                                   | 409 + eksik listesi; 403                                 | domain, API | ✅    |
+| V-08 | Yayındaki villanın varsayılan dil çevirisini kaldırma                       | Reddedilir                                               | API, DB     | ✅    |
+| V-09 | Soft delete: liste, düzenleme, fiyat girişi, geri yükleme                   | Listeden çıkar; yazma 404; geri yüklenince taslak        | API, DB     | ✅    |
+| V-10 | Gizli bağlantı: DB'de düz token, yeniden üretim                             | Yalnız hash; eski token geçersiz                         | API         | ✅    |
+| V-11 | Bölge filtresi alt bölgeleri kapsar; Türkçe karaktersiz arama               | ✅                                                       | API         | ✅    |
+| R-01 | Bölge taşıma: döngü, 6 seviye, olmayan hedef; kardeş sıralaması eksik liste | 409 / 409 / 400 / 409                                    | API, DB     | ✅    |
+| R-02 | Alt bölgesi veya (silinmiş dahil) villası olan bölgeyi silme                | 409                                                      | API, DB     | ✅    |
+| C-01 | Kullanımdaki tip/özellik silme; sıralama eksik liste                        | 409                                                      | API         | ✅    |
+| C-02 | Geçersiz IBAN; DB'de düz IBAN; listede açık IBAN; denetimde açık IBAN       | 400; yok; maskeli; maskeli. Açık görüntüleme denetlenir  | API, DB     | ✅    |
+| C-03 | Editör/Görüntüleyici mülk sahiplerine erişim                                | 403                                                      | API         | ✅    |
+| M-01 | Görsel olmayan dosya `image/jpeg` diye yüklenir                             | 400, kayıt `failed`, ham dosya silinir, denetim kaydı    | API         | ✅    |
+| M-02 | SVG, 26 MB, 500 px, yüklenmeden tamamlama, Görüntüleyici yükleme            | 400 / 400 / 400 / 409 / 403                              | API         | ✅    |
+| M-03 | Yayımlanan WebP'de EXIF/GPS                                                 | Yok                                                      | API         | ✅    |
+| M-04 | İmzalı yüklemede farklı tip veya boyut                                      | Depo reddeder (imzalı başlık)                            | birim       | ✅    |
+| M-05 | Görsel silme: depo dosyaları, kapak devri; depo erişilemez                  | Silinir; sıradaki kapak; kuyrukta kalır ve sonra silinir | API, DB     | ✅    |
+| M-06 | Yayındaki villanın son görseli; 80 görsel sınırı                            | 409 / 409                                                | API         | ✅    |
+| M-07 | Editör görsel silme; Super Admin rolle izin verince                         | 403; sonra 204 (KRR-21)                                  | API         | ✅    |
+| M-08 | Filigran açık                                                               | Her boyutta seçilen köşede                               | API         | ✅    |
+| P-01 | Strict modda çakışan dönem; uç uca dönem                                    | 409 + çakışan dönem; kabul                               | API, DB     | ✅    |
+| P-02 | Overwrite ortaya/sınıra yazma                                               | Bölünür/kırpılır; aralık dışı fiyat değişmez             | domain, API | ✅    |
+| P-03 | Eksik gece raporu; temizleme                                                | Fiyatsız geceler aralık olarak                           | domain, API | ✅    |
+| P-04 | Ters aralık, 30 Şubat, 0 tutar, 2 yıldan uzun dönem                         | 400                                                      | API         | ✅    |
+| P-05 | Üç eşzamanlı overwrite                                                      | Hepsi uygulanır, sonuç çakışmasız ve eksiksiz            | API, DB     | ✅    |
+| P-06 | Editör fiyat girişi; yalnız `prices.create` ile overwrite                   | 403 / 403                                                | API         | ✅    |
+| E-01 | Yanlış şifreleme anahtarıyla açılış                                         | Durdurulur (parmak izi)                                  | API, DB     | ✅    |
+| E-02 | Anahtar değişimi: önceki anahtar olmadan; ile; tekrar                       | Başlamaz; tümü yeni anahtarda; 0 iş                      | CLI, DB     | ✅    |
+| E-03 | Anahtar kaybı son çare temizliği                                            | 2FA sıfırlanır, oturumlar kapanır, IBAN boşalır          | CLI, DB     | ✅    |
+| E-04 | Şifreli kolon listesi şemayla eşleşir                                       | ✅                                                       | DB          | ✅    |

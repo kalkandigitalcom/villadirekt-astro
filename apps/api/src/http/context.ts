@@ -2,12 +2,14 @@ import type { Database } from "@villa/db";
 import type { EffectiveAuthorization } from "@villa/domain";
 import type { Redis } from "ioredis";
 import type { DataCipher } from "../security/crypto.ts";
+import type { ObjectStorage } from "../storage/storage.ts";
 
 /** Admin uçlarının ihtiyaç duyduğu servisler. Giriş noktası (server.ts) kurar; testler gerçek PG/Redis verir. */
 export interface AdminServices {
   db: Database;
   redis: Redis;
   cipher: DataCipher;
+  storage: ObjectStorage;
   adminOrigin: string;
   trustProxy: boolean;
   totpIssuer: string;

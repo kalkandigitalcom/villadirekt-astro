@@ -8,6 +8,7 @@ import { createApp, type App } from "../../src/app.ts";
 import { createSuperAdmin } from "../../src/cli.ts";
 import type { AdminServices } from "../../src/http/context.ts";
 import { DataCipher } from "../../src/security/crypto.ts";
+import { MemoryStorage } from "../../src/storage/memory.ts";
 import { base32Decode, hotp, totpStep } from "../../src/security/totp.ts";
 
 export const TEST_DATABASE_URL = process.env["TEST_DATABASE_URL"];
@@ -28,6 +29,7 @@ export class Clock {
 
 export interface TestEnv {
   app: App;
+  storage: MemoryStorage;
   services: AdminServices;
   clock: Clock;
   database: DatabaseHandle;
@@ -46,7 +48,9 @@ export async function createTestEnv(): Promise<TestEnv> {
   const database = createDatabase({ url: url.toString(), maxConnections: 5 });
   const redis = new Redis(TEST_REDIS_URL!, { keyPrefix: `${name}:`, lazyConnect: false });
   const clock = new Clock();
+  const storage = new MemoryStorage();
   const services: AdminServices = {
+    storage,
     db: database.db,
     redis,
     cipher: new DataCipher(Buffer.alloc(32, 9)),
@@ -61,6 +65,7 @@ export async function createTestEnv(): Promise<TestEnv> {
     roleIds[r.key] = r.id;
   return {
     app,
+    storage,
     services,
     clock,
     database,

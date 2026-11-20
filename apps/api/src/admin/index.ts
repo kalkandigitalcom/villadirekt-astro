@@ -8,6 +8,11 @@ import { authRoutes, meRoutes } from "./auth-routes.ts";
 import { auditRoutes, permissionsRoutes, rolesRoutes } from "./roles-routes.ts";
 import type { RouteSpec } from "./router.ts";
 import { usersRoutes } from "./users-routes.ts";
+import { catalogRoutes, ownersRoutes } from "./catalog-routes.ts";
+import { mediaRoutes } from "./media-routes.ts";
+import { pricesRoutes } from "./prices-routes.ts";
+import { regionsRoutes } from "./regions-routes.ts";
+import { villasRoutes } from "./villas-routes.ts";
 
 /**
  * /admin/v1 — admin paneli API'si. Tüm istekler: servisler + istemci IP'si, `no-store`,
@@ -21,6 +26,12 @@ export function createAdminApi(services: AdminServices) {
     rolesRoutes(),
     permissionsRoutes(),
     auditRoutes(),
+    regionsRoutes(),
+    ...catalogRoutes(),
+    ownersRoutes(),
+    villasRoutes(),
+    mediaRoutes(),
+    pricesRoutes(),
   ];
   const app = new Hono<AppEnv>()
     .use(attachServices(services))

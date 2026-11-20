@@ -1,6 +1,6 @@
 {
-  "id": "1f43f5ee-a62a-4f4d-aab2-2235b0a998ee",
-  "prevId": "41e4bde9-444a-48dd-90e3-2a11d520e18f",
+  "id": "7670da4e-6e79-4291-8426-bf781c4821fb",
+  "prevId": "39bc2792-600b-4049-be24-ca0441238832",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -159,6 +159,49 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.encryption_keys": {
+      "name": "encryption_keys",
+      "schema": "",
+      "columns": {
+        "key_id": {
+          "name": "key_id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "encryption_keys_id_range": {
+          "name": "encryption_keys_id_range",
+          "value": "\"encryption_keys\".\"key_id\" BETWEEN 1 AND 255"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.job_runs": {
@@ -457,6 +500,65 @@
           "value": "\"mail_outbox\".\"attempts\" >= 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.storage_deletions": {
+      "name": "storage_deletions",
+      "schema": "",
+      "columns": {
+        "bucket": {
+          "name": "bucket",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "storage_deletions_bucket_key_pk": {
+          "name": "storage_deletions_bucket_key_pk",
+          "columns": [
+            "bucket",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.site_settings": {
@@ -2910,6 +3012,91 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.villa_image_translations": {
+      "name": "villa_image_translations",
+      "schema": "",
+      "columns": {
+        "image_id": {
+          "name": "image_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alt": {
+          "name": "alt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "villa_image_translations_image_id_villa_images_id_fk": {
+          "name": "villa_image_translations_image_id_villa_images_id_fk",
+          "tableFrom": "villa_image_translations",
+          "columnsFrom": [
+            "image_id"
+          ],
+          "tableTo": "villa_images",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "villa_image_translations_locale_locales_code_fk": {
+          "name": "villa_image_translations_locale_locales_code_fk",
+          "tableFrom": "villa_image_translations",
+          "columnsFrom": [
+            "locale"
+          ],
+          "tableTo": "locales",
+          "columnsTo": [
+            "code"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "villa_image_translations_image_id_locale_pk": {
+          "name": "villa_image_translations_image_id_locale_pk",
+          "columns": [
+            "image_id",
+            "locale"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "villa_image_translations_alt": {
+          "name": "villa_image_translations_alt",
+          "value": "char_length(btrim(\"villa_image_translations\".\"alt\")) BETWEEN 1 AND 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.villa_images": {
       "name": "villa_images",
       "schema": "",
@@ -2927,11 +3114,55 @@
           "primaryKey": false,
           "notNull": true
         },
-        "storage_key": {
-          "name": "storage_key",
+        "status": {
+          "name": "status",
+          "type": "image_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "file_base": {
+          "name": "file_base",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "original_key": {
+          "name": "original_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "variants": {
+          "name": "variants",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "byte_size": {
+          "name": "byte_size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "is_cover": {
           "name": "is_cover",
@@ -2947,20 +3178,33 @@
           "notNull": true,
           "default": 0
         },
-        "width": {
-          "name": "width",
-          "type": "integer",
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "height": {
-          "name": "height",
-          "type": "integer",
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
         "created_at": {
           "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -2987,6 +3231,22 @@
           "isUnique": false,
           "with": {},
           "method": "btree",
+          "concurrently": false
+        },
+        "villa_images_pending_idx": {
+          "name": "villa_images_pending_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"villa_images\".\"status\" = 'pending'",
           "concurrently": false
         },
         "villa_images_one_cover_per_villa": {
@@ -3024,7 +3284,20 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "villa_images_cover_ready": {
+          "name": "villa_images_cover_ready",
+          "value": "NOT \"villa_images\".\"is_cover\" OR \"villa_images\".\"status\" = 'ready'"
+        },
+        "villa_images_ready_shape": {
+          "name": "villa_images_ready_shape",
+          "value": "\"villa_images\".\"status\" <> 'ready' OR (\"villa_images\".\"variants\" IS NOT NULL AND jsonb_typeof(\"villa_images\".\"variants\") = 'array' AND \"villa_images\".\"width\" > 0 AND \"villa_images\".\"height\" > 0 AND \"villa_images\".\"original_key\" IS NOT NULL)"
+        },
+        "villa_images_bytes": {
+          "name": "villa_images_bytes",
+          "value": "\"villa_images\".\"byte_size\" IS NULL OR \"villa_images\".\"byte_size\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.villa_inclusion_links": {
@@ -3761,7 +4034,7 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": true
+          "default": false
         },
         "noindex": {
           "name": "noindex",
@@ -3776,6 +4049,19 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "deleted_at": {
           "name": "deleted_at",
@@ -3942,6 +4228,10 @@
         "villas_commission_rate": {
           "name": "villas_commission_rate",
           "value": "\"villas\".\"commission_rate_bp\" BETWEEN 0 AND 10000"
+        },
+        "villas_deleted_not_active": {
+          "name": "villas_deleted_not_active",
+          "value": "\"villas\".\"deleted_at\" IS NULL OR NOT \"villas\".\"is_active\""
         },
         "villas_coordinates": {
           "name": "villas_coordinates",
@@ -9135,6 +9425,15 @@
       "values": [
         "invite",
         "password_reset"
+      ]
+    },
+    "public.image_status": {
+      "name": "image_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "ready",
+        "failed"
       ]
     },
     "public.pool_kind": {

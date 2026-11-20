@@ -6,6 +6,12 @@ const valid = {
   REDIS_URL: "redis://localhost:6379",
   ADMIN_ORIGIN: "https://admin.example.com/",
   DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+  R2_ACCOUNT_ID: "acc",
+  R2_ACCESS_KEY_ID: "id",
+  R2_SECRET_ACCESS_KEY: "secret",
+  R2_PUBLIC_BUCKET: "media-public",
+  R2_PRIVATE_BUCKET: "media-private",
+  MEDIA_PUBLIC_BASE_URL: "https://media.example.com",
 };
 
 describe("loadEnv", () => {
@@ -34,6 +40,37 @@ describe("loadEnv", () => {
 
   it("geçersiz port değerini reddeder", () => {
     expect(() => loadEnv({ ...valid, PORT: "99999" })).toThrow(/PORT/);
+  });
+
+  it("bellek deposu üretimde yasak; kovalar farklı olmalı", () => {
+    expect(() => loadEnv({ ...valid, NODE_ENV: "production", STORAGE_DRIVER: "memory" })).toThrow(
+      /STORAGE_DRIVER/,
+    );
+    expect(() => loadEnv({ ...valid, R2_PRIVATE_BUCKET: "media-public" })).toThrow(
+      /R2_PRIVATE_BUCKET/,
+    );
+    const dev = loadEnv({
+      DATABASE_URL: valid.DATABASE_URL,
+      REDIS_URL: valid.REDIS_URL,
+      ADMIN_ORIGIN: valid.ADMIN_ORIGIN,
+      DATA_ENCRYPTION_KEY: valid.DATA_ENCRYPTION_KEY,
+      STORAGE_DRIVER: "memory",
+    });
+    expect(dev.STORAGE_DRIVER).toBe("memory");
+  });
+
+  it("önceki şifreleme anahtarları: biçim ve kimlik çakışması", () => {
+    const k = Buffer.alloc(32, 3).toString("base64");
+    expect(
+      loadEnv({ ...valid, DATA_ENCRYPTION_KEY_ID: "2", DATA_ENCRYPTION_PREVIOUS_KEYS: `1:${k}` })
+        .DATA_ENCRYPTION_PREVIOUS_KEYS,
+    ).toHaveLength(1);
+    expect(() => loadEnv({ ...valid, DATA_ENCRYPTION_PREVIOUS_KEYS: "bozuk" })).toThrow(
+      /DATA_ENCRYPTION_PREVIOUS_KEYS/,
+    );
+    expect(() => loadEnv({ ...valid, DATA_ENCRYPTION_PREVIOUS_KEYS: `1:${k}` })).toThrow(
+      /aynı olamaz/,
+    );
   });
 
   it("şifreleme anahtarı 32 bayt değilse reddeder", () => {

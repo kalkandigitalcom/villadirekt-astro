@@ -72,8 +72,8 @@ describe.skipIf(!hasInfra)("yetkilendirme ve kullanıcı yönetimi", () => {
       for (const route of env.app.adminRoutes.filter((r) => r.access.kind !== "public")) {
         const path = route.path
           .replace("/admin/v1", "")
-          .replace(/:id/g, "00000000-0000-4000-8000-000000000000")
-          .replace(":permission", "villas.view");
+          .replace(":permission", "villas.view")
+          .replace(/:[a-zA-Z]+/g, "00000000-0000-4000-8000-000000000000");
         const res = await anon.request(route.method, path, route.method === "GET" ? undefined : {});
         expect(res.status, `${route.method} ${route.path}`).toBe(401);
       }
@@ -86,8 +86,8 @@ describe.skipIf(!hasInfra)("yetkilendirme ve kullanıcı yönetimi", () => {
       )) {
         const path = route.path
           .replace("/admin/v1", "")
-          .replace(/:id/g, "00000000-0000-4000-8000-000000000000")
-          .replace(":permission", "villas.view");
+          .replace(":permission", "villas.view")
+          .replace(/:[a-zA-Z]+/g, "00000000-0000-4000-8000-000000000000");
         const res = await noRole.client.request(
           route.method,
           path,

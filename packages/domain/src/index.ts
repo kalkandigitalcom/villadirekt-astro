@@ -17,3 +17,5 @@ export * from "./catalog/index.ts";
 export * from "./search/index.ts";
 export * from "./regions/index.ts";
 export * from "./authorization/index.ts";
+export * from "./media/index.ts";
+export * from "./villa/index.ts";

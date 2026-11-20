@@ -16,9 +16,11 @@
     "@villa/contracts": "workspace:*",
     "@villa/db": "workspace:*",
     "@villa/domain": "workspace:*",
+    "aws4fetch": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",
     "ioredis": "catalog:",
+    "sharp": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

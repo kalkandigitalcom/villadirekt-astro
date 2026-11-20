@@ -48,7 +48,7 @@ kurallar en başta, altyapıdan bağımsız ve testli yazılır; arayüzler en s
 **Kabul:** boş veritabanına migration'lar sıfırdan uygulanıyor; bütünlük, bölge ve yetki testleri yeşil;
 karar bekleyen konular (KRR) yanıtlanmış.
 
-## Faz 3 — API çekirdeği ve güvenlik 🔨 (onay bekliyor)
+## Faz 3 — API çekirdeği ve güvenlik ✅ (onaylandı 2026-11-20)
 
 - Hata modeli, doğrulama, istek kimliği, yapılandırılmış log.
 - Auth (giriş, refresh rotasyonu, çıkış, zorunlu TOTP, kurtarma kodları, ilk Super Admin kurulum CLI'ı).
@@ -62,13 +62,19 @@ karar bekleyen konular (KRR) yanıtlanmış.
 denetim kaydı uçları, kurulum ve acil erişim komutları. SSRF korumalı HTTP istemcisi, outbox gönderim
 döngüsü ve job giriş noktası ilk kullanıldıkları fazlara (Faz 5–6) taşındı.
 
-## Faz 4 — Katalog, medya, fiyat, i18n (API)
+## Faz 4 — Katalog, medya, fiyat, i18n (API) 🔨 (onay bekliyor)
 
-- Bölge ağacı uçları (ağaç, alt bölge ekleme, taşıma, sıralama, çeviriler; önbellek geçersiz kılma).
-- Villa CRUD (soft delete, klonlama, sıralama, özel erişim token'ı), sınıflandırmalar, mülk sahipleri.
-- R2 görsel yükleme, ZIP linkleri.
-- Fiyat aralıkları, indirimler, döviz kurları; **fiyat teklifi (quote) ucu**.
-- Site dilleri, çeviri uçları, `@villa/i18n` paketi.
+- Bölge ağacı uçları (ağaç, alt bölge, taşıma, kardeş sıralaması, çeviriler, silme kuralları).
+- Katalog: villa tipleri (dil bazlı slug), özellikler, ev kuralları, fiyata dahiller; mülk sahipleri (şifreli IBAN).
+- Villa: taslak → tek belge kaydı (revizyon kontrolü) → yayın kontrolü → yayın; soft delete/geri yükleme; gizli bağlantı.
+- Görseller: R2 imzalı yükleme, sunucu doğrulama, WebP boyutları, meta veri temizliği, filigran, sıralama, kapak,
+  silme kuyruğu (ADR 0012).
+- Fiyat ve indirim dönemleri: strict/overwrite, eksik gece kontrolü, eşzamanlılık kilidi.
+- Çok dilli içerik ve slug/yönlendirme kuralları; şifreleme anahtarı yönetimi ve prosedürü.
+
+**Faz 4'ten sonraya kalan:** döviz kurları (TCMB işi ile Faz 6), fiyat teklifi (quote) ucu (rezervasyonla Faz 5),
+villa klonlama ve ZIP görsel linkleri, site dili açma/kapama ve site ayarları ekranı (Faz 7), `@villa/i18n` arayüz
+metinleri (Faz 7–8).
 
 ## Faz 5 — Doluluk ve rezervasyon (API)
 

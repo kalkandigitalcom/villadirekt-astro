@@ -109,8 +109,40 @@ describe("şifreleme ve token'lar", () => {
     expect(() => new DataCipher(Buffer.alloc(32, 2)).decrypt(a)).toThrow();
   });
 
-  it("anahtar 32 bayt olmalı", () => {
+  it("anahtar 32 bayt olmalı; kimlik 1–255 ve tekrarsız", () => {
     expect(() => new DataCipher(Buffer.alloc(16))).toThrow();
+    expect(() => new DataCipher(Buffer.alloc(32), { keyId: 0 })).toThrow();
+    expect(
+      () =>
+        new DataCipher(Buffer.alloc(32), {
+          keyId: 2,
+          previous: [{ id: 2, key: Buffer.alloc(32, 1) }],
+        }),
+    ).toThrow();
+  });
+
+  it("anahtar değişimi: eski anahtarla şifrelenen veri okunur, yeni yazımlar yeni anahtarla", () => {
+    const oldKey = Buffer.alloc(32, 1);
+    const old = new DataCipher(oldKey, { keyId: 1 });
+    const legacy = old.encrypt(Buffer.from("eski"));
+    const rotated = new DataCipher(Buffer.alloc(32, 7), {
+      keyId: 2,
+      previous: [{ id: 1, key: oldKey }],
+    });
+    expect(rotated.decrypt(legacy).toString()).toBe("eski");
+    expect(rotated.isCurrent(legacy)).toBe(false);
+    const fresh = rotated.encrypt(Buffer.from("yeni"));
+    expect(DataCipher.keyIdOf(fresh)).toBe(2);
+    expect(rotated.isCurrent(fresh)).toBe(true);
+    expect(() => old.decrypt(fresh)).toThrow(/anahtar yok/);
+  });
+
+  it("parmak izi anahtarı açığa çıkarmaz ve anahtara özgüdür", () => {
+    const a = new DataCipher(Buffer.alloc(32, 1));
+    const b = new DataCipher(Buffer.alloc(32, 2));
+    expect(a.fingerprint(1)).toMatch(/^[0-9a-f]{64}$/);
+    expect(a.fingerprint(1)).not.toBe(b.fingerprint(1));
+    expect(a.fingerprint(1)).not.toContain(Buffer.alloc(32, 1).toString("hex"));
   });
 
   it("token 256 bit, hash'i sabit uzunluklu; kurtarma kodu biçimi", () => {

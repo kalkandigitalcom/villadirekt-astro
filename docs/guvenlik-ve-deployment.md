@@ -33,11 +33,21 @@ kaydına `cli.*` olarak işlenir.
 
 ### Sırlar
 
-| Değişken              | Not                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `DATA_ENCRYPTION_KEY` | 32 bayt, base64. 2FA secret, kimlik no, IBAN şifrelemesi. **Yedeklenmeli**; kaybı 2FA sıfırlaması gerektirir |
-| `REDIS_URL`           | Zorunlu; yoksa API açılmaz                                                                                   |
-| `ADMIN_ORIGIN`        | CSRF kontrolü ve e-posta bağlantıları                                                                        |
+| Değişken                                                  | Not                                                                                                                                 |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `DATA_ENCRYPTION_KEY`                                     | 32 bayt, base64. 2FA secret, kimlik no, IBAN şifrelemesi. **Yedekleme ve kurtarma: [sifreleme-anahtari.md](sifreleme-anahtari.md)** |
+| `DATA_ENCRYPTION_KEY_ID`, `DATA_ENCRYPTION_PREVIOUS_KEYS` | Anahtar değişimi (API yanlış anahtarla açılmaz: parmak izi kontrolü)                                                                |
+| `R2_*`, `MEDIA_PUBLIC_BASE_URL`                           | Görsel deposu: herkese açık ve özel iki ayrı kova; erişim anahtarı yalnız bu iki kovaya yetkili                                     |
+| `REDIS_URL`                                               | Zorunlu; yoksa API açılmaz                                                                                                          |
+| `ADMIN_ORIGIN`                                            | CSRF kontrolü ve e-posta bağlantıları                                                                                               |
+
+### Görseller (Faz 4)
+
+- Kovalar: `R2_PUBLIC_BUCKET` (CDN alan adına bağlı) ve `R2_PRIVATE_BUCKET` (herkese kapalı). R2 API anahtarı
+  yalnız bu iki kovaya "Object Read & Write" yetkili oluşturulur.
+- Özel kova CORS: `AllowedOrigins: [ADMIN_ORIGIN]`, `AllowedMethods: [PUT]`, `AllowedHeaders: [content-type]`, `MaxAgeSeconds: 600`.
+- Özel kova yaşam döngüsü: `uploads/` öneki 1 günde silinir.
+- Ayrıntı: [ADR 0012](adr/0012-gorsel-isleme.md).
 
 ### Girdi, çıktı, veri
 

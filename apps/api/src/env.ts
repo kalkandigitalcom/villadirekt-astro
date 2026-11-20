@@ -7,29 +7,110 @@ import { z } from "zod";
  *
  * Yeni bir ortam değişkeni eklendiğinde: buraya + .env.example'a eklenir.
  */
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  HOST: z.string().default("0.0.0.0"),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  APP_VERSION: z.string().default("dev"),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
-  /** Redis zorunlu: oturum doğrulama adımı, yetki önbelleği ve hız sınırı. Yoksa API açılmaz (GVN-01). */
-  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
-  /** Admin panelinin origin'i (ör. https://admin.alanadi.com). CSRF kontrolü ve e-posta bağlantıları. */
-  ADMIN_ORIGIN: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin),
-  /** Uygulama seviyesinde şifreleme anahtarı: base64, 32 bayt (`openssl rand -base64 32`). */
-  DATA_ENCRYPTION_KEY: z
+const key32 = z
+  .string()
+  .refine((v) => Buffer.from(v, "base64").length === 32, "base64 kodlu 32 bayt olmalı");
+
+const encryptionFields = {
+  DATA_ENCRYPTION_KEY: key32,
+  /** Geçerli anahtarın kimliği (1–255). Anahtar değişiminde artırılır; bkz. docs/sifreleme-anahtari.md. */
+  DATA_ENCRYPTION_KEY_ID: z.coerce.number().int().min(1).max(255).default(1),
+  /** Önceki anahtarlar (yalnız okuma): "1:base64,2:base64". Yeniden şifreleme bitince kaldırılır. */
+  DATA_ENCRYPTION_PREVIOUS_KEYS: z
     .string()
-    .refine((v) => Buffer.from(v, "base64").length === 32, "base64 kodlu 32 bayt olmalı"),
-  /** API bir reverse proxy arkasındaysa istemci IP'si `X-Real-IP` başlığından okunur. */
-  TRUST_PROXY: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((v) => v === "true"),
-  /** 2FA uygulamasında görünen ad. */
-  TOTP_ISSUER: z.string().min(1).max(40).default("Villa Yönetim"),
-});
+    .default("")
+    .transform((v, ctx) => {
+      const entries: { id: number; key: Buffer }[] = [];
+      for (const part of v
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean)) {
+        const [id, key] = part.split(":");
+        const buffer = Buffer.from(key ?? "", "base64");
+        if (
+          !/^\d{1,3}$/.test(id ?? "") ||
+          Number(id) < 1 ||
+          Number(id) > 255 ||
+          buffer.length !== 32
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Biçim: kimlik:base64anahtar (32 bayt), virgülle ayrılmış",
+          });
+          return z.NEVER;
+        }
+        entries.push({ id: Number(id), key: buffer });
+      }
+      return entries;
+    }),
+};
+
+/** Yalnız şifreleme anahtarları (yönetim komutları için). */
+export const EncryptionEnvSchema = z.object(encryptionFields);
+
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    HOST: z.string().default("0.0.0.0"),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    APP_VERSION: z.string().default("dev"),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    /** Redis zorunlu: oturum doğrulama adımı, yetki önbelleği ve hız sınırı. Yoksa API açılmaz (GVN-01). */
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    /** Admin panelinin origin'i (ör. https://admin.alanadi.com). CSRF kontrolü ve e-posta bağlantıları. */
+    ADMIN_ORIGIN: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin),
+    /** Uygulama seviyesinde şifreleme anahtarı: base64, 32 bayt (`openssl rand -base64 32`). */
+    ...encryptionFields,
+    /** Görsel deposu: r2 (üretim) veya memory (yalnız geliştirme/test). */
+    STORAGE_DRIVER: z.enum(["r2", "memory"]).default("r2"),
+    R2_ACCOUNT_ID: z.string().min(1).optional(),
+    R2_ACCESS_KEY_ID: z.string().min(1).optional(),
+    R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    /** İşlenmiş görseller (CDN üzerinden herkese açık). */
+    R2_PUBLIC_BUCKET: z.string().min(1).optional(),
+    /** Ham yüklemeler ve orijinaller (herkese kapalı). */
+    R2_PRIVATE_BUCKET: z.string().min(1).optional(),
+    MEDIA_PUBLIC_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
+    /** API bir reverse proxy arkasındaysa istemci IP'si `X-Real-IP` başlığından okunur. */
+    TRUST_PROXY: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+    /** 2FA uygulamasında görünen ad. */
+    TOTP_ISSUER: z.string().min(1).max(40).default("Villa Yönetim"),
+  })
+  .superRefine((env, ctx) => {
+    if (env.STORAGE_DRIVER === "memory" && env.NODE_ENV === "production")
+      ctx.addIssue({
+        code: "custom",
+        path: ["STORAGE_DRIVER"],
+        message: "Üretimde bellek deposu kullanılamaz",
+      });
+    if (env.STORAGE_DRIVER === "r2")
+      for (const key of [
+        "R2_ACCOUNT_ID",
+        "R2_ACCESS_KEY_ID",
+        "R2_SECRET_ACCESS_KEY",
+        "R2_PUBLIC_BUCKET",
+        "R2_PRIVATE_BUCKET",
+        "MEDIA_PUBLIC_BASE_URL",
+      ] as const)
+        if (!env[key])
+          ctx.addIssue({ code: "custom", path: [key], message: "R2 deposu için zorunlu" });
+    if (env.R2_PUBLIC_BUCKET && env.R2_PUBLIC_BUCKET === env.R2_PRIVATE_BUCKET)
+      ctx.addIssue({
+        code: "custom",
+        path: ["R2_PRIVATE_BUCKET"],
+        message: "Herkese açık ve özel kova farklı olmalı",
+      });
+    if (env.DATA_ENCRYPTION_PREVIOUS_KEYS.some((k) => k.id === env.DATA_ENCRYPTION_KEY_ID))
+      ctx.addIssue({
+        code: "custom",
+        path: ["DATA_ENCRYPTION_PREVIOUS_KEYS"],
+        message: "Önceki anahtar kimliği geçerli anahtarla aynı olamaz",
+      });
+  });
 
 export type Env = z.infer<typeof EnvSchema>;
 
