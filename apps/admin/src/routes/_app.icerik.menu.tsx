@@ -317,7 +317,8 @@ function MenuDialog({
         {sourceType === "custom" ? (
           <TextField
             label="Bağlantı"
-            placeholder="/tr/iletisim veya https://…"
+            placeholder="/iletisim veya https://…"
+            hint="Site içi adres her dilde o dilin sayfasına gider. Yalnız başlık için # yazın."
             value={href}
             error={save.fieldErrors["href"]}
             onChange={(e) => setHref(e.target.value)}

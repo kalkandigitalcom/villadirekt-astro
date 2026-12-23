@@ -169,7 +169,7 @@ export const MenuItemSaveSchema = z
     parentId: uuid.nullable().default(null),
     sourceType: z.enum(MENU_SOURCES),
     sourceId: uuid.nullable().default(null),
-    /** Yalnız `custom`: site içi yol ("/tr/iletisim") veya https adresi. */
+    /** Yalnız `custom`: site içi yol ("/iletisim"; sitede dile göre çevrilir), https adresi veya "#" (bağlantısız başlık). */
     href: z.string().trim().max(500).nullable().default(null),
     isActive: z.boolean().default(true),
     translations: z
@@ -180,7 +180,11 @@ export const MenuItemSaveSchema = z
   .superRefine((v, ctx) => {
     if (v.sourceType === "custom") {
       if (!v.href) ctx.addIssue({ code: "custom", path: ["href"], message: "Bağlantı zorunlu" });
-      else if (!/^\/(?!\/)[^\s]*$/.test(v.href) && !/^https:\/\/[^\s]+$/.test(v.href))
+      else if (
+        v.href !== "#" &&
+        !/^\/(?!\/)[^\s]*$/.test(v.href) &&
+        !/^https:\/\/[^\s]+$/.test(v.href)
+      )
         ctx.addIssue({
           code: "custom",
           path: ["href"],

@@ -1,4 +1,4 @@
-import { sitePath, type RouteKind } from "@villa/domain";
+import { localizeMenuHref, sitePath, type RouteKind } from "@villa/domain";
 import {
   blogCategories,
   blogCategoryTranslations,
@@ -456,8 +456,10 @@ async function resolveMenu(services: Services, locale: string) {
       return slug ? { href: sitePath(locale, kind, slug), external: false } : null;
     };
     switch (r.sourceType) {
-      case "custom":
-        return r.href ? { href: r.href, external: r.href.startsWith("https://") } : null;
+      case "custom": {
+        const href = r.href ? localizeMenuHref(locale, r.href) : null;
+        return href ? { href, external: href.startsWith("https://") } : null;
+      }
       case "blog":
         return { href: sitePath(locale, "blog"), external: false };
       case "page":

@@ -145,7 +145,7 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
               <ul>
                 {menu.map((m) => (
                   <li>
-                    {m.href && <a href={m.href}>{m.name}</a>}
+                    {m.href ? <a href={m.href}>{m.name}</a> : <span class="nav-label">{m.name}</span>}
                     {m.children.length > 0 && (
                       <ul>{m.children.map((ch) => <li><a href={ch.href}>{ch.name}</a></li>)}</ul>
                     )}

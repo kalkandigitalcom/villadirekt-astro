@@ -122,6 +122,42 @@ export function sitePath(locale: string, kind: RouteKind, key?: string): string 
   }
 }
 
+/** Anahtar (slug) istemeyen bölümler. */
+const FIXED_KINDS = [
+  "blog",
+  "reservation_check",
+  "search",
+  "all_villas",
+  "booking_request",
+  "contact",
+  "offer_request",
+  "favorites",
+] as const satisfies readonly RouteKind[];
+
+/**
+ * Menüde elle yazılmış site içi bağlantıyı gösterilen dile çevirir (menüde tek adres, birden çok dil var):
+ * `/`, `/iletisim`, `/tr/iletisim` veya `kiralik-villalar` → Almanca sitede `/de/`, `/de/kontakt`, `/de/villen`.
+ * Yalnız sabit bölümler çevrilir; diğer yollar olduğu gibi kalır (baştaki `/` eksikse eklenir ki bulunulan
+ * sayfaya göre çözülmesin). `#` bağlantısız başlıktır: null.
+ */
+export function localizeMenuHref(locale: string, href: string): string | null {
+  if (href === "" || href === "#") return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return href;
+  const at = href.search(/[?#]/);
+  const path = at < 0 ? href : href.slice(0, at);
+  const suffix = at < 0 ? "" : href.slice(at);
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] && parts[0] in SEGMENTS) parts.shift();
+  if (parts.length === 0) return sitePath(locale, "home") + suffix;
+  const [segment] = parts;
+  const kind =
+    parts.length === 1
+      ? FIXED_KINDS.find((k) => Object.values(SEGMENTS).some((s) => s[k] === segment))
+      : undefined;
+  if (kind) return sitePath(locale, kind) + suffix;
+  return href.startsWith("/") ? href : `/${href}`;
+}
+
 /** CMS sayfası slug'ı olamayacak adlar: tüm dillerdeki bölüm adları ve teknik yollar. */
 export const RESERVED_PAGE_SLUGS: ReadonlySet<string> = new Set([
   ...Object.values(SEGMENTS).flatMap((s) => Object.values(s)),
