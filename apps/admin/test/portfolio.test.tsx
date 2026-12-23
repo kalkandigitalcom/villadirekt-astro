@@ -2,6 +2,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it } from "vitest";
 import { ALL, apiError, me, mockApi, renderAt } from "./harness.tsx";
 import { villaSaveBody } from "../src/features/villas/general-form.tsx";
+import { litSpans } from "../src/features/villas/villa-list.tsx";
+import { floorsOf } from "../src/features/villas/villa-scene.tsx";
 import type { VillaDetail } from "../src/features/villas/types.ts";
 
 /* T6 — Villa ve portföy ekranları: yeni düzen, korunan akışlar ve izinler (yalnız taklit API). */
@@ -66,6 +68,52 @@ describe("villa listesi", () => {
         calls.some((c) => c.path.includes("status=draft") && c.path.includes("limit=50")),
       ).toBe(true),
     );
+  });
+});
+
+describe("villa satırı", () => {
+  it("dolu geceler, fiyat, fotoğraf ve kısayollar; eksikler açıkça yazar; fotoğrafsız villa çizimle gösterilir", async () => {
+    mockApi({
+      "GET /me": { body: me(P6) },
+      "GET /villas": {
+        body: {
+          from: "2026-12-24",
+          items: [
+            villaRow(1, {
+              nights: `${"0".repeat(3)}11${"0".repeat(55)}`,
+              price: { nightlyMinor: 390000, currency: "TRY" },
+              photos: ["https://cdn.test/a.webp", "https://cdn.test/b.webp"],
+              bedrooms: 3,
+            }),
+            villaRow(2, { nights: "0".repeat(60), price: null, imageCount: 0, bedrooms: 4 }),
+          ],
+          total: 2,
+        },
+      },
+      "GET /regions": { body: [] },
+    });
+    renderAt("/villalar");
+    const first = (await screen.findByRole("link", { name: /Villa 1/ })).closest("article")!;
+    expect(within(first).getByText("2 dolu")).toBeTruthy();
+    expect(within(first).getByText("21 Şub")).toBeTruthy();
+    expect(first.querySelector(".vl-price")?.textContent).toBe("₺3.900 gecelik");
+    expect(first.querySelectorAll(".vl-media img")).toHaveLength(1); // ötekiler fare gelince iner
+    const second = screen.getByRole("link", { name: /Villa 2/ }).closest("article")!;
+    expect(within(second).getByText("Hepsi boş")).toBeTruthy();
+    expect(within(second).getByText("Fiyat girilmemiş")).toBeTruthy();
+    expect(second.querySelectorAll(".villa-scene > g:last-child .vs-win")).toHaveLength(4);
+    expect(within(second).getByRole("link", { name: "Görsel ekle" }).getAttribute("href")).toBe(
+      "/villalar/v2?tab=gorseller",
+    );
+  });
+
+  it("doluluk aralıkları ve pencere dağılımı", () => {
+    expect(litSpans("0110001")).toEqual([
+      [1, 2],
+      [6, 1],
+    ]);
+    expect(litSpans("000")).toEqual([]);
+    for (const n of [1, 3, 6, 9, 12]) expect(floorsOf(n).reduce((a, b) => a + b, 0)).toBe(n);
   });
 });
 

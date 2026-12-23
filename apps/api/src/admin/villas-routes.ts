@@ -28,6 +28,7 @@ import {
   regions,
   reservations,
   urlRedirects,
+  villaBlocks,
   villaDistances,
   villaFeatureLinks,
   villaImages,
@@ -370,6 +371,51 @@ async function replaceLinks(
     await tx.insert(table).values([...new Set(values)].map((v) => ({ villaId, [key]: v })));
 }
 
+const LIST_PHOTOS = 6;
+const LIST_NIGHTS = 60;
+
+/** Bugünden başlayan 60 gecenin doluluğu ("0" boş, "1" dolu); talepler (onaysız) dolu sayılmaz. */
+async function nightsOf(db: Db, ids: string[], from: CalendarDate): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({
+      villaId: villaBlocks.villaId,
+      a: sql<number>`greatest(lower(${villaBlocks.period}) - ${from}::date, 0)`,
+      b: sql<number>`least(upper(${villaBlocks.period}) - ${from}::date, ${LIST_NIGHTS}::int)`,
+    })
+    .from(villaBlocks)
+    .where(
+      and(
+        inArray(villaBlocks.villaId, ids),
+        sql`${villaBlocks.period} && daterange(${from}::date, ${from}::date + ${LIST_NIGHTS}::int)`,
+      ),
+    );
+  const out = new Map<string, string[]>();
+  for (const r of rows) {
+    const n = out.get(r.villaId) ?? Array.from({ length: LIST_NIGHTS }, () => "0");
+    n.fill("1", r.a, r.b);
+    out.set(r.villaId, n);
+  }
+  return new Map([...out].map(([id, n]) => [id, n.join("")]));
+}
+
+/** Geçerli (yoksa sıradaki) fiyat döneminin gecelik fiyatı. */
+async function nextPrices(db: Db, ids: string[], from: CalendarDate) {
+  if (ids.length === 0) return new Map<string, { nightlyMinor: number; currency: string }>();
+  const rows = await db
+    .selectDistinctOn([villaPrices.villaId], {
+      villaId: villaPrices.villaId,
+      nightlyMinor: villaPrices.nightlyMinor,
+      currency: villaPrices.currency,
+    })
+    .from(villaPrices)
+    .where(
+      and(inArray(villaPrices.villaId, ids), sql`upper(${villaPrices.period}) > ${from}::date`),
+    )
+    .orderBy(villaPrices.villaId, sql`lower(${villaPrices.period})`);
+  return new Map(rows.map(({ villaId, ...p }) => [villaId, p]));
+}
+
 export function villasRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/villas");
 
@@ -402,6 +448,8 @@ export function villasRoutes(): AdminRouter {
         updatedAt: villas.updatedAt,
         regionId: villas.regionId,
         maxGuests: villas.maxGuests,
+        bedrooms: villas.bedrooms,
+        bathrooms: villas.bathrooms,
         title: sql<
           string | null
         >`(SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" AND t.locale = ${defaultLocale})`,
@@ -415,6 +463,12 @@ export function villasRoutes(): AdminRouter {
         coverVariants: sql<
           { width: number; key: string }[] | null
         >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = "villas"."id" AND i.is_cover)`,
+        // Liste önizlemesi: kapak önce, en çok 6 fotoğraf.
+        photoVariants: sql<
+          { width: number; key: string }[][] | null
+        >`(SELECT json_agg(p.variants) FROM (
+          SELECT i.variants FROM villa_images i WHERE i.villa_id = "villas"."id" AND i.status = 'ready'
+          ORDER BY i.is_cover DESC, i.sort_order, i.id LIMIT ${LIST_PHOTOS}) p)`,
       })
       .from(villas)
       .where(and(...filters))
@@ -435,10 +489,28 @@ export function villasRoutes(): AdminRouter {
       .select({ n: count() })
       .from(villas)
       .where(and(...filters));
+    const { permissions } = c.get("auth").authz;
+    const from = todayIn(BUSINESS_TIME_ZONE, c.get("services").now());
+    const ids = rows.map((v) => v.id);
+    const nights = permissions.has("availability.view") ? await nightsOf(db, ids, from) : null;
+    const prices = permissions.has("prices.view") ? await nextPrices(db, ids, from) : null;
     return c.json({
-      items: rows.map(({ coverVariants, ...row }) => {
+      from,
+      items: rows.map(({ coverVariants, photoVariants, ...row }) => {
         const thumb = coverVariants?.find((v) => v.width <= 400) ?? coverVariants?.at(-1);
-        return { ...row, coverUrl: thumb ? storage.publicUrl(thumb.key) : null };
+        return {
+          ...row,
+          coverUrl: thumb ? storage.publicUrl(thumb.key) : null,
+          photos: (photoVariants ?? []).flatMap((variants) => {
+            // Geniş satır görseli: 800 px'e en yakın büyük boy.
+            const v =
+              [...variants].sort((a, b) => a.width - b.width).find((x) => x.width >= 800) ??
+              variants[0];
+            return v ? [storage.publicUrl(v.key)] : [];
+          }),
+          ...(nights ? { nights: nights.get(row.id) ?? "0".repeat(LIST_NIGHTS) } : {}),
+          ...(prices ? { price: prices.get(row.id) ?? null } : {}),
+        };
       }),
       total: total?.n ?? 0,
     });

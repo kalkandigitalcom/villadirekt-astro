@@ -365,6 +365,41 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
     await expectStatus(await admin.client.post(`/villas/${id}/unpublish`), 200);
   });
 
+  it("liste: 60 gecelik doluluk ve sıradaki fiyat, yalnız izin varsa", async () => {
+    const { id } = await createVilla(admin, "Liste Villası");
+    const day = (n: number) =>
+      new Date(Date.parse(`${from}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const list = async (u: typeof admin) =>
+      json<{
+        from: string;
+        items: { id: string; nights?: string; price?: unknown; photos: string[] }[];
+      }>(await expectStatus(await u.client.get("/villas?limit=100"), 200));
+    const from = (await list(admin)).from;
+    const row = async () => (await list(admin)).items.find((v) => v.id === id)!;
+    expect(await row()).toMatchObject({ nights: "0".repeat(60), price: null, photos: [] });
+    for (const [a, b] of [
+      [0, 1],
+      [58, 70],
+    ] as const)
+      await expectStatus(
+        await admin.client.post(`/villas/${id}/blocks`, { firstNight: day(a), lastNight: day(b) }),
+        201,
+      );
+    await expectStatus(
+      await admin.client.post(`/villas/${id}/prices`, {
+        firstNight: day(5),
+        lastNight: day(20),
+        nightlyAmount: "250",
+        currency: "EUR",
+      }),
+      201,
+    );
+    expect(await row()).toMatchObject({
+      nights: `11${"0".repeat(56)}11`,
+      price: { nightlyMinor: 25000, currency: "EUR" },
+    });
+  });
+
   it("silme soft delete: listeden çıkar, düzenlenemez, geri yüklenir (taslak olarak); Editör silemez", async () => {
     const id = await readyVilla("Silinecek Villa");
     await admin.client.post(`/villas/${id}/publish`);

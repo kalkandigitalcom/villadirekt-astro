@@ -4,11 +4,11 @@ import { useState } from "react";
 import { z } from "zod";
 import { FilterChips, MoreFilters, SearchBox, StatusTabs } from "../components/filters.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
-import { NavIcon } from "../components/nav-icons.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
 import { Badge, Button, Modal, Pagination, SelectField, TextField } from "../components/ui.tsx";
 import { flattenRegions, useRegions } from "../features/villas/hooks.ts";
+import { VillaList, type VillaRow } from "../features/villas/villa-list.tsx";
 import { get, post, qs } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
@@ -27,18 +27,6 @@ export const Route = createFileRoute("/_app/villalar/")({
   component: guarded(["villas.view"], VillasPage),
 });
 
-interface VillaRow {
-  id: string;
-  realTitle: string | null;
-  title: string | null;
-  isActive: boolean;
-  deletedAt: string | null;
-  updatedAt: string;
-  regionName: string | null;
-  maxGuests: number | null;
-  imageCount: number;
-  coverUrl: string | null;
-}
 const LIMIT = 50;
 
 const STATUS_TABS = [
@@ -71,7 +59,9 @@ function VillasPage() {
   const q = useQuery({
     queryKey: ["villas", "list", s],
     queryFn: () =>
-      get<{ items: VillaRow[]; total: number }>(`/villas${qs({ ...s, limit: LIMIT })}`),
+      get<{ items: VillaRow[]; total: number; from?: string }>(
+        `/villas${qs({ ...s, limit: LIMIT })}`,
+      ),
     placeholderData: keepPreviousData,
   });
   // Sekme sayıları (mevcut liste uç noktası, yalnız toplam); arama ve bölge filtresi korunur.
@@ -191,45 +181,11 @@ function VillasPage() {
           </EmptyState>
         }
       >
-        {({ items: rows, total }) => (
+        {({ items: rows, total, from }) => (
           <div className={q.isPlaceholderData ? "is-refreshing" : undefined}>
             <p className="muted list-count">{total} villa</p>
             {view === "grid" ? (
-              <ul className="villa-grid">
-                {rows.map((v, i) => (
-                  <li key={v.id} style={{ ["--i" as string]: i }}>
-                    <Link to="/villalar/$id" params={{ id: v.id }} className="villa-card">
-                      <span className="villa-cover">
-                        {v.coverUrl ? (
-                          <img src={v.coverUrl} alt="" loading="lazy" />
-                        ) : (
-                          <span className="villa-cover-empty" aria-hidden>
-                            <NavIcon name="/villalar" size={28} />
-                            Görsel yok
-                          </span>
-                        )}
-                        <span className="villa-cover-badge">
-                          <VillaStatus v={v} />
-                        </span>
-                      </span>
-                      <span className="villa-body">
-                        <strong className="villa-name">{v.realTitle ?? v.title}</strong>
-                        {v.realTitle && v.title && v.title !== v.realTitle ? (
-                          <span className="villa-public">Sitede: {v.title}</span>
-                        ) : null}
-                        <span className="villa-meta">
-                          <span>{v.regionName ?? "Bölge yok"}</span>
-                          <span>{v.maxGuests ? `${v.maxGuests} kişi` : "Kapasite yok"}</span>
-                          <span>{v.imageCount} görsel</span>
-                        </span>
-                        <span className="villa-upd">
-                          Güncellendi: {formatDateTime(v.updatedAt)}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <VillaList rows={rows} from={from} />
             ) : (
               <DataTable
                 rows={rows}

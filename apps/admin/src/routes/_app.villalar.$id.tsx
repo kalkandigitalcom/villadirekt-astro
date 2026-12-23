@@ -9,6 +9,8 @@ import { VF_STEPS, VillaGeneralForm } from "../features/villas/general-form.tsx"
 import { VillaImages } from "../features/villas/images.tsx";
 import { VillaPrices } from "../features/villas/prices.tsx";
 import { READINESS_LABEL, type VillaDetail } from "../features/villas/types.ts";
+import { VillaScene } from "../features/villas/villa-scene.tsx";
+import "../villas.css";
 import { ApiError, del, get, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
@@ -159,8 +161,12 @@ function VillaHero({
   const total = Object.keys(READINESS_LABEL).length;
   const ok = Math.max(0, total - v.readiness.blocking.length);
   return (
-    <section className={`villa-hero ${src ? "has-cover" : ""}`}>
-      {src ? <img className="villa-hero-img" src={src} alt="" /> : null}
+    <section className="villa-hero has-cover">
+      {src ? (
+        <img className="villa-hero-img" src={src} alt="" />
+      ) : (
+        <VillaScene id={v.id} bedrooms={v.bedrooms} className="villa-hero-img" />
+      )}
       <div className="villa-hero-inner">
         <div className="villa-hero-main">
           <Link to="/villalar" className="back-link">

@@ -1,0 +1,493 @@
+/*
+ * Villalar listesi: alt alta geniş satırlar (features/villas/villa-list.tsx) ve fotoğrafsız villanın çizimi
+ * (villa-scene.tsx). Hareket kaydırmaya ve fareye cevap verir; kendiliğinden dönen animasyon yoktur.
+ */
+:root {
+  --vl-lit: #ffbd66;
+  --vl-lit-glow: rgba(255, 160, 60, 0.55);
+  --vl-unlit: rgba(140, 170, 240, 0.17);
+  --vs-sky: linear-gradient(#050d24, #0d2650 58%, #1b4a70 74%);
+  --vs-orb: #e8f0ff;
+  --vs-halo: rgba(120, 170, 255, 0.42);
+  --vs-far: #0e2344;
+  --vs-near: #0a1a35;
+  --vs-land: #07132a;
+  --vs-sea: #071a35;
+  --vs-glint: rgba(170, 205, 255, 0.5);
+  --vs-wall: #24375f;
+  --vs-shade: #1a2a4c;
+  --vs-roof: #34497a;
+  --vs-tree: #061024;
+  --vs-win: #ffc777;
+  --vs-pool: #2cc4d8;
+  --vs-star: 0.8;
+}
+:root[data-theme="light"] {
+  --vl-lit: #1f55e0;
+  --vl-lit-glow: rgba(36, 87, 230, 0.25);
+  --vl-unlit: rgba(11, 31, 58, 0.11);
+  --vs-sky: linear-gradient(#7fbcf0, #cfe9fb 58%, #f2fafd 74%);
+  --vs-orb: #ffffff;
+  --vs-halo: rgba(255, 255, 255, 0.95);
+  --vs-far: #a9c4d3;
+  --vs-near: #8ba89f;
+  --vs-land: #b9b08f;
+  --vs-sea: #55b9cd;
+  --vs-glint: rgba(255, 255, 255, 0.85);
+  --vs-wall: #ffffff;
+  --vs-shade: #d3dce4;
+  --vs-roof: #f3efe4;
+  --vs-tree: #47624c;
+  --vs-win: #3f5a74;
+  --vs-pool: #1fb0c8;
+  --vs-star: 0;
+}
+
+.vl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.vl-row {
+  view-timeline: --vl block;
+}
+.vl-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow: clip;
+  border-radius: 28px;
+  background: var(--kd-panel-solid);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  transition:
+    opacity 0.45s ease,
+    box-shadow 0.45s ease;
+}
+:root[data-theme="light"] .vl-card {
+  box-shadow: 0 18px 50px -34px rgba(11, 31, 58, 0.45);
+}
+.vl-link {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr) minmax(260px, 340px);
+  align-items: stretch;
+  min-height: 204px;
+  color: inherit;
+  text-decoration: none;
+  transition: grid-template-columns 0.7s var(--ease-out);
+}
+.vl-link:hover {
+  color: inherit;
+}
+.vl-link:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: -3px;
+  border-radius: 28px;
+}
+
+/* Görsel */
+.vl-media {
+  position: relative;
+  overflow: clip;
+  background: var(--vs-sky);
+}
+.vl-media > img,
+.vl-media > .villa-scene {
+  position: absolute;
+  inset: -7% 0;
+  width: 100%;
+  height: 114%;
+  object-fit: cover;
+}
+.vl-media > img {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.vl-media > img.is-on {
+  opacity: 1;
+}
+.vl-dots {
+  position: absolute;
+  inset: auto 16px 14px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.vl-dots span {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.42);
+}
+.vl-dots span.is-on {
+  background: #fff;
+}
+
+/* Bilgi */
+.vl-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 24px 28px 24px 34px;
+}
+.vl-region {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--kd-muted);
+}
+.vl-name {
+  font: 700 clamp(1.35rem, 1.75vw, 1.75rem) / 1.16 var(--font-display);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.vl-public {
+  font-size: 0.88rem;
+  color: var(--kd-muted);
+}
+.vl-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 8px;
+  font-size: 0.92rem;
+  color: var(--kd-text);
+}
+
+/* Durum, fiyat ve geceler */
+.vl-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 28px 26px 24px 0;
+}
+.vl-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+.vl-state {
+  font-weight: 600;
+  color: var(--kd-muted);
+}
+.vl-state::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.vl-state.is-live {
+  color: var(--kd-ok);
+}
+.vl-state.is-deleted {
+  color: var(--kd-danger);
+}
+.vl-price {
+  color: var(--kd-muted);
+  text-align: right;
+}
+.vl-price b {
+  font: 700 1.12rem / 1 var(--font-display);
+  color: var(--kd-text);
+}
+.vl-price.is-missing {
+  color: var(--kd-warn);
+}
+.vl-nights {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--kd-muted);
+}
+.vl-nights-head,
+.vl-nights-foot {
+  display: flex;
+  justify-content: space-between;
+}
+.vl-nights-head b {
+  font-weight: 600;
+  color: var(--kd-text);
+}
+.vl-nights-foot {
+  font-size: 0.76rem;
+}
+/* Tek zemin + maske: 60 pencere için 60 öğe gerekmez */
+.vl-windows {
+  position: relative;
+  display: block;
+  height: 30px;
+  background: var(--vl-unlit);
+  -webkit-mask: linear-gradient(90deg, #000 68%, transparent 68%) 0 0 / calc(100% / var(--n)) 100%;
+  mask: linear-gradient(90deg, #000 68%, transparent 68%) 0 0 / calc(100% / var(--n)) 100%;
+}
+.vl-windows > span {
+  position: absolute;
+  inset-block: 0;
+  background: var(--vl-lit);
+}
+
+/* Kısayollar */
+.vl-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 128px;
+  padding: 16px 16px 16px 0;
+}
+.vl-actions a {
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--kd-muted);
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.vl-actions a:hover,
+.vl-actions a:focus-visible {
+  color: var(--kd-text);
+  background: var(--kd-tint-info);
+}
+
+/* Çizim */
+.villa-scene {
+  display: block;
+  background: var(--vs-sky);
+}
+.vs-star {
+  fill: #fff;
+  opacity: var(--vs-star);
+}
+.vs-halo {
+  stop-color: var(--vs-halo);
+}
+.vs-orb {
+  fill: var(--vs-orb);
+}
+.vs-far {
+  fill: var(--vs-far);
+}
+.vs-near {
+  fill: var(--vs-near);
+}
+.vs-land,
+.vs-deck {
+  fill: var(--vs-land);
+}
+.vs-sea {
+  fill: var(--vs-sea);
+}
+.vs-glint {
+  fill: var(--vs-glint);
+}
+.vs-wall {
+  fill: var(--vs-wall);
+}
+.vs-shade {
+  fill: var(--vs-shade);
+}
+.vs-roof {
+  fill: var(--vs-roof);
+}
+.vs-tree {
+  fill: var(--vs-tree);
+}
+.vs-win {
+  fill: var(--vs-win);
+}
+.vs-pool {
+  fill: var(--vs-pool);
+}
+.vs-mirror {
+  opacity: 0.22;
+}
+
+/* ── Fareye cevap: üzerinde durulan satır öne çıkar, ötekiler geri çekilir ── */
+@media (hover: hover) {
+  .vl-list:has(.vl-card:hover) .vl-card:not(:hover) {
+    opacity: 0.58;
+  }
+  .vl-card:hover {
+    box-shadow: 0 34px 80px -50px color-mix(in srgb, var(--kd-blue) 60%, #000);
+  }
+  .vl-card:hover .vl-dots {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (min-width: 1200px) {
+  .vl-card:hover .vl-link {
+    grid-template-columns: 374px minmax(0, 1fr) minmax(260px, 340px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* İlk açılış: satırlar sırayla kalkar */
+  .vl-row.is-first > .vl-card {
+    animation: vl-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--i) * 85ms);
+  }
+  @keyframes vl-rise {
+    from {
+      opacity: 0;
+      transform: perspective(1400px) translateY(70px) rotateX(-16deg) scale(0.95);
+    }
+  }
+  /* Fare gelince pencereler sırayla yanar */
+  @media (hover: hover) {
+    .vl-card:hover .vs-win {
+      animation: vl-lamp 0.5s ease both;
+      animation-delay: calc(var(--w) * 70ms);
+    }
+  }
+  @keyframes vl-lamp {
+    from {
+      fill: var(--vs-shade);
+    }
+  }
+  @supports (animation-timeline: view()) {
+    .vl-row {
+      transform-origin: 50% 100%;
+      animation: vl-scroll linear both;
+      animation-timeline: --vl;
+    }
+    @keyframes vl-scroll {
+      entry 0% {
+        opacity: 0.2;
+        transform: perspective(1400px) translateY(46px) rotateX(-13deg) scale(0.93);
+      }
+      entry 100% {
+        opacity: 1;
+        transform: none;
+      }
+      exit 20% {
+        opacity: 1;
+        transform: none;
+      }
+      exit 100% {
+        opacity: 0.25;
+        transform: scale(0.94);
+      }
+    }
+    .vl-media > img,
+    .vl-media > .villa-scene {
+      animation: vl-drift linear both;
+      animation-timeline: --vl;
+    }
+    @keyframes vl-drift {
+      from {
+        transform: translateY(-5.5%);
+      }
+      to {
+        transform: translateY(5.5%);
+      }
+    }
+    .vl-windows > span {
+      animation: vl-light linear both;
+      animation-timeline: --vl;
+      animation-range: entry 60% cover 34%;
+    }
+    @keyframes vl-light {
+      from {
+        clip-path: inset(0 100% 0 0);
+      }
+      to {
+        clip-path: inset(0);
+      }
+    }
+  }
+}
+
+/* Fotoğrafsız villanın detay başlığı: çizim sağda, sola doğru geceye karışır */
+.villa-hero.has-cover {
+  background: #050d24;
+}
+.villa-scene.villa-hero-img {
+  left: auto;
+  right: 0;
+  width: min(760px, 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 46%);
+  mask-image: linear-gradient(90deg, transparent, #000 46%);
+}
+
+/* Satırdan detaya: görsel, başlık alanına dönüşür */
+.villa-hero {
+  view-transition-name: villa-cover;
+}
+::view-transition-group(villa-cover) {
+  animation-duration: 0.62s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-old(villa-cover),
+::view-transition-new(villa-cover) {
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 1199px) {
+  .vl-link {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+  .vl-media {
+    grid-row: 1 / 3;
+  }
+  .vl-info {
+    padding: 22px 24px 8px 26px;
+  }
+  .vl-side {
+    padding: 8px 24px 22px 26px;
+    gap: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .vl-list {
+    gap: 16px;
+  }
+  .vl-card {
+    display: block;
+    border-radius: 24px;
+  }
+  .vl-link {
+    display: block;
+  }
+  .vl-media {
+    display: block;
+    height: 200px;
+  }
+  .vl-info {
+    padding: 20px 20px 14px;
+  }
+  .vl-side {
+    padding: 0 20px 18px;
+  }
+  .vl-actions {
+    flex-direction: row;
+    padding: 8px;
+  }
+  .vl-actions a {
+    flex: 1;
+    text-align: center;
+  }
+}
