@@ -1,3 +1,4 @@
+import { shortCode } from "@villa/domain";
 import {
   mediaAssets,
   regions,
@@ -112,7 +113,7 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       const site = await json<{ logo: { src: string } | null }>(
         await expectStatus(await pub("/site/tr"), 200),
       );
-      expect(site.logo?.src).toContain(`/site/${first.id}/`);
+      expect(site.logo?.src).toContain(`/site/test-gorsel-${shortCode(first.id!)}/`);
 
       // Yanlış amaçlı görsel başka alana bağlanamaz
       const cover = await uploadAsset(root, "page_cover", await png(1200, 800));
@@ -132,7 +133,7 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       expect(old).toBeUndefined(); // bırakılan varlık silindi; dosyaları kuyruktan silindi
       expect(await env.database.db.select().from(storageDeletions)).toEqual([]);
       const after = await json<{ logo: { src: string } | null }>(await pub("/site/tr"));
-      expect(after.logo?.src).toContain(`/site/${second.id}/`); // önbellek geçersiz kılındı
+      expect(after.logo?.src).toContain(`/site/test-gorsel-${shortCode(second.id!)}/`); // önbellek geçersiz kılındı
       expect(await auditActions(env, "settings.images")).toHaveLength(2);
     });
 

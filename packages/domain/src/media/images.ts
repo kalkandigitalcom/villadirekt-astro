@@ -54,15 +54,33 @@ export function imageFileBase(villaSlug: string | null, index: number): string {
   return `${base.slice(0, 80)}-${String(index).padStart(4, "0")}`;
 }
 
-/** Depo anahtarları — istemciden asla alınmaz; sunucu üretir. */
+/** Kimliğin kısa, okunur kodu: UUID'nin ilk 8 onaltılık hanesi ("f9cd7087"). */
+export function shortCode(id: string): string {
+  return id.replace(/-/g, "").slice(0, 8).toLowerCase();
+}
+
+/** Villa klasörü: dosya adındaki villa slug'ı + villa kodu ("villa-in-love-f9cd7087"). */
+function villaFolder(villaId: string, fileBase: string): string {
+  const slug = fileBase.replace(/-\d+$/, "") || "villa";
+  return `${slug}-${shortCode(villaId)}`;
+}
+
+/**
+ * Depo anahtarları — istemciden asla alınmaz; sunucu üretir. Kovada aranabilir olsun diye klasörler
+ * "başlık-kod" biçimindedir (villa adı / görsel adı + kimliğin kısa kodu); dosya adı görselin kısa kodunu da
+ * taşır, böylece aynı sıra adı tekrar üretilse bile çakışmaz. Belirleyicidir: tekrar denemede aynı anahtar.
+ * Üretilen anahtarlar kayıtta saklanır (originalKey, variants[].key); okuma/silme her zaman kayıttan yapılır.
+ */
 export const storageKeys = {
   upload: (imageId: string) => `uploads/${imageId}`,
-  original: (villaId: string, imageId: string) => `originals/villas/${villaId}/${imageId}`,
+  original: (villaId: string, imageId: string, fileBase: string) =>
+    `originals/villas/${villaFolder(villaId, fileBase)}/${fileBase}-${shortCode(imageId)}`,
   variant: (villaId: string, imageId: string, fileBase: string, width: number) =>
-    `villas/${villaId}/${imageId}/${fileBase}-${width}.webp`,
-  assetOriginal: (assetId: string) => `originals/assets/${assetId}`,
+    `villas/${villaFolder(villaId, fileBase)}/${fileBase}-${shortCode(imageId)}-${width}.webp`,
+  assetOriginal: (assetId: string, fileBase: string) =>
+    `originals/site/${fileBase}-${shortCode(assetId)}`,
   assetVariant: (assetId: string, fileBase: string, width: number) =>
-    `site/${assetId}/${fileBase}-${width}.webp`,
+    `site/${fileBase}-${shortCode(assetId)}/${fileBase}-${width}.webp`,
 };
 
 /**

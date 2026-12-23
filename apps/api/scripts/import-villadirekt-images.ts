@@ -121,7 +121,7 @@ async function importAsset(
   if (!APPLY) return null;
   const id = crypto.randomUUID();
   const fileBase = name.slice(0, 80) || purpose.replace(/_/g, "-");
-  const originalKey = storageKeys.assetOriginal(id);
+  const originalKey = storageKeys.assetOriginal(id, fileBase);
   await storage.put("private", originalKey, buf, "image/webp");
   const variants: Variant[] = [];
   for (const v of processed.variants) {
@@ -242,7 +242,7 @@ async function main() {
     if (!APPLY) continue;
     const imageId = String(r["id"]);
     const fileBase = imageFileBase(String(r["slug"] ?? ""), index);
-    const originalKey = storageKeys.original(villaId, imageId);
+    const originalKey = storageKeys.original(villaId, imageId, fileBase);
     await storage.put("private", originalKey, buf, "image/webp");
     const variants: Variant[] = [];
     for (const v of processed.variants) {

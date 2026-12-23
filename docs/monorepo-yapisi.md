@@ -3,7 +3,7 @@
 ## Hedef yapı
 
 ```
-astro-villa-kiralama/
+villadirekt-astro/
 ├── apps/
 │   ├── api/            Hono + Node.js — TEK yazma noktası, tüm iş akışları
 │   │   └── src/

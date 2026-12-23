@@ -1,5 +1,6 @@
 import { mediaAssets, siteSettings, storageDeletions, villaImages } from "@villa/db/schema";
 import { eq } from "drizzle-orm";
+import { shortCode, storageKeys } from "@villa/domain";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -60,14 +61,16 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
       const img = await json<Image>(await expectStatus(response, 200));
       expect(img).toMatchObject({ status: "ready", isCover: true, fileBase: "gorsel-villa-0001" });
       expect(img.variants.map((x) => x.width)).toEqual([2048, 1280, 800, 400]);
-      expect(img.variants[0]!.url).toMatch(
-        new RegExp(`^https://media.test/villas/${v.id}/${imageId}/gorsel-villa-0001-2048\\.webp$`),
+      expect(img.variants[0]!.url).toBe(
+        `https://media.test/${storageKeys.variant(v.id, imageId, "gorsel-villa-0001", 2048)}`,
       );
       const publicKeys = env.storage.keys("public");
-      expect(publicKeys.filter((k) => k.includes(imageId))).toHaveLength(4);
-      expect(env.storage.has("private", `originals/villas/${v.id}/${imageId}`)).toBe(true);
+      expect(publicKeys.filter((k) => k.includes(shortCode(imageId)))).toHaveLength(4);
+      expect(
+        env.storage.has("private", storageKeys.original(v.id, imageId, "gorsel-villa-0001")),
+      ).toBe(true);
       expect(env.storage.has("private", `uploads/${imageId}`)).toBe(false);
-      for (const key of publicKeys.filter((k) => k.includes(imageId))) {
+      for (const key of publicKeys.filter((k) => k.includes(shortCode(imageId)))) {
         const meta = await sharp((await env.storage.get("public", key, 1e8))!).metadata();
         expect(meta.format).toBe("webp");
         expect(meta.exif).toBeUndefined();
@@ -188,20 +191,22 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
       const a = (await uploadImage(env, editor, v.id)).imageId;
       const b = (await uploadImage(env, editor, v.id)).imageId;
       await expectStatus(await root.client.delete(`/villas/${v.id}/images/${a}`), 204);
-      expect(env.storage.keys("public").some((k) => k.includes(a))).toBe(false);
-      expect(env.storage.has("private", `originals/villas/${v.id}/${a}`)).toBe(false);
+      expect(env.storage.keys("public").some((k) => k.includes(shortCode(a)))).toBe(false);
+      expect(env.storage.has("private", storageKeys.original(v.id, a, "kuyruk-villa-0001"))).toBe(
+        false,
+      );
       expect((await images(v.id)).find((i) => i.id === b)!.isCover).toBe(true);
 
       env.storage.failDeletes = true;
       await expectStatus(await root.client.delete(`/villas/${v.id}/images/${b}`), 204);
       const queued = await env.database.db.select().from(storageDeletions);
-      expect(queued.filter((q) => q.key.includes(b)).length).toBeGreaterThanOrEqual(4);
+      expect(queued.filter((q) => q.key.includes(shortCode(b))).length).toBeGreaterThanOrEqual(4);
       expect(queued.every((q) => q.attempts >= 1 && q.lastError)).toBe(true);
       env.storage.failDeletes = false;
       const { flushStorageDeletions } = await import("../../src/admin/media-routes.ts");
       await flushStorageDeletions(env.services);
       expect(await env.database.db.select().from(storageDeletions)).toEqual([]);
-      expect(env.storage.keys("public").some((k) => k.includes(b))).toBe(false);
+      expect(env.storage.keys("public").some((k) => k.includes(shortCode(b)))).toBe(false);
     });
 
     it("yayındaki villanın son görseli silinemez", async () => {

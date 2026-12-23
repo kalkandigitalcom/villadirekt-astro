@@ -265,7 +265,7 @@ export function assetsRoutes(): AdminRouter {
       if (error instanceof ImageRejected) throw await fail(error.message);
       throw error;
     }
-    const originalKey = storageKeys.assetOriginal(id);
+    const originalKey = storageKeys.assetOriginal(id, asset.fileBase);
     await storage.put(
       "private",
       originalKey,

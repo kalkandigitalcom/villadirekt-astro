@@ -279,7 +279,7 @@ export function mediaRoutes(): AdminRouter {
     }
 
     // Anahtarlar belirleyicidir (görsel kimliği + sıra adı): tekrar denemede aynı dosyaların üzerine yazılır.
-    const originalKey = storageKeys.original(villaId, imageId);
+    const originalKey = storageKeys.original(villaId, imageId, image.fileBase);
     await storage.put(
       "private",
       originalKey,

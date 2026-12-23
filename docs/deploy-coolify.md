@@ -1,7 +1,6 @@
-# Coolify'a kurulum (villadirekt — deneme sitesi)
+# Coolify'a kurulum (villadirekt.com)
 
-Kaynak: GitHub `kalkandigitalcom/villadirekt-next`, dal **`astro`** (canlı Next.js sitesi `main` dalından yayında kalır;
-bu dala gönderim canlı siteyi etkilemez).
+Kaynak: GitHub `kalkandigitalcom/villadirekt-astro`, dal **`main`** (eski Next.js sitesi kaldırıldı).
 
 ## Kaynaklar (Coolify, proje "villadirekt.de", sunucu yazvillam-vps)
 

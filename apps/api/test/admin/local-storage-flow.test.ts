@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { storageKeys } from "@villa/domain";
 import { createApp } from "../../src/app.ts";
 import { LocalStorage } from "../../src/storage/local.ts";
 import { MemoryStorage } from "../../src/storage/memory.ts";
@@ -18,6 +19,7 @@ import {
 interface Image {
   id: string;
   status: string;
+  fileBase: string;
   variants: { width: number; url: string }[];
 }
 
@@ -77,8 +79,8 @@ describe.skipIf(!hasInfra)("yerel dosya deposuyla uçtan uca görsel yükleme", 
     expect(img.variants.map((x) => x.width)).toEqual([2048, 1280, 800, 400]);
     const url = new URL(img.variants[3]!.url);
     expect(url.origin).toBe("https://site.test.local");
-    expect(url.pathname).toMatch(
-      new RegExp(`^/media/villas/${v.id}/${start.imageId}/.+-400\\.webp$`),
+    expect(url.pathname).toBe(
+      `/media/${storageKeys.variant(v.id, start.imageId, img.fileBase, 400)}`,
     );
 
     const served = await env.app.request(url.pathname.replace(/^\/media/, "/local-storage/public"));
@@ -86,15 +88,13 @@ describe.skipIf(!hasInfra)("yerel dosya deposuyla uçtan uca görsel yükleme", 
     expect(served.headers.get("content-type")).toBe("image/webp");
     expect((await sharp(Buffer.from(await served.arrayBuffer())).metadata()).format).toBe("webp");
 
-    expect(await readdir(join(dir, "private", "originals", "villas", v.id))).toContain(
-      start.imageId,
+    const original = storageKeys.original(v.id, start.imageId, img.fileBase);
+    expect(await readdir(join(dir, "private", ...original.split("/").slice(0, -1)))).toContain(
+      original.split("/").at(-1),
     );
     expect(await storage.get("private", `uploads/${start.imageId}`, 1e8)).toBeNull();
     // orijinal açık adresten hiçbir yolla okunamaz
-    for (const p of [
-      `originals/villas/${v.id}/${start.imageId}`,
-      `../private/originals/villas/${v.id}/${start.imageId}`,
-    ])
+    for (const p of [original, `../private/${original}`])
       expect((await env.app.request(`/local-storage/public/${p}`)).status).toBe(404);
   });
 

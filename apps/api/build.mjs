@@ -15,6 +15,8 @@ await build({
     // Tek seferlik villadirekt taşıma araçları (docs/legacy/villadirekt-tasima.md); sunucuda çalıştırılır.
     "import-villadirekt": "../../packages/db/scripts/import-villadirekt.ts",
     "import-villadirekt-images": "scripts/import-villadirekt-images.ts",
+    // Görsel depo adlarını okunur "başlık-kod" düzenine taşır (tekrar çalıştırılabilir).
+    "relocate-media-keys": "scripts/relocate-media-keys.ts",
   },
   outdir: "dist",
   bundle: true,

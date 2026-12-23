@@ -3,6 +3,7 @@ import {
   checkImageDimensions,
   imageFileBase,
   isAllowedImageType,
+  shortCode,
   storageKeys,
   variantWidthsFor,
 } from "../../src/index.ts";
@@ -32,11 +33,25 @@ describe("görsel kuralları", () => {
     expect(imageFileBase(null, 12)).toBe("villa-0012");
   });
 
-  it("depo anahtarları sunucu tarafında, tahmin edilemez kimlikle", () => {
-    expect(storageKeys.variant("v1", "i1", "kalkan-0001", 800)).toBe(
-      "villas/v1/i1/kalkan-0001-800.webp",
+  it("depo anahtarları okunur: başlık-kod klasörü, dosyada görsel kodu", () => {
+    const villa = "f9cd7087-8be8-4196-b54c-ee24b0d33303";
+    const img = "A91D2C3E-1111-2222-3333-444455556666";
+    expect(shortCode(villa)).toBe("f9cd7087");
+    expect(shortCode(img)).toBe("a91d2c3e");
+    expect(storageKeys.variant(villa, img, "villa-in-love-0011", 1600)).toBe(
+      "villas/villa-in-love-f9cd7087/villa-in-love-0011-a91d2c3e-1600.webp",
     );
+    expect(storageKeys.original(villa, img, "villa-in-love-0011")).toBe(
+      "originals/villas/villa-in-love-f9cd7087/villa-in-love-0011-a91d2c3e",
+    );
+    // Slug'sız villa ("villa-0003") yine okunur bir klasöre düşer.
+    expect(storageKeys.variant(villa, img, "villa-0003", 320)).toBe(
+      "villas/villa-f9cd7087/villa-0003-a91d2c3e-320.webp",
+    );
+    expect(storageKeys.assetVariant(villa, "site-logo", 320)).toBe(
+      "site/site-logo-f9cd7087/site-logo-320.webp",
+    );
+    expect(storageKeys.assetOriginal(villa, "site-logo")).toBe("originals/site/site-logo-f9cd7087");
     expect(storageKeys.upload("i1")).toBe("uploads/i1");
-    expect(storageKeys.original("v1", "i1")).toBe("originals/villas/v1/i1");
   });
 });

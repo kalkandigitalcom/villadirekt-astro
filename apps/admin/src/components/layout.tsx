@@ -271,7 +271,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="sidebar-theme">
             <ThemeSwitcher />
           </div>
-          <span>Astro Villa Kiralama · Yönetim</span>
+          <span>Yönetim Paneli</span>
         </div>
       </nav>
       {open ? <div className="backdrop" onClick={close} aria-hidden /> : null}
