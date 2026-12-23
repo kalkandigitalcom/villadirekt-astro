@@ -3,48 +3,38 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
 import { guarded, RequirePermission } from "../components/layout.tsx";
 import { ErrorState } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge } from "../components/ui.tsx";
+import { Bay } from "../features/dashboard/bay.tsx";
 import {
   activity,
   daySummary,
   firstName,
   greeting,
   longDate,
+  nightlyVillas,
   occupancy,
   relativeDay,
   shortDate,
   timeAgo,
+  towers,
   upcomingMovements,
   type Movement,
 } from "../features/dashboard/data.ts";
 import type { AuditEvent, Dashboard, StayRow } from "../features/dashboard/types.ts";
-import {
-  CountUp,
-  DashEmpty,
-  Icons,
-  Kpi,
-  MoreLink,
-  Panel,
-  Ring,
-} from "../features/dashboard/widgets.tsx";
+import { CountUp, DashEmpty, Icons, MoreLink } from "../features/dashboard/widgets.tsx";
 import { useVillaOptions, villaLabel } from "../features/reservations/hooks.ts";
 import { get, qs } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
-import {
-  addDaysIso,
-  formatDate,
-  formatDateTime,
-  formatMoney,
-  RESERVATION_STATUS,
-} from "../lib/format.ts";
+import { addDaysIso, formatDateTime, formatMoneyShort, RESERVATION_STATUS } from "../lib/format.ts";
+import "../villas.css";
+import "../dashboard.css";
 
 export const Route = createFileRoute("/_app/")({
   component: guarded(["dashboard.view"], DashboardPage),
 });
 
 /**
- * PANEL (T4). Yalnız mevcut API'ler; her bölüm ilgili izin varsa istenir ve gösterilir:
+ * PANEL. Giriş ekranındaki koy burada sürer: yamaçta bu gece dolu olan villa sayısı kadar ışık yanar. Sonra sırayla
+ * bugün ve bekleyen işler, önümüzdeki 30 gece, girişler/çıkışlar, finans, son kayıtlar. Yalnız mevcut API'ler; her bölüm ilgili izin varsa istenir ve gösterilir:
  * - /reports/dashboard (dashboard.view; bölümler sunucuda izne göre null)
  * - finans: /reports/dashboard içindeki son 30 gün göstergeleri (finance.view; eski sistemle aynı 4 gösterge)
  * - /reservations onaylı, önümüzdeki 30 gün (reservations.view) → giriş/çıkış ve doluluk
@@ -53,13 +43,6 @@ export const Route = createFileRoute("/_app/")({
  * Sahte veya örnek veri yoktur; veri yoksa boş durum gösterilir.
  */
 const STATUSES = ["confirmed", "pending", "cancelled", "rejected"] as const;
-const STATUS_COLOR: Record<(typeof STATUSES)[number], string> = {
-  confirmed: "var(--kd-ok)",
-  pending: "var(--kd-warn)",
-  cancelled: "var(--kd-danger)",
-  rejected: "var(--kd-faint)",
-};
-
 function DashboardPage() {
   const can = useCan();
   const { data: me } = useMe();
@@ -101,6 +84,12 @@ function DashboardPage() {
     return (id: string) => m.get(id) ?? "Villa";
   }, [villas.data]);
 
+  const nightly = useMemo(
+    () => (stays.data && today ? nightlyVillas(stays.data.items, today) : null),
+    [stays.data, today],
+  );
+  const tonight = nightly?.[0] ?? null;
+
   return (
     <RequirePermission perms={["dashboard.view"]}>
       {q.isPending ? (
@@ -108,82 +97,57 @@ function DashboardPage() {
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (
-        <div className="dash">
-          <Hero d={q.data} name={firstName(me?.user.fullName)} />
-          <KpiRow d={q.data} />
-
-          {q.data.finance || q.data.reservations ? (
-            <div
-              className={`dash-row ${q.data.finance && q.data.reservations ? "dash-row-21" : ""}`}
-            >
-              {q.data.finance ? (
-                <Panel
-                  title="Finans"
-                  sub="Son 30 gün · oluşturulma tarihine göre · satış ve komisyon onaylılardan · TL"
-                  action={<MoreLink to="/finans">Finans</MoreLink>}
-                  delay={120}
-                >
-                  <FinanceStrip d={q.data.finance} />
-                </Panel>
-              ) : null}
-              {q.data.reservations ? (
-                <Panel
-                  title="Doluluk"
-                  sub="Önümüzdeki 30 gün · onaylı rezervasyonlara göre"
-                  delay={180}
-                >
-                  <Occupancy
-                    stays={stays}
-                    today={today}
-                    published={q.data.villas?.published ?? null}
-                  />
-                  <StatusBreakdown results={statusCounts} />
-                </Panel>
-              ) : null}
-            </div>
-          ) : null}
-
-          {q.data.reservations || q.data.system || audit.data || can("audit.view") ? (
-            <div className="dash-row dash-row-21">
-              {q.data.reservations ? (
-                <Panel
-                  title="Yaklaşan giriş ve çıkışlar"
-                  sub="Önümüzdeki 14 gün"
-                  action={<MoreLink to="/takvim">Takvim</MoreLink>}
-                  delay={220}
-                >
-                  <Movements stays={stays} today={today} villaName={villaName} />
-                </Panel>
-              ) : null}
-              <div className="dash-col">
-                {can("audit.view") ? (
-                  <Panel
-                    title="Son etkinlikler"
-                    sub="Denetim kaydından"
-                    action={<MoreLink to="/denetim">Tümü</MoreLink>}
-                    delay={260}
-                  >
-                    <ActivityFeed audit={audit} />
-                  </Panel>
-                ) : null}
-                {q.data.system || q.data.compliance ? (
-                  <Panel title="Sistem durumu" delay={300}>
-                    <Health d={q.data} />
-                  </Panel>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
+        <div className="dh">
+          <Hero d={q.data} name={firstName(me?.user.fullName)} tonight={tonight} />
+          <Today d={q.data} />
           {q.data.reservations ? (
-            <div className="dash-row">
-              <Panel
-                title="Son rezervasyonlar"
-                action={<MoreLink to="/rezervasyonlar">Tümü</MoreLink>}
-                delay={320}
-              >
-                <RecentReservations rows={q.data.reservations.recent} />
-              </Panel>
+            <Section
+              title="Önümüzdeki 30 gece"
+              sub="Her sütun bir gece, yanan pencereler dolu villalar. Onaylı rezervasyonlara göre."
+              action={<MoreLink to="/takvim">Takvim</MoreLink>}
+            >
+              <Nights stays={stays} today={today} nightly={nightly} villas={q.data.villas} />
+            </Section>
+          ) : null}
+          {q.data.reservations || q.data.finance ? (
+            <div className={`dh-cols ${q.data.reservations && q.data.finance ? "dh-cols-32" : ""}`}>
+              {q.data.reservations ? (
+                <Section title="Yaklaşan giriş ve çıkışlar" sub="Önümüzdeki 14 gün">
+                  <Movements stays={stays} today={today} villaName={villaName} />
+                </Section>
+              ) : null}
+              {q.data.finance ? (
+                <Section
+                  title="Finans"
+                  sub="Son 30 günde oluşturulan kayıtlar"
+                  action={<MoreLink to="/finans">Finans</MoreLink>}
+                >
+                  <Finance d={q.data.finance} />
+                </Section>
+              ) : null}
+            </div>
+          ) : null}
+          {q.data.reservations ? (
+            <Section
+              title="Son rezervasyonlar"
+              action={<MoreLink to="/rezervasyonlar">Tümü</MoreLink>}
+            >
+              <StatusLine results={statusCounts} />
+              <Recent rows={q.data.reservations.recent} />
+            </Section>
+          ) : null}
+          {q.data.system || q.data.compliance || can("audit.view") ? (
+            <div className="dh-cols">
+              {can("audit.view") ? (
+                <Section title="Son etkinlikler" action={<MoreLink to="/denetim">Tümü</MoreLink>}>
+                  <ActivityFeed audit={audit} />
+                </Section>
+              ) : null}
+              {q.data.system || q.data.compliance ? (
+                <Section title="Sistem durumu">
+                  <Health d={q.data} />
+                </Section>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -192,287 +156,235 @@ function DashboardPage() {
   );
 }
 
-/* ── Karşılama ve günün operasyonu ── */
-function Hero({ d, name }: { d: Dashboard; name: string }) {
-  const can = useCan();
-  const r = d.reservations;
+function Section({
+  title,
+  sub,
+  action,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <section className="dash-hero dash-in" aria-labelledby="dash-title">
-      <span className="dash-hero-art" aria-hidden />
-      <div className="dash-hero-text">
-        <div className="dash-eyebrow">
-          <h1 id="dash-title" className="dash-eyebrow-title">
-            Panel
-          </h1>
-          <span aria-hidden>·</span>
-          <time dateTime={d.today}>{longDate(d.today)}</time>
+    <section className="dh-sec">
+      <header>
+        <div>
+          <h2>{title}</h2>
+          {sub ? <p>{sub}</p> : null}
         </div>
-        <p className="dash-greeting">
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/* ── Karşılama: giriş ekranındaki koy, bu gecenin ışıklarıyla ── */
+function Hero({ d, name, tonight }: { d: Dashboard; name: string; tonight: number | null }) {
+  const can = useCan();
+  return (
+    <section className="dh-hero" aria-labelledby="dash-title">
+      <Bay occupied={tonight} />
+      <h1 id="dash-title" className="sr-only">
+        Panel
+      </h1>
+      <div className="dh-hero-text">
+        <time dateTime={d.today}>{longDate(d.today)}</time>
+        <p className="dh-greeting">
           {greeting()}
           {name ? `, ${name}` : ""}.
         </p>
-        <p className="dash-summary">{daySummary(d)}</p>
-        <div className="dash-actions">
+        <p className="dh-summary">{daySummary(d)}</p>
+        <div className="dh-actions">
           {can("reservations.create") ? (
-            <Link to="/rezervasyonlar/yeni" className="btn btn-primary btn-md">
-              {Icons.plus} Yeni rezervasyon
+            <Link to="/rezervasyonlar/yeni" className="dh-cta">
+              Yeni rezervasyon
             </Link>
           ) : null}
           {can("availability.view") ? (
-            <Link to="/takvim" className="btn btn-md">
-              {Icons.calendar} Takvim
+            <Link to="/takvim" className="dh-cta is-quiet">
+              Takvim
             </Link>
           ) : null}
         </div>
       </div>
-      {r ? (
-        <dl className="dash-today">
-          <TodayStat label="Bugün giriş" value={r.arrivalsToday} icon={Icons.arrival} />
-          <TodayStat label="Bugün çıkış" value={r.departuresToday} icon={Icons.departure} />
-          <TodayStat label="7 gün içinde giriş" value={r.arrivalsNext7Days} icon={Icons.calendar} />
-          <TodayStat
-            label="Onay bekleyen"
-            value={r.pending}
-            icon={Icons.clock}
-            to="/rezervasyonlar"
-            search={{ status: "pending" }}
-          />
-        </dl>
+      {tonight !== null ? (
+        <p className="dh-tonight">
+          {tonight
+            ? `Bu gece ${tonight.toLocaleString("tr-TR")} villa dolu`
+            : "Bu gece dolu villa yok"}
+        </p>
       ) : null}
     </section>
   );
 }
 
-function TodayStat({
-  label,
-  value,
-  icon,
-  tone,
-  to,
-  search,
-}: {
-  label: string;
-  value: number;
-  icon: ReactNode;
-  tone?: "danger" | undefined;
-  to?: string;
-  search?: Record<string, string>;
-}) {
-  // <dl> içinde yalnız <div> > <dt>/<dd> geçerli; bağlantı etiket içinde, tüm kartı kaplar.
-  const icon_ = (
-    <span className="dash-today-icon" aria-hidden>
-      {icon}
-    </span>
-  );
+/* ── Bugün ve bekleyen işler: tek bant ── */
+function Today({ d }: { d: Dashboard }) {
+  const r = d.reservations;
+  const i = d.inquiries;
+  const items: {
+    label: string;
+    value: number;
+    /** Yapılacak iş: sıfırdan büyükse öne çıkar. */
+    todo?: boolean;
+    to?: string;
+    search?: Record<string, string>;
+  }[] = [
+    ...(r
+      ? [
+          { label: "Bugün giriş", value: r.arrivalsToday },
+          { label: "Bugün çıkış", value: r.departuresToday },
+          { label: "7 gün içinde giriş", value: r.arrivalsNext7Days },
+          {
+            label: "Onay bekleyen",
+            value: r.pending,
+            todo: true,
+            to: "/rezervasyonlar",
+            search: { status: "pending" },
+          },
+        ]
+      : []),
+    ...(i
+      ? [
+          {
+            label: "Yeni teklif talebi",
+            value: i.pendingOffers,
+            todo: true,
+            to: "/teklif-talepleri",
+          },
+          { label: "Okunmamış mesaj", value: i.unreadMessages, todo: true, to: "/mesajlar" },
+        ]
+      : []),
+  ];
+  if (!items.length) return null;
   return (
-    <div className={`dash-today-item ${to ? "is-link" : ""} ${tone ? `is-${tone}` : ""}`}>
-      <dt>
-        {icon_}
-        {to ? (
-          <Link to={to as "/"} search={search as never} className="stretched">
-            {label}
-          </Link>
-        ) : (
-          label
-        )}
-      </dt>
-      <dd>
-        <CountUp value={value} />
-      </dd>
-    </div>
-  );
-}
-
-/* ── KPI kartları ── */
-function KpiRow({ d }: { d: Dashboard }) {
-  const cards = [];
-  if (d.reservations)
-    cards.push(
-      <Kpi
-        key="res"
-        label="Bekleyen talep"
-        value={d.reservations.pending}
-        accent="blue"
-        icon={Icons.calendar}
-        to="/rezervasyonlar"
-        search={{ status: "pending" }}
-        sub="Onay bekleyen rezervasyon talepleri"
-      />,
-    );
-  if (d.finance)
-    cards.push(
-      <Kpi
-        key="fin"
-        label="Satış (son 30 gün)"
-        value={d.finance.totalSalesMinor}
-        format={formatMoney}
-        accent="teal"
-        icon={Icons.money}
-        to="/finans"
-        sub={
-          <>
-            Komisyon {formatMoney(d.finance.totalCommissionMinor)} · {d.finance.confirmedCount}{" "}
-            onaylı
-          </>
-        }
-      />,
-    );
-  if (d.villas)
-    cards.push(
-      <Kpi
-        key="vil"
-        label="Yayındaki villa"
-        value={d.villas.published}
-        accent="violet"
-        icon={Icons.villa}
-        to="/villalar"
-        sub={`${d.villas.draft} taslak villa`}
-      />,
-    );
-  if (d.inquiries)
-    cards.push(
-      <Kpi
-        key="inq"
-        label="Yeni teklif talebi"
-        value={d.inquiries.pendingOffers}
-        accent="orange"
-        icon={Icons.inbox}
-        action={<MoreLink to="/teklif-talepleri">Aç</MoreLink>}
-        sub={
-          <Link to="/mesajlar" className="kpi-sublink">
-            {d.inquiries.unreadMessages} okunmamış mesaj
-          </Link>
-        }
-      />,
-    );
-  if (!cards.length) return null;
-  return (
-    <div className="kpi-row" data-count={cards.length}>
-      {cards.map((c, i) => (
-        <div key={c.key} className="kpi-cell" style={{ ["--i" as string]: i }}>
-          {c}
+    <dl className="dh-today">
+      {items.map((x) => (
+        <div
+          key={x.label}
+          className={`${x.value ? "" : "is-zero"} ${x.todo && x.value ? "is-todo" : ""}`}
+        >
+          <dt>
+            {x.to ? (
+              <Link to={x.to as "/"} search={x.search as never}>
+                {x.label}
+              </Link>
+            ) : (
+              x.label
+            )}
+          </dt>
+          <dd>
+            <CountUp value={x.value} />
+          </dd>
         </div>
       ))}
-    </div>
-  );
-}
-
-/* ── Finans şeridi (son 30 gün; eski sistemle aynı 4 gösterge) ── */
-function FinanceStrip({ d }: { d: NonNullable<Dashboard["finance"]> }) {
-  return (
-    <dl className="fin-strip">
-      <div>
-        <dt>Onaylı satış</dt>
-        <dd>{formatMoney(d.totalSalesMinor)}</dd>
-      </div>
-      <div>
-        <dt>Onaylı komisyon</dt>
-        <dd>{formatMoney(d.totalCommissionMinor)}</dd>
-      </div>
-      <div>
-        <dt>Onaylı rezervasyon</dt>
-        <dd>{d.confirmedCount.toLocaleString("tr-TR")}</dd>
-      </div>
-      <div>
-        <dt>Bekleyen rezervasyon</dt>
-        <dd>{d.pendingCount.toLocaleString("tr-TR")}</dd>
-      </div>
     </dl>
   );
 }
 
-/* ── Doluluk ve durum dağılımı ── */
+/* ── Önümüzdeki 30 gece ── */
 type StaysQuery = ReturnType<typeof useQuery<{ items: StayRow[]; total: number }>>;
 
-function Occupancy({
+function Nights({
   stays,
   today,
-  published,
+  nightly,
+  villas,
 }: {
   stays: StaysQuery;
   today: string;
-  published: number | null;
+  nightly: number[] | null;
+  villas: Dashboard["villas"];
 }) {
-  if (stays.isPending) return <div className="skeleton ring-skeleton" />;
+  const [at, setAt] = useState<number | null>(null);
   if (stays.isError) return <ErrorState error={stays.error} onRetry={() => void stays.refetch()} />;
-  const o = occupancy(stays.data.items, today, published);
-  const pct = o.rate === null ? null : Math.round(o.rate * 100);
+  if (stays.isPending || !nightly) return <div className="skeleton" style={{ height: 190 }} />;
+  const t = towers(nightly);
+  const o = occupancy(stays.data.items, today, villas?.published ?? null);
+  const say = (i: number) => {
+    const n = nightly[i] ?? 0;
+    const when = i === 0 ? "Bu gece" : longDate(addDaysIso(today, i)).replace(/ \d{4}$/, "");
+    return `${when}: ${n ? `${n} villa dolu` : "dolu villa yok"}`;
+  };
   return (
-    <div className="occ">
-      <Ring
-        value={o.rate}
-        label={pct === null ? `${o.nights} dolu gece` : `Yaklaşık doluluk yüzde ${pct}`}
-      >
-        <strong>{pct === null ? o.nights : `%${pct}`}</strong>
-        <span>{pct === null ? "dolu gece" : "doluluk"}</span>
-      </Ring>
-      <dl className="occ-facts">
+    <div className="dh-nights">
+      <div className="dh-sky-wrap">
+        <p className={`dh-sky-say ${at === null && o.nights ? "is-hint" : ""}`} aria-hidden>
+          {at === null
+            ? o.nights
+              ? "Bir gecenin üstüne gelin"
+              : "Bu 30 gecede onaylı konaklama yok"
+            : say(at)}
+        </p>
+        <ol
+          className="dh-sky"
+          style={{ ["--floors" as string]: t.floors }}
+          onPointerLeave={() => setAt(null)}
+        >
+          {nightly.map((_, i) => (
+            <li key={i} style={{ ["--i" as string]: i }}>
+              <Link
+                to="/rezervasyonlar"
+                search={
+                  {
+                    status: "confirmed",
+                    from: addDaysIso(today, i),
+                    to: addDaysIso(today, i + 1),
+                  } as never
+                }
+                aria-label={say(i)}
+                onPointerEnter={() => setAt(i)}
+                onFocus={() => setAt(i)}
+              >
+                <span className="dh-tower">
+                  <span style={{ height: `${((t.lit[i] ?? 0) / t.floors) * 100}%` }} />
+                </span>
+              </Link>
+              {i % 7 === 0 ? (
+                <span className="dh-day" aria-hidden>
+                  {i === 0 ? "Bu gece" : shortDate(addDaysIso(today, i))}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+        {t.perWindow > 1 ? <p className="dh-note">Bir pencere {t.perWindow} villadır.</p> : null}
+        {stays.data.total > stays.data.items.length ? (
+          <p className="dh-note">İlk {stays.data.items.length} rezervasyon üzerinden hesaplandı.</p>
+        ) : null}
+      </div>
+      <dl className="dh-facts">
+        {o.rate !== null ? (
+          <div>
+            <dt>Yaklaşık doluluk</dt>
+            <dd>{percent(o.rate)}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>Dolu gece</dt>
           <dd>{o.nights.toLocaleString("tr-TR")}</dd>
         </div>
-        {published !== null ? (
+        {villas ? (
           <div>
             <dt>Yayındaki villa</dt>
-            <dd>{published}</dd>
+            <dd>
+              <Link to="/villalar">{villas.published.toLocaleString("tr-TR")}</Link>
+              {villas.draft ? <span>{villas.draft} taslak villa</span> : null}
+            </dd>
           </div>
-        ) : null}
-        {stays.data.total > stays.data.items.length ? (
-          <p className="occ-note">
-            İlk {stays.data.items.length} rezervasyon üzerinden hesaplandı.
-          </p>
         ) : null}
       </dl>
     </div>
   );
 }
 
-function StatusBreakdown({
-  results,
-}: {
-  results: { data?: { total: number } | undefined; isPending: boolean; isError: boolean }[];
-}) {
-  if (results.some((r) => r.isPending)) return <div className="skeleton bars-skeleton" />;
-  if (results.some((r) => r.isError))
-    return <p className="muted dash-inline-note">Durum dağılımı yüklenemedi.</p>;
-  const counts = STATUSES.map((s, i) => ({ s, n: results[i]?.data?.total ?? 0 }));
-  const total = counts.reduce((a, c) => a + c.n, 0);
-  return (
-    <div className="status-dist">
-      <p className="status-dist-title">
-        Rezervasyon durumu <span>{total.toLocaleString("tr-TR")} kayıt</span>
-      </p>
-      {total === 0 ? (
-        <p className="muted dash-inline-note">Henüz rezervasyon kaydı yok.</p>
-      ) : (
-        <>
-          <div className="status-stack" aria-hidden>
-            {counts.map(({ s, n }) =>
-              n ? (
-                <span
-                  key={s}
-                  style={{ flexGrow: n, background: STATUS_COLOR[s] }}
-                  title={RESERVATION_STATUS[s]?.label}
-                />
-              ) : null,
-            )}
-          </div>
-          <ul className="status-legend">
-            {counts.map(({ s, n }) => (
-              <li key={s}>
-                <Link to="/rezervasyonlar" search={{ status: s } as never}>
-                  <i style={{ background: STATUS_COLOR[s] }} aria-hidden />
-                  {RESERVATION_STATUS[s]?.label}
-                  <b>{n.toLocaleString("tr-TR")}</b>
-                  <span className="muted">%{Math.round((n / total) * 100)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
-  );
+/** %0 ile %1 arası "%0" diye yuvarlanıp yok sayılmaz. */
+function percent(rate: number) {
+  const p = rate * 100;
+  return p > 0 && p < 1 ? "%1'den az" : `%${Math.round(p)}`;
 }
 
 /* ── Yaklaşan giriş / çıkışlar ── */
@@ -486,19 +398,12 @@ function Movements({
   villaName: (id: string) => string;
 }) {
   const [tab, setTab] = useState<"arrival" | "departure">("arrival");
-  if (stays.isPending)
-    return (
-      <div className="stack" style={{ gap: 10 }}>
-        {[0, 1, 2].map((i) => (
-          <span key={i} className="skeleton" style={{ height: 52 }} />
-        ))}
-      </div>
-    );
+  if (stays.isPending) return <div className="skeleton" style={{ height: 180 }} />;
   if (stays.isError) return <ErrorState error={stays.error} onRetry={() => void stays.refetch()} />;
   const m = upcomingMovements(stays.data.items, today, 14);
   const list = tab === "arrival" ? m.arrivals : m.departures;
   return (
-    <div className="moves">
+    <>
       <div className="seg-tabs" role="tablist" aria-label="Hareket türü">
         <button
           type="button"
@@ -518,52 +423,130 @@ function Movements({
         </button>
       </div>
       {list.length === 0 ? (
-        <DashEmpty
-          icon={tab === "arrival" ? Icons.arrival : Icons.departure}
-          title={
-            tab === "arrival" ? "Önümüzdeki 14 günde giriş yok" : "Önümüzdeki 14 günde çıkış yok"
-          }
-        >
+        <p className="dh-empty">
+          <b>
+            {tab === "arrival" ? "Önümüzdeki 14 günde giriş yok" : "Önümüzdeki 14 günde çıkış yok"}
+          </b>
           Onaylanan rezervasyonlar burada tarih sırasıyla görünür.
-        </DashEmpty>
+        </p>
       ) : (
-        <div role="tabpanel" aria-label={tab === "arrival" ? "Girişler" : "Çıkışlar"}>
-          <ul className="move-list">
-            {list.slice(0, 8).map((mv: Movement) => (
-              <li key={`${mv.kind}-${mv.stay.id}`}>
-                <Link to="/rezervasyonlar/$id" params={{ id: mv.stay.id }} className="move">
-                  <span className={`move-date ${mv.date === today ? "is-today" : ""}`}>
-                    <b>{shortDate(mv.date).split(" ")[0]}</b>
-                    {shortDate(mv.date).split(" ")[1]}
+        <ul
+          className="dh-lines"
+          role="tabpanel"
+          aria-label={tab === "arrival" ? "Girişler" : "Çıkışlar"}
+        >
+          {list.slice(0, 6).map((mv: Movement) => (
+            <li key={`${mv.kind}-${mv.stay.id}`}>
+              <Link to="/rezervasyonlar/$id" params={{ id: mv.stay.id }}>
+                <span className="dh-date">{shortDate(mv.date)}</span>
+                <span className="dh-who">
+                  <b>{mv.stay.guestName}</b>
+                  <span>
+                    {villaName(mv.stay.villaId)}, {mv.stay.nights} gece
+                    {mv.stay.guests ? `, ${mv.stay.guests} kişi` : ""}
                   </span>
-                  <span className="move-main">
-                    <strong>{villaName(mv.stay.villaId)}</strong>
-                    <span>
-                      {mv.stay.guestName}
-                      {mv.stay.guests ? ` · ${mv.stay.guests} kişi` : ""} · {mv.stay.nights} gece
-                    </span>
-                  </span>
-                  <span className="move-when">
-                    {relativeDay(mv.date, today)}
-                    <span className="code">{mv.stay.code}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-            {list.length > 8 ? (
-              <li className="move-more">
-                <MoreLink
-                  to="/rezervasyonlar"
-                  search={{ status: "confirmed", from: today, to: addDaysIso(today, 14) }}
-                >
-                  {list.length - 8} kayıt daha
-                </MoreLink>
-              </li>
-            ) : null}
-          </ul>
-        </div>
+                </span>
+                <span className={`dh-when ${mv.date === today ? "is-now" : ""}`}>
+                  {relativeDay(mv.date, today)}
+                </span>
+              </Link>
+            </li>
+          ))}
+          {list.length > 6 ? (
+            <li className="dh-more-row">
+              <MoreLink
+                to="/rezervasyonlar"
+                search={{ status: "confirmed", from: today, to: addDaysIso(today, 14) }}
+              >
+                {list.length - 6} kayıt daha
+              </MoreLink>
+            </li>
+          ) : null}
+        </ul>
       )}
-    </div>
+    </>
+  );
+}
+
+/* ── Finans (son 30 gün) ── */
+function Finance({ d }: { d: NonNullable<Dashboard["finance"]> }) {
+  return (
+    <dl className="dh-fin">
+      <div className="is-main">
+        <dt>Onaylı satış</dt>
+        <dd>
+          <CountUp
+            value={d.totalSalesMinor} // Sayaç akarken kuruş görünmesin; son değer tamdır.
+            format={(n) =>
+              formatMoneyShort(n === d.totalSalesMinor ? n : Math.round(n / 100) * 100)
+            }
+          />
+        </dd>
+      </div>
+      <div>
+        <dt>Onaylı komisyon</dt>
+        <dd>{formatMoneyShort(d.totalCommissionMinor)}</dd>
+      </div>
+      <div>
+        <dt>Onaylı rezervasyon</dt>
+        <dd>{d.confirmedCount.toLocaleString("tr-TR")}</dd>
+      </div>
+      <div>
+        <dt>Bekleyen rezervasyon</dt>
+        <dd>{d.pendingCount.toLocaleString("tr-TR")}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/* ── Son rezervasyonlar ── */
+function StatusLine({
+  results,
+}: {
+  results: { data?: { total: number } | undefined; isPending: boolean; isError: boolean }[];
+}) {
+  if (results.some((r) => r.isPending || r.isError)) return null;
+  const counts = STATUSES.map((s, i) => ({ s, n: results[i]?.data?.total ?? 0 }));
+  if (counts.every((c) => c.n === 0)) return null;
+  return (
+    <ul className="dh-status" aria-label="Rezervasyon durumları">
+      {counts.map(({ s, n }) => (
+        <li key={s} className={`is-${s}`}>
+          <Link to="/rezervasyonlar" search={{ status: s } as never}>
+            {RESERVATION_STATUS[s]?.label} <b>{n.toLocaleString("tr-TR")}</b>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Recent({ rows }: { rows: NonNullable<Dashboard["reservations"]>["recent"] }) {
+  if (!rows.length)
+    return (
+      <p className="dh-empty">
+        <b>Henüz rezervasyon yok</b>
+        Web sitesinden gelen talepler ve panelden oluşturulan rezervasyonlar burada listelenir.
+      </p>
+    );
+  return (
+    <ul className="dh-lines dh-recent">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <Link to="/rezervasyonlar/$id" params={{ id: r.id }}>
+            <span className="dh-who">
+              <b>{r.guestName}</b>
+              <span>{r.code}</span>
+            </span>
+            <span className="dh-span">
+              {shortDate(r.checkIn)} – {shortDate(r.checkOut)} {r.checkOut.slice(0, 4)}
+            </span>
+            <span className={`dh-state is-${r.status}`}>{RESERVATION_STATUS[r.status]?.label}</span>
+            <span className="dh-sum">{formatMoneyShort(r.totalMinor)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -691,66 +674,12 @@ function Health({ d }: { d: Dashboard }) {
   );
 }
 
-/* ── Son rezervasyonlar (önceki paneldeki tablo korunur) ── */
-function RecentReservations({ rows }: { rows: NonNullable<Dashboard["reservations"]>["recent"] }) {
-  if (!rows.length)
-    return (
-      <DashEmpty icon={Icons.list} title="Henüz rezervasyon yok">
-        Web sitesinden gelen talepler ve panelden oluşturulan rezervasyonlar burada listelenir.
-      </DashEmpty>
-    );
-  return (
-    <DataTable
-      rows={rows}
-      rowKey={(r) => r.id}
-      caption="Son rezervasyonlar"
-      columns={[
-        {
-          key: "code",
-          header: "Kod",
-          render: (r) => (
-            <Link to="/rezervasyonlar/$id" params={{ id: r.id }}>
-              {r.code}
-            </Link>
-          ),
-        },
-        { key: "guest", header: "Misafir", render: (r) => r.guestName },
-        {
-          key: "dates",
-          header: "Tarih",
-          render: (r) => `${formatDate(r.checkIn)} – ${formatDate(r.checkOut)}`,
-        },
-        {
-          key: "status",
-          header: "Durum",
-          render: (r) => (
-            <Badge tone={RESERVATION_STATUS[r.status]?.tone}>
-              {RESERVATION_STATUS[r.status]?.label}
-            </Badge>
-          ),
-        },
-        {
-          key: "total",
-          header: "Toplam",
-          align: "right",
-          render: (r) => formatMoney(r.totalMinor),
-          hideOnMobile: true,
-        },
-      ]}
-    />
-  );
-}
-
 function DashSkeleton() {
   return (
-    <div className="dash" aria-busy="true" aria-label="Panel yükleniyor">
-      <span className="skeleton" style={{ height: 210, borderRadius: 22 }} />
-      <div className="kpi-row" data-count={4}>
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} className="skeleton" style={{ height: 150, borderRadius: 18 }} />
-        ))}
-      </div>
-      <span className="skeleton" style={{ height: 340, borderRadius: 18 }} />
+    <div className="dh" aria-busy="true" aria-label="Panel yükleniyor">
+      <span className="dh-hero is-loading" />
+      <span className="skeleton" style={{ height: 120, borderRadius: 28 }} />
+      <span className="skeleton" style={{ height: 340, borderRadius: 28 }} />
     </div>
   );
 }

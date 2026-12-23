@@ -1,0 +1,574 @@
+/*
+ * Panel ana sayfası. Karşılama alanı giriş ekranındaki koydur (features/dashboard/bay.tsx) ve ışıkları bu gecenin
+ * dolu villalarıdır; "30 gece" grafiği aynı pencereleri kullanır (renkler villas.css: --vl-lit, --vl-unlit).
+ */
+.dh {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ── Karşılama ── */
+.dh-hero {
+  --dh-ink: #f3f7ff;
+  --dh-soft: #c3d1ea;
+  --dh-scrim: #050d20;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(400px, 56vh, 540px);
+  overflow: clip;
+  isolation: isolate;
+  border-radius: 32px;
+  color: var(--dh-ink);
+  background: linear-gradient(#040a1c, #0b2342 66%, #0c2f4c 67%, #04101f);
+}
+:root[data-theme="light"] .dh-hero {
+  --dh-ink: #0b1f3a;
+  --dh-soft: #2c4464;
+  --dh-scrim: #f0f8fd;
+  background: linear-gradient(#8fc6f0, #eaf6fc 66%, #8fd3df 67%, #3a9db3);
+}
+.dh-hero.is-loading {
+  opacity: 0.6;
+}
+.dh-bay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.dh-bay canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.dh-bay.is-ready canvas {
+  opacity: 1;
+}
+.dh-bay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--dh-scrim) 72%, transparent),
+    color-mix(in srgb, var(--dh-scrim) 52%, transparent) 30%,
+    transparent 56%
+  );
+}
+.dh-hero-text {
+  max-width: 560px;
+  padding: clamp(24px, 3.4vw, 48px);
+}
+.dh-hero-text time {
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: var(--dh-soft);
+}
+.dh-greeting {
+  margin: 10px 0 0;
+  font: 700 clamp(2.1rem, 3.9vw, 3.5rem) / 1.04 var(--font-display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.dh-summary {
+  max-width: 44ch;
+  margin: 16px 0 0;
+  font-size: 1.06rem;
+  line-height: 1.5;
+  color: var(--dh-soft);
+}
+.dh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+.dh-cta {
+  display: inline-flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: var(--r-pill);
+  font: 650 0.98rem / 1 var(--font-body);
+  text-decoration: none;
+  color: var(--dh-scrim);
+  background: var(--dh-ink);
+  transition: background-color 0.2s ease;
+}
+.dh-cta:hover {
+  color: var(--dh-scrim);
+  background: color-mix(in srgb, var(--dh-ink) 88%, var(--kd-teal));
+}
+.dh-cta.is-quiet {
+  color: var(--dh-ink);
+  background: color-mix(in srgb, var(--dh-ink) 14%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.dh-cta.is-quiet:hover {
+  background: color-mix(in srgb, var(--dh-ink) 22%, transparent);
+}
+.dh-cta:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 3px;
+}
+.dh-tonight {
+  position: absolute;
+  right: clamp(20px, 2.6vw, 36px);
+  bottom: clamp(18px, 2.4vw, 32px);
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 12px rgba(3, 14, 32, 0.75);
+}
+
+/* ── Bugün bandı ── */
+.dh-today {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 0;
+  padding: 26px 12px;
+  border-radius: 28px;
+  background: var(--kd-panel-solid);
+}
+.dh-today > div {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px;
+}
+.dh-today dt {
+  font-size: 0.92rem;
+  color: var(--kd-muted);
+}
+.dh-today dt a {
+  color: inherit;
+  text-decoration: none;
+}
+.dh-today dt a::after {
+  content: "";
+  position: absolute;
+  inset: -12px 4px;
+  border-radius: 18px;
+}
+.dh-today dt a:hover {
+  color: var(--kd-text);
+}
+.dh-today dt a:focus-visible {
+  outline: 0;
+}
+.dh-today dt a:focus-visible::after {
+  outline: 3px solid var(--kd-focus);
+}
+.dh-today dd {
+  margin: 0;
+  font: 700 clamp(2.2rem, 3.2vw, 2.9rem) / 1 var(--font-display);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.dh-today .is-zero dd {
+  color: color-mix(in srgb, var(--kd-muted) 62%, transparent);
+}
+.dh-today .is-todo dd,
+.dh-today .is-todo dt {
+  color: var(--kd-warn);
+}
+.dh-today .is-todo dt {
+  font-weight: 600;
+}
+
+/* ── Bölümler ── */
+.dh-sec {
+  min-width: 0;
+  padding: clamp(22px, 2.4vw, 34px);
+  border-radius: 28px;
+  background: var(--kd-panel-solid);
+}
+:root[data-theme="light"] .dh-sec,
+:root[data-theme="light"] .dh-today {
+  box-shadow: 0 18px 50px -38px rgba(11, 31, 58, 0.45);
+}
+.dh-sec > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.dh-sec h2 {
+  margin: 0;
+  font: 700 clamp(1.3rem, 1.7vw, 1.6rem) / 1.2 var(--font-display);
+  letter-spacing: -0.025em;
+}
+.dh-sec > header p {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+  color: var(--kd-muted);
+}
+.dh-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 18px;
+}
+@media (min-width: 1100px) {
+  .dh-cols-32 {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+}
+
+/* ── 30 gece ── */
+.dh-nights {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px 56px;
+  align-items: end;
+}
+.dh-sky-say {
+  margin: 0 0 14px;
+  min-height: 1.4em;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.dh-sky {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  margin: 0;
+  padding: 0 0 26px;
+  list-style: none;
+}
+.dh-sky li {
+  position: relative;
+}
+.dh-sky a {
+  display: block;
+  padding: 0 clamp(1px, 0.22vw, 4px);
+}
+.dh-sky a:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.dh-tower {
+  --step: 19px;
+  position: relative;
+  display: block;
+  height: calc(var(--floors) * var(--step));
+  background: var(--vl-unlit);
+  -webkit-mask: linear-gradient(transparent 4px, #000 4px) 0 0 / 100% var(--step);
+  mask: linear-gradient(transparent 4px, #000 4px) 0 0 / 100% var(--step);
+}
+.dh-tower > span {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--vl-lit);
+}
+.dh-sky:has(a:hover) a:not(:hover) {
+  opacity: 0.45;
+}
+.dh-sky a {
+  transition: opacity 0.2s ease;
+}
+.dh-day {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 0;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  color: var(--kd-muted);
+}
+.dh-note {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--kd-muted);
+}
+.dh-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0 0 22px;
+}
+.dh-facts dt,
+.dh-fin dt {
+  font-size: 0.88rem;
+  color: var(--kd-muted);
+}
+.dh-facts dd {
+  margin: 4px 0 0;
+  font: 700 1.55rem / 1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.dh-facts dd a {
+  color: inherit;
+  text-decoration: none;
+}
+.dh-facts dd a:hover {
+  color: var(--kd-blue-text);
+}
+.dh-facts dd span {
+  display: block;
+  margin-top: 4px;
+  font: 500 0.84rem / 1.3 var(--font-body);
+  letter-spacing: 0;
+  color: var(--kd-muted);
+}
+
+/* ── Satırlar ── */
+.dh-lines {
+  margin: 0 -14px;
+  padding: 0;
+  list-style: none;
+}
+.dh-lines a {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 18px;
+  padding: 14px;
+  border-radius: 18px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+.dh-lines li + li::before {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 0 14px;
+  background: var(--kd-line);
+}
+.dh-lines a:hover {
+  background: var(--kd-tint-info);
+}
+.dh-recent a {
+  grid-template-columns: minmax(0, 1.4fr) minmax(170px, 1fr) minmax(110px, 0.6fr) minmax(
+      110px,
+      auto
+    );
+}
+.dh-date {
+  font: 700 1.16rem / 1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.dh-who {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 0.88rem;
+  color: var(--kd-muted);
+}
+.dh-who b {
+  font-size: 1.04rem;
+  font-weight: 650;
+  color: var(--kd-text);
+}
+.dh-when,
+.dh-span {
+  font-size: 0.92rem;
+  color: var(--kd-muted);
+}
+.dh-when.is-now {
+  font-weight: 650;
+  color: var(--kd-ok);
+}
+.dh-sum {
+  font: 700 1.08rem / 1 var(--font-display);
+  letter-spacing: -0.02em;
+  text-align: right;
+}
+.dh-state,
+.dh-status a {
+  --c: var(--kd-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--c);
+}
+.dh-state::before,
+.dh-status a::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.dh-state.is-confirmed,
+.is-confirmed a {
+  --c: var(--kd-ok);
+}
+.dh-state.is-pending,
+.is-pending a {
+  --c: var(--kd-warn);
+}
+.dh-state.is-cancelled,
+.is-cancelled a {
+  --c: var(--kd-danger);
+}
+.dh-more-row {
+  padding: 10px 14px 0;
+}
+.dh-more-row .dash-more {
+  display: inline-flex;
+  padding: 0;
+}
+.dh-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin: -8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.dh-status a {
+  color: var(--kd-muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+.dh-status a:hover {
+  color: var(--kd-text);
+}
+.dh-status b {
+  margin-left: 4px;
+  color: var(--kd-text);
+}
+.dh-empty {
+  margin: 0;
+  max-width: 46ch;
+  padding: 18px 0 8px;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--kd-muted);
+}
+.dh-empty b {
+  display: block;
+  margin-bottom: 4px;
+  font: 650 1.1rem / 1.3 var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--kd-text);
+}
+
+/* ── Finans ── */
+.dh-fin {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 18px;
+  margin: 0;
+}
+.dh-fin .is-main,
+.dh-fin > div:nth-child(2) {
+  grid-column: 1 / -1;
+}
+.dh-fin dd {
+  margin: 5px 0 0;
+  font: 700 1.4rem / 1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.dh-fin .is-main dd {
+  font-size: clamp(2rem, 2.9vw, 2.7rem);
+}
+
+/* Dokunmatik ekranda "üstüne gelin" ipucu anlamsız; geceye dokununca rezervasyonları açılır */
+@media (hover: none) {
+  .dh-sky-say.is-hint {
+    display: none;
+  }
+}
+
+/* ── Hareket ── */
+@media (prefers-reduced-motion: no-preference) {
+  .dh-hero,
+  .dh-today {
+    animation: dh-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .dh-today {
+    animation-delay: 0.12s;
+  }
+  @keyframes dh-rise {
+    from {
+      opacity: 0;
+      transform: translateY(36px) scale(0.98);
+    }
+  }
+  @supports (animation-timeline: view()) {
+    .dh-sec {
+      animation: dh-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+    @keyframes dh-in {
+      from {
+        opacity: 0.25;
+        transform: perspective(1400px) translateY(50px) rotateX(-8deg) scale(0.95);
+      }
+    }
+    /* Kuleler alttan yukarı yanar; grafik görünür görünmez hepsi tamdır (yarım ışık yanlış okunur) */
+    .dh-tower > span {
+      transform-origin: 50% 100%;
+      animation: dh-lit linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+    @keyframes dh-lit {
+      from {
+        transform: scaleY(0);
+      }
+    }
+  }
+}
+
+@media (max-width: 1024px) {
+  .dh-nights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dh-facts {
+    flex-flow: row wrap;
+    gap: 16px 40px;
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .dh-hero {
+    align-items: flex-start;
+    min-height: 560px;
+    border-radius: 26px;
+  }
+  .dh-bay::after {
+    background: linear-gradient(
+      color-mix(in srgb, var(--dh-scrim) 66%, transparent),
+      color-mix(in srgb, var(--dh-scrim) 44%, transparent) 46%,
+      transparent 66%
+    );
+  }
+  .dh-today {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 0;
+    padding: 24px 4px;
+  }
+  .dh-sky li:nth-child(14n + 8) .dh-day {
+    display: none;
+  }
+  .dh-lines a {
+    grid-template-columns: 66px minmax(0, 1fr);
+  }
+  .dh-lines .dh-when {
+    grid-column: 2;
+  }
+  .dh-lines.dh-recent a {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dh-recent .dh-state,
+  .dh-recent .dh-sum {
+    justify-self: end;
+  }
+  .dh-recent .dh-state {
+    grid-area: 1 / 2;
+  }
+}

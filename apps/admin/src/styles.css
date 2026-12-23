@@ -347,7 +347,7 @@ tr.clickable:focus-visible {
   align-items: center;
   gap: 12px;
   padding: 0 24px 0 28px;
-  background: color-mix(in srgb, var(--kd-bg) 76%, transparent);
+  background: color-mix(in srgb, var(--kd-bg) 93%, transparent);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border-bottom: 1px solid var(--kd-line);

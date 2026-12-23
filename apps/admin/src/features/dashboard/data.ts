@@ -125,6 +125,29 @@ export function occupancy(rows: StayRow[], today: string, publishedVillas: numbe
   };
 }
 
+/** Bugünden başlayan her gece için dolu villa sayısı (onaylı rezervasyonlar; aynı villa bir kez sayılır). */
+export function nightlyVillas(rows: StayRow[], today: string, days = 30): number[] {
+  const sets = Array.from({ length: days }, () => new Set<string>());
+  for (const r of rows) {
+    if (r.status !== "confirmed") continue;
+    const a = Math.max(0, daysBetween(today, r.checkIn));
+    const b = Math.min(days, daysBetween(today, r.checkOut));
+    for (let i = a; i < b; i++) sets[i]?.add(r.villaId);
+  }
+  return sets.map((s) => s.size);
+}
+
+/** Gece kuleleri: en çok 8 kat; villa daha çoksa bir pencere birden çok villadır. */
+export function towers(nightly: number[]) {
+  const max = Math.max(0, ...nightly);
+  const perWindow = Math.max(1, Math.ceil(max / 8));
+  return {
+    perWindow,
+    floors: Math.max(4, Math.ceil(max / perWindow)),
+    lit: nightly.map((n) => Math.ceil(n / perWindow)),
+  };
+}
+
 /* ── Denetim kaydı → okunur etkinlik ── */
 const ACTIONS: [prefix: string, label: string][] = [
   ["reservation.status.confirmed", "Rezervasyon onaylandı"],

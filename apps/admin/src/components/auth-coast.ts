@@ -5,6 +5,8 @@
  * maskesi (kırmızı: pencere, yeşil: yanma sırası, mavi: havuz). Gökyüzü, sıradağlar, deniz ve yansıma gölgelendiricide
  * hesaplanır. Gece/Gündüz değişince güneş gerçekten batar/doğar; form doldukça villaların ışıkları yanar.
  *
+ * Panel ana sayfasında aynı sahne bu gece dolu olan villa sayısı kadar ışıkla kullanılır (features/dashboard/bay.tsx).
+ *
  * WebGL2 yoksa hiçbir şey çizilmez, CSS'teki degrade zemin kalır. "Hareketi azalt" ayarında tek kare çizilir.
  */
 export interface Coast {
@@ -19,6 +21,16 @@ export interface Coast {
 }
 
 /* ───────────── Yamaç dokusu ───────────── */
+
+/** Yamaçtaki villa sayısı (çizim sabit tohumlu; test tarayıcıda, paintHillside sonunda denetlenir). */
+export const COAST_VILLAS = 50;
+/** Işık sırası: her villanın kendi basamağı var, böylece n villa istenince tam n villa yanar. */
+const FIRST_LIGHT = 0.04;
+const LIGHT_SPAN = 0.9;
+const LIGHT_GAIN = 1.08;
+/** Tam olarak `villas` villanın yandığı ışık düzeyi (`setLights` için); yamaçtakinden çoksa hepsi. */
+export const lightsFor = (villas: number) =>
+  (FIRST_LIGHT + (Math.min(villas, COAST_VILLAS) / COAST_VILLAS) * LIGHT_SPAN - 0.002) / LIGHT_GAIN;
 
 /** Doku, sahnede 1.5 × 0.75 birimi kaplar (birim: sahne yüksekliği). */
 const TEX_W = 2048;
@@ -57,6 +69,21 @@ function paintHillside() {
   const g = glow.getContext("2d");
   if (!d || !g) return null;
   const rand = rng(1482);
+  // Yanma sırası ayrı tohumla karıştırılır; çizimin rastgeleliğini değiştirmez.
+  const ranks = Array.from({ length: COAST_VILLAS }, (_, i) => i);
+  const shuffle = rng(77);
+  for (let i = ranks.length - 1; i > 0; i--) {
+    const j = Math.floor(shuffle() * (i + 1));
+    [ranks[i], ranks[j]] = [ranks[j] ?? 0, ranks[i] ?? 0];
+  }
+  // Öndeki villalar (son çizilenler, önü kapanmayanlar) önce yanar: az ışıkta sayı net okunur.
+  const order = Array.from({ length: COAST_VILLAS }, (_, i) => i).sort(
+    (a, b) =>
+      Number(b >= COAST_VILLAS / 2) - Number(a >= COAST_VILLAS / 2) ||
+      (ranks[a] ?? 0) - (ranks[b] ?? 0),
+  );
+  const step = new Map(order.map((villa, i) => [villa, i]));
+  let built = 0;
   const X = (x: number) => TEX_W - x * PX;
   const Y = (y: number) => TEX_H - y * PX;
   g.fillStyle = "#000";
@@ -149,7 +176,9 @@ function paintHillside() {
     const h = s * PX * 0.46;
     const px = X(x) - w / 2;
     const py = Y(y);
-    const order = rand() * 0.9;
+    rand(); // (eski sıra değeri) çizim dizisi aynı kalsın
+    const lamp = FIRST_LIGHT + ((step.get(built++) ?? 0) / COAST_VILLAS) * LIGHT_SPAN;
+    const jitter = (0.6 / COAST_VILLAS) * LIGHT_SPAN;
     const two = rand() > 0.35;
     // Teras duvarı ve gölge
     d.fillStyle = "#c9bd9f";
@@ -175,14 +204,20 @@ function paintHillside() {
         py - h * 0.74,
         (w * 0.56) / n,
         h * 0.66,
-        Math.min(1, order + rand() * 0.1),
+        Math.min(1, lamp + 0.004 + rand() * jitter),
       );
     if (two) {
       const left = rand() > 0.5;
       const uw = w * 0.6;
       const ux = left ? px : px + w * 0.4;
       block(ux, py - h * 1.88, uw, h * 0.86);
-      windowAt(ux + uw * 0.1, py - h * 1.66, uw * 0.62, h * 0.58, Math.min(1, order + 0.08));
+      windowAt(
+        ux + uw * 0.1,
+        py - h * 1.66,
+        uw * 0.62,
+        h * 0.58,
+        Math.min(1, lamp + 0.004 + jitter),
+      );
     }
     if (s > 0.03 && rand() > 0.3) {
       const qx = px + w * 0.04;
@@ -218,9 +253,11 @@ function paintHillside() {
     d.fill();
   }
   for (let x = 0.08; x < 1.16; x += 0.047) {
-    g.fillStyle = `rgb(255,${Math.round(rand() * 60)},0)`;
+    rand();
+    g.fillStyle = "rgb(255,0,0)"; // fenerler hep yanar
     g.fillRect(X(x) - 2, Y(0.02), 4, 4);
   }
+  if (built !== COAST_VILLAS) console.warn("auth-coast: villa sayısı", built);
   return { day, glow };
 }
 
@@ -316,7 +353,7 @@ vec4 hill(vec2 q, float w, float b){
   vec3 g = texture(uGlow, h.xy, b).rgb;
   vec3 halo = texture(uGlow, h.xy, b + 3.2).rgb * .55 + texture(uGlow, h.xy, b + 5.).rgb * 1.2;
   float dark = 1. - smoothstep(.30, .88, uDay);
-  float on = smoothstep(-.04, .04, uLit * 1.08 - g.g / max(g.r, .02));
+  float on = smoothstep(-.004, .004, uLit * 1.08 - g.g / max(g.r, .02));
   vec3 light = tri(vec3(.050,.085,.165), vec3(.62,.42,.46), vec3(1.03,1.02,1.0));
   // Yamaçtaki vadiler: ışık soldan
   float relief = .80 + .42 * fbm(vec2(q.x * 5.5 - q.y * 2.5, q.y * 2.6) + 4.);
@@ -386,7 +423,7 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 
 export function mountCoast(
   canvas: HTMLCanvasElement,
-  opts: { day: number; lights: number; still: boolean },
+  opts: { day: number; lights: number; still: boolean; fps?: number },
 ): Coast | null {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false });
   if (!gl) return null;
@@ -476,10 +513,13 @@ export function mountCoast(
   const frame = (now: number) => {
     if (dead) return;
     raf = requestAnimationFrame(frame);
+    // Sürekli açık duran ekranlarda (panel) kare hızı sınırlanır
+    if (opts.fps && last && now - last < 1000 / opts.fps - 2) return;
     const dt = last ? now - last : 16;
     last = now;
     // Zayıf ekran kartı: art arda yavaş karelerde çözünürlük düşer
-    if (dt < 250) slow = dt > 26 ? slow + 1 : Math.max(0, slow - 0.5);
+    if (dt < 250)
+      slow = dt > (opts.fps ? 1600 / opts.fps : 26) ? slow + 1 : Math.max(0, slow - 0.5);
     if (slow > 24 && quality > 0.45) {
       quality *= 0.75;
       slow = 0;
@@ -494,10 +534,11 @@ export function mountCoast(
   const redraw = () => {
     if (opts.still && !dead) draw(performance.now());
   };
+  let onScreen = true;
   const onVisibility = () => {
     cancelAnimationFrame(raf);
     last = 0;
-    if (!opts.still && !document.hidden) raf = requestAnimationFrame(frame);
+    if (!opts.still && !dead && onScreen && !document.hidden) raf = requestAnimationFrame(frame);
   };
   const onLost = (e: Event) => {
     e.preventDefault();
@@ -505,6 +546,17 @@ export function mountCoast(
     cancelAnimationFrame(raf);
     canvas.style.visibility = "hidden";
   };
+  // Sahne kaydırılıp görünmez olunca çizim durur
+  const seen =
+    typeof IntersectionObserver === "function"
+      ? new IntersectionObserver(([e]) => {
+          const now = e?.isIntersecting ?? true;
+          if (now === onScreen) return;
+          onScreen = now;
+          onVisibility();
+        })
+      : null;
+  seen?.observe(canvas);
   canvas.addEventListener("webglcontextlost", onLost);
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("resize", redraw);
@@ -536,6 +588,7 @@ export function mountCoast(
     destroy() {
       dead = true;
       cancelAnimationFrame(raf);
+      seen?.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", redraw);

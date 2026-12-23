@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../components/icon.tsx";
 
-/* Panel yapı taşları: KPI kartı, sayı animasyonu, halka gösterge, bölüm kartı, boş durum. */
+/* Panel yapı taşları: KPI kartı (finans), sayı animasyonu, boş durum. */
 
 const reduceMotion = () =>
   typeof window !== "undefined" &&
@@ -98,83 +98,6 @@ export function Kpi({
     <div className="kpi dash-in" style={style}>
       {body}
     </div>
-  );
-}
-
-/** Halka gösterge (0–1). Değer yoksa yalnız iz. */
-export function Ring({
-  value,
-  size = 132,
-  label,
-  children,
-}: {
-  value: number | null;
-  size?: number;
-  label: string;
-  children?: ReactNode;
-}) {
-  const r = (size - 14) / 2;
-  const c = 2 * Math.PI * r;
-  return (
-    <div className="ring" style={{ width: size, height: size }} role="img" aria-label={label}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
-        <defs>
-          <linearGradient id="kd-ring" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="var(--kd-series-1)" />
-            <stop offset="1" stopColor="var(--kd-series-2)" />
-          </linearGradient>
-        </defs>
-        <circle className="ring-track" cx={size / 2} cy={size / 2} r={r} />
-        {value !== null ? (
-          <circle
-            className="ring-value"
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            stroke="url(#kd-ring)"
-            strokeDasharray={`${c} ${c}`}
-            style={{
-              ["--ring-off" as string]: `${c * (1 - value)}`,
-              ["--ring-c" as string]: `${c}`,
-            }}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        ) : null}
-      </svg>
-      <div className="ring-center">{children}</div>
-    </div>
-  );
-}
-
-export function Panel({
-  title,
-  sub,
-  action,
-  children,
-  className,
-  delay = 0,
-}: {
-  title: string;
-  sub?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-  className?: string;
-  delay?: number;
-}) {
-  return (
-    <section
-      className={`card dash-panel dash-in ${className ?? ""}`}
-      style={{ animationDelay: `${delay}ms` }}
-    >
-      <header className="dash-panel-head">
-        <div>
-          <h2>{title}</h2>
-          {sub ? <p className="dash-panel-sub">{sub}</p> : null}
-        </div>
-        {action ? <div className="dash-panel-action">{action}</div> : null}
-      </header>
-      <div className="dash-panel-body">{children}</div>
-    </section>
   );
 }
 

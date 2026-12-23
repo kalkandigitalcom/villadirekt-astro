@@ -4,8 +4,10 @@ import {
   activity,
   daySummary,
   greeting,
+  nightlyVillas,
   occupancy,
   timeAgo,
+  towers,
   upcomingMovements,
 } from "../src/features/dashboard/data.ts";
 import type { Dashboard, StayRow } from "../src/features/dashboard/types.ts";
@@ -112,33 +114,31 @@ describe("panel — tüm izinler", () => {
     ).toBeTruthy();
     // Önceki paneldeki göstergeler korunur
     for (const t of [
-      "Bekleyen talep",
       "Bugün giriş",
       "Bugün çıkış",
       "7 gün içinde giriş",
       "Onay bekleyen",
-      "Satış (son 30 gün)",
       "Onaylı satış",
       "Onaylı komisyon",
       "Onaylı rezervasyon",
       "Bekleyen rezervasyon",
       "Yeni teklif talebi",
-      "5 okunmamış mesaj",
+      "Okunmamış mesaj",
       "Yayındaki villa",
       "1 taslak villa",
       "Kalıcı hatalı e-posta",
       "Hata veren görev",
       "KTB incelemesi gereken",
     ])
-      expect(screen.getAllByText(t).length, t).toBeGreaterThan(0);
+      expect((await screen.findAllByText(t)).length, t).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /Yeni rezervasyon/ }).getAttribute("href")).toBe(
       "/rezervasyonlar/yeni",
     );
 
     // Finans: panel özetindeki son 30 gün göstergeleri (ayrı rapor isteği yok; eski gelir grafiği kaldırıldı)
     expect(screen.getAllByText("Finans").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("₺120.000,00").length).toBeGreaterThan(0);
-    expect(screen.getByText("₺18.000,00")).toBeTruthy();
+    expect(screen.getAllByText("₺120.000").length).toBeGreaterThan(0);
+    expect(screen.getByText("₺18.000")).toBeTruthy();
     expect(screen.queryByRole("img", { name: /Aylık gelir grafiği/ })).toBeNull();
     expect(calls.some((c) => c.path.startsWith("/reports/finance"))).toBe(false);
 
@@ -150,7 +150,13 @@ describe("panel — tüm izinler", () => {
     const tabs = await screen.findByRole("tablist", { name: "Hareket türü" });
     expect(within(tabs).getByRole("tab", { name: /Girişler 1/ })).toBeTruthy();
     expect(within(tabs).getByRole("tab", { name: /Çıkışlar 2/ })).toBeTruthy();
-    expect((await screen.findAllByText("Villa Mavi")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/^Villa Mavi, 5 gece/)).length).toBeGreaterThan(0);
+
+    // 30 gece: aynı villanın çakışan iki kaydı bir villa sayılır; gece, o gecenin rezervasyonlarına gider
+    const night = screen.getByRole("link", { name: "Bu gece: 1 villa dolu" });
+    expect(night.getAttribute("href")).toMatch(/from=2026-11-21&to=2026-11-22/);
+    expect(screen.getByRole("link", { name: /^Perşembe, 26 Kasım: dolu villa yok/ })).toBeTruthy();
+    expect(screen.getByText("Bu gece 1 villa dolu")).toBeTruthy();
 
     // Durum dağılımı: her durum için yalnız toplam istenir
     for (const s of ["confirmed", "pending", "cancelled", "rejected"])
@@ -164,8 +170,8 @@ describe("panel — tüm izinler", () => {
     expect(calls.some((c) => c.path === "/audit-events?limit=8")).toBe(true);
     expect(screen.getByText("Dikkat gerektiren kayıt var")).toBeTruthy();
 
-    // Son rezervasyonlar tablosu (villa sıralaması kaldırıldı)
-    expect(screen.getByRole("link", { name: "REZ-1001" })).toBeTruthy();
+    // Son rezervasyonlar (villa sıralaması kaldırıldı)
+    expect(screen.getByRole("link", { name: /Ayşe Yılmaz.*REZ-1001/ })).toBeTruthy();
     expect(screen.queryByText("En çok gelir getiren villalar")).toBeNull();
   });
 });
@@ -187,7 +193,7 @@ describe("panel — izinler", () => {
       "GET /villas/options": { body: { items: [] } },
     });
     renderAt("/");
-    expect(await screen.findByText("Bekleyen talep")).toBeTruthy();
+    expect(await screen.findByText("Onay bekleyen")).toBeTruthy();
     await screen.findByText("Yaklaşan giriş ve çıkışlar");
     expect(screen.queryByText("Onaylı komisyon")).toBeNull();
     expect(screen.queryByText("Son etkinlikler")).toBeNull();
@@ -232,7 +238,8 @@ describe("panel — boş ve hata durumları", () => {
     expect(await screen.findByText("Önümüzdeki 14 günde giriş yok")).toBeTruthy();
     expect(await screen.findByText("Henüz etkinlik yok")).toBeTruthy();
     expect(screen.getByText("Henüz rezervasyon yok")).toBeTruthy();
-    expect(await screen.findByText("Henüz rezervasyon kaydı yok.")).toBeTruthy();
+    expect(screen.getByText("Bu gece dolu villa yok")).toBeTruthy();
+    expect(screen.getByText("Bu 30 gecede onaylı konaklama yok")).toBeTruthy();
     expect(screen.getByText("Sistem sorunsuz çalışıyor")).toBeTruthy();
     expect(screen.queryByText("En çok gelir getiren villalar")).toBeNull();
   });
@@ -268,6 +275,18 @@ describe("panel hesapları", () => {
     );
     expect(m.arrivals.map((x) => x.stay.code)).toEqual(["B", "A"]);
     expect(m.departures.map((x) => x.stay.code)).toEqual(["B"]);
+  });
+
+  it("gece başına dolu villa ve kuleler; çok villada bir pencere birden çok villadır", () => {
+    const n = nightlyVillas(
+      [...stays, stay({ id: "x", villaId: "b", checkIn: "2026-11-22", checkOut: "2026-11-23" })],
+      TODAY,
+      6,
+    );
+    expect(n).toEqual([1, 2, 1, 1, 1, 0]);
+    expect(nightlyVillas([stay({ status: "pending" })], TODAY, 2)).toEqual([0, 0]);
+    expect(towers(n)).toEqual({ perWindow: 1, floors: 4, lit: [1, 2, 1, 1, 1, 0] });
+    expect(towers([30, 1, 0])).toEqual({ perWindow: 4, floors: 8, lit: [8, 1, 0] });
   });
 
   it("doluluk: pencereyle kesişen geceler, yayındaki villa × 30, en fazla %100", () => {
