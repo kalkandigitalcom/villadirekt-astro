@@ -1,0 +1,2 @@
+ALTER TABLE "site_settings" ADD COLUMN "admin_logo_light_asset_id" uuid;--> statement-breakpoint
+ALTER TABLE "site_settings" ADD CONSTRAINT "site_settings_admin_logo_light_asset_id_media_assets_id_fk" FOREIGN KEY ("admin_logo_light_asset_id") REFERENCES "public"."media_assets"("id") ON DELETE set null ON UPDATE no action;

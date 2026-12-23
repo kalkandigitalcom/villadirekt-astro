@@ -80,8 +80,13 @@ describe.skipIf(!hasInfra)("Logo ve simgeler", () => {
 
   it("panel markası: oturumsuz okunur; logo ve simge değişince eskisi silinir; yanlış amaçla bağlanamaz", async () => {
     const anon = () => env.app.request("/admin/v1/auth/branding");
-    expect(await json(await expectStatus(await anon(), 200))).toEqual({ logo: null, icons: [] });
+    expect(await json(await expectStatus(await anon(), 200))).toEqual({
+      logo: null,
+      logoLight: null,
+      icons: [],
+    });
     const logo = await upload(root, "admin_logo", await png(800, 200));
+    const black = await upload(root, "admin_logo", await png(600, 150));
     const icon = await upload(root, "admin_icon", await png(256, 256));
     expect((await root.client.put("/settings/images", { adminLogoAssetId: icon.id })).status).toBe(
       400,
@@ -89,16 +94,26 @@ describe.skipIf(!hasInfra)("Logo ve simgeler", () => {
     await expectStatus(
       await root.client.put("/settings/images", {
         adminLogoAssetId: logo.id,
+        adminLogoLightAssetId: black.id,
         adminIconAssetId: icon.id,
       }),
       200,
     );
     const b = await json<{
       logo: { url: string; width: number } | null;
+      logoLight: { url: string; width: number } | null;
       icons: { size: number }[];
     }>(await expectStatus(await anon(), 200));
     expect(b.logo?.width).toBe(800);
+    expect(b.logoLight?.width).toBe(600);
     expect(b.icons.map((i) => i.size)).toEqual([256, 192, 64, 32]);
+    // Bağlı siyah logo temizlik işinde silinmez.
+    env.clock.advance(3 * 86_400_000);
+    await ensureSession(env, root);
+    await cleanup(env.services);
+    expect(
+      await env.database.db.select().from(mediaAssets).where(eq(mediaAssets.id, black.id)),
+    ).toHaveLength(1);
     const logo2 = await upload(root, "admin_logo", await png(400, 100));
     await expectStatus(
       await root.client.put("/settings/images", { adminLogoAssetId: logo2.id }),
@@ -108,9 +123,13 @@ describe.skipIf(!hasInfra)("Logo ve simgeler", () => {
       await env.database.db.select().from(mediaAssets).where(eq(mediaAssets.id, logo.id)),
     ).toHaveLength(0);
     await expectStatus(
-      await root.client.put("/settings/images", { adminLogoAssetId: null, adminIconAssetId: null }),
+      await root.client.put("/settings/images", {
+        adminLogoAssetId: null,
+        adminLogoLightAssetId: null,
+        adminIconAssetId: null,
+      }),
       200,
     );
-    expect(await json(await anon())).toEqual({ logo: null, icons: [] });
+    expect(await json(await anon())).toEqual({ logo: null, logoLight: null, icons: [] });
   });
 });

@@ -1232,8 +1232,15 @@ type ImageKey =
   | "watermarkLogo"
   | "favicon"
   | "adminLogo"
+  | "adminLogoLight"
   | "adminIcon";
-type ImageSlot = { key: ImageKey; label: string; purpose: string; hint: string };
+type ImageSlot = {
+  key: ImageKey;
+  label: string;
+  purpose: string;
+  hint: string;
+  darkPreview?: boolean;
+};
 const LOGO_SLOTS: ImageSlot[] = [
   {
     key: "siteLogo",
@@ -1262,10 +1269,17 @@ const LOGO_SLOTS: ImageSlot[] = [
 ];
 const ADMIN_BRAND_SLOTS: ImageSlot[] = [
   {
-    key: "adminLogo",
-    label: "Yönetim paneli logosu",
+    key: "adminLogoLight",
+    label: "Panel logosu – siyah (açık tema)",
     purpose: "admin_logo",
-    hint: "Menüde ve giriş ekranında yazı yerine gösterilir. Saydam PNG/SVG önerilir.",
+    hint: "Açık temada menüde ve giriş ekranında görünür. Saydam PNG önerilir. Boşsa yazı görünür.",
+  },
+  {
+    key: "adminLogo",
+    label: "Panel logosu – beyaz (koyu tema)",
+    purpose: "admin_logo",
+    hint: "Koyu temada menüde ve giriş ekranında görünür. Saydam PNG önerilir. Boşsa yazı görünür.",
+    darkPreview: true,
   },
   {
     key: "adminIcon",
@@ -1325,6 +1339,7 @@ function SiteImagesTab({ title, slots }: { title: string; slots: ImageSlot[] }) 
                 label={slot.label}
                 purpose={slot.purpose}
                 hint={slot.hint}
+                darkPreview={slot.darkPreview}
                 value={d[slot.key]}
                 disabled={!can("settings.update") || save.isPending}
                 onChange={(a) => save.mutate({ [`${slot.key}AssetId`]: a?.id ?? null })}

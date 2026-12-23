@@ -167,7 +167,7 @@ async function assetOr404(db: AdminServices["db"], id: string): Promise<AssetRow
 export const UNREFERENCED_ASSET_SQL = sql`
   NOT EXISTS (SELECT 1 FROM site_settings s WHERE ${mediaAssets.id} IN (s.site_logo_asset_id, s.footer_logo_asset_id,
       s.default_og_image_asset_id, s.hero_background_asset_id, s.page_hero_background_asset_id, s.watermark_logo_asset_id,
-      s.favicon_asset_id, s.admin_logo_asset_id, s.admin_icon_asset_id))
+      s.favicon_asset_id, s.admin_logo_asset_id, s.admin_logo_light_asset_id, s.admin_icon_asset_id))
   AND NOT EXISTS (SELECT 1 FROM pages p WHERE p.cover_asset_id = ${mediaAssets.id})
   AND NOT EXISTS (SELECT 1 FROM blog_posts b WHERE ${mediaAssets.id} IN (b.cover_asset_id, b.og_image_asset_id))
   AND NOT EXISTS (SELECT 1 FROM regions r WHERE r.cover_asset_id = ${mediaAssets.id})

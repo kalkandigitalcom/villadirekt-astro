@@ -51,6 +51,7 @@ export const SiteImagesSchema = z.object({
   siteLogoAssetId: uuid.nullable().optional(),
   faviconAssetId: uuid.nullable().optional(),
   adminLogoAssetId: uuid.nullable().optional(),
+  adminLogoLightAssetId: uuid.nullable().optional(),
   adminIconAssetId: uuid.nullable().optional(),
   footerLogoAssetId: uuid.nullable().optional(),
   defaultOgImageAssetId: uuid.nullable().optional(),

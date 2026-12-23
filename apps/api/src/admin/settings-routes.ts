@@ -89,6 +89,7 @@ const SITE_IMAGE_FIELDS = [
   "watermarkLogoAssetId",
   "faviconAssetId",
   "adminLogoAssetId",
+  "adminLogoLightAssetId",
   "adminIconAssetId",
 ] as const;
 type SiteImageField = (typeof SITE_IMAGE_FIELDS)[number];
@@ -101,6 +102,7 @@ const SITE_IMAGE_PURPOSE: Record<SiteImageField, AssetPurpose> = {
   watermarkLogoAssetId: "watermark_logo",
   faviconAssetId: "favicon",
   adminLogoAssetId: "admin_logo",
+  adminLogoLightAssetId: "admin_logo",
   adminIconAssetId: "admin_icon",
 };
 

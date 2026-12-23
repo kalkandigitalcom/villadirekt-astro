@@ -2,8 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { get } from "../lib/api.ts";
 
+interface Logo {
+  url: string;
+  width: number;
+  height: number;
+}
 export interface Branding {
-  logo: { url: string; width: number; height: number } | null;
+  /** Koyu temada gösterilen (beyaz) logo. */
+  logo: Logo | null;
+  /** Açık temada gösterilen (siyah) logo. */
+  logoLight?: Logo | null;
   icons: { size: number; url: string }[];
 }
 export const BRANDING_KEY = ["branding"] as const;
@@ -35,17 +43,29 @@ export function useAdminFavicon() {
   }, [data]);
 }
 
-/** Panel logosu yüklüyse görsel, değilse yazı marka. */
+/**
+ * Panel logosu: koyu temada beyaz, açık temada siyah logo (tema CSS ile seçilir). O temanın logosu yüklenmemişse
+ * yazı marka gösterilir; diğer temanın logosu kullanılmaz çünkü zeminde kaybolur.
+ */
 export function BrandMark({ fallback = "KALKAN DIGITAL" }: { fallback?: string }) {
   const { data } = useBranding();
-  if (!data?.logo) return <>{fallback}</>;
+  if (!data?.logo && !data?.logoLight) return <>{fallback}</>;
+  const mark = (logo: Logo | null | undefined) =>
+    logo ? (
+      <img
+        className="brand-logo"
+        src={logo.url}
+        width={logo.width}
+        height={logo.height}
+        alt={fallback}
+      />
+    ) : (
+      fallback
+    );
   return (
-    <img
-      className="brand-logo"
-      src={data.logo.url}
-      width={data.logo.width}
-      height={data.logo.height}
-      alt={fallback}
-    />
+    <>
+      <span className="brand-on-dark">{mark(data.logo)}</span>
+      <span className="brand-on-light">{mark(data.logoLight)}</span>
+    </>
   );
 }

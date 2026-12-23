@@ -183,6 +183,10 @@ tr.clickable:focus-visible {
   max-width: 180px;
   object-fit: contain;
 }
+:root[data-theme="light"] .brand-on-dark,
+:root:not([data-theme="light"]) .brand-on-light {
+  display: none;
+}
 .auth-brand .brand-logo {
   height: 40px;
   max-width: 240px;
@@ -3919,6 +3923,10 @@ input[type="color"] {
   /* Saydam görseller için dama zemini — içerik önizlemesi olduğundan iki temada da açık tutulur. */
   background: repeating-conic-gradient(#e6e9ef 0 25%, #fff 0 50%) 0 0 / 16px 16px;
   object-fit: contain;
+}
+/* Beyaz logo koyu zeminde önizlenir. */
+.asset-thumb.on-dark {
+  background: #0b1430;
 }
 .rte-tools {
   flex-wrap: wrap;

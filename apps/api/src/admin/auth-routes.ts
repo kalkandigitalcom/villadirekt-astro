@@ -225,18 +225,26 @@ export function authRoutes(): AdminRouter {
   r.on("GET", "/branding", access.public, async (c) => {
     const services = c.get("services");
     const [s] = await services.db
-      .select({ logo: siteSettings.adminLogoAssetId, icon: siteSettings.adminIconAssetId })
+      .select({
+        logo: siteSettings.adminLogoAssetId,
+        logoLight: siteSettings.adminLogoLightAssetId,
+        icon: siteSettings.adminIconAssetId,
+      })
       .from(siteSettings);
-    const views = await assetViews(services, [s?.logo, s?.icon]);
+    const views = await assetViews(services, [s?.logo, s?.logoLight, s?.icon]);
     const ready = (id: string | null | undefined) => {
       const v = id ? views.get(id) : undefined;
       return v && v.status === "ready" && v.url ? v : null;
     };
-    const logo = ready(s?.logo);
+    const logoOf = (id: string | null | undefined) => {
+      const v = ready(id);
+      return v ? { url: v.url, width: v.width, height: v.height } : null;
+    };
     const icon = ready(s?.icon);
     c.header("Cache-Control", "no-cache");
     return c.json({
-      logo: logo ? { url: logo.url, width: logo.width, height: logo.height } : null,
+      logo: logoOf(s?.logo),
+      logoLight: logoOf(s?.logoLight),
       icons: icon ? icon.variants.map((v) => ({ size: v.width, url: v.url })) : [],
     });
   });

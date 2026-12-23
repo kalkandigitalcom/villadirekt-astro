@@ -42,8 +42,12 @@ export const siteSettings = pgTable(
     footerLogoAssetId: assetRef(),
     /** Sitenin sekme simgesi (favicon); boşsa varsayılan simge. */
     faviconAssetId: assetRef(),
-    /** Yönetim paneli logosu (menü ve giriş ekranı) ve sekme simgesi; boşsa panelin varsayılan yazısı/simgesi. */
+    /**
+     * Yönetim paneli logosu (menü ve giriş ekranı) ve sekme simgesi; boşsa panelin varsayılan yazısı/simgesi.
+     * `adminLogo` koyu temada (beyaz logo), `adminLogoLight` açık temada (siyah logo) gösterilir.
+     */
     adminLogoAssetId: assetRef(),
+    adminLogoLightAssetId: assetRef(),
     adminIconAssetId: assetRef(),
     /** Paylaşımlarda (Open Graph) varsayılan görsel. */
     defaultOgImageAssetId: assetRef(),

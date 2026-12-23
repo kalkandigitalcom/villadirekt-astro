@@ -30,6 +30,7 @@ export function AssetPicker({
   onChange,
   hint,
   disabled,
+  darkPreview,
 }: {
   label: string;
   purpose: string;
@@ -37,6 +38,8 @@ export function AssetPicker({
   onChange: (asset: AssetView | null) => void;
   hint?: string | undefined;
   disabled?: boolean | undefined;
+  /** Beyaz/açık renkli görsel: önizleme koyu zeminde. */
+  darkPreview?: boolean | undefined;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -86,7 +89,11 @@ export function AssetPicker({
       <span className="field-label">{label}</span>
       {value?.url ? (
         <div className="row">
-          <img src={value.url} alt={value.alt ?? ""} className="asset-thumb" />
+          <img
+            src={value.url}
+            alt={value.alt ?? ""}
+            className={`asset-thumb ${darkPreview ? "on-dark" : ""}`}
+          />
           <span className="muted">
             {value.width}×{value.height}
           </span>
