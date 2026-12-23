@@ -2,6 +2,7 @@ import { RichEditor } from "../../components/rich-editor-lazy.tsx";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { Button, Checkbox, SelectField, TextAreaField, TextField } from "../../components/ui.tsx";
 import { TimeField } from "../../components/time-field.tsx";
+import type { ApiIssue } from "../../lib/api.ts";
 import { useCan, useMe } from "../../lib/auth.ts";
 import { fmtCoord, parseLatLng, pointOf, type LatLng } from "./location.ts";
 import { minorToAmount, parseAmount, amountToMinor } from "../../lib/format.ts";
@@ -137,10 +138,16 @@ export function villaSaveBody(villa: VillaDetail, patch: Record<string, unknown>
 }
 
 /** API alan hatası → ait olduğu adım (hatalı adım menüde işaretlenir). */
-const stepOfField = (key: string): VfStep => {
+const stepOfField = (key: string, defaultLocale: string): VfStep => {
+  // Varsayılan dilin başlığı ve açıklaması Temel bilgiler adımında; diğer dillerinki İçerik adımında.
+  if (
+    [`translations.${defaultLocale}.title`, `translations.${defaultLocale}.description`].includes(
+      key,
+    )
+  )
+    return "temel";
   if (/^(realTitle|regionId|ownerId|maxGuests|bedrooms|bathrooms|typeIds|featureIds)\b/.test(key))
     return "temel";
-  if (/^translations\.\d+\.(description|title)$/.test(key)) return "temel";
   if (/^(ruleIds|inclusionIds|checkInTime|checkOutTime)\b/.test(key)) return "kurallar";
   if (/^translations\b/.test(key)) return "icerik";
   if (/^videos\b/.test(key)) return "temel";
@@ -160,6 +167,7 @@ export function VillaGeneralForm({
   onSave,
   busy,
   fieldErrors,
+  issues,
   step = "temel",
   onStep,
 }: {
@@ -167,6 +175,8 @@ export function VillaGeneralForm({
   onSave: (body: Record<string, unknown>) => void;
   busy: boolean;
   fieldErrors: Record<string, string>;
+  /** Sunucunun alan hataları (alan adı ve diliyle); üstteki listede ve adım işaretlerinde kullanılır. */
+  issues: ApiIssue[];
   step?: VfStep;
   onStep: (step: VfStep) => void;
 }) {
@@ -229,18 +239,22 @@ export function VillaGeneralForm({
   const err = (k: string) => fieldErrors[k];
   const intOrNull = (s: string | number | null) => (s === "" || s === null ? null : Number(s));
   const defaultLocale = locales.data?.defaultLocale ?? "tr";
-  const titleError = Object.entries(fieldErrors).find(([k]) =>
-    /^translations(\.\d+\.title)?$/.test(k),
-  )?.[1];
-  const descError = Object.entries(fieldErrors).find(([k]) =>
-    /^translations\.\d+\.description$/.test(k),
-  )?.[1];
+  const titleError = err(`translations.${defaultLocale}.title`) ?? err("translations");
+  const descError = err(`translations.${defaultLocale}.description`);
   const idx = Math.max(
     0,
     VF_STEPS.findIndex((x) => x.id === step),
   );
   const meta = VF_STEPS[idx] ?? VF_STEPS[0];
-  const errorSteps = new Set<VfStep>(Object.keys(fieldErrors).map(stepOfField));
+  const errorSteps = new Set<VfStep>(
+    issues.map((i) => stepOfField(i.localePath ?? i.path, defaultLocale)),
+  );
+  // Sunucu hatası açık olmayan bir adımdaysa o adıma geçilir (hata görünmez kalmasın).
+  const firstErrorStep = VF_STEPS.find((x) => errorSteps.has(x.id))?.id;
+  useEffect(() => {
+    if (issues.length && firstErrorStep && !errorSteps.has(step)) onStep(firstErrorStep);
+    // Yalnız yeni bir hata geldiğinde; yönetici sonra adımlar arasında serbestçe gezer.
+  }, [issues]);
   if (localError) errorSteps.add(localErrorStep);
 
   const submit = (e: FormEvent) => {
@@ -362,18 +376,19 @@ export function VillaGeneralForm({
           <h2>{meta.label}</h2>
           <p>{meta.desc}</p>
         </header>
-        {localError || Object.keys(fieldErrors).length ? (
+        {localError || issues.length ? (
           <div className="rf-alerts">
             {localError ? (
               <div className="alert alert-error" role="alert">
                 {localError}
               </div>
             ) : null}
-            {Object.keys(fieldErrors).length ? (
+            {issues.length ? (
               <div className="alert alert-error" role="alert">
-                {Object.entries(fieldErrors).map(([k, m]) => (
-                  <div key={k}>
-                    {k}: {m}
+                {issues.map((i) => (
+                  <div key={`${i.path}:${i.message}`}>
+                    {i.label ? `${i.label}: ` : ""}
+                    {i.message}
                   </div>
                 ))}
               </div>
@@ -407,6 +422,7 @@ export function VillaGeneralForm({
                 <SelectField
                   label="Bölge"
                   value={v.regionId ?? ""}
+                  error={err("regionId")}
                   onChange={(e) => up({ regionId: e.target.value || null })}
                   options={[
                     { value: "", label: "Seçilmedi" },
@@ -443,6 +459,7 @@ export function VillaGeneralForm({
                   type="number"
                   min={1}
                   value={v.maxGuests ?? ""}
+                  error={err("maxGuests")}
                   onChange={(e) =>
                     up({ maxGuests: e.target.value === "" ? null : Number(e.target.value) })
                   }
@@ -452,6 +469,7 @@ export function VillaGeneralForm({
                   type="number"
                   min={0}
                   value={v.bedrooms ?? ""}
+                  error={err("bedrooms")}
                   onChange={(e) =>
                     up({ bedrooms: e.target.value === "" ? null : Number(e.target.value) })
                   }
@@ -461,6 +479,7 @@ export function VillaGeneralForm({
                   type="number"
                   min={0}
                   value={v.bathrooms ?? ""}
+                  error={err("bathrooms")}
                   onChange={(e) =>
                     up({ bathrooms: e.target.value === "" ? null : Number(e.target.value) })
                   }
@@ -693,6 +712,7 @@ export function VillaGeneralForm({
                 type="number"
                 min={1}
                 value={v.minimumStayNights ?? ""}
+                error={err("minimumStayNights")}
                 onChange={(e) =>
                   up({ minimumStayNights: e.target.value === "" ? null : Number(e.target.value) })
                 }
@@ -701,6 +721,7 @@ export function VillaGeneralForm({
                 label="Ön ödeme % (boş = site ayarı)"
                 inputMode="decimal"
                 value={v.prepaymentPercent}
+                error={err("prepaymentRateBp")}
                 onChange={(e) => up({ prepaymentPercent: e.target.value })}
               />
               <TextField
@@ -740,22 +761,26 @@ export function VillaGeneralForm({
                     <TextField
                       label="Başlık"
                       value={tr(locale)?.title ?? ""}
+                      error={err(`translations.${locale}.title`)}
                       onChange={(e) => setTr(locale, { title: e.target.value })}
                     />
                     <TextField
                       label="Adres (slug)"
                       hint="Boş bırakılırsa başlıktan üretilir; değişirse eski adres yönlendirilir."
                       value={tr(locale)?.slug ?? ""}
+                      error={err(`translations.${locale}.slug`)}
                       onChange={(e) => setTr(locale, { slug: e.target.value })}
                     />
                     <TextField
                       label="Rozet"
                       value={tr(locale)?.badge ?? ""}
+                      error={err(`translations.${locale}.badge`)}
                       onChange={(e) => setTr(locale, { badge: e.target.value })}
                     />
                     <TextField
                       label="SEO başlığı"
                       value={tr(locale)?.seoTitle ?? ""}
+                      error={err(`translations.${locale}.seoTitle`)}
                       onChange={(e) => setTr(locale, { seoTitle: e.target.value })}
                     />
                   </div>
@@ -767,6 +792,7 @@ export function VillaGeneralForm({
                     <RichEditor
                       label={`Açıklama (${locale.toUpperCase()})`}
                       value={tr(locale)?.description ?? ""}
+                      error={err(`translations.${locale}.description`)}
                       onChange={(html) => setTr(locale, { description: html })}
                     />
                   )}
@@ -774,6 +800,7 @@ export function VillaGeneralForm({
                     label="SEO açıklaması"
                     rows={2}
                     value={tr(locale)?.seoDescription ?? ""}
+                    error={err(`translations.${locale}.seoDescription`)}
                     onChange={(e) => setTr(locale, { seoDescription: e.target.value })}
                   />
                 </fieldset>
@@ -796,6 +823,7 @@ export function VillaGeneralForm({
                 type="number"
                 min={0}
                 value={v.sortOrder}
+                error={err("sortOrder")}
                 onChange={(e) => up({ sortOrder: Number(e.target.value) })}
               />
             </div>
@@ -1018,7 +1046,6 @@ function MeterField({
     const cur = parsed(text);
     const next = value === null || value === "" ? null : Number(value);
     if (cur !== next) setText(show(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   const invalid = parsed(text) === undefined;
   return (

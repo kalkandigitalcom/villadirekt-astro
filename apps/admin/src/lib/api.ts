@@ -1,3 +1,5 @@
+import { describeIssue, issuesText } from "./issues.ts";
+
 /**
  * API İSTEMCİSİ. Admin, API ile aynı origin altında çalışır (`/api` → API). Oturum yalnız HttpOnly çerezde;
  * JavaScript token görmez. Tüm yetki kontrolleri API'dedir — arayüzdeki gizleme yalnız kolaylıktır.
@@ -7,6 +9,10 @@ export const API_BASE = `${(import.meta.env["VITE_API_BASE"] as string | undefin
 export interface ApiIssue {
   path: string;
   message: string;
+  /** Alanın formdaki adı ve dili: "SEO başlığı (DE)" (istemcide eklenir). */
+  label?: string;
+  /** Dizin yerine dil kodlu yol: "translations.de.seoTitle". */
+  localePath?: string;
 }
 
 export class ApiError extends Error {
@@ -28,10 +34,13 @@ export class ApiError extends Error {
   get isNotFound() {
     return this.status === 404;
   }
-  /** Alan bazlı hata eşlemesi: "translations.0.title" → mesaj. */
+  /** Alan bazlı hata eşlemesi: "translations.0.title" ve dil koduyla "translations.de.title" → mesaj. */
   fieldErrors(): Record<string, string> {
     const out: Record<string, string> = {};
-    for (const i of this.issues) if (!out[i.path]) out[i.path] = i.message;
+    for (const i of this.issues) {
+      out[i.path] ??= i.message;
+      if (i.localePath) out[i.localePath] ??= i.message;
+    }
     return out;
   }
 }
@@ -83,7 +92,7 @@ export async function api<T>(
       res.status,
       e?.code ?? `HTTP_${res.status}`,
       e?.message ?? (res.status >= 500 ? "Beklenmeyen bir hata oluştu." : "İstek başarısız."),
-      e?.issues ?? [],
+      (e?.issues ?? []).map((i) => ({ ...i, ...describeIssue(i, body) })),
     );
     if (res.status === 401 && !path.startsWith("/auth/")) unauthorizedHandler?.();
     throw err;
@@ -119,5 +128,12 @@ export async function download(path: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Kullanıcıya gösterilecek hata; alan hataları varsa hangi alanda ne olduğu satır satır eklenir. */
 export const errorMessage = (err: unknown) =>
-  err instanceof ApiError ? err.message : err instanceof Error ? err.message : "Beklenmeyen hata.";
+  err instanceof ApiError
+    ? err.issues.length
+      ? issuesText(err.message, err.issues)
+      : err.message
+    : err instanceof Error
+      ? err.message
+      : "Beklenmeyen hata.";

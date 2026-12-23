@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { ALL, me, mockApi, renderAt } from "./harness.tsx";
+import { ALL, apiError, me, mockApi, renderAt } from "./harness.tsx";
 import { villaSaveBody } from "../src/features/villas/general-form.tsx";
 import type { VillaDetail } from "../src/features/villas/types.ts";
 
@@ -343,6 +343,24 @@ describe("villa detayı", () => {
       minimumStayNights: 3,
       realTitle: "Villa Defne İç",
     });
+  });
+
+  it("hata başka adımdaysa o adıma geçilir; hata alan adıyla yazılır ve kutusu işaretlenir", async () => {
+    mockApi({
+      ...base(),
+      [`PUT /villas/${ID}`]: apiError(400, "Geçersiz istek.", "VALIDATION_FAILED", [
+        { path: "minimumStayNights", message: "En fazla 90 olabilir" },
+      ]),
+    });
+    const router = renderAt(`/villalar/${ID}`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ adim: "rezervasyon" }),
+    );
+    const field = await screen.findByLabelText("Minimum gece");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(within(form).getByText("Minimum gece: En fazla 90 olabilir")).toBeTruthy();
   });
 
   it("1. adımdaki Başlık, İçerik ve SEO adımındaki başlıkla aynı; gerçek isim boşsa null gider", async () => {

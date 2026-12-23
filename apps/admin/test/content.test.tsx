@@ -140,9 +140,9 @@ describe("sayfalar", () => {
     await waitFor(() => expect(saveBtn.disabled).toBe(false));
     fireEvent.click(saveBtn);
     const enTab = await screen.findByRole("tab", { name: /EN.*hata var/ });
-    expect(screen.queryByText(/kullanılamaz/)).toBeNull(); // TR sekmesinde değil
+    expect(screen.queryByText(/kullanılamaz/, { selector: ".field-msg" })).toBeNull(); // TR sekmesinde değil
     fireEvent.click(enTab);
-    expect(await screen.findByText(/"blog" kullanılamaz/)).toBeTruthy();
+    expect(await screen.findByText(/"blog" kullanılamaz/, { selector: ".field-msg" })).toBeTruthy();
   });
 });
 

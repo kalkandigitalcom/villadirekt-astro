@@ -3793,6 +3793,9 @@ input[type="color"] {
   font-weight: 500;
   animation: kd-toast var(--dur-3) var(--ease-out) both;
   overflow: hidden;
+  /* Alan hataları satır satır yazılır (lib/issues.ts). */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .toast::before {
   content: "";

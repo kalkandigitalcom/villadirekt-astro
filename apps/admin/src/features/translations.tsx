@@ -31,13 +31,13 @@ export function TranslationFields({
     );
   return (
     <div className="stack">
-      {(enabled.length ? enabled : ["tr"]).map((l, i) => (
+      {(enabled.length ? enabled : ["tr"]).map((l) => (
         <div key={l} className={withSlug ? "grid grid-2" : ""}>
           <TextField
             label={`Ad (${l.toUpperCase()})${l === def ? " *" : ""}`}
             value={get(l)?.name ?? ""}
             error={
-              errors?.[`translations.${i}.name`] ??
+              errors?.[`translations.${l}.name`] ??
               (l === def ? errors?.["translations"] : undefined)
             }
             onChange={(e) => set(l, { name: e.target.value })}
@@ -47,6 +47,7 @@ export function TranslationFields({
               label={`Adres (${l.toUpperCase()})`}
               hint="Boşsa addan üretilir"
               value={get(l)?.slug ?? ""}
+              error={errors?.[`translations.${l}.slug`]}
               onChange={(e) => set(l, { slug: e.target.value })}
             />
           ) : null}

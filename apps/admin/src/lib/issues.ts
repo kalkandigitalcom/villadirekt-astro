@@ -1,0 +1,205 @@
+import type { ApiIssue } from "./api.ts";
+
+/**
+ * Sunucunun alan hatasını ("translations.1.defaultMetaDescription") yöneticinin formda gördüğü ada çevirir:
+ * "Varsayılan SEO açıklaması (DE)". Dil, gönderilen gövdedeki aynı satırın `locale` değerinden bulunur.
+ */
+const LABELS: Record<string, string> = {
+  // Ortak
+  translations: "Dil metinleri",
+  title: "Başlık",
+  name: "Ad",
+  slug: "Adres (slug)",
+  description: "Açıklama",
+  body: "İçerik",
+  excerpt: "Özet",
+  badge: "Rozet",
+  seoTitle: "SEO başlığı",
+  seoDescription: "SEO açıklaması",
+  question: "Soru",
+  answer: "Cevap",
+  note: "Not",
+  notes: "Notlar",
+  internalNote: "İç not",
+  reason: "Gerekçe",
+  sortOrder: "Sıra",
+  icon: "İkon",
+  isActive: "Yayın durumu",
+  coverAssetId: "Kapak görseli",
+  ogImageAssetId: "Paylaşım görseli",
+  parentId: "Üst kayıt",
+  categoryId: "Kategori",
+  publishedAt: "Yayın tarihi",
+  url: "Bağlantı",
+  href: "Bağlantı",
+  email: "E-posta",
+  phone: "Telefon",
+  phone2: "İkinci telefon",
+  country: "Ülke",
+  city: "Şehir",
+  address: "Adres",
+  // Ayarlar
+  siteName: "Site adı",
+  contactEmail: "İletişim e-postası",
+  contactPhone: "İletişim telefonu",
+  contactAddress: "Adres",
+  mailFromAddress: "Gönderen e-posta",
+  mailFromName: "Gönderen adı",
+  defaultLocale: "Varsayılan dil",
+  defaultCurrency: "Ana para birimi",
+  prepaymentPercent: "Ön ödeme oranı (%)",
+  maxStayNights: "Azami gece",
+  privacyPageId: "KVKK aydınlatma metni sayfası",
+  termsPageId: "Kiralama koşulları sayfası",
+  cookiePageId: "Çerez politikası sayfası",
+  gtmContainerId: "Google Tag Manager kimliği",
+  heroPrimaryCtaHref: "Birincil buton bağlantısı",
+  heroSecondaryCtaHref: "İkincil buton bağlantısı",
+  watermarkPosition: "Filigran konumu",
+  watermarkSizePercent: "Filigran boyutu (%)",
+  watermarkOpacity: "Filigran opaklığı",
+  featureIconColor: "İkon rengi",
+  featureIconSize: "İkon boyutu",
+  heroTitle: "Vitrin başlığı",
+  heroSubtitle: "Vitrin alt başlığı",
+  heroBadgeText: "Vitrin rozeti",
+  heroPrimaryCtaText: "Birincil buton metni",
+  heroSecondaryCtaText: "İkincil buton metni",
+  footerCopyright: "Alt bilgi",
+  businessHours: "Çalışma saatleri",
+  defaultMetaTitle: "Varsayılan SEO başlığı",
+  defaultMetaDescription: "Varsayılan SEO açıklaması",
+  allVillasTitle: "Kiralık villalar: sayfa başlığı",
+  allVillasIntro: "Kiralık villalar: sayfa metni",
+  allVillasMetaTitle: "Kiralık villalar: SEO başlığı",
+  allVillasMetaDescription: "Kiralık villalar: SEO açıklaması",
+  // Ödeme hesapları ve kurlar
+  bankName: "Banka adı",
+  accountHolder: "Hesap sahibi",
+  iban: "IBAN",
+  recipientName: "Alıcı adı",
+  rate: "Kur",
+  currency: "Para birimi",
+  // Villa
+  realTitle: "Villanın gerçek ismi",
+  regionId: "Bölge",
+  ownerId: "Mülk sahibi",
+  maxGuests: "Kapasite (kişi)",
+  bedrooms: "Yatak odası",
+  bathrooms: "Banyo",
+  bedroomLayout: "Yatak odası düzeni",
+  bathroomLayout: "Banyo düzeni",
+  latitude: "Enlem",
+  longitude: "Boylam",
+  videos: "Video",
+  pools: "Havuz",
+  widthM: "En (m)",
+  lengthM: "Boy (m)",
+  depthM: "Derinlik (m)",
+  distances: "Mesafe",
+  placeId: "Yer",
+  value: "Değer",
+  unit: "Birim",
+  count: "Adet",
+  checkInTime: "Giriş saati",
+  checkOutTime: "Çıkış saati",
+  minimumStayNights: "Minimum gece",
+  prepaymentRateBp: "Ön ödeme %",
+  commissionRateBp: "Komisyon %",
+  tourismDocumentNumber: "KTB belge no",
+  cleaningFeeMinor: "Temizlik ücreti",
+  cleaningWaivedFromNights: "Temizlik ücretsiz (gece)",
+  depositMinor: "Hasar depozitosu",
+  poolHeatingFeeMinor: "Havuz ısıtma ücreti",
+  poolHeatingMonths: "Havuz ısıtma ayları",
+  typeIds: "Villa tipleri",
+  featureIds: "Özellikler",
+  ruleIds: "Ev kuralları",
+  inclusionIds: "Fiyata dahil",
+  // Fiyat, takvim, rezervasyon
+  firstNight: "İlk gece",
+  lastNight: "Son gece",
+  startDate: "Başlangıç tarihi",
+  endDate: "Bitiş tarihi",
+  nightlyAmount: "Gecelik fiyat",
+  fixedAmount: "Özel gecelik fiyat",
+  percent: "İndirim yüzdesi",
+  icalUrl: "iCal bağlantısı",
+  checkIn: "Giriş tarihi",
+  checkOut: "Çıkış tarihi",
+  guests: "Kişi sayısı",
+  guestName: "Misafir adı",
+  guestNames: "Misafir",
+  identityNumber: "Kimlik / pasaport no",
+  paymentMethodId: "Ödeme yöntemi",
+  prepaymentAmount: "Ön ödeme tutarı",
+  prepaymentPaid: "Yapılan ön ödeme",
+  onArrivalPaid: "Kapıda alınan ödeme",
+  specialDiscount: "Rezervasyona özel indirim",
+  owner: "Emlak sahibi indirimi",
+  company: "Firma indirimi",
+  // Kullanıcılar ve diğerleri
+  fullName: "Ad soyad",
+  firstName: "Ad",
+  lastName: "Soyad",
+  currentPassword: "Mevcut şifre",
+  newPassword: "Yeni şifre",
+  roleIds: "Roller",
+  permissions: "Yetkiler",
+  key: "Anahtar",
+  sourceId: "Bağlanacak kayıt",
+  villaIds: "Villalar",
+  villaId: "Villa",
+  expiresAt: "Son geçerlilik",
+  author: "Yorum sahibi",
+  stayDate: "Konaklama tarihi",
+  message: "Mesaj",
+};
+
+const at = (node: unknown, key: string): unknown =>
+  node !== null && typeof node === "object" ? (node as Record<string, unknown>)[key] : undefined;
+
+/** Yolu gezer: etiket ("Havuz 2 › Derinlik (m)") ve dil kodlu yol ("translations.de.seoTitle"). */
+export function describeIssue(
+  issue: ApiIssue,
+  body: unknown,
+): { label: string; localePath: string } {
+  const names: string[] = [];
+  const localePath: string[] = [];
+  let locale: string | null = null;
+  let node: unknown = body;
+  const parts = issue.path ? String(issue.path).split(".") : [];
+  parts.forEach((part, i) => {
+    node = at(node, part);
+    if (/^\d+$/.test(part)) {
+      const l = at(node, "locale");
+      if (typeof l === "string" && /^[a-z]{2}$/.test(l)) {
+        locale = l;
+        localePath.push(l);
+        // "Dil metinleri › Başlık (DE)" yerine yalnız "Başlık (DE)".
+        if (i < parts.length - 1) names.pop();
+        return;
+      }
+      localePath.push(part);
+      const last = names.pop();
+      names.push(`${last ?? "Satır"} ${Number(part) + 1}`);
+      return;
+    }
+    localePath.push(part);
+    names.push(LABELS[part] ?? part);
+  });
+  const label = names.join(" › ") + (locale ? ` (${(locale as string).toUpperCase()})` : "");
+  return { label, localePath: localePath.join(".") };
+}
+
+const MAX_LINES = 5;
+/** Bildirim metni: başlık + her sorun ayrı satırda; çoksa kalanı sayı olarak. */
+export function issuesText(message: string, issues: ApiIssue[]): string {
+  const lines = [
+    ...new Set(issues.map((i) => (i.label ? `• ${i.label}: ${i.message}` : `• ${i.message}`))),
+  ];
+  const head = message === "Geçersiz istek." ? "Kaydedilemedi. Şu alanları düzeltin:" : message;
+  const shown = lines.slice(0, MAX_LINES);
+  if (lines.length > MAX_LINES) shown.push(`… ve ${lines.length - MAX_LINES} alan daha`);
+  return [head, ...shown].join("\n");
+}

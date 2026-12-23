@@ -10,7 +10,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((xs) => [...xs, { id, tone, text }]);
     setTimeout(
       () => setItems((xs) => xs.filter((x) => x.id !== id)),
-      tone === "error" ? 8000 : 4000,
+      // Çok satırlı hata (alan listesi) okunacak kadar kalır.
+      tone === "error" ? (text.includes("\n") ? 20_000 : 8000) : 4000,
     );
   }, []);
   return (

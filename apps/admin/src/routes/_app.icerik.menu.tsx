@@ -336,6 +336,7 @@ function MenuDialog({
             key={l}
             label={`Menüde görünen ad (${l.toUpperCase()})${l === defaultLocale ? " *" : ""}`}
             value={names[l] ?? ""}
+            error={save.fieldErrors[`translations.${l}.name`]}
             maxLength={80}
             onChange={(e) => setNames({ ...names, [l]: e.target.value })}
             hint={l !== defaultLocale ? "Boşsa bu dilde menüde görünmez." : undefined}

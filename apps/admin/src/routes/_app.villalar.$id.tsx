@@ -106,6 +106,7 @@ function VillaPage() {
                   villa={v}
                   busy={save.isPending}
                   fieldErrors={save.fieldErrors}
+                  issues={save.issues}
                   onSave={(b) => save.mutate(b)}
                   step={adim ?? "temel"}
                   onStep={(s) =>

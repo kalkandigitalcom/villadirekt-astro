@@ -2,10 +2,20 @@ import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-quer
 import { useToast } from "../components/toast.tsx";
 import { ApiError, errorMessage } from "./api.ts";
 
+/** Form hatayı çizdikten sonra ilk işaretli alana kaydırır ve odaklar (uzun formda hata görünmez kalmasın). */
+function showFirstInvalidField() {
+  setTimeout(() => {
+    const el = document.querySelector<HTMLElement>("[aria-invalid='true']");
+    if (!el) return;
+    el.scrollIntoView?.({ block: "center" });
+    el.focus({ preventScroll: true });
+  }, 150);
+}
+
 /**
  * Yazma işlemi: başarıda bildirim + ilgili sorguların yenilenmesi; hatada bildirim.
- * Alan hataları (400 + issues) forma `fieldErrors` ile verilir; 409 çakışmalarında kullanıcıya
- * "yenileyin" mesajı gösterilir (iyimser eşzamanlılık).
+ * Alan hataları (400 + issues) forma `fieldErrors` ile verilir, bildirimde alan adıyla yazılır ve ilk hatalı
+ * alana gidilir; 409 çakışmalarında kullanıcıya "yenileyin" mesajı gösterilir (iyimser eşzamanlılık).
  */
 export function useAction<TVars, TRes>(
   fn: (vars: TVars) => Promise<TRes>,
@@ -26,11 +36,12 @@ export function useAction<TVars, TRes>(
       opts.onSuccess?.(res, vars);
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.status === 400 && err.issues.length)
-        toast("error", err.message);
-      else toast("error", errorMessage(err));
+      toast("error", errorMessage(err));
+      if (err instanceof ApiError && err.issues.length) showFirstInvalidField();
     },
   });
   const fieldErrors = m.error instanceof ApiError ? m.error.fieldErrors() : {};
-  return Object.assign(m, { fieldErrors });
+  /** Alan adı (dil) + mesaj; formun kendi hata listesinde gösterilir. */
+  const issues = m.error instanceof ApiError ? m.error.issues : [];
+  return Object.assign(m, { fieldErrors, issues });
 }

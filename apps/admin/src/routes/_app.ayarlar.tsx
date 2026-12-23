@@ -294,6 +294,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             label="Site adı"
             value={f.siteName ?? ""}
             disabled={ro}
+            error={err("siteName")}
             onChange={(e) => up({ siteName: e.target.value })}
           />
           <TextField
@@ -308,12 +309,14 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             label="İletişim telefonu"
             value={f.contactPhone ?? ""}
             disabled={ro}
+            error={err("contactPhone")}
             onChange={(e) => up({ contactPhone: e.target.value })}
           />
           <TextField
             label="Adres"
             value={f.contactAddress ?? ""}
             disabled={ro}
+            error={err("contactAddress")}
             onChange={(e) => up({ contactAddress: e.target.value })}
           />
           <TextField
@@ -329,6 +332,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             label="Gönderen adı"
             value={f.mailFromName ?? ""}
             disabled={ro}
+            error={err("mailFromName")}
             onChange={(e) => up({ mailFromName: e.target.value })}
           />
         </div>
@@ -415,18 +419,21 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             label="Birincil buton bağlantısı"
             value={f.heroPrimaryCtaHref ?? ""}
             disabled={ro}
+            error={err("heroPrimaryCtaHref")}
             onChange={(e) => up({ heroPrimaryCtaHref: e.target.value })}
           />
           <TextField
             label="İkincil buton bağlantısı"
             value={f.heroSecondaryCtaHref ?? ""}
             disabled={ro}
+            error={err("heroSecondaryCtaHref")}
             onChange={(e) => up({ heroSecondaryCtaHref: e.target.value })}
           />
           <SelectField
             label="Filigran konumu"
             value={f.watermarkPosition ?? ""}
             disabled={ro}
+            error={err("watermarkPosition")}
             onChange={(e) => up({ watermarkPosition: e.target.value || null })}
             options={[
               { value: "", label: "—" },
@@ -443,6 +450,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             max={50}
             value={f.watermarkSizePercent ?? ""}
             disabled={ro}
+            error={err("watermarkSizePercent")}
             onChange={(e) =>
               up({ watermarkSizePercent: e.target.value === "" ? null : Number(e.target.value) })
             }
@@ -452,6 +460,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             inputMode="decimal"
             value={f.watermarkOpacity ?? ""}
             disabled={ro}
+            error={err("watermarkOpacity")}
             onChange={(e) =>
               up({
                 watermarkOpacity:
@@ -508,6 +517,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
                   label={label as string}
                   value={(trOf(l.code)[k as string] as string | null) ?? ""}
                   disabled={ro}
+                  error={err(`translations.${l.code}.${k as string}`)}
                   onChange={(e) => setTr(l.code, k as string, e.target.value)}
                 />
               ))}
@@ -528,6 +538,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
                   label={label as string}
                   value={(trOf(l.code)[k as string] as string | null) ?? ""}
                   disabled={ro}
+                  error={err(`translations.${l.code}.${k as string}`)}
                   onChange={(e) => setTr(l.code, k as string, e.target.value)}
                 />
               ))}
@@ -537,6 +548,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
               rows={5}
               value={(trOf(l.code)["allVillasIntro"] as string | null) ?? ""}
               disabled={ro}
+              error={err(`translations.${l.code}.allVillasIntro`)}
               onChange={(e) => setTr(l.code, "allVillasIntro", e.target.value)}
             />
           </fieldset>

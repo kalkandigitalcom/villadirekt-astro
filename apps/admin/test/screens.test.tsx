@@ -205,6 +205,50 @@ describe("ayarlar", () => {
     });
   });
 
+  it("alan hatasında hangi alanın hangi dilde sorunlu olduğunu yazar ve o alanı işaretler", async () => {
+    mockApi({
+      "GET /me": { body: me() },
+      "GET /settings": {
+        body: {
+          ...settings,
+          translations: [
+            { locale: "tr", defaultMetaDescription: "kısa" },
+            { locale: "de", defaultMetaDescription: "x".repeat(200) },
+          ],
+        },
+      },
+      "GET /settings/locales": {
+        body: {
+          defaultLocale: "tr",
+          items: [
+            { code: "tr", isEnabled: true, sortOrder: 0 },
+            { code: "de", isEnabled: true, sortOrder: 1 },
+          ],
+        },
+      },
+      ...pagesList,
+      "PUT /settings": apiError(400, "Geçersiz istek.", "VALIDATION_FAILED", [
+        {
+          path: "translations.1.defaultMetaDescription",
+          message: "En fazla 170 karakter olabilir (şu an 200)",
+        },
+      ]),
+    });
+    renderAt("/ayarlar");
+    await screen.findByLabelText("Site adı");
+    await screen.findByDisplayValue("x".repeat(200));
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    expect(
+      await screen.findByText(
+        /Kaydedilemedi\. Şu alanları düzeltin:\s+• Varsayılan SEO açıklaması \(DE\): En fazla 170 karakter olabilir \(şu an 200\)/,
+      ),
+    ).toBeTruthy();
+    const field = screen.getByDisplayValue("x".repeat(200));
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByDisplayValue("kısa").getAttribute("aria-invalid")).not.toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
   it("yasal metin sayfaları seçilir ve kaydedilir; taslak sayfa işaretli", async () => {
     const calls = mockApi({
       "GET /me": { body: me() },
