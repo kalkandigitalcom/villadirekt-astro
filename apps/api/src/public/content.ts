@@ -1,4 +1,4 @@
-import { localizeMenuHref, sitePath, type RouteKind } from "@villa/domain";
+import { localizeHref, sitePath, type RouteKind } from "@villa/domain";
 import {
   blogCategories,
   blogCategoryTranslations,
@@ -457,7 +457,7 @@ async function resolveMenu(services: Services, locale: string) {
     };
     switch (r.sourceType) {
       case "custom": {
-        const href = r.href ? localizeMenuHref(locale, r.href) : null;
+        const href = r.href ? localizeHref(locale, r.href) : null;
         return href ? { href, external: href.startsWith("https://") } : null;
       }
       case "blog":
@@ -489,6 +489,12 @@ async function resolveMenu(services: Services, locale: string) {
         })),
     }))
     .filter((r) => r.href !== null || r.children.length > 0);
+}
+
+/** Vitrin butonu: metin ve adres varsa; site içi adres gösterilen dilin sayfasına gider. */
+function heroCta(locale: string, text: string | null | undefined, rawHref: string | null) {
+  const href = rawHref ? localizeHref(locale, rawHref) : null;
+  return text && href ? { text, href } : null;
 }
 
 /* ───────────── Rotalar ───────────── */
@@ -552,14 +558,8 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               title: t?.heroTitle ?? null,
               subtitle: t?.heroSubtitle ?? null,
               badge: t?.heroBadgeText ?? null,
-              primaryCta:
-                t?.heroPrimaryCtaText && s.heroPrimaryCtaHref
-                  ? { text: t.heroPrimaryCtaText, href: s.heroPrimaryCtaHref }
-                  : null,
-              secondaryCta:
-                t?.heroSecondaryCtaText && s.heroSecondaryCtaHref
-                  ? { text: t.heroSecondaryCtaText, href: s.heroSecondaryCtaHref }
-                  : null,
+              primaryCta: heroCta(locale, t?.heroPrimaryCtaText, s.heroPrimaryCtaHref),
+              secondaryCta: heroCta(locale, t?.heroSecondaryCtaText, s.heroSecondaryCtaHref),
               background: img(s.heroBackgroundAssetId),
               overlayOpacity: s.heroOverlayOpacity === null ? null : Number(s.heroOverlayOpacity),
             },

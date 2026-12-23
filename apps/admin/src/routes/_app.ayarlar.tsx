@@ -417,6 +417,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
         <div className="grid grid-3">
           <TextField
             label="Birincil buton bağlantısı"
+            hint="Ör. /kiralik-villalar; her dilde o dilin sayfasına gider."
             value={f.heroPrimaryCtaHref ?? ""}
             disabled={ro}
             error={err("heroPrimaryCtaHref")}

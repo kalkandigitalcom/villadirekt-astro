@@ -135,12 +135,12 @@ const FIXED_KINDS = [
 ] as const satisfies readonly RouteKind[];
 
 /**
- * Menüde elle yazılmış site içi bağlantıyı gösterilen dile çevirir (menüde tek adres, birden çok dil var):
+ * Panelde elle yazılmış site içi bağlantıyı (menü, vitrin butonları) gösterilen dile çevirir; tek adres, birden çok dil:
  * `/`, `/iletisim`, `/tr/iletisim` veya `kiralik-villalar` → Almanca sitede `/de/`, `/de/kontakt`, `/de/villen`.
  * Yalnız sabit bölümler çevrilir; diğer yollar olduğu gibi kalır (baştaki `/` eksikse eklenir ki bulunulan
  * sayfaya göre çözülmesin). `#` bağlantısız başlıktır: null.
  */
-export function localizeMenuHref(locale: string, href: string): string | null {
+export function localizeHref(locale: string, href: string): string | null {
   if (href === "" || href === "#") return null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return href;
   const at = href.search(/[?#]/);

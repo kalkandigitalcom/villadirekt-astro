@@ -3,6 +3,7 @@ import {
   mediaAssets,
   regions,
   siteSettings,
+  siteSettingsTranslations,
   storageDeletions,
   villaTranslations,
   urlRedirects,
@@ -403,6 +404,44 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
   });
 
   describe("menü", () => {
+    it("vitrin butonu tek adresle kaydedilir, her dilde o dilin sayfasına gider", async () => {
+      const { db } = env.database;
+      await expectStatus(await root.client.patch("/settings/locales/en", { isEnabled: true }), 200);
+      const before = (await db.select().from(siteSettings))[0]!;
+      await db
+        .update(siteSettings)
+        .set({ heroPrimaryCtaHref: "/kiralik-villalar", multilingualEnabled: true });
+      const texts = ["tr", "en"].map((locale) => ({
+        settingsId: 1,
+        locale,
+        heroPrimaryCtaText: "Villalar",
+      }));
+      for (const t of texts)
+        await db
+          .insert(siteSettingsTranslations)
+          .values(t)
+          .onConflictDoUpdate({
+            target: [siteSettingsTranslations.settingsId, siteSettingsTranslations.locale],
+            set: { heroPrimaryCtaText: t.heroPrimaryCtaText },
+          });
+      await bumpCache(env.services.redis, "settings");
+      const href = async (l: string) =>
+        (await json<{ hero: { primaryCta: { href: string } | null } }>(await pub(`/site/${l}`)))
+          .hero.primaryCta?.href;
+      expect(await href("tr")).toBe("/tr/kiralik-villalar");
+      expect(await href("en")).toBe("/en/villas-for-rent");
+      await db
+        .update(siteSettings)
+        .set({
+          heroPrimaryCtaHref: before.heroPrimaryCtaHref,
+          multilingualEnabled: before.multilingualEnabled,
+        });
+      await expectStatus(
+        await root.client.patch("/settings/locales/en", { isEnabled: false }),
+        200,
+      );
+    });
+
     it("bağlantı türleri, güvenli href, iki seviye, yayında olmayan hedef gizlenir, kaynak silinince öğe kalkar, sıralama", async () => {
       const page = await json<{ id: string }>(
         await expectStatus(
