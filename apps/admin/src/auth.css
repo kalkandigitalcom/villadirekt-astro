@@ -1,0 +1,396 @@
+/*
+ * Oturum dışı ekranlar: giriş, davet, şifremi unuttum, şifre yenileme.
+ * Kimlik kalkandigital.com'dan: Montserrat başlık, Manrope metin, lacivert #0B1F3A, mavi, turkuaz.
+ * Sahne (components/auth-coast.ts) konuşur; form sade ve kartsızdır.
+ */
+@property --au-scrim {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #050d20;
+}
+.auth-scene {
+  --au-ink: #f3f7ff;
+  --au-soft: #b9c8e2;
+  --au-scrim: #050d20;
+  --au-field: rgba(6, 16, 40, 0.5);
+  --au-field-line: rgba(178, 205, 255, 0.26);
+  --au-cta: #ffffff;
+  --au-cta-ink: #0b1f3a;
+  --au-link: #8fd9ec;
+  --font-body: "Manrope", "Inter", system-ui, sans-serif;
+  --font-display: "Montserrat", "Sora", system-ui, sans-serif;
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  font-family: var(--font-body);
+  color: var(--au-ink);
+  background: linear-gradient(#040a1c, #0b2342 62%, #0c2f4c 66%, #04101f);
+}
+:root[data-theme="light"] .auth-scene {
+  --au-ink: #0b1f3a;
+  --au-soft: #2c4464;
+  --au-scrim: #f0f8fd;
+  --au-field: rgba(255, 255, 255, 0.82);
+  --au-field-line: rgba(11, 31, 58, 0.22);
+  --au-cta: #0b1f3a;
+  --au-cta-ink: #ffffff;
+  --au-link: #0f3fc4;
+  background: linear-gradient(#8fc6f0, #eaf6fc 62%, #8fd3df 66%, #3a9db3);
+}
+
+/* Tema değişince örtü bir anda değil, gün doğumu/batımı başlarken yumuşakça döner. */
+:root.theme-transition .auth-scene,
+.auth-scene {
+  transition: --au-scrim 0.9s ease !important;
+}
+.auth-top .theme-switch {
+  background: color-mix(in srgb, var(--au-scrim) 45%, transparent);
+  border-color: var(--au-field-line);
+}
+.auth-top .theme-switch button[aria-checked="false"] {
+  color: var(--au-ink);
+}
+
+.auth-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.auth-bg canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.auth-bg.is-ready canvas {
+  opacity: 1;
+}
+/* Formun arkasında okunurluk: soldan sönen örtü */
+.auth-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--au-scrim) 78%, transparent),
+    color-mix(in srgb, var(--au-scrim) 62%, transparent) 26%,
+    color-mix(in srgb, var(--au-scrim) 0%, transparent) 52%
+  );
+}
+
+.auth-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 32px clamp(24px, 6vw, 96px) 0;
+}
+.auth-brand {
+  font: 800 1.2rem / 1 var(--font-display);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.auth-brand .brand-logo {
+  height: 40px;
+  max-width: 240px;
+}
+
+.auth-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 32px clamp(24px, 6vw, 96px);
+}
+.auth-panel {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.auth-head h1 {
+  margin: 0;
+  font: 800 clamp(2.1rem, 3.5vw, 3.1rem) / 1.06 var(--font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  color: inherit;
+}
+.auth-sub {
+  margin: 14px 0 0;
+  font-size: 1.06rem;
+  line-height: 1.55;
+  color: var(--au-soft);
+}
+.auth-body {
+  animation: au-in 0.45s ease both;
+}
+@keyframes au-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Adımlar: gerçek sıra (şifre, sonra doğrulama) */
+.auth-steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 10px;
+  max-width: 260px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--au-soft);
+}
+.auth-steps li {
+  padding-top: 9px;
+  background: linear-gradient(currentColor, currentColor) 0 0 / 0% 3px no-repeat;
+  border-top: 0;
+  box-shadow: inset 0 3px 0 var(--au-field-line);
+  transition: background-size 0.7s var(--ease-out);
+}
+.auth-steps li.done,
+.auth-steps li.now {
+  background-size: 100% 3px;
+  color: var(--au-ink);
+}
+
+/* Alanlar */
+.auth-panel .field label,
+.auth-panel .checkbox {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--au-ink);
+}
+.auth-panel input:not([type="checkbox"]) {
+  height: 54px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: 1px solid var(--au-field-line);
+  background: var(--au-field);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  font: 500 1rem / 1 var(--font-body);
+  color: var(--au-ink);
+}
+.auth-panel input:not([type="checkbox"])::placeholder {
+  color: var(--au-soft);
+  opacity: 0.8;
+}
+.auth-panel input:not([type="checkbox"]):hover {
+  border-color: var(--au-soft);
+}
+.auth-panel input:not([type="checkbox"]):focus,
+.auth-panel input:not([type="checkbox"]):focus-visible {
+  outline: 0;
+  border-color: var(--au-link);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--au-link) 28%, transparent);
+}
+/* Tarayıcının otomatik doldurma zemini sahneyi bozmasın */
+.auth-panel input:-webkit-autofill {
+  -webkit-text-fill-color: var(--au-ink);
+  caret-color: var(--au-ink);
+  transition: background-color 99999s;
+}
+.auth-panel input.code-input {
+  font-variant-numeric: tabular-nums;
+}
+.auth-panel input.otp-input {
+  height: 68px;
+  padding-left: calc(18px + 0.5em);
+  font-size: 1.7rem;
+  letter-spacing: 0.5em;
+  text-align: center;
+}
+.auth-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.auth-panel a:not(.btn) {
+  font-weight: 600;
+  color: var(--au-link);
+  text-decoration: none;
+}
+.auth-panel a:not(.btn):hover {
+  text-decoration: underline;
+}
+.auth-panel .btn-ghost {
+  color: var(--au-ink);
+}
+.auth-panel .btn.btn-cta {
+  min-height: 56px;
+  border: 0;
+  border-radius: 14px;
+  font: 700 1.02rem / 1 var(--font-display);
+  background: var(--au-cta);
+  color: var(--au-cta-ink);
+  box-shadow: 0 18px 40px -20px rgba(3, 10, 28, 0.7);
+}
+.auth-panel .btn.btn-cta::after {
+  display: none;
+}
+.auth-panel .btn.btn-cta:hover:not(:disabled) {
+  color: var(--au-cta-ink);
+  transform: none;
+  background: color-mix(in srgb, var(--au-cta) 88%, var(--kd-teal));
+}
+.auth-panel .btn.btn-cta:focus-visible {
+  outline: 3px solid var(--au-link);
+  outline-offset: 3px;
+}
+.auth-panel .alert {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--kd-panel-solid) 82%, transparent);
+}
+.auth-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--au-soft);
+}
+.auth-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.auth-back {
+  align-self: flex-start;
+  font-size: 0.94rem;
+}
+.qr-frame {
+  align-self: flex-start;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff;
+  line-height: 0;
+}
+.qr-frame img {
+  width: 184px;
+  height: 184px;
+}
+.auth-secret {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--au-soft);
+  overflow-wrap: anywhere;
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 14px;
+  list-style: none;
+  border-radius: 14px;
+  border: 1px solid var(--au-field-line);
+  background: var(--au-field);
+  font: 500 0.92rem / 1.4 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+.auth-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 clamp(24px, 6vw, 96px) 28px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--au-ink);
+}
+.auth-foot a {
+  color: #fff;
+  text-decoration: none;
+  text-shadow: 0 1px 10px rgba(3, 14, 32, 0.6);
+}
+.auth-foot a:hover {
+  text-decoration: underline;
+}
+
+/* Giriş başarılı: arayüz çekilir, kamera villalara yaklaşır */
+.auth-top,
+.auth-main,
+.auth-foot,
+.auth-bg::after {
+  transition: opacity 0.4s ease;
+}
+.is-entering .auth-top,
+.is-entering .auth-main,
+.is-entering .auth-foot,
+.is-entering .auth-bg::after {
+  opacity: 0;
+}
+
+@media (max-width: 1024px) {
+  .auth-bg::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--au-scrim) 74%, transparent),
+      color-mix(in srgb, var(--au-scrim) 62%, transparent) 58%,
+      color-mix(in srgb, var(--au-scrim) 0%, transparent) 82%
+    );
+  }
+  .auth-main {
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: clamp(28px, 7vh, 88px);
+    /* Koy, formun altında açıkta kalır */
+    padding-bottom: 190px;
+  }
+}
+@media (max-width: 520px) {
+  .auth-top {
+    padding: 18px 20px 0;
+  }
+  .auth-brand .brand-logo {
+    height: 32px;
+  }
+  .auth-top .theme-switch {
+    --ts-w: 36px;
+  }
+  .auth-top .theme-switch button {
+    padding: 0;
+  }
+  .auth-top .theme-switch-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .auth-main {
+    padding: 32px 20px 170px;
+  }
+  .auth-panel {
+    gap: 22px;
+  }
+  .auth-foot {
+    padding: 0 20px 18px;
+    font-size: 0.8rem;
+  }
+  .auth-foot span {
+    color: #fff;
+    text-shadow: 0 1px 10px rgba(3, 14, 32, 0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-scene,
+  .auth-bg canvas,
+  .auth-body {
+    transition: none;
+    animation: none;
+  }
+}

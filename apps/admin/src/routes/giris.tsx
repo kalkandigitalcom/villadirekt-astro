@@ -4,7 +4,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { AuthLayout, AuthNote } from "../components/auth-layout.tsx";
+import { AuthLayout, AuthNote, playEntrance } from "../components/auth-layout.tsx";
 import { Button, Checkbox, TextField } from "../components/ui.tsx";
 import { ApiError, errorMessage, post } from "../lib/api.ts";
 import { ME_KEY } from "../lib/auth.ts";
@@ -42,7 +42,8 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const finish = (me: Me) => {
+  const finish = async (me: Me) => {
+    await playEntrance();
     qc.setQueryData(ME_KEY, me);
     void navigate({ to: safeRedirect(redirect), replace: true });
   };
@@ -83,7 +84,7 @@ function LoginPage() {
     void run(async () => {
       const body = useRecovery ? { recoveryCode: code.trim() } : { code: code.trim() };
       const r = await post<{ me: Me; remainingRecoveryCodes?: number }>("/auth/totp/verify", body);
-      finish(r.me);
+      await finish(r.me);
     });
   };
 
@@ -119,8 +120,15 @@ function LoginPage() {
     },
   };
 
+  // Form ilerledikçe koydaki villaların ışıkları yanar.
+  const progress =
+    step === "password"
+      ? 0.38 + (/.+@.+\..+/.test(email) ? 0.2 : 0) + (password ? 0.2 : 0)
+      : 0.8 + (code.trim().length >= 6 ? 0.15 : 0);
+
   return (
     <AuthLayout
+      progress={progress}
       title={titles[step].title}
       lead={titles[step].lead}
       step={{ current: step === "password" ? 0 : 1, labels: ["Şifre", "Doğrulama"] }}
@@ -217,7 +225,11 @@ function LoginPage() {
             <Button
               variant="primary"
               className="btn-cta"
-              onClick={() => void navigate({ to: safeRedirect(redirect), replace: true })}
+              onClick={() =>
+                void playEntrance().then(() =>
+                  navigate({ to: safeRedirect(redirect), replace: true }),
+                )
+              }
             >
               Kaydettim, devam et
             </Button>

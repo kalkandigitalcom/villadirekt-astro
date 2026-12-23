@@ -42,6 +42,18 @@ describe("giriş ekranı", () => {
     expect(screen.getByLabelText("Beni hatırla")).toBeTruthy();
   });
 
+  it("sahne dekoratiftir: WebGL yoksa tuval eklenmez, form ve alt bilgi çalışır", async () => {
+    mockApi(noSession);
+    renderAt("/giris");
+    await screen.findByRole("heading", { name: "Tekrar hoş geldiniz" });
+    const scene = document.querySelector(".auth-bg");
+    expect(scene?.getAttribute("aria-hidden")).toBe("true");
+    expect(scene?.querySelector("canvas")).toBeNull();
+    expect(screen.getByRole("link", { name: "kalkandigital.com" }).getAttribute("href")).toBe(
+      "https://kalkandigital.com",
+    );
+  });
+
   it("şifre → doğrulama kodu akışı aynı istekleri gönderir ve panele döner", async () => {
     const calls = mockApi({
       ...noSession,
