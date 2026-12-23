@@ -14,6 +14,7 @@ import { formatDate, formatDateTime, formatMoney, RESERVATION_STATUS } from "../
 import { useAction } from "../lib/mutation.ts";
 import { CurrencyLock } from "../features/reservations/currency-lock.tsx";
 import { Icon } from "../components/icon.tsx";
+import "../reservations.css";
 
 export const Route = createFileRoute("/_app/rezervasyonlar/$id/")({
   component: guarded(["reservations.view"], ReservationPage),

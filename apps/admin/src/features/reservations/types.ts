@@ -1,6 +1,9 @@
 export interface Reservation {
   /** Yalnız liste ucunda: villanın kapak görseli (küçük boyut); kapak yoksa null. */
   villaCoverUrl?: string | null;
+  /** Yalnız liste ucunda: kart görünümü için geniş kapak ve (fotoğrafsız çizim için) yatak odası sayısı. */
+  villaPhotoUrl?: string | null;
+  villaBedrooms?: number | null;
   id: string;
   code: string;
   villaId: string;

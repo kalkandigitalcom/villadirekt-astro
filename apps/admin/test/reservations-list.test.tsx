@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { stayMoment } from "../src/features/reservations/reservation-list.tsx";
 import { reservation, VILLA } from "./fixtures.ts";
 import { ALL, me, mockApi, renderAt } from "./harness.tsx";
 
@@ -16,17 +17,15 @@ const routes = () => ({
 });
 
 describe("rezervasyon listesi", () => {
-  it("durum açılır menüsü sayılarla gelir; diğer filtreler korunarak yalnız toplam istenir", async () => {
+  it("durum sekmeleri sayılarla gelir; diğer filtreler korunarak yalnız toplam istenir", async () => {
     const calls = mockApi(routes());
     renderAt("/rezervasyonlar?villaId=" + VILLA);
-    const status = (await screen.findByLabelText("Durum")) as HTMLSelectElement;
-    expect([...status.options].map((o) => o.value)).toEqual([
-      "",
-      "pending",
-      "confirmed",
-      "cancelled",
-      "rejected",
-    ]);
+    const status = await screen.findByRole("tablist", { name: "Durum" });
+    expect(
+      within(status)
+        .getAllByRole("tab")
+        .map((t) => t.textContent?.replace(/\d+$/, "")),
+    ).toEqual(["Tümü", "Bekliyor", "Onaylı", "İptal", "Reddedildi"]);
     await waitFor(() =>
       expect(
         calls
@@ -42,8 +41,9 @@ describe("rezervasyon listesi", () => {
         ].sort(),
       ),
     );
-    await waitFor(() => expect(status.options[1]?.textContent).toMatch(/^Bekliyor \(\d+\)$/));
-    fireEvent.change(status, { target: { value: "pending" } });
+    const pending = within(status).getByRole("tab", { name: /^Bekliyor/ });
+    await waitFor(() => expect(pending.textContent).toMatch(/^Bekliyor\d+$/));
+    fireEvent.click(pending);
     // Varsayılan sayfa boyutu 50.
     await waitFor(() =>
       expect(
@@ -77,6 +77,7 @@ describe("rezervasyon listesi", () => {
       },
     });
     renderAt("/rezervasyonlar");
+    fireEvent.click(await screen.findByRole("button", { name: "Tablo" }));
     const table = await screen.findByRole("table");
     await within(table).findByText("REZ-2");
     expect(
@@ -100,6 +101,7 @@ describe("rezervasyon listesi", () => {
   it("villa adı, konaklama, durum ve tutar satırda (kalan süre yok); kod bağlantısı detaya gider", async () => {
     mockApi(routes());
     renderAt("/rezervasyonlar");
+    fireEvent.click(await screen.findByRole("button", { name: "Tablo" }));
     const cell = await screen.findByRole("cell", { name: "Ayşe Yılmaz" });
     const row = cell.closest("tr")!;
     expect(within(row).getByText("Villa Mavi")).toBeTruthy();
@@ -115,6 +117,7 @@ describe("rezervasyon listesi", () => {
   it("satıra tıklayınca önizleme paneli açılmadan doğrudan detay sayfasına gidilir", async () => {
     mockApi(routes());
     const router = renderAt("/rezervasyonlar");
+    fireEvent.click(await screen.findByRole("button", { name: "Tablo" }));
     fireEvent.click(await screen.findByRole("cell", { name: "Ayşe Yılmaz" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
@@ -132,7 +135,7 @@ describe("rezervasyon listesi", () => {
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(router.state.location.search).toMatchObject({ search: "REZ-1" }));
     expect((screen.getByLabelText("Kaynak") as HTMLSelectElement).value).toBe("public");
-    expect((screen.getByLabelText("Durum") as HTMLSelectElement).value).toBe("confirmed");
+    expect(screen.getByRole("tab", { name: /^Onaylı/ }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByLabelText("Başlangıç")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Filtreleri temizle" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
@@ -144,5 +147,63 @@ describe("rezervasyon listesi", () => {
     const opt = (await screen.findAllByRole("option"))[0]!;
     fireEvent.click(opt);
     await waitFor(() => expect(router.state.location.search).toMatchObject({ villaId: VILLA }));
+  });
+
+  it("kart görünümü: onaylı kaydın geceleri ışıklı, bekleyen sönük; ödeme durumu ve kısayollar", async () => {
+    mockApi({
+      ...routes(),
+      "GET /reservations": {
+        body: {
+          items: [
+            reservation({
+              status: "confirmed",
+              paidTryMinor: 2_000_000,
+              phone: "+90 555 111 22 33",
+              villaBedrooms: 3,
+            }),
+            reservation({
+              id: "22222222-2222-4222-8222-222222222222",
+              code: "REZ-2",
+              guestName: "Mehmet Kaya",
+              paidTryMinor: 0,
+              phone: "0555 111 22 33",
+            }),
+          ],
+          total: 2,
+        },
+      },
+    });
+    renderAt("/rezervasyonlar");
+    const first = (await screen.findByRole("link", { name: /Ayşe Yılmaz/ })).closest("article")!;
+    expect(first.className).toContain("rl-confirmed");
+    expect(await within(first).findByText("Villa Mavi")).toBeTruthy();
+    expect(within(first).getByText("Onaylı")).toBeTruthy();
+    expect(within(first).getByText("₺50.000")).toBeTruthy();
+    expect(within(first).getByText("₺20.000 ödendi, ₺30.000 bakiye")).toBeTruthy();
+    expect(first.querySelector(".villa-scene.is-dark")).toBeNull();
+    expect(within(first).getByRole("link", { name: "WhatsApp" }).getAttribute("href")).toBe(
+      "https://wa.me/905551112233",
+    );
+    const second = screen.getByRole("link", { name: /Mehmet Kaya/ }).closest("article")!;
+    expect(second.className).toContain("rl-pending");
+    expect(second.querySelector(".villa-scene.is-dark")).toBeTruthy();
+    expect(within(second).getByText("Ödeme alınmadı")).toBeTruthy();
+    // Ülke kodu yok: WhatsApp bağlantısı verilmez, arama verilir.
+    expect(within(second).queryByRole("link", { name: "WhatsApp" })).toBeNull();
+    expect(within(second).getByRole("link", { name: "Ara" }).getAttribute("href")).toBe(
+      "tel:05551112233",
+    );
+  });
+
+  it("konaklamanın bugüne göre yeri; onaysız kayıtta konaklıyor denmez", () => {
+    const stay = (status: "confirmed" | "pending", today: string) =>
+      stayMoment({ status, checkIn: "2027-06-04", checkOut: "2027-06-09" }, today);
+    expect(stay("confirmed", "2027-06-01")).toBe("Girişe 3 gün");
+    expect(stay("confirmed", "2027-06-03")).toBe("Giriş yarın");
+    expect(stay("confirmed", "2027-06-04")).toBe("Bugün giriş");
+    expect(stay("confirmed", "2027-06-06")).toBe("Şu an konaklıyor");
+    expect(stay("confirmed", "2027-06-09")).toBe("Bugün çıkış");
+    expect(stay("confirmed", "2027-06-10")).toBe("Tarihi geçti");
+    expect(stay("pending", "2027-06-06")).toBe("Giriş tarihi geçti");
   });
 });

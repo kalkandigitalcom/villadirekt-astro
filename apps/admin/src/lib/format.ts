@@ -10,6 +10,10 @@ export function formatMoney(minor: number | null | undefined, currency = "TRY"):
 }
 
 /** Kuruş → "1234.56" (form alanı/API için). */
+/** Büyük gösterimlerde kuruşsuz tutar: ₺3.900 (kuruş varsa yazılır). */
+export const formatMoneyShort = (minor: number | null | undefined, currency = "TRY") =>
+  formatMoney(minor, currency).replace(/,00(?=\D*$)/, "");
+
 export const minorToAmount = (minor: number | null | undefined) =>
   minor === null || minor === undefined
     ? ""

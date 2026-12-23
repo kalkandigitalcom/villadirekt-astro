@@ -417,6 +417,9 @@ export function reservationsRoutes(): AdminRouter {
         coverVariants: sql<
           { width: number; key: string }[] | null
         >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = "reservations"."villa_id" AND i.is_cover)`,
+        villaBedrooms: sql<
+          number | null
+        >`(SELECT v.bedrooms FROM villas v WHERE v.id = "reservations"."villa_id")`,
       })
       .from(reservations)
       .where(where)
@@ -425,15 +428,22 @@ export function reservationsRoutes(): AdminRouter {
       .offset(q.offset);
     const [total] = await db.select({ n: count() }).from(reservations).where(where);
     return c.json({
-      items: rows.map(({ row, coverVariants }) => {
+      items: rows.map(({ row, coverVariants, villaBedrooms }) => {
         // En küçük boyut yeter (listede ~40 px).
         const thumb = coverVariants?.reduce<{ width: number; key: string } | undefined>(
           (a, v) => (!a || v.width < a.width ? v : a),
           undefined,
         );
+        // Kart görünümünün geniş görseli: 800 px'e en yakın büyük boy.
+        const wide =
+          coverVariants &&
+          ([...coverVariants].sort((a, b) => a.width - b.width).find((v) => v.width >= 800) ??
+            thumb);
         return {
           ...presentReservation(row as ReservationRow, pii, cipher),
           villaCoverUrl: thumb ? storage.publicUrl(thumb.key) : null,
+          villaPhotoUrl: wide ? storage.publicUrl(wide.key) : null,
+          villaBedrooms,
         };
       }),
       total: total?.n ?? 0,

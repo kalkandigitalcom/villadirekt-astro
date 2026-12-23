@@ -1,16 +1,18 @@
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { z } from "zod";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
 import { DateRangeField } from "../components/date-picker.tsx";
-import { SearchBox, StayDates } from "../components/filters.tsx";
+import { SearchBox, StatusTabs, StayDates } from "../components/filters.tsx";
 import { Button, Pagination, SelectField } from "../components/ui.tsx";
 import { useVillaOptions, villaLabel } from "../features/reservations/hooks.ts";
+import { ReservationList } from "../features/reservations/reservation-list.tsx";
 import { VillaSearch } from "../features/reservations/villa-search.tsx";
 import type { Reservation } from "../features/reservations/types.ts";
+import "../reservations.css";
 import { get, qs } from "../lib/api.ts";
 import { PRESETS } from "../lib/dates.ts";
 import { useCan } from "../lib/auth.ts";
@@ -36,12 +38,14 @@ export const Route = createFileRoute("/_app/rezervasyonlar/")({
 const SIZES = [25, 50, 100] as const;
 const DEFAULT_SIZE = 50;
 const STATUSES = ["pending", "confirmed", "cancelled", "rejected"] as const;
+const TAB_TONE = { pending: "warn", confirmed: "ok", cancelled: "danger", rejected: "neutral" };
 
 function ReservationsPage() {
   const s = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const can = useCan();
   const villas = useVillaOptions();
+  const [view, setView] = useState<"card" | "table">("card");
   const set = (patch: Partial<SearchParams>) =>
     void navigate({ search: (prev) => ({ ...prev, ...patch, offset: patch.offset ?? 0 }) });
   const { size: sizeParam, ...filters } = s;
@@ -91,6 +95,27 @@ function ReservationsPage() {
       />
 
       <div className="list-toolbar" role="search">
+        <div className="rl-toolbar-top">
+          <StatusTabs<NonNullable<SearchParams["status"]>>
+            label="Durum"
+            value={s.status}
+            onChange={(status) => set({ status })}
+            options={[undefined, ...STATUSES].map((st, i) => ({
+              value: st,
+              label: st ? (RESERVATION_STATUS[st]?.label ?? st) : "Tümü",
+              count: count(i),
+              ...(st ? { tone: TAB_TONE[st] } : {}),
+            }))}
+          />
+          <div className="view-toggle" role="group" aria-label="Görünüm">
+            <button type="button" aria-pressed={view === "card"} onClick={() => setView("card")}>
+              Kart
+            </button>
+            <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>
+              Tablo
+            </button>
+          </div>
+        </div>
         <div className="list-filter-row res-filters">
           <VillaSearch
             villas={villas.data ?? []}
@@ -106,18 +131,6 @@ function ReservationsPage() {
             value={s.search ?? ""}
             placeholder={can("guests.view_pii") ? "Kod, ad, telefon, e-posta" : "Rezervasyon kodu"}
             onCommit={(search) => set({ search })}
-          />
-          <SelectField
-            label="Durum"
-            value={s.status ?? ""}
-            onChange={(e) =>
-              set({ status: (e.target.value || undefined) as SearchParams["status"] })
-            }
-            options={[undefined, ...STATUSES].map((st, i) => {
-              const label = st ? (RESERVATION_STATUS[st]?.label ?? st) : "Tüm durumlar";
-              const n = count(i);
-              return { value: st ?? "", label: n === undefined ? label : `${label} (${n})` };
-            })}
           />
           <DateRangeField
             className="filter-range"
@@ -183,82 +196,90 @@ function ReservationsPage() {
       >
         {(d) => (
           <div className={q.isPlaceholderData ? "is-refreshing" : undefined}>
-            <DataTable
-              rows={d.items}
-              rowKey={(r) => r.id}
-              caption="Rezervasyon listesi. Satıra tıklayınca rezervasyon detayı açılır."
-              onRowClick={(r) => void navigate({ to: "/rezervasyonlar/$id", params: { id: r.id } })}
-              // Durum sütunu yerine satır rengi (onaylı yeşil, bekleyen sarı, iptal kırmızı, red gri). Renk tek
-              // başına bilgi taşımasın diye durum, kod hücresinde ekran okuyucuya ayrıca okunur.
-              rowClassName={(r) => `row-st row-st-${r.status}`}
-              columns={[
-                {
-                  key: "code",
-                  header: "Kod",
-                  render: (r) => (
-                    <span className="cell-code">
-                      <Link
-                        to="/rezervasyonlar/$id"
-                        params={{ id: r.id }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {r.code}
-                      </Link>
-                      <span className={`src-chip src-${r.source}`}>
-                        {r.source === "public" ? "Site" : "Panel"}
+            {view === "card" ? (
+              <ReservationList rows={d.items} villaName={villaName} />
+            ) : (
+              <DataTable
+                rows={d.items}
+                rowKey={(r) => r.id}
+                caption="Rezervasyon listesi. Satıra tıklayınca rezervasyon detayı açılır."
+                onRowClick={(r) =>
+                  void navigate({ to: "/rezervasyonlar/$id", params: { id: r.id } })
+                }
+                // Durum sütunu yerine satır rengi (onaylı yeşil, bekleyen sarı, iptal kırmızı, red gri). Renk tek
+                // başına bilgi taşımasın diye durum, kod hücresinde ekran okuyucuya ayrıca okunur.
+                rowClassName={(r) => `row-st row-st-${r.status}`}
+                columns={[
+                  {
+                    key: "code",
+                    header: "Kod",
+                    render: (r) => (
+                      <span className="cell-code">
+                        <Link
+                          to="/rezervasyonlar/$id"
+                          params={{ id: r.id }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {r.code}
+                        </Link>
+                        <span className={`src-chip src-${r.source}`}>
+                          {r.source === "public" ? "Site" : "Panel"}
+                        </span>
+                        <span className="sr-only">
+                          , durum: {RESERVATION_STATUS[r.status]?.label}
+                        </span>
                       </span>
-                      <span className="sr-only">
-                        , durum: {RESERVATION_STATUS[r.status]?.label}
+                    ),
+                  },
+                  {
+                    key: "photo",
+                    header: "Görsel",
+                    render: (r) => (
+                      <span className="cell-thumb" aria-hidden>
+                        {r.villaCoverUrl ? (
+                          <img src={r.villaCoverUrl} alt="" loading="lazy" />
+                        ) : (
+                          (villaName(r.villaId).trim()[0] ?? "?").toLocaleUpperCase("tr")
+                        )}
                       </span>
-                    </span>
-                  ),
-                },
-                {
-                  key: "photo",
-                  header: "Görsel",
-                  render: (r) => (
-                    <span className="cell-thumb" aria-hidden>
-                      {r.villaCoverUrl ? (
-                        <img src={r.villaCoverUrl} alt="" loading="lazy" />
-                      ) : (
-                        (villaName(r.villaId).trim()[0] ?? "?").toLocaleUpperCase("tr")
-                      )}
-                    </span>
-                  ),
-                  hideOnMobile: true,
-                },
-                {
-                  key: "villa",
-                  header: "Villa",
-                  render: (r) => <span className="cell-villa">{villaName(r.villaId)}</span>,
-                  hideOnMobile: true,
-                },
-                { key: "guest", header: "Misafir", render: (r) => r.guestName },
-                {
-                  key: "dates",
-                  header: "Tarih",
-                  render: (r) => (
-                    <StayDates checkIn={r.checkIn} checkOut={r.checkOut} nights={r.nights} />
-                  ),
-                },
-                {
-                  key: "paid",
-                  header: "Ödenen",
-                  align: "right",
-                  render: (r) => (
-                    <span className={`cell-money ${r.paidTryMinor > 0 ? "" : "is-zero"}`}>
-                      {formatMoney(r.paidTryMinor)}
-                    </span>
-                  ),
-                },
-                {
-                  key: "total",
-                  header: "Toplam",
-                  align: "right",
-                  render: (r) => <span className="cell-money">{formatMoney(r.totalTryMinor)}</span>,
-                },
-              ]}
-            />
+                    ),
+                    hideOnMobile: true,
+                  },
+                  {
+                    key: "villa",
+                    header: "Villa",
+                    render: (r) => <span className="cell-villa">{villaName(r.villaId)}</span>,
+                    hideOnMobile: true,
+                  },
+                  { key: "guest", header: "Misafir", render: (r) => r.guestName },
+                  {
+                    key: "dates",
+                    header: "Tarih",
+                    render: (r) => (
+                      <StayDates checkIn={r.checkIn} checkOut={r.checkOut} nights={r.nights} />
+                    ),
+                  },
+                  {
+                    key: "paid",
+                    header: "Ödenen",
+                    align: "right",
+                    render: (r) => (
+                      <span className={`cell-money ${r.paidTryMinor > 0 ? "" : "is-zero"}`}>
+                        {formatMoney(r.paidTryMinor)}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "total",
+                    header: "Toplam",
+                    align: "right",
+                    render: (r) => (
+                      <span className="cell-money">{formatMoney(r.totalTryMinor)}</span>
+                    ),
+                  },
+                ]}
+              />
+            )}
             <Pagination
               offset={s.offset ?? 0}
               limit={size}

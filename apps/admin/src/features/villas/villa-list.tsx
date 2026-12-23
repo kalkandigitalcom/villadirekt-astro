@@ -1,11 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useRef, useState, type MouseEvent, type PointerEvent } from "react";
-import { flushSync } from "react-dom";
-import { get } from "../../lib/api.ts";
 import { useCan } from "../../lib/auth.ts";
-import { addDaysIso, formatMoney } from "../../lib/format.ts";
-import type { VillaDetail } from "./types.ts";
+import { addDaysIso, formatMoneyShort } from "../../lib/format.ts";
+import { useMorphOpen } from "../../lib/morph.ts";
 import { VillaScene } from "./villa-scene.tsx";
 import "../../villas.css";
 
@@ -45,28 +42,7 @@ export function litSpans(nights: string): [number, number][] {
  * görsel, detay sayfasının başlığına dönüşür (View Transitions; yoksa normal geçiş).
  */
 export function VillaList({ rows, from }: { rows: VillaRow[]; from: string | undefined }) {
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-  const [opening, setOpening] = useState<string | null>(null);
-
-  const open = (e: MouseEvent, id: string) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-      return;
-    if (typeof document.startViewTransition !== "function") return;
-    e.preventDefault();
-    flushSync(() => setOpening(id));
-    // Başlık görselinin hazır olması için detayı kısa süre bekle; gecikirse geçiş yine yapılır.
-    const ready = qc
-      .prefetchQuery({
-        queryKey: ["villa", id],
-        queryFn: () => get<VillaDetail>(`/villas/${id}`),
-      })
-      .catch(() => undefined);
-    void Promise.race([ready, new Promise((r) => setTimeout(r, 600))]).then(() =>
-      navigate({ to: "/villalar/$id", params: { id }, viewTransition: true }),
-    );
-  };
-
+  const { openingId, open } = useMorphOpen("/villalar/$id", "villa", "/villas");
   return (
     <ul className="vl-list">
       {rows.map((v, i) => (
@@ -75,7 +51,7 @@ export function VillaList({ rows, from }: { rows: VillaRow[]; from: string | und
           className={i < 6 ? "vl-row is-first" : "vl-row"}
           style={{ ["--i" as string]: i }}
         >
-          <VillaCard v={v} from={from} opening={opening === v.id} onOpen={open} />
+          <VillaCard v={v} from={from} opening={openingId === v.id} onOpen={open} />
         </li>
       ))}
     </ul>
@@ -108,7 +84,12 @@ function VillaCard({
         className="vl-link"
         onClick={(e) => onOpen(e, v.id)}
       >
-        <VillaMedia v={v} opening={opening} />
+        <VillaMedia
+          id={v.id}
+          photos={v.photos?.length ? v.photos : v.coverUrl ? [v.coverUrl] : []}
+          bedrooms={v.bedrooms ?? null}
+          transitionName={opening ? "villa-cover" : undefined}
+        />
         <span className="vl-info">
           <span className="vl-region">{v.regionName ?? "Bölge seçilmemiş"}</span>
           <strong className="vl-name">{name}</strong>
@@ -132,10 +113,7 @@ function VillaCard({
             </span>
             {v.price === undefined ? null : v.price ? (
               <span className="vl-price">
-                <b>
-                  {formatMoney(v.price.nightlyMinor, v.price.currency).replace(/,00(?=\D*$)/, "")}
-                </b>{" "}
-                gecelik
+                <b>{formatMoneyShort(v.price.nightlyMinor, v.price.currency)}</b> gecelik
               </span>
             ) : (
               <span className="vl-price is-missing">Fiyat girilmemiş</span>
@@ -164,8 +142,20 @@ function VillaCard({
 }
 
 /** Kapak ya da villanın çizimi. Fare yatayda gezdikçe sıradaki fotoğraf görünür; ayrılınca kapağa döner. */
-function VillaMedia({ v, opening }: { v: VillaRow; opening: boolean }) {
-  const photos = v.photos?.length ? v.photos : v.coverUrl ? [v.coverUrl] : [];
+export function VillaMedia({
+  id,
+  photos,
+  bedrooms,
+  transitionName,
+  dark = false,
+}: {
+  id: string;
+  photos: string[];
+  bedrooms: number | null;
+  transitionName?: string | undefined;
+  /** Çizimde pencereler sönük (ör. onaylanmamış rezervasyon). */
+  dark?: boolean;
+}) {
   const [at, setAt] = useState(0);
   const [awake, setAwake] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
@@ -182,7 +172,7 @@ function VillaMedia({ v, opening }: { v: VillaRow; opening: boolean }) {
       ref={box}
       onPointerMove={skim}
       onPointerLeave={() => setAt(0)}
-      style={opening ? { viewTransitionName: "villa-cover" } : undefined}
+      style={transitionName ? { viewTransitionName: transitionName } : undefined}
     >
       {photos.length ? (
         (awake ? photos : photos.slice(0, 1)).map((src, i) => (
@@ -195,7 +185,7 @@ function VillaMedia({ v, opening }: { v: VillaRow; opening: boolean }) {
           />
         ))
       ) : (
-        <VillaScene id={v.id} bedrooms={v.bedrooms ?? null} />
+        <VillaScene id={id} bedrooms={bedrooms} className={dark ? "is-dark" : ""} />
       )}
       {photos.length > 1 ? (
         <span className="vl-dots" aria-hidden>

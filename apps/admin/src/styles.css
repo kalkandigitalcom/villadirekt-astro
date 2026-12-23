@@ -8806,12 +8806,12 @@ a.inq-chip:hover {
 .res-filters {
   display: grid;
   grid-template-columns:
-    minmax(170px, 1.2fr) minmax(170px, 1.2fr) minmax(150px, 1fr) minmax(280px, 2fr)
-    minmax(120px, 0.8fr) minmax(120px, 0.8fr);
+    minmax(170px, 1.2fr) minmax(170px, 1.2fr) minmax(280px, 1.8fr) minmax(130px, 0.8fr)
+    minmax(120px, 0.7fr);
   gap: 12px;
   align-items: end;
 }
-@media (max-width: 1560px) {
+@media (max-width: 1280px) {
   .res-filters {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

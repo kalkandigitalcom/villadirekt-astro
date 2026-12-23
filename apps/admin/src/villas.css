@@ -225,12 +225,18 @@
 }
 /* Tek zemin + maske: 60 pencere için 60 öğe gerekmez */
 .vl-windows {
+  --gap: 2px;
   position: relative;
   display: block;
+  /* Son pencere sağ kenara tam otursun: bir aralık kadar geniş çizilir, fazlası kırpılır */
+  width: calc(100% + var(--gap));
   height: 30px;
+  clip-path: inset(0 var(--gap) 0 0);
   background: var(--vl-unlit);
-  -webkit-mask: linear-gradient(90deg, #000 68%, transparent 68%) 0 0 / calc(100% / var(--n)) 100%;
-  mask: linear-gradient(90deg, #000 68%, transparent 68%) 0 0 / calc(100% / var(--n)) 100%;
+  --pane: linear-gradient(90deg, #000 calc(100% - var(--gap)), transparent 0) 0 0 /
+    calc(100% / var(--n)) 100%;
+  -webkit-mask: var(--pane);
+  mask: var(--pane);
 }
 .vl-windows > span {
   position: absolute;
@@ -399,7 +405,8 @@
     .vl-windows > span {
       animation: vl-light linear both;
       animation-timeline: --vl;
-      animation-range: entry 60% cover 34%;
+      /* Satır tam göründüğünde hepsi yanmış olmalı: yarım ışık yanlış doluluk gibi okunur */
+      animation-range: entry 35% entry 95%;
     }
     @keyframes vl-light {
       from {

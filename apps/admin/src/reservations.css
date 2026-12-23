@@ -1,0 +1,236 @@
+/*
+ * Rezervasyon listesi (features/reservations/reservation-list.tsx). Satır, hareket ve ışık dili villas.css'ten gelir;
+ * burada yalnız rezervasyona özgü olan vardır: konaklama tarihleri, ödeme çubuğu ve durum.
+ */
+.rl-card {
+  --rl-tone: var(--kd-warn);
+}
+.rl-confirmed {
+  --rl-tone: var(--kd-ok);
+}
+.rl-cancelled {
+  --rl-tone: var(--kd-danger);
+}
+.rl-rejected {
+  --rl-tone: var(--kd-muted);
+}
+.vl-link.rl-link,
+.vl-card:hover .vl-link.rl-link {
+  grid-template-columns: 210px minmax(0, 1fr) minmax(220px, 300px) minmax(180px, 220px);
+}
+.vl-link.rl-link {
+  min-height: 196px;
+}
+.vl-info.rl-info {
+  padding: 24px 20px 24px 30px;
+}
+.rl-code {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 10px;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--kd-text);
+}
+.rl-code span {
+  color: var(--kd-muted);
+}
+
+/* Konaklama */
+.rl-stay {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 18px;
+}
+.rl-ends,
+.rl-when {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rl-ends {
+  font-size: 0.82rem;
+  color: var(--kd-muted);
+}
+.rl-ends > span:last-child {
+  text-align: right;
+}
+.rl-ends b {
+  display: block;
+  margin-bottom: 3px;
+  font: 700 1.36rem / 1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--kd-text);
+}
+.vl-windows.rl-windows {
+  --gap: 6px;
+  height: 34px;
+}
+.rl-when {
+  font-size: 0.84rem;
+  color: var(--kd-muted);
+}
+.rl-when b {
+  font-weight: 600;
+  color: var(--kd-text);
+}
+/* Onaysız kayıt takvimi kapatmaz: pencereler sönük */
+.rl-card:not(.rl-confirmed) .rl-windows > span {
+  display: none;
+}
+.villa-scene.is-dark .vs-win {
+  fill: color-mix(in srgb, var(--vs-shade) 70%, #000);
+}
+:root[data-theme="light"] .villa-scene.is-dark .vs-win {
+  fill: var(--vs-shade);
+}
+.rl-cancelled .vl-media,
+.rl-rejected .vl-media {
+  filter: grayscale(0.85);
+}
+.rl-cancelled .rl-ends b,
+.rl-rejected .rl-ends b,
+.rl-cancelled .rl-total,
+.rl-rejected .rl-total {
+  color: var(--kd-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* Tutar */
+.rl-money {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 14px 24px 18px;
+}
+.rl-state {
+  align-self: flex-start;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--rl-tone);
+}
+.rl-state::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* İş bekleyen tek durum: öne çıkar */
+.rl-pending .rl-state {
+  padding: 7px 14px 7px 12px;
+  margin: -4px 0 0 -4px;
+  border-radius: var(--r-pill);
+  background: var(--kd-tint-warn);
+}
+.rl-total {
+  margin-top: 4px;
+  font: 700 1.5rem / 1.1 var(--font-display);
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.rl-bar {
+  height: 5px;
+  border-radius: 3px;
+  overflow: clip;
+  background: var(--vl-unlit);
+}
+.rl-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transform-origin: 0 50%;
+  background: var(--kd-ok);
+}
+.rl-paid {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--kd-muted);
+}
+
+/* Satırdan detaya */
+.rd-hero {
+  view-transition-name: rez-hero;
+}
+::view-transition-group(rez-hero) {
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-old(rez-hero),
+::view-transition-new(rez-hero) {
+  height: 100%;
+  object-fit: none;
+  object-position: 0 0;
+  overflow: clip;
+}
+
+@media (max-width: 1360px) {
+  .vl-link.rl-link,
+  .vl-card:hover .vl-link.rl-link {
+    grid-template-columns: 180px minmax(0, 1fr) minmax(210px, 250px);
+  }
+  .rl-link .vl-media {
+    grid-row: 1 / 3;
+  }
+  .rl-link .vl-info.rl-info {
+    padding: 22px 16px 6px 26px;
+  }
+  .rl-stay {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .rl-money {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    align-content: start;
+    gap: 6px 14px;
+    padding: 4px 16px 20px 26px;
+  }
+  .rl-total {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .rl-bar {
+    display: none;
+  }
+  .rl-paid {
+    grid-column: 1 / 3;
+  }
+}
+@media (max-width: 760px) {
+  .rl-link .vl-media {
+    height: 130px;
+  }
+  .rl-link .vl-info.rl-info {
+    padding: 18px 20px 4px;
+  }
+  .rl-stay {
+    padding: 14px 20px;
+    gap: 10px;
+  }
+  .rl-money {
+    padding: 4px 20px 16px;
+  }
+  .rl-card .vl-actions a {
+    padding-inline: 6px;
+  }
+}
+
+.rl-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
