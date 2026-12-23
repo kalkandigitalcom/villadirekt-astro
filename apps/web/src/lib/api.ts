@@ -86,6 +86,8 @@ export interface Site {
   };
   /** Görüntüleme para birimi kurları (1 birim = kaç TL); eski API'de yok. */
   rates?: Partial<Record<"EUR" | "USD" | "GBP", number>>;
+  /** Ana görüntüleme para birimi (Ayarlar → Genel); eski API'de yok (TL). */
+  defaultCurrency?: "TRY" | "EUR" | "USD" | "GBP";
   defaultLocale: string;
   locales: string[];
   locale: string;

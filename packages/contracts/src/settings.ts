@@ -35,6 +35,11 @@ export const SiteSettingsSchema = z.object({
   mailFromAddress: z.email().max(254).nullable().default(null),
   mailFromName: text(80),
   defaultLocale: locale,
+  /**
+   * Public sitenin ana görüntüleme para birimi (sayfalar bu para biriminde açılır). Fiyat ve ödeme kayıtları TL
+   * kalır; yalnız gösterimdir. Gönderilmezse değişmez.
+   */
+  defaultCurrency: CurrencySchema.optional(),
   multilingualEnabled: z.boolean(),
   /** Ön ödeme oranı yüzde (0,01–100). */
   prepaymentPercent: z.number().min(0.01).max(100),

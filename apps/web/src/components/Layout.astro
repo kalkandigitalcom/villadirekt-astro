@@ -4,7 +4,7 @@ import "../styles/global.css";
 import { sitePath } from "@villa/domain";
 import type { Site } from "../lib/api.ts";
 import { LOCALE_NAMES, localeTag, t } from "../lib/i18n.ts";
-import { availableCurrencies } from "../lib/currency.ts";
+import { availableCurrencies, resolveDisplay } from "../lib/currency.ts";
 import Seo, { type SeoProps } from "./Seo.astro";
 import Img from "./Img.astro";
 import CookieConsent from "./CookieConsent.astro";
@@ -34,11 +34,15 @@ const waHref = waDigits.length >= 8 ? `https://wa.me/${waDigits}` : null;
 // Görüntüleme para birimi: kur tanımlıysa seçici gösterilir; tutarlar tarayıcıda çevrilir (lib/currency.ts).
 const rates = site.rates ?? {};
 const currencies = availableCurrencies(rates);
+// Ana para birimi (Ayarlar → Genel): sayfa bununla açılır; kuru yoksa TL.
+const baseCurrency = resolveDisplay(site.defaultCurrency, rates);
+// Sayfa içi tutarlar (formatPrice) sunucuda bu para biriminde yazılır.
+Astro.locals.display = { cur: baseCurrency, rates };
 const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: "$ USD", GBP: "£ GBP" };
 ---
 
 <!doctype html>
-<html lang={locale} data-rates={JSON.stringify(rates)} data-ltag={localeTag(locale)}>
+<html lang={locale} data-rates={JSON.stringify(rates)} data-ltag={localeTag(locale)} data-dcur={baseCurrency}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -79,7 +83,7 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
             <label class="cur-pick">
               <span class="sr-only">{L.currencyLabel}</span>
               <select data-cur-select aria-label={L.currencyLabel}>
-                {currencies.map((c) => <option value={c}>{CUR_LABEL[c] ?? c}</option>)}
+                {currencies.map((c) => <option value={c} selected={c === baseCurrency}>{CUR_LABEL[c] ?? c}</option>)}
               </select>
             </label>
           )}
@@ -252,8 +256,8 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
           for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-cur]"))
             b.setAttribute("aria-pressed", String(b.dataset["cur"] === cur));
         };
-        if (cur !== "TRY") apply();
-        else if (select) select.value = "TRY";
+        // Sayfa sunucuda ana para biriminde yazıldı; ziyaretçinin seçimi farklıysa tarayıcıda çevrilir.
+        apply();
         select?.addEventListener("change", () => {
           if (isCurrency(select.value)) setCurrency(select.value);
         });
@@ -269,9 +273,8 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
           apply();
         });
         // Sonradan eklenen işaretli tutarlar (ör. adaların sunucu dışı bölümleri) da çevrilir.
-        if (cur !== "TRY" || select)
+        if (select || cur !== "TRY")
           new MutationObserver((list) => {
-            if (cur === "TRY") return;
             for (const m of list)
               for (const n of m.addedNodes)
                 if (n instanceof HTMLElement && (n.matches("[data-try],[data-minor]") || n.querySelector("[data-try],[data-minor]")))

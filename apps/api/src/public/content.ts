@@ -577,6 +577,8 @@ export function registerPublicContent(app: Hono<AppEnv>) {
             menu: await resolveMenu(services, locale),
             // Görüntüleme para birimi seçici (TL'den çeviri; 1 birim = kaç TL). Önbellek süresi kadar gecikebilir.
             rates: await publicRates(services),
+            /** Ana görüntüleme para birimi (sayfalar bunda açılır; kuru yoksa site TL gösterir). */
+            defaultCurrency: s.defaultCurrency,
           };
         },
       ),

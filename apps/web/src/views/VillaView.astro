@@ -1,13 +1,16 @@
 ---
 import Icon from "../components/Icon.astro";
 import type { Villa } from "../lib/api.ts";
-import { formatTry, localeTag, t } from "../lib/i18n.ts";
+import { localeTag, t } from "../lib/i18n.ts";
 import { CATALOG_ICON_FALLBACK, DEFAULT_FEATURE_ICON_STYLE, featureIconFor, featureIconSvg } from "@villa/contracts";
 import Img from "../components/Img.astro";
 import VillaCard from "../components/VillaCard.astro";
 import VillaReviews from "../components/VillaReviews.astro";
 import BookingWidget from "../islands/BookingWidget.tsx";
 import { sitePath } from "@villa/domain";
+import { formatPrice } from "../lib/currency.ts";
+/** TL kuruş → sitenin ana para birimi (sunucu çıktısı; ziyaretçi seçimi tarayıcıda `data-try` ile uygulanır). */
+const money = (minor: number, loc: string) => formatPrice(minor, localeTag(loc), Astro.locals.display);
 interface Props {
   data: Villa;
   locale: string;
@@ -302,7 +305,7 @@ const dirLinks = data.location
                 <span aria-hidden="true">{L.currencyLabel}</span>
                 <div class="vprices-cur-btns">
                   {currencyChoices.map((c) => (
-                    <button type="button" data-cur={c} aria-pressed={c === "TRY" ? "true" : "false"}>{c === "TRY" ? "TL" : c}</button>
+                    <button type="button" data-cur={c} aria-pressed={c === (Astro.locals.display?.cur ?? "TRY") ? "true" : "false"}>{c === "TRY" ? "TL" : c}</button>
                   ))}
                 </div>
               </div>
@@ -316,7 +319,7 @@ const dirLinks = data.location
               {pricePeriods.map((p) => (
                 <tr>
                   <td>{p.firstNight === p.lastNight ? day(p.firstNight) : `${day(p.firstNight)} – ${day(p.lastNight)}`}</td>
-                  <td><strong data-try={p.nightlyMinor}>{formatTry(p.nightlyMinor, locale)}</strong> <span>/ {L.perNight}</span></td>
+                  <td><strong data-try={p.nightlyMinor}>{money(p.nightlyMinor, locale)}</strong> <span>/ {L.perNight}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -326,7 +329,7 @@ const dirLinks = data.location
               {feeRows.map((f) => (
                 <div>
                   <dt>{f.label}{f.note && <small>{f.note}</small>}</dt>
-                  <dd><strong data-try={f.minor}>{formatTry(f.minor, locale)}</strong>{f.suffix && <span> {f.suffix}</span>}</dd>
+                  <dd><strong data-try={f.minor}>{money(f.minor, locale)}</strong>{f.suffix && <span> {f.suffix}</span>}</dd>
                 </div>
               ))}
             </dl>

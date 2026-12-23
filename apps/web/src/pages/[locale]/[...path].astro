@@ -22,6 +22,7 @@ import BookingRequestView from "../../views/BookingRequestView.astro";
 import ContactView from "../../views/ContactView.astro";
 import OfferRequestView from "../../views/OfferRequestView.astro";
 import { searchQuery } from "../../lib/search.ts";
+import { resolveDisplay } from "../../lib/currency.ts";
 import NotFoundView from "../../views/NotFoundView.astro";
 import UnavailableView from "../../views/UnavailableView.astro";
 
@@ -39,6 +40,8 @@ Astro.response.headers.set("Cache-Control", cacheHeader(loaded.cache));
 if (loaded.cache === "private") Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 
 const site = loaded.site as Site | null;
+// Tutarlar sunucuda sitenin ana para biriminde yazılır (Layout da aynısını ayarlar; görünümler daha önce çizilirse diye).
+if (site) Astro.locals.display = { cur: resolveDisplay(site.defaultCurrency, site.rates ?? {}), rates: site.rates ?? {} };
 const view = loaded.view;
 const L = t(site?.locale ?? "tr");
 const orgLd = site

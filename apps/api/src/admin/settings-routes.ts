@@ -203,6 +203,7 @@ export function settingsRoutes(): AdminRouter {
         termsPageId,
         cookiePageId,
         gtmContainerId,
+        defaultCurrency,
         ...rest
       } = input;
       await tx
@@ -215,6 +216,7 @@ export function settingsRoutes(): AdminRouter {
           ...(termsPageId !== undefined ? { termsPageId } : {}),
           ...(cookiePageId !== undefined ? { cookiePageId } : {}),
           ...(gtmContainerId !== undefined ? { gtmContainerId } : {}),
+          ...(defaultCurrency !== undefined ? { defaultCurrency } : {}),
         })
         .where(eq(siteSettings.id, 1));
       await tx.delete(siteSettingsTranslations);

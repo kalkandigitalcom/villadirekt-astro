@@ -162,6 +162,7 @@ interface Settings {
   mailFromAddress: string | null;
   mailFromName: string | null;
   defaultLocale: string;
+  defaultCurrency: "TRY" | "EUR" | "USD" | "GBP";
   multilingualEnabled: boolean;
   prepaymentPercent: number;
   maxStayNights: number;
@@ -216,6 +217,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
         mailFromAddress: f.mailFromAddress || null,
         mailFromName: f.mailFromName || null,
         defaultLocale: f.defaultLocale,
+        defaultCurrency: f.defaultCurrency,
         multilingualEnabled: f.multilingualEnabled,
         prepaymentPercent: Number(f.prepayment.replace(",", ".")),
         maxStayNights: Number(f.maxStayNights),
@@ -358,6 +360,20 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             error={err("defaultLocale")}
             onChange={(e) => up({ defaultLocale: e.target.value })}
             options={enabled.map((l) => ({ value: l.code, label: l.code.toUpperCase() }))}
+          />
+          <SelectField
+            label="Ana para birimi"
+            value={f.defaultCurrency}
+            disabled={ro}
+            error={err("defaultCurrency")}
+            hint="Public site fiyatları bu birimde gösterir (Döviz kurları'nda kuru olmalı). Fiyat ve ödeme kayıtları TL kalır."
+            onChange={(e) => up({ defaultCurrency: e.target.value as Settings["defaultCurrency"] })}
+            options={[
+              { value: "EUR", label: "€ Euro (EUR)" },
+              { value: "TRY", label: "₺ Türk lirası (TRY)" },
+              { value: "USD", label: "$ ABD doları (USD)" },
+              { value: "GBP", label: "£ İngiliz sterlini (GBP)" },
+            ]}
           />
         </div>
         <div className="row" style={{ marginTop: 8 }}>

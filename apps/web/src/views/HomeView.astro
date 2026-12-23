@@ -2,12 +2,15 @@
 import Icon from "../components/Icon.astro";
 import type { Home, SearchFilters, Site } from "../lib/api.ts";
 import { sitePath } from "@villa/domain";
-import { formatTry, t } from "../lib/i18n.ts";
+import { t, localeTag } from "../lib/i18n.ts";
 import Img from "../components/Img.astro";
 import VillaCard from "../components/VillaCard.astro";
 import PostCard from "../components/PostCard.astro";
 import SearchForm from "../components/SearchForm.astro";
 import HeroSearch from "../components/HeroSearch.astro";
+import { formatPrice } from "../lib/currency.ts";
+/** TL kuruş → sitenin ana para birimi (sunucu çıktısı; ziyaretçi seçimi tarayıcıda `data-try` ile uygulanır). */
+const money = (minor: number, loc: string) => formatPrice(minor, localeTag(loc), Astro.locals.display);
 interface Props { site: Site; data: Home; filters: SearchFilters | null; today: string; }
 const { site, data, filters, today } = Astro.props;
 const L = t(site.locale);
@@ -94,7 +97,7 @@ const shade = `shade-${Math.round(Math.min(0.9, Math.max(0, hero.overlayOpacity 
               {r.about && <p class="reg-about">{r.about}</p>}
               <dl class="reg-stats">
                 <div><dt>{L.villaUnit}</dt><dd>{r.villaCount.toLocaleString(site.locale)}</dd></div>
-                {r.fromNightlyMinor !== null && <div><dt>{L.nightlyFrom}</dt><dd data-try={r.fromNightlyMinor}>{formatTry(r.fromNightlyMinor, site.locale)}</dd></div>}
+                {r.fromNightlyMinor !== null && <div><dt>{L.nightlyFrom}</dt><dd data-try={r.fromNightlyMinor}>{money(r.fromNightlyMinor, site.locale)}</dd></div>}
               </dl>
               <a class="reg-cta" href={r.path}>
                 {L.regionVillas.replace("{name}", r.name)}

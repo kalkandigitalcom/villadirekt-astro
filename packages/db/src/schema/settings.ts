@@ -11,7 +11,7 @@ import {
   text,
   uuid,
 } from "drizzle-orm/pg-core";
-import { timestamps } from "./_shared.ts";
+import { currency, timestamps } from "./_shared.ts";
 import { pages } from "./content.ts";
 import { assetRef } from "./media.ts";
 import { locales } from "./system.ts";
@@ -59,6 +59,11 @@ export const siteSettings = pgTable(
       .default("tr")
       .references(() => locales.code),
     multilingualEnabled: boolean().notNull().default(false),
+    /**
+     * Public sitenin ana (varsayılan) görüntüleme para birimi: sayfalar bu para biriminde açılır, ziyaretçi
+     * başka birini seçebilir. Fiyat, teklif ve ödeme kayıtları TL'dir; bu yalnız gösterimdir (kur tablosuyla).
+     */
+    defaultCurrency: currency().notNull().default("TRY"),
     /** Ön ödeme oranı (baz puan, %20 = 2000). Villa bazında geçersiz kılınabilir. */
     prepaymentRateBp: integer().notNull().default(2000),
     /** Tek rezervasyonda azami gece (RZV-05). */

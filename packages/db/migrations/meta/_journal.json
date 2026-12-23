@@ -197,6 +197,13 @@
       "when": 1798041309350,
       "tag": "0027_logo_icons",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798059626466,
+      "tag": "0028_site_default_currency",
+      "breakpoints": true
     }
   ]
 }

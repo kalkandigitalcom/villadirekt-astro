@@ -94,4 +94,32 @@ describe.skipIf(!hasInfra)("Çerez onayı ve GTM ayarları", () => {
       path: "/tr/cerez-politikasi",
     });
   });
+  it("ana para birimi: varsayılan TL; seçilir, public sitede yayınlanır; gönderilmezse değişmez; geçersiz reddedilir", async () => {
+    const pub = async () =>
+      json<{ defaultCurrency: string }>(
+        await expectStatus(
+          await env.app.request("/public/v1/site/tr", { headers: { "x-real-ip": "203.0.113.41" } }),
+          200,
+        ),
+      );
+    expect(
+      (await json<{ defaultCurrency: string }>(await root.client.get("/settings"))).defaultCurrency,
+    ).toBe("TRY");
+    expect(
+      (await root.client.put("/settings", { ...(await base()), defaultCurrency: "JPY" })).status,
+    ).toBe(400);
+    const saved = await json<{ defaultCurrency: string }>(
+      await expectStatus(
+        await root.client.put("/settings", { ...(await base()), defaultCurrency: "EUR" }),
+        200,
+      ),
+    );
+    expect(saved.defaultCurrency).toBe("EUR");
+    expect((await pub()).defaultCurrency).toBe("EUR");
+    // Para birimini göndermeyen eski istemci ayarı bozmaz.
+    await expectStatus(await root.client.put("/settings", await base()), 200);
+    expect(
+      (await json<{ defaultCurrency: string }>(await root.client.get("/settings"))).defaultCurrency,
+    ).toBe("EUR");
+  });
 });

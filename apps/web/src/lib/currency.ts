@@ -5,6 +5,9 @@
  * seçerse sayfadaki tutarlar tarayıcıda güncel kurla çevrilip yuvarlanır. Seçim tarayıcıda saklanır
  * (localStorage + çerez) ve tüm sayfalara uygulanır. JS yoksa TL görünür.
  *
+ * Ana para birimi (Ayarlar → Genel, `site.defaultCurrency`): sayfa sunucuda bu para biriminde yazılır ve ziyaretçi
+ * bir seçim yapmadıysa tarayıcıda da bu kalır. Kuru tanımsızsa TL gösterilir (`resolveDisplay`).
+ *
  * Sunucu tarafı işaretleme: TL tutarını gösteren öğe `data-try="<kuruş>"` taşır (yalnız tutar metni içerir).
  * Başka para birimindeki tutar `data-minor` + `data-cur` taşır. React adaları `useCurrency` ile aynı seçimi izler.
  */
@@ -22,6 +25,24 @@ export const isCurrency = (v: unknown): v is DisplayCurrency =>
 /** Kuru tanımlı (seçilebilir) para birimleri; TL her zaman. */
 export function availableCurrencies(rates: Rates): DisplayCurrency[] {
   return CURRENCIES.filter((c) => c === "TRY" || (rates[c] ?? 0) > 0);
+}
+
+/** Ana para birimi: kuru tanımlıysa kendisi, değilse TL. */
+export function resolveDisplay(preferred: unknown, rates: Rates): DisplayCurrency {
+  return isCurrency(preferred) && availableCurrencies(rates).includes(preferred)
+    ? preferred
+    : "TRY";
+}
+
+/** Sunucu çıktısında kullanılan gösterim: para birimi + kur tablosu (Astro.locals.display). */
+export interface Display {
+  cur: DisplayCurrency;
+  rates: Rates;
+}
+
+/** TL kuruş tutarını sitenin gösterim para biriminde biçimler (sunucu çıktısı; gösterim yoksa TL). */
+export function formatPrice(minor: number, localeTag: string, display?: Display): string {
+  return formatDisplay(minor, "TRY", display?.cur ?? "TRY", display?.rates ?? {}, localeTag);
 }
 
 /** `minor` (kuruş/sent) tutarı `from` para biriminden `to` para birimine çevirir; kur yoksa null. */
@@ -70,8 +91,8 @@ export function formatDisplay(
 /* ---------------- Tarayıcı ---------------- */
 
 /** Sayfanın kur tablosu ve dil etiketi (`<html data-rates data-ltag>`). */
-export function pageRates(): { rates: Rates; tag: string } {
-  if (typeof document === "undefined") return { rates: {}, tag: "tr-TR" };
+export function pageRates(): { rates: Rates; tag: string; base: DisplayCurrency } {
+  if (typeof document === "undefined") return { rates: {}, tag: "tr-TR", base: "TRY" };
   const el = document.documentElement;
   let rates: Rates;
   try {
@@ -79,7 +100,11 @@ export function pageRates(): { rates: Rates; tag: string } {
   } catch {
     rates = {};
   }
-  return { rates, tag: el.dataset["ltag"] ?? "tr-TR" };
+  return {
+    rates,
+    tag: el.dataset["ltag"] ?? "tr-TR",
+    base: resolveDisplay(el.dataset["dcur"], rates),
+  };
 }
 
 export function storedCurrency(rates: Rates): DisplayCurrency {
@@ -89,7 +114,10 @@ export function storedCurrency(rates: Rates): DisplayCurrency {
   } catch {
     /* depolama kapalı */
   }
-  return "TRY";
+  // Ziyaretçi seçim yapmadı: sitenin ana para birimi (sayfa da bununla yazıldı).
+  return typeof document === "undefined"
+    ? "TRY"
+    : resolveDisplay(document.documentElement.dataset["dcur"], rates);
 }
 
 export function setCurrency(cur: DisplayCurrency): void {

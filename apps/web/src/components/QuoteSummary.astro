@@ -1,6 +1,9 @@
 ---
 import type { Quote } from "../lib/api.ts";
-import { fill, formatMoney, formatShortDate, formatTry, localeTag, t } from "../lib/i18n.ts";
+import { fill, formatMoney, formatShortDate, localeTag, t } from "../lib/i18n.ts";
+import { formatPrice } from "../lib/currency.ts";
+/** TL kuruş → sitenin ana para birimi (sunucu çıktısı; ziyaretçi seçimi tarayıcıda `data-try` ile uygulanır). */
+const money = (minor: number, loc: string) => formatPrice(minor, localeTag(loc), Astro.locals.display);
 /** Sunucu teklifinin özeti (talep sayfası). Tutarlar API'den; burada hesap yapılmaz. */
 interface Props { quote: Quote; locale: string; }
 const { quote: q, locale } = Astro.props;
@@ -28,16 +31,16 @@ const tpl = (text: string, vals: Record<string, number>) =>
     {q.breakdown.exchangeRates.map((r) => r.rate && <p class="muted small">{fill(L.rateNote, { c: r.currency, r: Number(r.rate).toLocaleString(localeTag(locale)) })}</p>)}
     <dl class="quote-sum">
       <dt>{L.accommodation} ({q.nights} {L.nights})</dt>
-      <dd data-try={v.accommodationMinor}>{formatTry(v.accommodationMinor, locale)}</dd>
-      {v.discountMinor > 0 && <><dt>{L.discount}</dt><dd>−<span data-try={v.discountMinor}>{formatTry(v.discountMinor, locale)}</span></dd></>}
-      {v.cleaningMinor > 0 && <><dt>{L.cleaning}</dt><dd data-try={v.cleaningMinor}>{formatTry(v.cleaningMinor, locale)}</dd></>}
-      {v.poolHeatingMinor > 0 && <><dt>{L.poolHeating}</dt><dd data-try={v.poolHeatingMinor}>{formatTry(v.poolHeatingMinor, locale)}</dd></>}
+      <dd data-try={v.accommodationMinor}>{money(v.accommodationMinor, locale)}</dd>
+      {v.discountMinor > 0 && <><dt>{L.discount}</dt><dd>−<span data-try={v.discountMinor}>{money(v.discountMinor, locale)}</span></dd></>}
+      {v.cleaningMinor > 0 && <><dt>{L.cleaning}</dt><dd data-try={v.cleaningMinor}>{money(v.cleaningMinor, locale)}</dd></>}
+      {v.poolHeatingMinor > 0 && <><dt>{L.poolHeating}</dt><dd data-try={v.poolHeatingMinor}>{money(v.poolHeatingMinor, locale)}</dd></>}
       <dt class="quote-total">{L.total}</dt>
-      <dd class="quote-total" data-try={v.totalMinor}>{formatTry(v.totalMinor, locale)}</dd>
+      <dd class="quote-total" data-try={v.totalMinor}>{money(v.totalMinor, locale)}</dd>
     </dl>
-    <p class="muted small">{tpl(L.prepaymentNote, { p: v.prepaymentMinor, r: v.remainingMinor }).map((x) => (typeof x === "string" ? x : <span data-try={x.minor}>{formatTry(x.minor, locale)}</span>))}</p>
-    {v.depositMinor ? <p class="muted small">{L.deposit}: <span data-try={v.depositMinor}>{formatTry(v.depositMinor, locale)}</span> — {L.depositNote}</p> : null}
-    <p class="muted small" data-cur-note hidden>{L.curPayNote}</p>
+    <p class="muted small">{tpl(L.prepaymentNote, { p: v.prepaymentMinor, r: v.remainingMinor }).map((x) => (typeof x === "string" ? x : <span data-try={x.minor}>{money(x.minor, locale)}</span>))}</p>
+    {v.depositMinor ? <p class="muted small">{L.deposit}: <span data-try={v.depositMinor}>{money(v.depositMinor, locale)}</span> — {L.depositNote}</p> : null}
+    <p class="muted small" data-cur-note hidden={(Astro.locals.display?.cur ?? "TRY") === "TRY"}>{L.curPayNote}</p>
   </div>
 ) : (
   <div class="alert" role="alert">

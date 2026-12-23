@@ -1,8 +1,11 @@
 ---
 import Icon from "./Icon.astro";
 import type { SearchItem, VillaCard } from "../lib/api.ts";
-import { formatTry, localeTag, t } from "../lib/i18n.ts";
+import { localeTag, t } from "../lib/i18n.ts";
 import Img from "./Img.astro";
+import { formatPrice } from "../lib/currency.ts";
+/** TL kuruş → sitenin ana para birimi (sunucu çıktısı; ziyaretçi seçimi tarayıcıda `data-try` ile uygulanır). */
+const money = (minor: number, loc: string) => formatPrice(minor, localeTag(loc), Astro.locals.display);
 /**
  * Villa kartı. Fiyat: tarihli aramada konaklama toplamı (seçilen tarihler üstte; temizlik varsa "Temizlik dahil",
  * indirim varsa indirimsiz toplam üstü çizili ve indirim tutarı), değilse "…'den başlayan" gecelik fiyat.
@@ -89,13 +92,13 @@ const stayNote = stay ? `${L.stayTotal} · ${stay.nights} ${L.nights}${stay.clea
           ) : stay ? (
             <>
               {datesLabel && <span class="vcard-dates">{datesLabel}</span>}
-              {before && <s class="vcard-before" data-try={before}>{formatTry(before, locale)}</s>}
-              <strong data-try={stay.totalMinor}>{formatTry(stay.totalMinor, locale)}</strong>
+              {before && <s class="vcard-before" data-try={before}>{money(before, locale)}</s>}
+              <strong data-try={stay.totalMinor}>{money(stay.totalMinor, locale)}</strong>
               <span>{stayNote}</span>
-              {savingsMinor !== null && <span class="vcard-save">{savePre}<span data-try={savingsMinor}>{formatTry(savingsMinor, locale)}</span>{savePost}</span>}
+              {savingsMinor !== null && <span class="vcard-save">{savePre}<span data-try={savingsMinor}>{money(savingsMinor, locale)}</span>{savePost}</span>}
             </>
           ) : villa.fromNightlyMinor !== null ? (
-            <><strong data-try={villa.fromNightlyMinor}>{formatTry(villa.fromNightlyMinor, locale)}</strong><span>{L.nightlyFrom}</span></>
+            <><strong data-try={villa.fromNightlyMinor}>{money(villa.fromNightlyMinor, locale)}</strong><span>{L.nightlyFrom}</span></>
           ) : (
             <span>{L.priceOnRequest}</span>
           )}
@@ -122,9 +125,9 @@ const stayNote = stay ? `${L.stayTotal} · ${stay.nights} ${L.nights}${stay.clea
       {flexible ? (
         <><span class="flex-badge"><Icon name="sparkle" size={12} /> {L.cardFlexTitle}</span> <span class="muted">{L.cardFlexSub}</span></>
       ) : stay ? (
-        <>{before && <s class="muted" data-try={before}>{formatTry(before, locale)}</s>} <strong data-try={stay.totalMinor}>{formatTry(stay.totalMinor, locale)}</strong> <span class="muted">{stayNote}</span>{savingsMinor !== null && <span class="vcard-save"> {savePre}<span data-try={savingsMinor}>{formatTry(savingsMinor, locale)}</span>{savePost}</span>}</>
+        <>{before && <s class="muted" data-try={before}>{money(before, locale)}</s>} <strong data-try={stay.totalMinor}>{money(stay.totalMinor, locale)}</strong> <span class="muted">{stayNote}</span>{savingsMinor !== null && <span class="vcard-save"> {savePre}<span data-try={savingsMinor}>{money(savingsMinor, locale)}</span>{savePost}</span>}</>
       ) : villa.fromNightlyMinor !== null ? (
-        <><span class="muted">{L.fromPrice}</span> <strong data-try={villa.fromNightlyMinor}>{formatTry(villa.fromNightlyMinor, locale)}</strong>{L.fromSuffix && <span class="muted"> {L.fromSuffix}</span>}</>
+        <><span class="muted">{L.fromPrice}</span> <strong data-try={villa.fromNightlyMinor}>{money(villa.fromNightlyMinor, locale)}</strong>{L.fromSuffix && <span class="muted"> {L.fromSuffix}</span>}</>
       ) : (
         <span class="muted">{L.priceOnRequest}</span>
       )}
