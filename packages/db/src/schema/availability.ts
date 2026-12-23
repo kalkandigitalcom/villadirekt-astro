@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint,
   boolean,
   check,
   date,
@@ -19,9 +18,9 @@ import { users } from "./identity.ts";
 import { reservations } from "./reservations.ts";
 import { villas } from "./villas.ts";
 
-export const calendarSourceKind = pgEnum("calendar_source_kind", ["ical", "kiraligim"]);
+export const calendarSourceKind = pgEnum("calendar_source_kind", ["ical"]);
 
-/** Harici takvim kaynakları (iCal bağlantıları ve Kiraligim). */
+/** Harici takvim kaynakları (iCal bağlantıları). */
 export const externalCalendarSources = pgTable(
   "external_calendar_sources",
   {
@@ -144,6 +143,25 @@ export const villaBlocks = pgTable(
   ],
 );
 
+/**
+ * iCAL DIŞA AKTARMA — villa başına tek gizli bağlantı (Airbnb/Booking "takvim içe aktar" alanına verilir).
+ * Token yüksek entropili; arama SHA-256 hash'iyle yapılır, admin tekrar kopyalayabilsin diye token ayrıca
+ * uygulama anahtarıyla şifreli saklanır (ENCRYPTED_COLUMNS). Yenilenince eski bağlantı hemen geçersiz olur.
+ */
+export const villaIcalExports = pgTable(
+  "villa_ical_exports",
+  {
+    villaId: uuid()
+      .primaryKey()
+      .references(() => villas.id, { onDelete: "cascade" }),
+    tokenHash: text().notNull(),
+    tokenEncrypted: encrypted().notNull(),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("villa_ical_exports_token_hash_key").on(t.tokenHash)],
+);
+
 /** Kısa boşluklar önbelleği (2–6 gece). Zamanlanmış iş domain `findShortGaps` ile yeniden üretir. */
 export const shortGaps = pgTable(
   "short_gaps",
@@ -164,73 +182,4 @@ export const shortGaps = pgTable(
     check("short_gaps_nights_match", sql`${t.nights} = upper(${t.period}) - lower(${t.period})`),
     check("short_gaps_month_first_day", sql`extract(day from ${t.month}) = 1`),
   ],
-);
-
-/* ───────────── Kiraligim eklentisi ───────────── */
-
-export const kiraligimConnectionStatus = pgEnum("kiraligim_connection_status", [
-  "active",
-  "paused",
-  "disconnected",
-]);
-
-/** Kiraligim hesap ayarları (tek satır). Webhook secret uygulama anahtarıyla şifreli. */
-export const kiraligimSettings = pgTable(
-  "kiraligim_settings",
-  {
-    id: smallint().primaryKey().default(1),
-    accountId: uuid(),
-    accountName: text(),
-    accountCursor: text(),
-    cursorUpdatedAt: timestamp({ withTimezone: true }),
-    webhookUrl: text(),
-    webhookSecretEncrypted: encrypted(),
-    webhookRegisteredAt: timestamp({ withTimezone: true }),
-    lastSyncAt: timestamp({ withTimezone: true }),
-    lastSyncOk: boolean(),
-    lastErrorCode: text(),
-    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [check("kiraligim_settings_singleton", sql`${t.id} = 1`)],
-);
-
-export const kiraligimConnections = pgTable(
-  "kiraligim_connections",
-  {
-    id: uuid().primaryKey(),
-    villaId: uuid()
-      .notNull()
-      .references(() => villas.id, { onDelete: "cascade" }),
-    sourceId: uuid()
-      .notNull()
-      .references(() => externalCalendarSources.id, { onDelete: "cascade" }),
-    propertyId: uuid().notNull(),
-    propertyName: text(),
-    status: kiraligimConnectionStatus().notNull().default("active"),
-    lastChangeId: bigint({ mode: "number" }),
-    snapshotAt: timestamp({ withTimezone: true }),
-    windowFrom: date(),
-    windowTo: date(),
-    lastErrorCode: text(),
-    ...timestamps(),
-  },
-  (t) => [
-    uniqueIndex("kiraligim_connections_current_villa_key")
-      .on(t.villaId)
-      .where(sql`${t.status} IN ('active', 'paused')`),
-    uniqueIndex("kiraligim_connections_current_property_key")
-      .on(t.propertyId)
-      .where(sql`${t.status} IN ('active', 'paused')`),
-    index("kiraligim_connections_source_idx").on(t.sourceId),
-  ],
-);
-
-/** Webhook tekrar koruması: aynı olay iki kez işlenmez. */
-export const kiraligimWebhookEvents = pgTable(
-  "kiraligim_webhook_events",
-  {
-    eventId: uuid().primaryKey(),
-    receivedAt: createdAt(),
-  },
-  (t) => [index("kiraligim_webhook_events_received_idx").on(t.receivedAt)],
 );

@@ -90,7 +90,7 @@ servislerde kalan şey "doğru sırayla, doğru transaction içinde çağırmak"
 | `content`       | sayfa, blog, menü, SSS, koleksiyonlar, popup, site ayarları, yönlendirmeler     |
 | `i18n`          | site dilleri, çeviriler                                                         |
 | `search`        | filtreli arama, AI arama ayrıştırıcısı                                          |
-| `integrations`  | Kiraligim, KTB, TCMB                                                            |
+| `integrations`  | KTB, TCMB                                                                       |
 | `notifications` | mail şablonları, outbox                                                         |
 | `audit`         | aktivite kaydı                                                                  |
 

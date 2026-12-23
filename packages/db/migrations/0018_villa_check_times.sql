@@ -1,0 +1,3 @@
+ALTER TABLE "villas" ADD COLUMN "check_in_time" text;--> statement-breakpoint
+ALTER TABLE "villas" ADD COLUMN "check_out_time" text;--> statement-breakpoint
+ALTER TABLE "villas" ADD CONSTRAINT "villas_times_format" CHECK (("villas"."check_in_time" IS NULL OR "villas"."check_in_time" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') AND ("villas"."check_out_time" IS NULL OR "villas"."check_out_time" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'));

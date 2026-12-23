@@ -11,7 +11,11 @@ function MessagePage() {
   return (
     <RequirePermission perms={["inquiries.view"]}>
       <PageHeader title="Mesaj" back={{ to: "/mesajlar", label: "Mesajlar" }} />
-      <MessageDetail id={id} />
+      <div className="card inq-page">
+        <div className="card-body">
+          <MessageDetail id={id} />
+        </div>
+      </div>
     </RequirePermission>
   );
 }

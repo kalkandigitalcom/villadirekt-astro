@@ -15,6 +15,11 @@ export interface PresignedUpload {
 }
 
 export interface ObjectStorage {
+  /**
+   * Tarayıcı `presignPut` adresine doğrudan yükleyebilir mi? Bellek deposu (geliştirme sunucusunda) false:
+   * `memory://` adresine tarayıcı istek atamaz; yükleme isteği anlaşılır bir hatayla reddedilir.
+   */
+  readonly browserUploads?: boolean;
   presignPut(
     bucket: Bucket,
     key: string,

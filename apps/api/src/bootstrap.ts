@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { createDatabase } from "@villa/db";
 import { Redis } from "ioredis";
 import type { Env } from "./env.ts";
@@ -7,7 +8,11 @@ import { MemoryTransport, resendTransport } from "./mail/transport.ts";
 import { DataCipher } from "./security/crypto.ts";
 import { verifyEncryptionKeys } from "./security/key-check.ts";
 import { MemoryStorage } from "./storage/memory.ts";
+import { LocalStorage } from "./storage/local.ts";
 import { R2Storage } from "./storage/r2.ts";
+
+/** Depo kökü/var/storage (bu dosyanın konumuna göre; çalışma klasöründen bağımsız). */
+const DEFAULT_LOCAL_STORAGE_DIR = fileURLToPath(new URL("../../../var/storage", import.meta.url));
 
 /** API sunucusu ve iş giriş noktası aynı servis kurulumunu kullanır. */
 export async function createServices(env: Env, applicationName: string) {
@@ -32,15 +37,24 @@ export async function createServices(env: Env, applicationName: string) {
   };
   const storage =
     env.STORAGE_DRIVER === "memory"
-      ? new MemoryStorage()
-      : new R2Storage({
-          accountId: required(env.R2_ACCOUNT_ID, "R2_ACCOUNT_ID"),
-          accessKeyId: required(env.R2_ACCESS_KEY_ID, "R2_ACCESS_KEY_ID"),
-          secretAccessKey: required(env.R2_SECRET_ACCESS_KEY, "R2_SECRET_ACCESS_KEY"),
-          publicBucket: required(env.R2_PUBLIC_BUCKET, "R2_PUBLIC_BUCKET"),
-          privateBucket: required(env.R2_PRIVATE_BUCKET, "R2_PRIVATE_BUCKET"),
-          publicBaseUrl: required(env.MEDIA_PUBLIC_BASE_URL, "MEDIA_PUBLIC_BASE_URL"),
-        });
+      ? new MemoryStorage({ browserUploads: false })
+      : env.STORAGE_DRIVER === "local"
+        ? new LocalStorage({
+            root: env.LOCAL_STORAGE_DIR ?? DEFAULT_LOCAL_STORAGE_DIR,
+            // Admin aynı origin'den (`/api` → API) yükler: CORS gerekmez, oturum çerezi kapsamı değişmez.
+            uploadBaseUrl: `${env.ADMIN_ORIGIN}/api/local-storage/upload`,
+            // Site `/media/*` köprüsü açık kovayı aynı origin'den sunar: CSP gevşetilmez.
+            publicBaseUrl: env.MEDIA_PUBLIC_BASE_URL ?? `${env.PUBLIC_SITE_ORIGIN ?? ""}/media`,
+            secret: Buffer.from(env.DATA_ENCRYPTION_KEY, "base64"),
+          })
+        : new R2Storage({
+            accountId: required(env.R2_ACCOUNT_ID, "R2_ACCOUNT_ID"),
+            accessKeyId: required(env.R2_ACCESS_KEY_ID, "R2_ACCESS_KEY_ID"),
+            secretAccessKey: required(env.R2_SECRET_ACCESS_KEY, "R2_SECRET_ACCESS_KEY"),
+            publicBucket: required(env.R2_PUBLIC_BUCKET, "R2_PUBLIC_BUCKET"),
+            privateBucket: required(env.R2_PRIVATE_BUCKET, "R2_PRIVATE_BUCKET"),
+            publicBaseUrl: required(env.MEDIA_PUBLIC_BASE_URL, "MEDIA_PUBLIC_BASE_URL"),
+          });
   const http = createSafeHttp({
     userAgent: `villa-platform/${env.APP_VERSION} (+${env.ADMIN_ORIGIN})`,
   });
@@ -62,14 +76,12 @@ export async function createServices(env: Env, applicationName: string) {
     integrations: {
       publicSiteOrigin: env.PUBLIC_SITE_ORIGIN ?? null,
       publicApiOrigin: env.PUBLIC_API_ORIGIN ?? null,
+      mapSatelliteKey: env.ARCGIS_API_KEY ?? null,
       mail: {
         from: env.MAIL_FROM ?? null,
         fromName: env.MAIL_FROM_NAME ?? null,
         adminNotifyTo: env.MAIL_ADMIN_NOTIFY_TO,
       },
-      kiraligim: env.KIRALIGIM_API_KEY
-        ? { base: env.KIRALIGIM_API_BASE, apiKey: env.KIRALIGIM_API_KEY }
-        : null,
     },
   };
   return {

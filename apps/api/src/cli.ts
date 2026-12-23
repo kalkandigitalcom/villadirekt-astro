@@ -147,7 +147,7 @@ export const ENCRYPTED_COLUMNS = [
   { table: "users", column: "totp_secret" },
   { table: "property_owners", column: "iban_encrypted" },
   { table: "reservations", column: "identity_number_encrypted" },
-  { table: "kiraligim_settings", column: "webhook_secret_encrypted" },
+  { table: "villa_ical_exports", column: "token_encrypted" },
 ] as const;
 
 export interface EncryptionReport {
@@ -238,7 +238,8 @@ export async function rotateEncryptedData(
 /**
  * SON ÇARE (anahtar kalıcı olarak kaybedildiyse): okunamayan şifreli değerleri temizler.
  * 2FA'sı okunamayan kullanıcıların 2FA'sı sıfırlanır (bir sonraki girişte yeniden kurar, oturumları kapanır);
- * okunamayan IBAN/kimlik numaraları boşaltılır ve yeniden girilmesi gerekir. Geri alınamaz; denetlenir.
+ * okunamayan IBAN/kimlik numaraları boşaltılır ve yeniden girilmesi gerekir; okunamayan iCal dışa aktarma
+ * bağlantısı silinir (yönetici takvim ekranından yenisini oluşturur). Geri alınamaz; denetlenir.
  */
 export async function purgeUnreadableEncryptedData(
   db: Database,
@@ -258,7 +259,9 @@ export async function purgeUnreadableEncryptedData(
         } catch {
           purged++;
         }
-        if (table === "users")
+        if (table === "villa_ical_exports")
+          await tx.execute(sql`DELETE FROM villa_ical_exports WHERE ctid = ${row.ref}::tid`);
+        else if (table === "users")
           await tx.execute(
             sql`UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_used_step = NULL WHERE ctid = ${row.ref}::tid`,
           );

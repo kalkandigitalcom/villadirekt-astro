@@ -12,8 +12,8 @@ import { m } from "../helpers.ts";
 const paid = m(5000);
 
 describe("takvimi kapatan durumlar", () => {
-  it("pending ve confirmed kapatır; rejected ve cancelled açar", () => {
-    expect(RESERVATION_STATUSES.filter(blocksCalendar)).toEqual(["pending", "confirmed"]);
+  it("yalnız confirmed kapatır; bekleyen talep takvimi açık bırakır", () => {
+    expect(RESERVATION_STATUSES.filter(blocksCalendar)).toEqual(["confirmed"]);
     expect(isReservationStatus("confirmed")).toBe(true);
     expect(isReservationStatus("CONFIRMED")).toBe(false);
   });
@@ -35,7 +35,8 @@ describe("onay kuralı: ödeme alınmadan onay yok", () => {
       ok: true,
       isConfirmation: true,
       blocksCalendar: true,
-      requiresAvailabilityCheck: false,
+      // Bekleyen talep blok tutmaz: onay anında takvim kontrol edilir.
+      requiresAvailabilityCheck: true,
     });
   });
 });
@@ -64,6 +65,14 @@ describe("durum geçişleri", () => {
     });
   });
 
+  it("bekleyenin reddi/iptali kontrol istemez", () => {
+    expect(planStatusChange("pending", "rejected", { paidAmount: null })).toMatchObject({
+      ok: true,
+      blocksCalendar: false,
+      requiresAvailabilityCheck: false,
+    });
+  });
+
   it("iptal/red takvimi açar", () => {
     expect(planStatusChange("confirmed", "cancelled", { paidAmount: paid })).toMatchObject({
       ok: true,
@@ -71,10 +80,10 @@ describe("durum geçişleri", () => {
     });
   });
 
-  it("yeniden açma takvimi tekrar kapatır ve çakışma kontrolü ister", () => {
+  it("yeniden açma takvimi kapatmaz ama dolu tarih kontrolü ister", () => {
     expect(planStatusChange("cancelled", "pending", { paidAmount: null })).toMatchObject({
       ok: true,
-      blocksCalendar: true,
+      blocksCalendar: false,
       requiresAvailabilityCheck: true,
       isConfirmation: false,
     });

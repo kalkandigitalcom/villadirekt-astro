@@ -1,3 +1,4 @@
+import { isFeatureIconKey } from "./feature-icons.ts";
 import { z } from "zod";
 
 /**
@@ -74,14 +75,24 @@ export const CatalogTranslationInput = z.object({
   slug: slug.optional(),
 });
 
+/** Yalnız özelliklerde: ikon anahtarı (FEATURE_ICONS); null = addan otomatik öneri. */
+const featureIcon = z
+  .string()
+  .regex(/^[a-z0-9-]{1,64}$/)
+  .refine(isFeatureIconKey, "Geçersiz ikon")
+  .nullable()
+  .optional();
+
 export const CatalogItemCreateSchema = z.object({
   sortOrder: z.number().int().min(0).max(100_000).optional(),
   showOnHomepage: z.boolean().optional(),
+  icon: featureIcon,
   translations: z.array(CatalogTranslationInput).min(1).max(10),
 });
 export const CatalogItemUpdateSchema = z.object({
   sortOrder: z.number().int().min(0).max(100_000).optional(),
   showOnHomepage: z.boolean().optional(),
+  icon: featureIcon,
   translations: z.array(CatalogTranslationInput).max(10).optional(),
   removeLocales: z.array(locale).max(10).optional(),
 });
@@ -109,18 +120,94 @@ export const VillaTranslationInput = z.object({
   seoDescription: optionalText(320),
 });
 
+/** Villanın gerçek ismi (yalnız panelde; isteğe bağlı). Boş metin null sayılır. */
+const realTitle = z
+  .string()
+  .trim()
+  .max(160)
+  .nullish()
+  .transform((s) => s || null);
+
 export const VillaCreateSchema = z.object({
-  realTitle: z.string().trim().min(1).max(160),
+  realTitle,
   regionId: uuid.nullable().default(null),
   translations: z.array(VillaTranslationInput).min(1).max(10),
 });
 
-const room = z.object({
-  name: z.string().trim().min(1).max(80),
-  detail: z.string().trim().max(200).default(""),
+export const DistanceUnitSchema = z.enum(["km", "m"]);
+export type DistanceUnit = z.infer<typeof DistanceUnitSchema>;
+/** Villa mesafesi: katalogdaki yer + sayı (en fazla 2 ondalık) + birim. */
+export const DistanceInput = z.object({
+  placeId: z.string().uuid(),
+  value: z
+    .number()
+    .positive()
+    .max(9_999_999)
+    .refine((v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6, "En fazla 2 ondalık"),
+  unit: DistanceUnitSchema,
 });
+export type DistanceSave = z.infer<typeof DistanceInput>;
+
+/** Yatak odası yatak tipi (panelde "Başlık"). */
+export const BedTypeSchema = z.enum(["single", "double", "double_single"]);
+export type BedType = z.infer<typeof BedTypeSchema>;
+export const BED_TYPE_LABELS: Record<BedType, string> = {
+  single: "Tek Kişilik",
+  double: "Çift Kişilik",
+  double_single: "Çift Kişilik + Tek Kişilik",
+};
+/** Yatak odası kartı: yatak tipi ve adet. */
+export const BedroomSchema = z.object({
+  bed: BedTypeSchema,
+  count: z.number().int().min(1).max(50),
+});
+export type Bedroom = z.infer<typeof BedroomSchema>;
+
+/** Banyo tipi (panelde "Başlık"). */
+export const BathTypeSchema = z.enum(["ensuite", "shared"]);
+export type BathType = z.infer<typeof BathTypeSchema>;
+export const BATH_TYPE_LABELS: Record<BathType, string> = {
+  ensuite: "Ebeveyn",
+  shared: "Ortak kullanım",
+};
+/** Banyo kartı: banyo tipi ve adet. */
+export const BathroomSchema = z.object({
+  bath: BathTypeSchema,
+  count: z.number().int().min(1).max(50),
+});
+export type Bathroom = z.infer<typeof BathroomSchema>;
+
+/** Saklanan banyo listesi: yalnız geçerli kartlar (eski biçim atlanır). Boş liste null'dır. */
+export function storedBathrooms(raw: unknown): Bathroom[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out = raw.flatMap((x) => {
+    const r = BathroomSchema.safeParse(x);
+    return r.success ? [r.data] : [];
+  });
+  return out.length > 0 ? out : null;
+}
+
+/**
+ * Saklanan yatak odası listesi: yalnız geçerli kartlar döner (eski biçimdeki {name, detail} kayıtlar atlanır,
+ * bir sonraki kayıtta yeni biçimle yazılır). Boş liste null'dır.
+ */
+export function storedBedrooms(raw: unknown): Bedroom[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out = raw.flatMap((x) => {
+    const r = BedroomSchema.safeParse(x);
+    return r.success ? [r.data] : [];
+  });
+  return out.length > 0 ? out : null;
+}
 const minorAmount = z.number().int().min(0).max(1_000_000_000_000);
 const optionalPositive = z.number().int().min(1).max(10_000).nullable();
+const clockTime = z
+  .string()
+  .trim()
+  .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, "Saat SS:DD biçiminde olmalı (ör. 16:00)")
+  .nullish()
+  .or(z.literal("").transform(() => null))
+  .transform((s) => s || null);
 
 export const PoolInput = z.object({
   kind: z.enum(["main", "indoor", "child"]),
@@ -139,15 +226,14 @@ export const PoolInput = z.object({
  */
 export const VillaSaveSchema = z.object({
   expectedRevision: z.number().int().min(1),
-  realTitle: z.string().trim().min(1).max(160),
+  realTitle,
   regionId: uuid.nullable(),
   ownerId: uuid.nullable(),
   maxGuests: optionalPositive,
   bedrooms: z.number().int().min(0).max(100).nullable(),
   bathrooms: z.number().int().min(0).max(100).nullable(),
-  bedroomLayout: z.array(room).max(50).nullable(),
-  bathroomLayout: z.array(room).max(50).nullable(),
-  pricingCurrency: CurrencySchema,
+  bedroomLayout: z.array(BedroomSchema).max(50).nullable(),
+  bathroomLayout: z.array(BathroomSchema).max(50).nullable(),
   cleaningFeeMinor: minorAmount.nullable(),
   cleaningCurrency: CurrencySchema,
   cleaningWaivedFromNights: optionalPositive,
@@ -157,6 +243,9 @@ export const VillaSaveSchema = z.object({
   poolHeatingCurrency: CurrencySchema,
   poolHeatingMonths: z.array(z.number().int().min(1).max(12)).max(12).nullable(),
   minimumStayNights: optionalPositive,
+  /** Giriş / çıkış saati "SS:DD" (24 saat); boş = belirtilmedi. */
+  checkInTime: clockTime,
+  checkOutTime: clockTime,
   prepaymentRateBp: z.number().int().min(1).max(10_000).nullable(),
   commissionRateBp: z.number().int().min(0).max(10_000),
   latitude: coordinate(90),
@@ -170,16 +259,11 @@ export const VillaSaveSchema = z.object({
   ruleIds: z.array(uuid).max(100),
   inclusionIds: z.array(uuid).max(100),
   pools: z.array(PoolInput).max(3),
-  distances: z
-    .array(
-      z.object({
-        title: z.string().trim().min(1).max(80),
-        distance: z.string().trim().min(1).max(40),
-      }),
-    )
-    .max(50),
+  /** Mesafeler: yer katalogdan (mesafe yerleri) seçilir; mesafe sayı + birim. */
+  distances: z.array(DistanceInput).max(50),
   /** YouTube bağlantısı veya video kimliği. */
-  videos: z.array(z.string().trim().min(1).max(300)).max(20),
+  /** Villada tek YouTube videosu (dizi biçimi korunur). */
+  videos: z.array(z.string().trim().min(1).max(300)).max(1),
 });
 export type VillaSave = z.infer<typeof VillaSaveSchema>;
 
@@ -238,6 +322,7 @@ export const DiscountInputSchema = z.object({
   percent: z.number().min(0.01).max(100).optional(),
   /** fixed: o gecenin nihai özel fiyatı */
   fixedAmount: AmountSchema.optional(),
+  /** YOK SAYILIR: para birimi, seçilen tarihlerdeki fiyat döneminden sunucuda alınır (eski istemciler için kabul). */
   fixedCurrency: CurrencySchema.optional(),
   mode: z.enum(["strict", "overwrite"]).default("strict"),
 });

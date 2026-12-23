@@ -5,6 +5,9 @@ import {
   blogPostTranslations,
   blogPosts,
   featureTranslations,
+  features as featuresTable,
+  houseRules as houseRulesTable,
+  priceInclusions as priceInclusionsTable,
   houseRuleTranslations,
   locales,
   mediaAssets,
@@ -32,17 +35,30 @@ import {
   villaTypes,
   villaVideos,
   villas,
+  faqs,
+  faqTranslations,
+  villaReviews,
 } from "@villa/db/schema";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import type { Hono, Context } from "hono";
 import { z } from "zod";
 import { consume, type Limit } from "../auth/rate-limit.ts";
+import {
+  CATALOG_ICON_FALLBACK,
+  DEFAULT_FEATURE_ICON_STYLE,
+  featureIconFor,
+  storedBathrooms,
+  storedBedrooms,
+  GTM_ID,
+} from "@villa/contracts";
+import { plainExcerpt, richTextFromStored } from "../content/html.ts";
 import { cachedJson } from "../http/cache.ts";
 import type { AdminServices, AppEnv } from "../http/context.ts";
 import { single } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseQuery } from "../http/validate.ts";
 import { sha256Hex } from "../security/crypto.ts";
+import { fromNightlyPrices, publicRates, villaFees, villaPricePeriods } from "./prices.ts";
 
 /**
  * PUBLIC OKUMA UÇLARI (Faz 8, ADR 0016) — site sunucusu (Astro SSR) iç ağdan çağırır.
@@ -55,8 +71,8 @@ import { sha256Hex } from "../security/crypto.ts";
  *   dolmuş ayrımı yapılmaz (404).
  */
 type Services = AdminServices;
-const LOCALE = z.string().regex(/^[a-z]{2}$/);
-const SLUG = z
+export const LOCALE = z.string().regex(/^[a-z]{2}$/);
+export const SLUG = z
   .string()
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
   .max(160);
@@ -74,7 +90,7 @@ const tokenLookupPerIp = (ip: string): Limit => ({
 
 const notFound = () => new AppError("NOT_FOUND", "Bulunamadı.");
 
-function param<T>(schema: z.ZodType<T>, value: string | undefined): T {
+export function param<T>(schema: z.ZodType<T>, value: string | undefined): T {
   const r = schema.safeParse(value);
   if (!r.success) throw notFound(); // biçimsiz adres = yok (bilgi sızdırmaz)
   return r.data;
@@ -93,7 +109,7 @@ export interface PublicImage {
   alt: string | null;
 }
 
-function toImage(
+export function toImage(
   storage: Services["storage"],
   variants: unknown,
   alt: string | null,
@@ -108,6 +124,20 @@ function toImage(
     srcset: list.map((v) => `${storage.publicUrl(v.key)} ${v.width}w`).join(", "),
     alt,
   };
+}
+
+/** Kare simge boyutları (favicon): yalnız hazır görsel; küçükten büyüğe. */
+async function faviconSizes(services: Services, id: string | null) {
+  if (!id) return null;
+  const [row] = await services.db
+    .select({ variants: mediaAssets.variants, status: mediaAssets.status })
+    .from(mediaAssets)
+    .where(eq(mediaAssets.id, id));
+  const list = row?.status === "ready" ? ((row.variants as Variant[] | null) ?? []) : [];
+  if (!list.length) return null;
+  return list
+    .map((v) => ({ size: v.width, url: services.storage.publicUrl(v.key) }))
+    .sort((a, b) => a.size - b.size);
 }
 
 async function assetImages(
@@ -128,7 +158,7 @@ async function assetImages(
   return out;
 }
 
-async function siteLocales(db: Services["db"]) {
+export async function siteLocales(db: Services["db"]) {
   const [s] = await db
     .select({ d: siteSettings.defaultLocale, m: siteSettings.multilingualEnabled })
     .from(siteSettings);
@@ -143,21 +173,51 @@ async function siteLocales(db: Services["db"]) {
   return { defaultLocale, locales: list };
 }
 
-async function assertLocale(db: Services["db"], locale: string) {
+export async function assertLocale(db: Services["db"], locale: string) {
   const { locales: list } = await siteLocales(db);
   if (!list.includes(locale)) throw notFound();
 }
 
 /** Bölgenin etkin aktifliği (kendisi ve tüm üstleri aktif). */
-const regionEffectivelyActive = (regionIdCol: SQL | typeof villas.regionId) =>
+export const regionEffectivelyActive = (regionIdCol: SQL | typeof villas.regionId) =>
   sql`NOT EXISTS (SELECT 1 FROM regions r JOIN regions a ON a.id = ANY (r.path) WHERE r.id = ${regionIdCol} AND NOT a.is_active)`;
 
 /** Sitede görünen villa: aktif, silinmemiş, (varsa) bölgesi etkin aktif. */
-const villaVisible = and(
+export const villaVisible = and(
   eq(villas.isActive, true),
   isNull(villas.deletedAt),
   or(isNull(villas.regionId), regionEffectivelyActive(villas.regionId)),
 );
+
+/**
+ * Yasal metin sayfaları (Faz 8.4): ayarlarda seçili, yayında ve istenen dilde çevirisi olan KVKK aydınlatma ve
+ * kiralama koşulları sayfaları. Biri eksikse public rezervasyon talebi alınmaz.
+ */
+export async function legalPages(db: Services["db"], locale: string) {
+  const [s] = await db
+    .select({
+      privacy: siteSettings.privacyPageId,
+      terms: siteSettings.termsPageId,
+      cookies: siteSettings.cookiePageId,
+    })
+    .from(siteSettings);
+  const one = async (id: string | null | undefined) => {
+    if (!id) return null;
+    const [p] = await db
+      .select({ title: pageTranslations.title, slug: pageTranslations.slug })
+      .from(pages)
+      .innerJoin(
+        pageTranslations,
+        and(eq(pageTranslations.pageId, pages.id), eq(pageTranslations.locale, locale)),
+      )
+      .where(and(eq(pages.id, id), eq(pages.isActive, true)));
+    return p ? { title: p.title, path: sitePath(locale, "page", p.slug) } : null;
+  };
+  const privacy = await one(s?.privacy);
+  // Çerez politikası: seçili sayfa; yoksa KVKK aydınlatma metni.
+  const cookies = (await one(s?.cookies)) ?? privacy;
+  return { privacy, terms: await one(s?.terms), cookies };
+}
 
 /* ───────────── Villa kartı (liste/öneri) ───────────── */
 
@@ -172,9 +232,13 @@ export interface VillaCard {
   bedrooms: number | null;
   bathrooms: number | null;
   image: PublicImage | null;
+  /** "…'den başlayan" gecelik fiyat, TRY kuruş (bugünden sonra geçerli en düşük); fiyat yoksa null. */
+  fromNightlyMinor: number | null;
+  /** Onaylı misafir yorumlarının ortalaması (1 ondalık) ve sayısı; yorum yoksa null. */
+  rating: { average: number; count: number } | null;
 }
 
-async function villaCards(
+export async function villaCards(
   services: Services,
   locale: string,
   where: SQL | undefined,
@@ -196,6 +260,10 @@ async function villaCards(
       coverAlt: sql<
         string | null
       >`(SELECT t.alt FROM villa_images i JOIN villa_image_translations t ON t.image_id = i.id AND t.locale = ${locale} WHERE i.villa_id = ${villas.id} AND i.is_cover)`,
+      reviewCount: sql<number>`(SELECT count(*)::int FROM villa_reviews r WHERE r.villa_id = ${villas.id} AND r.is_approved)`,
+      reviewAverage: sql<
+        number | null
+      >`(SELECT round(avg(r.rating), 1)::float FROM villa_reviews r WHERE r.villa_id = ${villas.id} AND r.is_approved)`,
     })
     .from(villas)
     .innerJoin(
@@ -206,6 +274,10 @@ async function villaCards(
     .orderBy(...(opts.order ?? [asc(villas.sortOrder), asc(villas.id)]))
     .limit(opts.limit)
     .offset(opts.offset ?? 0);
+  const prices = await fromNightlyPrices(
+    services,
+    rows.map((r) => r.id),
+  );
   return rows.map((r): VillaCard => ({
     id: r.id,
     title: r.title,
@@ -217,7 +289,72 @@ async function villaCards(
     bedrooms: r.bedrooms,
     bathrooms: r.bathrooms,
     image: toImage(services.storage, r.cover, r.coverAlt ?? r.title),
+    fromNightlyMinor: prices.get(r.id) ?? null,
+    rating: r.reviewCount > 0 ? { average: r.reviewAverage ?? 0, count: r.reviewCount } : null,
   }));
+}
+
+/**
+ * Villa sayfasındaki "Benzer villalar": aynı bölge → kardeş bölge (aynı üst bölge) → ortak villa tipi; en çok 3 (tek satır).
+ * Yayında olmayan villalar zaten `villaCards` görünürlük koşuluyla elenir.
+ */
+export async function similarVillas(
+  services: Services,
+  locale: string,
+  villa: { id: string; regionId: string | null },
+) {
+  const sameRegion = villa.regionId ? sql`${villas.regionId} = ${villa.regionId}` : sql`false`;
+  const siblingRegion = villa.regionId
+    ? sql`${villas.regionId} IN (SELECT r.id FROM regions r WHERE r.parent_id IS NOT NULL AND r.parent_id = (SELECT p.parent_id FROM regions p WHERE p.id = ${villa.regionId}))`
+    : sql`false`;
+  const sharedTypes = sql`(SELECT count(*) FROM villa_type_links a JOIN villa_type_links b ON a.type_id = b.type_id WHERE a.villa_id = ${villas.id} AND b.villa_id = ${villa.id})`;
+  return villaCards(
+    services,
+    locale,
+    and(
+      sql`${villas.id} <> ${villa.id}`,
+      sql`(${sameRegion} OR ${siblingRegion} OR ${sharedTypes} > 0)`,
+    ),
+    {
+      limit: 3,
+      order: [
+        sql`CASE WHEN ${sameRegion} THEN 0 WHEN ${siblingRegion} THEN 1 ELSE 2 END`,
+        sql`${sharedTypes} DESC`,
+        asc(villas.sortOrder),
+        asc(villas.id),
+      ],
+    },
+  );
+}
+
+/* ───────────── Misafir yorumları ───────────── */
+
+export const REVIEWS_ON_PAGE = 50;
+
+async function villaReviewsFor(services: Services, villaId: string) {
+  const approved = and(eq(villaReviews.villaId, villaId), eq(villaReviews.isApproved, true));
+  const [stats] = await services.db
+    .select({
+      count: sql<number>`count(*)::int`,
+      average: sql<number | null>`round(avg(${villaReviews.rating}), 1)::float`,
+    })
+    .from(villaReviews)
+    .where(approved);
+  const items = await services.db
+    .select({
+      id: villaReviews.id,
+      guestName: villaReviews.guestName,
+      rating: villaReviews.rating,
+      comment: villaReviews.comment,
+      stayDate: villaReviews.stayDate,
+      featured: villaReviews.isFeatured,
+      createdAt: villaReviews.createdAt,
+    })
+    .from(villaReviews)
+    .where(approved)
+    .orderBy(desc(villaReviews.isFeatured), desc(villaReviews.createdAt), desc(villaReviews.id))
+    .limit(REVIEWS_ON_PAGE);
+  return { count: stats?.count ?? 0, average: stats?.average ?? null, items };
 }
 
 /* ───────────── Menü ───────────── */
@@ -405,6 +542,8 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               image: img(s.defaultOgImageAssetId),
             },
             logo: img(s.siteLogoAssetId),
+            // Sekme simgesi (kare): boyut → adres. Yüklenmemişse site varsayılan simgeyi kullanır.
+            favicon: await faviconSizes(services, s.faviconAssetId),
             footerLogo: img(s.footerLogoAssetId),
             hero: {
               enabled: s.heroEnabled,
@@ -423,7 +562,21 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               overlayOpacity: s.heroOverlayOpacity === null ? null : Number(s.heroOverlayOpacity),
             },
             pageHeroBackground: img(s.pageHeroBackgroundAssetId),
+            // "Kiralık villalar" (tüm villalar) sayfası metinleri; boşsa site kendi varsayılanını kullanır.
+            allVillas: {
+              title: t?.allVillasTitle ?? null,
+              intro: t?.allVillasIntro ?? null,
+              metaTitle: t?.allVillasMetaTitle ?? null,
+              metaDescription: t?.allVillasMetaDescription ?? null,
+            },
+            legal: await legalPages(services.db, locale),
+            // Google Tag Manager: yalnız geçerli kimlik (DB kısıtı + burada tekrar); ziyaretçi izni olmadan yüklenmez.
+            analytics: {
+              gtmId: s.gtmContainerId && GTM_ID.test(s.gtmContainerId) ? s.gtmContainerId : null,
+            },
             menu: await resolveMenu(services, locale),
+            // Görüntüleme para birimi seçici (TL'den çeviri; 1 birim = kaç TL). Önbellek süresi kadar gecikebilir.
+            rates: await publicRates(services),
           };
         },
       ),
@@ -466,14 +619,98 @@ export function registerPublicContent(app: Hono<AppEnv>) {
             services,
             types.map((t) => t.coverAssetId),
           );
+          // Tipteki sitede görünen villa sayısı (liste sayfasıyla aynı ölçüt: görünür + bu dilde çevirisi var).
+          const counts = types.length
+            ? await services.db
+                .select({ typeId: villaTypeLinks.typeId, n: sql<number>`count(*)::int` })
+                .from(villaTypeLinks)
+                .innerJoin(villas, eq(villas.id, villaTypeLinks.villaId))
+                .innerJoin(
+                  villaTranslations,
+                  and(
+                    eq(villaTranslations.villaId, villas.id),
+                    eq(villaTranslations.locale, locale),
+                  ),
+                )
+                .where(
+                  and(
+                    villaVisible,
+                    inArray(
+                      villaTypeLinks.typeId,
+                      types.map((t) => t.id),
+                    ),
+                  ),
+                )
+                .groupBy(villaTypeLinks.typeId)
+            : [];
+          const countOf = new Map(counts.map((r) => [r.typeId, r.n]));
+
+          // Öne çıkan bölgeler: kapak görseli olan, etkin aktif ve sitede görünen villası bulunan bölgeler
+          // (alt bölgelerdeki villalar dahil); en çok villası olan 6 bölge.
+          const regionRows = (await services.db.execute(sql`
+            SELECT r.id, r.cover_asset_id AS "coverAssetId", t.name, t.slug,
+                   coalesce(t.seo_description, t.description) AS "about",
+                   array_agg(DISTINCT v.id)::text[] AS "villaIds"
+            FROM regions r
+            JOIN region_translations t ON t.region_id = r.id AND t.locale = ${locale}
+            JOIN regions vr ON r.id = ANY (vr.path)
+            JOIN villas v ON v.region_id = vr.id
+            JOIN villa_translations vt ON vt.villa_id = v.id AND vt.locale = ${locale}
+            WHERE r.cover_asset_id IS NOT NULL
+              AND ${regionEffectivelyActive(sql`r.id`)}
+              AND v.is_active AND v.deleted_at IS NULL
+              AND ${regionEffectivelyActive(sql`v.region_id`)}
+            GROUP BY r.id, t.name, t.slug, t.seo_description, t.description
+            ORDER BY count(DISTINCT v.id) DESC, r.sort_order, t.name
+            LIMIT 6
+          `)) as unknown as {
+            id: string;
+            coverAssetId: string;
+            name: string;
+            slug: string;
+            about: string | null;
+            villaIds: string[];
+          }[];
+          const [regionCovers, regionPrices] = await Promise.all([
+            assetImages(
+              services,
+              regionRows.map((r) => r.coverAssetId),
+            ),
+            fromNightlyPrices(services, [...new Set(regionRows.flatMap((r) => r.villaIds))]),
+          ]);
+          const minPrice = (ids: string[]) => {
+            const ps = ids
+              .map((id) => regionPrices.get(id))
+              .filter((p): p is number => typeof p === "number");
+            return ps.length ? Math.min(...ps) : null;
+          };
           return {
             villaTypes: types.map((t) => ({
               name: t.name,
               path: sitePath(locale, "villa_type", t.slug),
               image: t.coverAssetId ? (covers.get(t.coverAssetId) ?? null) : null,
+              villaCount: countOf.get(t.id) ?? 0,
+            })),
+            regions: regionRows.map((r) => ({
+              name: r.name,
+              path: sitePath(locale, "region", r.slug),
+              about: plainExcerpt(r.about, 90),
+              image: regionCovers.get(r.coverAssetId) ?? null,
+              villaCount: r.villaIds.length,
+              fromNightlyMinor: minPrice(r.villaIds),
             })),
             villas: await villaCards(services, locale, undefined, { limit: 12 }),
             posts: (await blogList(services, locale, { page: 1, perPage: 3 })).items,
+            // Sık sorulan sorular: yayındaki ve bu dilde çevirisi olanlar, admin sırasıyla.
+            faqs: await services.db
+              .select({ question: faqTranslations.question, answer: faqTranslations.answer })
+              .from(faqs)
+              .innerJoin(
+                faqTranslations,
+                and(eq(faqTranslations.faqId, faqs.id), eq(faqTranslations.locale, locale)),
+              )
+              .where(eq(faqs.isActive, true))
+              .orderBy(asc(faqs.sortOrder), asc(faqs.createdAt)),
           };
         },
       ),
@@ -1134,7 +1371,7 @@ async function villaPublicDetail(
       )
       .where(eq(villaTypeLinks.villaId, id)),
     db
-      .select({ name: featureTranslations.name })
+      .select({ name: featureTranslations.name, icon: featuresTable.icon })
       .from(villaFeatureLinks)
       .innerJoin(
         featureTranslations,
@@ -1143,9 +1380,11 @@ async function villaPublicDetail(
           eq(featureTranslations.locale, locale),
         ),
       )
-      .where(eq(villaFeatureLinks.villaId, id)),
+      .innerJoin(featuresTable, eq(featuresTable.id, villaFeatureLinks.featureId))
+      .where(eq(villaFeatureLinks.villaId, id))
+      .orderBy(asc(featuresTable.sortOrder), asc(featuresTable.id)),
     db
-      .select({ name: houseRuleTranslations.title })
+      .select({ name: houseRuleTranslations.title, icon: houseRulesTable.icon })
       .from(villaRuleLinks)
       .innerJoin(
         houseRuleTranslations,
@@ -1154,9 +1393,11 @@ async function villaPublicDetail(
           eq(houseRuleTranslations.locale, locale),
         ),
       )
-      .where(eq(villaRuleLinks.villaId, id)),
+      .innerJoin(houseRulesTable, eq(houseRulesTable.id, villaRuleLinks.ruleId))
+      .where(eq(villaRuleLinks.villaId, id))
+      .orderBy(asc(houseRulesTable.sortOrder), asc(houseRulesTable.id)),
     db
-      .select({ name: priceInclusionTranslations.title })
+      .select({ name: priceInclusionTranslations.title, icon: priceInclusionsTable.icon })
       .from(villaInclusionLinks)
       .innerJoin(
         priceInclusionTranslations,
@@ -1165,7 +1406,9 @@ async function villaPublicDetail(
           eq(priceInclusionTranslations.locale, locale),
         ),
       )
-      .where(eq(villaInclusionLinks.villaId, id)),
+      .innerJoin(priceInclusionsTable, eq(priceInclusionsTable.id, villaInclusionLinks.inclusionId))
+      .where(eq(villaInclusionLinks.villaId, id))
+      .orderBy(asc(priceInclusionsTable.sortOrder), asc(priceInclusionsTable.id)),
     db
       .select({
         variants: villaImages.variants,
@@ -1194,7 +1437,19 @@ async function villaPublicDetail(
       .from(villaPools)
       .where(eq(villaPools.villaId, id)),
     db
-      .select({ title: villaDistances.title, distance: villaDistances.distance })
+      .select({
+        // Yer adı istenen dilde; yoksa varsayılan dilde. Sütun tam adla yazılır: Drizzle tek tablolu sorguda
+        // tablo adını atar ve alt sorgudaki "place_id" t.place_id'ye bağlanırdı.
+        title: sql<string>`coalesce(
+          (SELECT t.title FROM distance_place_translations t WHERE t.place_id = "villa_distances"."place_id" AND t.locale = ${locale}),
+          (SELECT t.title FROM distance_place_translations t WHERE t.place_id = "villa_distances"."place_id" AND t.locale = ${defaultLocale}),
+          '')`,
+        value: villaDistances.value,
+        unit: villaDistances.unit,
+        icon: sql<
+          string | null
+        >`(SELECT p.icon FROM distance_places p WHERE p.id = "villa_distances"."place_id")`,
+      })
       .from(villaDistances)
       .where(eq(villaDistances.villaId, id))
       .orderBy(asc(villaDistances.sortOrder)),
@@ -1232,33 +1487,68 @@ async function villaPublicDetail(
     locale: t.locale,
     title: t.title,
     slug: t.slug,
-    description: t.description,
+    /** Düz metin (JSON-LD, özetler); sayfada gösterilecek biçimli hali `descriptionHtml`. */
+    description: plainExcerpt(t.description, 5000),
+    descriptionHtml: richTextFromStored(t.description),
     badge: t.badge,
     seoTitle: t.seoTitle,
     seoDescription: t.seoDescription,
     // Gizli bağlantıyla açılan veya noindex işaretli sayfa arama motoruna kapalıdır.
     noindex: privateLink || v.noindex || !v.isActive,
     privateLink,
+    /** Takvim ve teklif yalnız yayındaki villada (taslak villa gizli bağlantıyla görülebilir ama talep alınmaz). */
+    bookable: v.isActive && !v.deletedAt,
     maxGuests: v.maxGuests,
     bedrooms: v.bedrooms,
     bathrooms: v.bathrooms,
-    bedroomLayout: v.bedroomLayout,
-    bathroomLayout: v.bathroomLayout,
+    bedroomLayout: storedBedrooms(v.bedroomLayout),
+    bathroomLayout: storedBathrooms(v.bathroomLayout),
     minimumStayNights: v.minimumStayNights,
-    pricingCurrency: v.pricingCurrency,
+    /** Giriş / çıkış saati (SS:DD); boşsa null. */
+    checkInTime: v.checkInTime,
+    checkOutTime: v.checkOutTime,
+    fromNightlyMinor: (await fromNightlyPrices(services, [v.id])).get(v.id) ?? null,
+    /** Dönem fiyatları (TRY kuruş/gece, indirim dahil; bugünden itibaren). */
+    pricePeriods: await villaPricePeriods(services, v.id),
+    /** Güncel kurlar (1 birim = kaç TL); fiyat tablosunda döviz karşılığı göstermek için. Tanımsız kur yok. */
+    rates: await publicRates(services),
+    /** Benzer villalar (aynı/kardeş bölge, ortak tip); en çok 3 kart. */
+    similar: await similarVillas(services, locale, { id: v.id, regionId: v.regionId }),
+    /** Onaylı misafir yorumları: ortalama/sayı tümünden; liste öne çıkan önce, sonra en yeni (en çok 50). */
+    reviews: await villaReviewsFor(services, v.id),
+    /** Ek ücretler TL kuruş (temizlik, depozito, havuz ısıtma); tanımsız olan null. */
+    fees: await villaFees(services, v.id),
     location:
       v.latitude && v.longitude ? { lat: Number(v.latitude), lng: Number(v.longitude) } : null,
     tourismDocumentNumber: v.tourismDocumentNumber,
     region: region.map((r) => ({ name: r.name, path: sitePath(t.locale, "region", r.slug) })),
     types: types.map((x) => ({ name: x.name, path: sitePath(locale, "villa_type", x.slug) })),
     features: names(features),
+    /** Özellikler ikonlarıyla (ikon boşsa addan öneri; @villa/contracts FEATURE_ICONS anahtarı). */
+    featureItems: features.map((f) => ({ name: f.name, icon: featureIconFor(f.icon, f.name) })),
+    /** Ev kuralları ve fiyata dahil olanlar ikonlarıyla (boşsa addan öneri; yoksa bilgi / tik). */
+    ruleItems: rules.map((r) => ({
+      name: r.name,
+      icon: featureIconFor(r.icon, r.name, CATALOG_ICON_FALLBACK["house-rules"]),
+    })),
+    inclusionItems: inclusions.map((r) => ({
+      name: r.name,
+      icon: featureIconFor(r.icon, r.name, CATALOG_ICON_FALLBACK["price-inclusions"]),
+    })),
+    /** Özellik ikonlarının görünümü (site ayarı; boşsa varsayılan). */
+    featureIconStyle: await featureIconStyle(services),
     rules: names(rules),
     inclusions: names(inclusions),
     pools,
-    distances,
+    /** Mesafeler ikonlarıyla (ikon boşsa addan öneri; eşleşme yoksa konum işareti). */
+    distances: distances.map((d) => ({
+      ...d,
+      icon: featureIconFor(d.icon, d.title, CATALOG_ICON_FALLBACK["distance-places"]),
+    })),
     videos: videos.map((x) => x.youtubeId),
     images: images
-      .map((i) => toImage(storage, i.variants, i.alt ?? t.title))
+      // Alt metni girilmemiş fotoğrafta "Villa adı (n)": aynı alt metnin tekrarı önlenir.
+      .map((i, n) => toImage(storage, i.variants, i.alt ?? `${t.title} (${n + 1})`))
       .filter((x): x is PublicImage => x !== null),
     alternates: publicAlternates,
     updatedAt: v.updatedAt,
@@ -1398,6 +1688,13 @@ async function sitemapEntries(
       lastmod: null,
       alternates: live.map((x) => ({ locale: x, path: sitePath(x, "blog") })),
     });
+    // Faz 8.5: iletişim ve teklif al sayfaları (form sayfaları dizinlenir); tüm villalar listesi
+    for (const kind of ["contact", "offer_request", "all_villas"] as const)
+      entries.push({
+        path: sitePath(l, kind),
+        lastmod: null,
+        alternates: live.map((x) => ({ locale: x, path: sitePath(x, kind) })),
+      });
   }
   group(
     await db
@@ -1480,4 +1777,15 @@ async function sitemapEntries(
     "villa_type",
   );
   return { defaultLocale, entries };
+}
+
+/** Villa sayfasındaki özellik ikonlarının rengi ve boyutu (site ayarı; boşsa varsayılan). */
+async function featureIconStyle(services: AdminServices) {
+  const [s] = await services.db
+    .select({ color: siteSettings.featureIconColor, size: siteSettings.featureIconSize })
+    .from(siteSettings);
+  return {
+    color: s?.color ?? DEFAULT_FEATURE_ICON_STYLE.color,
+    size: s?.size ?? DEFAULT_FEATURE_ICON_STYLE.size,
+  };
 }

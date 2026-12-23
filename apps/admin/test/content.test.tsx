@@ -139,7 +139,7 @@ describe("sayfalar", () => {
     const saveBtn = (await screen.findByRole("button", { name: "Kaydet" })) as HTMLButtonElement;
     await waitFor(() => expect(saveBtn.disabled).toBe(false));
     fireEvent.click(saveBtn);
-    const enTab = await screen.findByRole("tab", { name: /EN.*⚠/ });
+    const enTab = await screen.findByRole("tab", { name: /EN.*hata var/ });
     expect(screen.queryByText(/kullanılamaz/)).toBeNull(); // TR sekmesinde değil
     fireEvent.click(enTab);
     expect(await screen.findByText(/"blog" kullanılamaz/)).toBeTruthy();

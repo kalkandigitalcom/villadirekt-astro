@@ -51,13 +51,12 @@ const DB_RULES: Record<string, [ErrorCode, string]> = {
     "CONFLICT",
     "Seçilen tarihler harici bir takvimde (başka kanal) dolu.",
   ],
-  reservation_invalid_status_transition: ["CONFLICT", "Bu durum değişikliğine izin verilmiyor."],
-  reservation_paid_via_ledger_only: ["FORBIDDEN", "Tutarlar yalnız ödeme defteriyle değişir."],
-  reservation_villa_deleted: ["CONFLICT", "Silinmiş villaya rezervasyon girilemez."],
-  reservation_payments_append_only: [
+  reservation_dates_unavailable: [
     "CONFLICT",
-    "Ödeme kaydı değiştirilemez; yalnız bir kez iptal edilebilir.",
+    "Seçilen tarihler dolu (onaylı rezervasyon veya kapatılmış dönem var).",
   ],
+  reservation_invalid_status_transition: ["CONFLICT", "Bu durum değişikliğine izin verilmiyor."],
+  reservation_villa_deleted: ["CONFLICT", "Silinmiş villaya rezervasyon girilemez."],
   villas_default_translation_required: [
     "CONFLICT",
     "Yayındaki villanın varsayılan dilde başlığı olmalı.",
@@ -72,7 +71,7 @@ const CONSTRAINTS: Record<string, [ErrorCode, string]> = {
   ],
   reservations_confirmed_requires_payment: [
     "CONFLICT",
-    "Onaylı rezervasyonda alınan tutar sıfır olamaz; önce rezervasyonu iptal edin.",
+    "Onaylı rezervasyonda yapılmış ödeme toplamı sıfır olamaz; önce rezervasyonu iptal edin.",
   ],
   reservations_amounts_nonneg: ["CONFLICT", "İade, alınan tutarı aşamaz."],
   reservations_deposit_balance: [

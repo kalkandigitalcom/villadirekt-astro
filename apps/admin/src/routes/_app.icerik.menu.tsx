@@ -10,6 +10,7 @@ import { flattenRegions, nameOf, useCatalog, useRegions } from "../features/vill
 import { del, get, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { useAction } from "../lib/mutation.ts";
+import { Icon } from "../components/icon.tsx";
 
 export const Route = createFileRoute("/_app/icerik/menu")({
   component: guarded(["content.view"], MenuPage),
@@ -63,19 +64,23 @@ function MenuPage() {
   const label = (i: Item) =>
     i.translations.find((t) => t.locale === "tr")?.name ?? i.translations[0]?.name ?? "—";
   const row = (i: Item, list: Item[], idx: number, parentId: string | null) => (
-    <div className="row">
-      <strong>{label(i)}</strong>
-      <span className="muted">
-        {SOURCE_LABEL[i.sourceType]}
-        {i.sourceTitle ? `: ${i.sourceTitle}` : i.href ? `: ${i.href}` : ""}
+    <div className={`rnode mnode ${i.isActive ? "" : "is-off"}`}>
+      <span className={`msrc-chip msrc-${i.sourceType}`}>{SOURCE_LABEL[i.sourceType]}</span>
+      <span className="rnode-name">
+        <strong>{label(i)}</strong>
+        <span className="rnode-meta">
+          <span className="mnode-target">
+            {i.sourceTitle ?? i.href ?? (i.sourceType === "blog" ? "/blog" : "—")}
+          </span>
+          {!i.isActive ? <Badge>Pasif</Badge> : null}
+          {i.translations.length < 2 ? (
+            <Badge tone="warning">
+              {i.translations.map((t) => t.locale.toUpperCase()).join(",")} yalnız
+            </Badge>
+          ) : null}
+        </span>
       </span>
-      {!i.isActive ? <Badge>Pasif</Badge> : null}
-      {i.translations.length < 2 ? (
-        <Badge tone="warning">
-          {i.translations.map((t) => t.locale.toUpperCase()).join(",")} yalnız
-        </Badge>
-      ) : null}
-      <span className="row" style={{ marginLeft: "auto" }}>
+      <span className="rnode-actions">
         {can("content.update") ? (
           <>
             <Button
@@ -85,7 +90,7 @@ function MenuPage() {
               disabled={idx === 0 || reorder.isPending}
               onClick={() => move(list, idx, -1, parentId)}
             >
-              ↑
+              <Icon name="arrow-up" />
             </Button>
             <Button
               size="sm"
@@ -94,7 +99,7 @@ function MenuPage() {
               disabled={idx === list.length - 1 || reorder.isPending}
               onClick={() => move(list, idx, 1, parentId)}
             >
-              ↓
+              <Icon name="arrow-down" />
             </Button>
             <Button
               size="sm"
@@ -138,28 +143,89 @@ function MenuPage() {
           ) : null
         }
       />
-      <QueryView query={q} isEmpty={(d) => d.length === 0} empty={<EmptyState title="Menü boş" />}>
+      <QueryView
+        query={q}
+        isEmpty={(d) => d.length === 0}
+        empty={
+          <EmptyState title="Menü boş">
+            Sitenin üst menüsünde gösterilecek sayfa, bölge veya bağlantıları ekleyin.
+          </EmptyState>
+        }
+      >
         {(items) => (
-          <ul className="menu-tree">
-            {items.map((i, idx) => (
-              <li key={i.id}>
-                {row(i, items, idx, null)}
-                {i.children?.length ? (
-                  <ul>
-                    {i.children.map((ch, cidx) => (
-                      <li key={ch.id}>{row(ch, i.children ?? [], cidx, i.id)}</li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+          <div className="menu-layout">
+            <section className="card rtree-card" aria-label="Menü yapısı">
+              <ul className="rtree">
+                {items.map((i, idx) => (
+                  <li key={i.id}>
+                    {row(i, items, idx, null)}
+                    {i.children?.length ? (
+                      <ul className="rtree rtree-sub">
+                        {i.children.map((ch, cidx) => (
+                          <li key={ch.id}>{row(ch, i.children ?? [], cidx, i.id)}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <MenuPreview items={items} label={label} />
+          </div>
         )}
       </QueryView>
       {edit ? (
         <MenuDialog item={edit.item} parentId={edit.parentId} onClose={() => setEdit(null)} />
       ) : null}
     </>
+  );
+}
+
+/** Sitedeki üst menünün kaba önizlemesi: yalnız etkin öğeler (hedefi yayında değilse API ayrıca gizler). */
+function MenuPreview({ items, label }: { items: Item[]; label: (i: Item) => string }) {
+  const live = items.filter((i) => i.isActive);
+  return (
+    <section className="card menu-preview" aria-label="Site menüsü önizlemesi">
+      <header className="card-header">
+        <h2>Sitede görünüm</h2>
+      </header>
+      <div className="card-body">
+        <div className="mp-bar" aria-hidden>
+          <span className="mp-logo" />
+          <span className="mp-links">
+            {live.map((i) => (
+              <span key={i.id} className="mp-link">
+                {label(i)}
+                {i.children?.some((c) => c.isActive) ? (
+                  <span className="mp-caret">
+                    <Icon name="chevron-down" size={12} />
+                  </span>
+                ) : null}
+              </span>
+            ))}
+          </span>
+        </div>
+        <ul className="mp-list">
+          {live.map((i) => (
+            <li key={i.id}>
+              <span>{label(i)}</span>
+              {i.children?.filter((c) => c.isActive).length ? (
+                <ul>
+                  {i.children
+                    .filter((c) => c.isActive)
+                    .map((c) => (
+                      <li key={c.id}>{label(c)}</li>
+                    ))}
+                </ul>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        <p className="muted mp-note">
+          Etkin {live.length} ana öğe. Hedefi yayında olmayan öğeler sitede ayrıca gizlenir.
+        </p>
+      </div>
+    </section>
   );
 }
 

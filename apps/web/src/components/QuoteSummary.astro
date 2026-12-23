@@ -1,0 +1,47 @@
+---
+import type { Quote } from "../lib/api.ts";
+import { fill, formatMoney, formatShortDate, formatTry, localeTag, t } from "../lib/i18n.ts";
+/** Sunucu teklifinin özeti (talep sayfası). Tutarlar API'den; burada hesap yapılmaz. */
+interface Props { quote: Quote; locale: string; }
+const { quote: q, locale } = Astro.props;
+const L = t(locale);
+const v = q.prepayment;
+// Şablondaki {p}/{r} gibi tutarlar ayrı öğede (seçili para birimine çevrilebilsin).
+const tpl = (text: string, vals: Record<string, number>) =>
+  text.split(/(\{\w+\})/).map((part) => {
+    const k = /^\{(\w+)\}$/.exec(part)?.[1];
+    return k !== undefined && k in vals ? { minor: vals[k] ?? 0 } : part;
+  });
+---
+
+{q.bookable && v && q.breakdown ? (
+  <div class="quote">
+    <ul class="quote-lines">
+      {q.breakdown.segments.map((s) => (
+        <li>
+          {formatShortDate(s.checkIn, locale)} – {formatShortDate(s.checkOut, locale)} · {s.nights} {L.nights} ×{" "}
+          {s.baseNightlyMinor !== null && <del data-minor={s.baseNightlyMinor} data-cur={s.currency}>{formatMoney(s.baseNightlyMinor, s.currency, locale)}</del>}{" "}
+          <span data-minor={s.nightlyMinor} data-cur={s.currency}>{formatMoney(s.nightlyMinor, s.currency, locale)}</span>
+        </li>
+      ))}
+    </ul>
+    {q.breakdown.exchangeRates.map((r) => r.rate && <p class="muted small">{fill(L.rateNote, { c: r.currency, r: Number(r.rate).toLocaleString(localeTag(locale)) })}</p>)}
+    <dl class="quote-sum">
+      <dt>{L.accommodation} ({q.nights} {L.nights})</dt>
+      <dd data-try={v.accommodationMinor}>{formatTry(v.accommodationMinor, locale)}</dd>
+      {v.discountMinor > 0 && <><dt>{L.discount}</dt><dd>−<span data-try={v.discountMinor}>{formatTry(v.discountMinor, locale)}</span></dd></>}
+      {v.cleaningMinor > 0 && <><dt>{L.cleaning}</dt><dd data-try={v.cleaningMinor}>{formatTry(v.cleaningMinor, locale)}</dd></>}
+      {v.poolHeatingMinor > 0 && <><dt>{L.poolHeating}</dt><dd data-try={v.poolHeatingMinor}>{formatTry(v.poolHeatingMinor, locale)}</dd></>}
+      <dt class="quote-total">{L.total}</dt>
+      <dd class="quote-total" data-try={v.totalMinor}>{formatTry(v.totalMinor, locale)}</dd>
+    </dl>
+    <p class="muted small">{tpl(L.prepaymentNote, { p: v.prepaymentMinor, r: v.remainingMinor }).map((x) => (typeof x === "string" ? x : <span data-try={x.minor}>{formatTry(x.minor, locale)}</span>))}</p>
+    {v.depositMinor ? <p class="muted small">{L.deposit}: <span data-try={v.depositMinor}>{formatTry(v.depositMinor, locale)}</span> — {L.depositNote}</p> : null}
+    <p class="muted small" data-cur-note hidden>{L.curPayNote}</p>
+  </div>
+) : (
+  <div class="alert" role="alert">
+    <p>{L.notBookable}</p>
+    <ul>{q.reasons.map((r) => <li>{r.message}</li>)}</ul>
+  </div>
+)}

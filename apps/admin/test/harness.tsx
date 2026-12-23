@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { createAppRouter, createQueryClient } from "../src/router.tsx";
 
@@ -86,7 +86,7 @@ export function mockApi(routes: Routes) {
     calls.push({
       method,
       path: path + full.search,
-      body: init.body ? JSON.parse(String(init.body)) : undefined,
+      body: typeof init.body === "string" ? JSON.parse(init.body) : init.body,
     });
     const key = Object.keys(routes).find((k) => match(k, method, path));
     if (!key) throw new Error(`Beklenmeyen istek: ${method} ${path}`);
@@ -118,3 +118,18 @@ export function renderAt(path: string) {
 
 /** Hiç dönmeyen istek (yüklenme durumu için). */
 export const never = () => new Promise<never>(() => undefined);
+
+/** Aramalı villa seçicide villa listesi yüklenene kadar bekler (liste açılır, sonra kapanır). */
+export async function villasLoaded(name = "Villa Mavi") {
+  const input = await screen.findByRole("combobox", { name: /^Villa/ });
+  fireEvent.click(input);
+  await screen.findByRole("option", { name: new RegExp(name) });
+  fireEvent.keyDown(input, { key: "Escape" });
+}
+
+/** Aramalı villa seçiciden ada göre villa seçer. */
+export async function pickVilla(name = "Villa Mavi") {
+  const input = await screen.findByRole("combobox", { name: /^Villa/ });
+  fireEvent.click(input);
+  fireEvent.click(await screen.findByRole("option", { name: new RegExp(name) }));
+}

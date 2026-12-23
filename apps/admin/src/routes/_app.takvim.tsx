@@ -1,16 +1,52 @@
-import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { z } from "zod";
+import { DateRangeField, MonthPicker } from "../components/date-picker.tsx";
+import { Drawer } from "../components/drawer.tsx";
+import { useOccupancyOverlay } from "../features/reservations/occupancy-calendar.tsx";
+import { StayDates } from "../components/filters.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Card, Checkbox, Modal, SelectField, TextField } from "../components/ui.tsx";
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  KeyValue,
+  Modal,
+  TextAreaField,
+  TextField,
+} from "../components/ui.tsx";
+import {
+  daySplit,
+  blockKind,
+  blocksOn,
+  icalHost,
+  monthGrid,
+  monthStats,
+  nightKind,
+  shiftMonth,
+  type CalBlock,
+  type NightKind,
+} from "../features/calendar.ts";
 import { useVillaOptions, villaLabel } from "../features/reservations/hooks.ts";
-import { del, get, post, put } from "../lib/api.ts";
+import { VillaSearch } from "../features/reservations/villa-search.tsx";
+import { IcalExportCard } from "../features/ical-export-card.tsx";
+import type { VillaDetail } from "../features/villas/types.ts";
+import { ApiError, del, errorMessage, get, post, put } from "../lib/api.ts";
+import { useToast } from "../components/toast.tsx";
 import { useCan } from "../lib/auth.ts";
-import { addDaysIso, formatDate, formatDateTime, todayIso } from "../lib/format.ts";
+import {
+  addDaysIso,
+  formatDate,
+  formatDateTime,
+  RESERVATION_STATUS,
+  todayIso,
+} from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import { Icon } from "../components/icon.tsx";
 
 export const Route = createFileRoute("/_app/takvim")({
   validateSearch: z.object({
@@ -23,24 +59,7 @@ export const Route = createFileRoute("/_app/takvim")({
   component: guarded(["availability.view"], CalendarPage),
 });
 
-interface Block {
-  id: string;
-  kind: "reservation" | "owner" | "external";
-  checkIn: string;
-  checkOut: string;
-  firstNight: string;
-  lastNight: string;
-  nights: number;
-  reservationId?: string;
-  code?: string;
-  status?: string;
-  guestName?: string;
-  note?: string | null;
-  source?: string | null;
-  sourceName?: string | null;
-  summary?: string | null;
-  externalEventId?: string;
-}
+type Block = CalBlock;
 interface CalendarView {
   blocks: Block[];
   conflicts: { externalBlockId: string; blockId: string }[];
@@ -48,7 +67,7 @@ interface CalendarView {
 interface Source {
   id: string;
   name: string;
-  kind: "ical" | "kiraligim";
+  kind: "ical";
   icalUrl: string | null;
   isActive: boolean;
   lastSyncedAt: string | null;
@@ -58,18 +77,26 @@ interface Source {
 }
 
 const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+const KIND_LABEL: Record<NightKind, string> = {
+  confirmed: "Onaylı rezervasyon",
+  pending: "Onay bekleyen rezervasyon / talep",
+  owner: "Elle kapatma",
+  external: "iCal (Airbnb / Booking)",
+  free: "Müsait",
+};
 
-function monthGrid(month: string) {
-  const first = `${month}-01`;
-  const dow = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7; // Pazartesi = 0
-  const start = addDaysIso(first, -dow);
-  return Array.from({ length: 42 }, (_, i) => addDaysIso(start, i));
+function chipText(b: Block) {
+  if (b.kind === "reservation") return b.code ?? "Rezervasyon";
+  if (b.kind === "owner") return b.note ?? "Kapalı";
+  return b.sourceName ?? "Harici";
 }
-
-function shiftMonth(month: string, delta: number) {
-  const [y, m] = month.split("-").map(Number) as [number, number];
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return d.toISOString().slice(0, 7);
+function chipLabel(b: Block) {
+  const dates = `${formatDate(b.checkIn)} – ${formatDate(b.checkOut)}`;
+  if (b.kind === "reservation")
+    return `${KIND_LABEL[blockKind(b)]} ${b.code ?? ""}, ${b.guestName ?? ""}, ${dates}`;
+  // Görünen metinle başlar (erişilebilir ad görünen metni içermeli — WCAG 2.5.3).
+  if (b.kind === "owner") return `${b.note ?? "Kapalı"} — yönetici blokajı, ${dates}`;
+  return `iCal ${b.sourceName ?? "Harici"} — harici rezervasyon, ${dates}`;
 }
 
 function CalendarPage() {
@@ -79,6 +106,7 @@ function CalendarPage() {
   const villas = useVillaOptions(can("villas.view"));
   const villaId = s.villaId ?? "";
   const month = s.month ?? todayIso().slice(0, 7);
+  const today = todayIso();
   const days = useMemo(() => monthGrid(month), [month]);
   const from = days[0] as string;
   const to = addDaysIso(days[41] as string, 1);
@@ -87,182 +115,671 @@ function CalendarPage() {
     queryFn: () => get<CalendarView>(`/villas/${villaId}/calendar?from=${from}&to=${to}`),
     enabled: Boolean(villaId),
   });
-  const [blockDialog, setBlockDialog] = useState<Block | "new" | null>(null);
+  const sources = useQuery({
+    queryKey: ["calendar", "sources", villaId],
+    queryFn: async () =>
+      (await get<{ items: Source[] }>(`/villas/${villaId}/calendar-sources`)).items,
+    enabled: Boolean(villaId),
+  });
+  const [blockDialog, setBlockDialog] = useState<Block | null>(null);
+  const [selected, setSelected] = useState<Block | null>(null);
+  const [events, setEvents] = useState<Source | null>(null);
   const set = (p: { villaId?: string | undefined; month?: string | undefined }) =>
     void navigate({ search: (prev) => ({ ...prev, ...p }) });
+  const monthName = new Date(`${month}-01T00:00:00Z`).toLocaleDateString("tr-TR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const villaName = villas.data?.find((v) => v.id === villaId);
 
   return (
     <RequirePermission perms={["availability.view"]}>
       <PageHeader
-        title="Doluluk takvimi"
+        title="Uygunluk Takvimi"
+        subtitle={villaName ? villaLabel(villaName) : "Villa seçerek ayın doluluğunu görün"}
         actions={
           villaId && can("availability.create") ? (
-            <Button variant="primary" onClick={() => setBlockDialog("new")}>
-              Takvimi kapat
+            <Button variant="primary" onClick={() => focusBlockCard()}>
+              Tarih kapat
             </Button>
           ) : null
         }
       />
-      <div className="filters">
-        <SelectField
-          label="Villa"
-          value={villaId}
-          onChange={(e) => set({ villaId: e.target.value || undefined })}
-          options={[
-            { value: "", label: villas.isPending ? "Yükleniyor…" : "Villa seçin" },
-            ...(villas.data ?? [])
-              .filter((v) => !v.deletedAt)
-              .map((v) => ({ value: v.id, label: villaLabel(v) })),
-          ]}
-        />
-        <div className="row">
-          <Button onClick={() => set({ month: shiftMonth(month, -1) })} aria-label="Önceki ay">
-            ‹
-          </Button>
-          <strong style={{ minWidth: 90, textAlign: "center" }}>
-            {new Date(`${month}-01T00:00:00Z`).toLocaleDateString("tr-TR", {
-              month: "long",
-              year: "numeric",
-              timeZone: "UTC",
-            })}
-          </strong>
-          <Button onClick={() => set({ month: shiftMonth(month, 1) })} aria-label="Sonraki ay">
-            ›
-          </Button>
-        </div>
-      </div>
-      {!villaId ? (
-        <EmptyState title="Villa seçin">Takvimi görmek için bir villa seçin.</EmptyState>
-      ) : (
-        <div className="stack">
-          <QueryView query={cal}>
-            {(c) => {
-              const conflictIds = new Set(
-                c.conflicts.flatMap((x) => [x.blockId, x.externalBlockId]),
-              );
-              return (
-                <Card>
-                  {c.conflicts.length ? (
-                    <div className="alert alert-warning" style={{ marginBottom: 12 }}>
-                      {c.conflicts.length} harici takvim çakışması var (kırmızı çerçeveli). Kanal
-                      kaydını kontrol edin.
-                    </div>
+      {villaId && can("villas.view") ? <CalendarVilla villaId={villaId} /> : null}
+      <div className="cal-layout has-form">
+        {!villaId ? (
+          <div className="cal-main">
+            <EmptyState title="Villa seçin">
+              Sağdaki aramadan bir villa seçin; takvimi ve tarih kapatma burada açılır.
+            </EmptyState>
+          </div>
+        ) : (
+          <div className="cal-main">
+            <section className="card cal-card">
+              {/* Takvim başlığı: ay solda, ay değiştirme kontrolleri sağ üstte (mobilde alt satıra iner). */}
+              <header className="cal-card-head">
+                <h2 className="cal-card-title">{monthName}</h2>
+                <div className="cal-nav" role="group" aria-label="Ay seçimi">
+                  <Button
+                    onClick={() => set({ month: shiftMonth(month, -1) })}
+                    aria-label="Önceki ay"
+                  >
+                    <Icon name="chevron-left" />
+                  </Button>
+                  <MonthPicker
+                    className="cal-month"
+                    month={month}
+                    label="Ay seç"
+                    onChange={(m) => set({ month: m === today.slice(0, 7) ? undefined : m })}
+                  />
+                  <span className="sr-only" aria-live="polite">
+                    {monthName}
+                  </span>
+                  <Button
+                    onClick={() => set({ month: shiftMonth(month, 1) })}
+                    aria-label="Sonraki ay"
+                  >
+                    <Icon name="chevron-right" />
+                  </Button>
+                  {month !== today.slice(0, 7) ? (
+                    <Button variant="ghost" size="sm" onClick={() => set({ month: undefined })}>
+                      Bugün
+                    </Button>
                   ) : null}
-                  <div className="legend" style={{ marginBottom: 8 }}>
-                    <span style={{ color: "var(--primary)" }}>Onaylı</span>
-                    <span style={{ color: "var(--warning)" }}>Bekleyen</span>
-                    <span style={{ color: "#6b4fa1" }}>Kapatılmış</span>
-                    <span style={{ color: "#5d6b78" }}>Harici</span>
-                  </div>
-                  <div className="cal" role="grid" aria-label="Takvim">
-                    {WEEKDAYS.map((w) => (
-                      <div key={w} className="cal-head">
-                        {w}
-                      </div>
-                    ))}
-                    {days.map((day) => {
-                      const items = c.blocks.filter((b) => b.checkIn <= day && day < b.checkOut);
-                      return (
-                        <div
-                          key={day}
-                          className={`cal-day ${day.slice(0, 7) !== month ? "out" : ""}`}
-                          role="gridcell"
-                          aria-label={formatDate(day)}
-                        >
-                          <span className="d">{Number(day.slice(8))}</span>
-                          {items.map((b) => (
-                            <button
-                              key={b.id}
-                              type="button"
-                              className={`cal-chip chip-${b.kind} ${b.status === "pending" ? "pending" : ""} ${conflictIds.has(b.id) ? "chip-conflict" : ""}`}
-                              title={
-                                b.kind === "reservation"
-                                  ? `${b.code} · ${b.guestName}`
-                                  : b.kind === "owner"
-                                    ? (b.note ?? "Kapatılmış")
-                                    : `${b.sourceName ?? "Harici"} ${b.summary ?? ""}`
-                              }
-                              onClick={() => {
-                                if (b.kind === "reservation" && b.reservationId)
-                                  void navigate({
-                                    to: "/rezervasyonlar/$id",
-                                    params: { id: b.reservationId },
-                                  });
-                                else if (b.kind === "owner") setBlockDialog(b);
-                              }}
-                            >
-                              {b.kind === "reservation"
-                                ? b.code
-                                : b.kind === "owner"
-                                  ? (b.note ?? "Kapalı")
-                                  : (b.sourceName ?? "Harici")}
-                            </button>
+                </div>
+              </header>
+              <QueryView query={cal}>
+                {(c) => {
+                  const conflictIds = new Set(
+                    c.conflicts.flatMap((x) => [x.blockId, x.externalBlockId]),
+                  );
+                  return (
+                    <>
+                      {c.conflicts.length ? (
+                        <div className="alert alert-warning" role="status">
+                          {c.conflicts.length} harici takvim çakışması var (kesik çerçeveli). Kanal
+                          kaydını kontrol edin.
+                        </div>
+                      ) : null}
+                      <ul className="cal-legend" aria-label="Gösterim">
+                        {(["free", "confirmed", "pending", "owner", "external"] as NightKind[]).map(
+                          (k) => (
+                            <li key={k}>
+                              <i className={`sw sw-${k}`} aria-hidden />
+                              {KIND_LABEL[k]}
+                            </li>
+                          ),
+                        )}
+                        {c.conflicts.length ? (
+                          <li>
+                            <i className="sw sw-conflict" aria-hidden />
+                            Çakışma
+                          </li>
+                        ) : null}
+                      </ul>
+                      <div className="cal" role="grid" aria-label={`${monthName} takvimi`}>
+                        <div className="cal-row" role="row">
+                          {WEEKDAYS.map((w) => (
+                            <div key={w} className="cal-head" role="columnheader">
+                              {w}
+                            </div>
                           ))}
                         </div>
-                      );
-                    })}
-                  </div>
-                </Card>
-              );
-            }}
-          </QueryView>
-          <SourcesCard villaId={villaId} />
+                        {weeks(days).map((week, wi) => (
+                          <div key={wi} className="cal-row" role="row">
+                            {week.map((day) => {
+                              const items = blocksOn(c.blocks, day);
+                              const kind = nightKind(c.blocks, day);
+                              // Sınır günü çapraz bölünür: sol üst sabah (çıkış), sağ alt öğleden sonra (giriş).
+                              const split = daySplit(c.blocks, day);
+                              const splitText = !split
+                                ? ""
+                                : split.out && split.in
+                                  ? `, devir günü: ${chipText(split.out)} çıkış, ${chipText(split.in)} giriş`
+                                  : split.out
+                                    ? `, çıkış günü: ${chipText(split.out)} — aynı gün giriş yapılabilir`
+                                    : `, giriş günü: ${chipText(split.in as Block)} — bu güne kadar kalınıp çıkış yapılabilir`;
+                              const target = items[0] ?? split?.out ?? null;
+                              const conflict = items.some((b) => conflictIds.has(b.id));
+                              return (
+                                <div
+                                  key={day}
+                                  className={`cal-day night-${kind} ${split ? "split" : ""} ${conflict ? "has-conflict" : ""} ${day.slice(0, 7) !== month ? "out" : ""} ${day === today ? "is-today" : ""}`}
+                                  style={
+                                    split
+                                      ? ({
+                                          "--tl": `var(--night-${split.tl})`,
+                                          "--br": `var(--night-${split.br})`,
+                                        } as CSSProperties)
+                                      : undefined
+                                  }
+                                  role="gridcell"
+                                >
+                                  {/* Erişilebilir ad içerikten: görünen gün numarası + gizli ay/yıl ve durum. */}
+                                  <span className="d">{Number(day.slice(8))}</span>
+                                  <span className="sr-only">
+                                    {`${dayLong(day).replace(/^\d+/, "")}: ${KIND_LABEL[kind]}${splitText}`}
+                                  </span>
+                                  {/* Kayıt şeridi yok: tür, hücrenin zemini ve çapraz yarılarıyla okunur. Hücrenin tamamı
+                                    tıklanır; o gecenin kaydını (gece boşsa o sabah çıkan kaydı) panelde açar. */}
+                                  {target ? (
+                                    <button
+                                      type="button"
+                                      className="cal-hit"
+                                      aria-label={`${chipLabel(target)}${conflict ? " — çakışma" : ""}`}
+                                      title={chipLabel(target)}
+                                      onClick={() => setSelected(target)}
+                                    />
+                                  ) : null}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  );
+                }}
+              </QueryView>
+            </section>
+          </div>
+        )}
+        {/* Sağ sütun: "Tarih kapat" başlığı, aramalı villa seçimi ve kapatma formu tek kartta.
+              Masaüstü: takvimin yanında; tablet: takvimin altında özetle yan yana; mobil: takvimin altında. */}
+        <div className="cal-form">
+          <section
+            className="card block-card"
+            id="tarih-kapat"
+            aria-labelledby="tarih-kapat-baslik"
+          >
+            <header className="block-card-head">
+              <h2 id="tarih-kapat-baslik">
+                {can("availability.create") ? "Tarih kapat" : "Villa seçimi"}
+              </h2>
+              <p>
+                {can("availability.create")
+                  ? "Seçtiğiniz geceler rezervasyona kapanır."
+                  : "Takvimini görmek istediğiniz villayı seçin."}
+              </p>
+            </header>
+            <div className="block-card-villa">
+              <VillaSearch
+                villas={(villas.data ?? []).filter((v) => !v.deletedAt)}
+                loading={villas.isPending}
+                value={villaId}
+                withCovers={can("villas.view")}
+                onSelect={(id) => set({ villaId: id || undefined })}
+              />
+            </div>
+            {villaId && can("availability.create") ? (
+              <BlockCreateForm villaId={villaId} key={villaId} />
+            ) : null}
+          </section>
         </div>
-      )}
+        {villaId ? (
+          <aside className="cal-extras">
+            {cal.data ? <MonthSummary blocks={cal.data.blocks} month={month} /> : null}
+            <SourcesCard villaId={villaId} sources={sources} onEvents={setEvents} />
+            <IcalExportCard villaId={villaId} key={villaId} />
+          </aside>
+        ) : null}
+      </div>
+      <BlockDrawer
+        block={selected}
+        sources={sources.data ?? []}
+        onClose={() => setSelected(null)}
+        onEdit={(b) => {
+          setSelected(null);
+          setBlockDialog(b);
+        }}
+        onEvents={(src) => {
+          setSelected(null);
+          setEvents(src);
+        }}
+      />
       {blockDialog ? (
-        <BlockDialog
-          villaId={villaId}
-          block={blockDialog === "new" ? null : blockDialog}
-          onClose={() => setBlockDialog(null)}
-        />
+        <BlockDialog villaId={villaId} block={blockDialog} onClose={() => setBlockDialog(null)} />
       ) : null}
+      {events ? <EventsDialog source={events} onClose={() => setEvents(null)} /> : null}
     </RequirePermission>
   );
 }
 
+function MonthSummary({ blocks, month }: { blocks: Block[]; month: string }) {
+  const st = monthStats(blocks, month);
+  const rows: NightKind[] = ["confirmed", "pending", "owner", "external", "free"];
+  return (
+    <section className="card cal-summary">
+      <div className="card-body">
+        <p className="pv-title">Bu ay</p>
+        <p className="cal-rate">
+          <strong>%{Math.round(st.rate * 100)}</strong>
+          <span>
+            dolu · {st.busy}/{st.days} gece
+          </span>
+        </p>
+        <div className="cal-rate-bar" aria-hidden>
+          {rows
+            .filter((k) => k !== "free")
+            .map((k) =>
+              st.count[k] ? (
+                <span key={k} className={`sw-${k}`} style={{ flexGrow: st.count[k] }} />
+              ) : null,
+            )}
+          {st.count.free ? <span className="sw-free" style={{ flexGrow: st.count.free }} /> : null}
+        </div>
+        <dl className="cal-counts">
+          {rows.map((k) => (
+            <div key={k}>
+              <dt>
+                <i className={`sw sw-${k}`} aria-hidden />
+                {KIND_LABEL[k]}
+              </dt>
+              <dd>{st.count[k]} gece</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+function BlockDrawer({
+  block,
+  sources,
+  onClose,
+  onEdit,
+  onEvents,
+}: {
+  block: Block | null;
+  sources: Source[];
+  onClose: () => void;
+  onEdit: (b: Block) => void;
+  onEvents: (s: Source) => void;
+}) {
+  const can = useCan();
+  const src =
+    block?.kind === "external" ? sources.find((x) => x.name === block.sourceName) : undefined;
+  const kind = block ? blockKind(block) : "free";
+  return (
+    <Drawer
+      open={!!block}
+      onClose={onClose}
+      title={
+        block
+          ? block.kind === "reservation"
+            ? (block.code ?? "Rezervasyon")
+            : KIND_LABEL[kind]
+          : ""
+      }
+      subtitle={
+        block ? (
+          <span className="row">
+            <span className={`kind-pill sw-${kind}`}>{KIND_LABEL[kind]}</span>
+            {block.kind === "external" ? <span className="src-chip src-public">iCal</span> : null}
+          </span>
+        ) : null
+      }
+      footer={
+        block ? (
+          <>
+            <Button variant="ghost" onClick={onClose}>
+              Kapat
+            </Button>
+            {block.kind === "reservation" && block.reservationId ? (
+              <Link
+                to="/rezervasyonlar/$id"
+                params={{ id: block.reservationId }}
+                className="btn btn-primary btn-md"
+              >
+                Rezervasyonu aç
+              </Link>
+            ) : null}
+            {block.kind === "owner" ? (
+              <Button variant="primary" onClick={() => onEdit(block)}>
+                {can("availability.update") ? "Düzenle" : "Ayrıntı"}
+              </Button>
+            ) : null}
+            {block.kind === "external" && src ? (
+              <Button variant="primary" onClick={() => onEvents(src)}>
+                Kaynağın olayları
+              </Button>
+            ) : null}
+          </>
+        ) : null
+      }
+    >
+      {block ? (
+        <div className="stack">
+          <section className="pv-hero">
+            <StayDates checkIn={block.checkIn} checkOut={block.checkOut} nights={block.nights} />
+            <p className="muted pv-meta" style={{ marginTop: 8 }}>
+              İlk gece {formatDate(block.firstNight)} · son gece {formatDate(block.lastNight)}
+            </p>
+          </section>
+          {block.kind === "reservation" ? (
+            <KeyValue
+              items={[
+                ["Kod", block.code ?? "—"],
+                ["Durum", RESERVATION_STATUS[block.status ?? ""]?.label ?? block.status ?? "—"],
+                ["Misafir", block.guestName ?? "—"],
+              ]}
+            />
+          ) : block.kind === "owner" ? (
+            <KeyValue items={[["Not", block.note ?? "—"]]} />
+          ) : (
+            <>
+              <KeyValue
+                items={[
+                  ["Kaynak (iCal)", block.sourceName ?? "—"],
+                  ["Kanal türü", src ? "iCal takvimi" : "—"],
+                  ["Adres", icalHost(src?.icalUrl ?? null) ?? "—"],
+                  ["Olay açıklaması", block.summary ?? "—"],
+                  ["Son başarılı eşitleme", src ? formatDateTime(src.lastSuccessAt) : "—"],
+                ]}
+              />
+              {src?.lastError ? (
+                <div className="alert alert-error">Son eşitleme hatası: {src.lastError}</div>
+              ) : null}
+              <p className="field-hint">
+                Harici kanaldan (iCal) gelen dolu dönemdir; panelden düzenlenmez. Olayı devre dışı
+                bırakmak için kaynağın olay listesini kullanın.
+              </p>
+            </>
+          )}
+        </div>
+      ) : null}
+    </Drawer>
+  );
+}
+
+/** Seçili villanın kapak görseli ve özet bilgileri (takvimin üstünde; villa değişince güncellenir). */
+function CalendarVilla({ villaId }: { villaId: string }) {
+  const q = useQuery({
+    queryKey: ["villa", villaId],
+    queryFn: () => get<VillaDetail>(`/villas/${villaId}`),
+    staleTime: 60_000,
+  });
+  const v = q.data;
+  if (q.isError) return null; // görsel isteğe bağlı bilgi; takvim yine çalışır
+  if (!v) return <section className="card cal-villa is-loading" aria-hidden />;
+  const cover =
+    v.images.find((i) => i.isCover && i.status === "ready") ??
+    v.images.find((i) => i.status === "ready");
+  const src =
+    cover?.variants.filter((x) => x.width <= 1200).sort((a, b) => b.width - a.width)[0]?.url ??
+    cover?.variants[0]?.url;
+  const publicTitle = v.translations.find((t) => t.locale === "tr")?.title ?? null;
+  const facts = [
+    v.maxGuests ? `${v.maxGuests} kişi` : null,
+    v.bedrooms ? `${v.bedrooms} yatak odası` : null,
+    v.bathrooms ? `${v.bathrooms} banyo` : null,
+    v.minimumStayNights ? `En az ${v.minimumStayNights} gece` : null,
+  ].filter(Boolean);
+  return (
+    <section className="card cal-villa" aria-label="Seçili villa">
+      <div className="cal-villa-media">
+        {src ? (
+          <img src={src} alt={v.realTitle ?? publicTitle ?? "Villa"} />
+        ) : (
+          <span className="cal-villa-noimg">Görsel yok</span>
+        )}
+      </div>
+      <div className="cal-villa-body">
+        <h2>{v.realTitle ?? publicTitle ?? "Villa"}</h2>
+        {v.realTitle && publicTitle && publicTitle !== v.realTitle ? (
+          <p className="cal-villa-sub">{publicTitle}</p>
+        ) : null}
+        {facts.length ? (
+          <ul className="cal-villa-facts">
+            {facts.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="cal-villa-meta">
+          {v.tourismDocumentNumber ? (
+            <span>
+              Belge no: <strong>{v.tourismDocumentNumber}</strong>
+            </span>
+          ) : null}
+          {v.deletedAt ? (
+            <Badge tone="danger">Silinmiş</Badge>
+          ) : v.isActive ? (
+            <Badge tone="success">Yayında</Badge>
+          ) : (
+            <Badge>Taslak</Badge>
+          )}
+        </p>
+        <Link to="/villalar/$id" params={{ id: v.id }} className="cal-villa-link">
+          Villayı düzenle
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/* ── Tarih kapatma (yönetici blokajı) ──
+   Kural (diğer takvimlerle aynı): başlangıç ilk gece, bitiş ilk boş gün (çıkış günü gibi; kendi gecesi kapanmaz).
+   Sunucuya giden değerler değişmez: firstNight = başlangıç, lastNight = bitiş − 1. "Not" `note` alanıdır;
+   eski kayıtlardaki `source` değeri düzenlemede olduğu gibi korunur. */
+
+/** Sayfa başlığındaki "Tarih kapat" düğmesi: karta kaydırır ve ilk tarih alanına odaklanır (mobilde kart altta). */
+function focusBlockCard() {
+  const card = document.getElementById("tarih-kapat");
+  if (!card) return;
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+  // Villa seçiliyse ilk tarih alanına, değilse villa aramasına odaklan.
+  (
+    card.querySelector<HTMLInputElement>(".block-range input") ??
+    card.querySelector<HTMLInputElement>("input")
+  )?.focus({ preventScroll: true });
+}
+
+interface RangeRow {
+  key: number;
+  /** İlk gece */
+  from: string;
+  /** Bitiş = ilk boş gün (çıkış) */
+  to: string;
+  error?: string | undefined;
+}
+
+/**
+ * "Tarih kapat" kartındaki form (villa seçiminin altında). Birden fazla aralık: her aralık mevcut uç noktaya ayrı kayıt
+ * olarak sırayla gönderilir (API değişmez). Kaydedilen aralıklar formdan düşer; kaydedilemeyen aralık hatasıyla
+ * yerinde kalır, böylece hangisinin kapandığı açıkça görülür.
+ */
+function BlockCreateForm({ villaId }: { villaId: string }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const nextKey = useRef(1);
+  const empty = (): RangeRow => ({ key: nextKey.current++, from: "", to: "" });
+  const [rows, setRows] = useState<RangeRow[]>(() => [empty()]);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const occupancy = useOccupancyOverlay({ villaId });
+  const patch = (key: number, p: Partial<RangeRow>) =>
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
+
+  /** İstemci denetimi: boş/eksik tarih ve formdaki aralıkların birbiriyle çakışması (sunucu yine denetler). */
+  const validate = (rs: RangeRow[]) =>
+    rs.map((r, i) => {
+      if (!r.from || !r.to) return { ...r, error: "İlk geceyi ve bitiş gününü seçin." };
+      if (r.to <= r.from) return { ...r, error: "Bitiş, ilk geceden sonra olmalı (en az 1 gece)." };
+      const clash = rs.findIndex(
+        (o, j) => j !== i && o.from && o.to && o.from < r.to && r.from < o.to,
+      );
+      if (clash >= 0) return { ...r, error: `${clash + 1}. aralıkla çakışıyor.` };
+      return { ...r, error: undefined };
+    });
+
+  const submit = async () => {
+    setFormError(null);
+    setFieldErrors({});
+    const checked = validate(rows);
+    if (checked.some((r) => r.error)) {
+      setRows(checked);
+      return;
+    }
+    setBusy(true);
+    const failed: RangeRow[] = [];
+    let saved = 0;
+    for (const r of checked) {
+      try {
+        await post(`/villas/${villaId}/blocks`, {
+          firstNight: r.from,
+          lastNight: addDaysIso(r.to, -1),
+          note: note.trim() || null,
+        });
+        saved++;
+      } catch (err) {
+        if (err instanceof ApiError) {
+          const fe = err.fieldErrors();
+          if (fe["note"]) setFieldErrors(fe);
+          failed.push({ ...r, error: fe["firstNight"] ?? fe["lastNight"] ?? err.message });
+        } else failed.push({ ...r, error: errorMessage(err) });
+      }
+    }
+    setBusy(false);
+    if (saved) {
+      await qc.invalidateQueries({ queryKey: ["calendar"] });
+      await qc.invalidateQueries({ queryKey: ["dashboard"] });
+    }
+    if (!failed.length) {
+      toast("success", saved > 1 ? `${saved} tarih aralığı kapatıldı.` : "Tarihler kapatıldı.");
+      setRows([empty()]);
+      setNote("");
+      return;
+    }
+    setRows(failed);
+    const msg = saved
+      ? `${saved} aralık kapatıldı; ${failed.length} aralık kaydedilemedi.`
+      : failed.length > 1
+        ? "Aralıklar kaydedilemedi."
+        : "Tarihler kapatılamadı.";
+    setFormError(msg);
+    toast("error", msg);
+  };
+
+  return (
+    <form
+      className="block-card-body"
+      aria-label="Tarih kapatma formu"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <fieldset className="block-ranges">
+        <legend className="field-label">Kapatılacak tarihler</legend>
+        {rows.map((r, i) => (
+          <div key={r.key} className="block-range">
+            {rows.length > 1 ? (
+              <div className="block-range-head">
+                <span>{i + 1}. aralık</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`${i + 1}. aralığı kaldır`}
+                  onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+                >
+                  Kaldır
+                </Button>
+              </div>
+            ) : null}
+            <DateRangeField
+              fromLabel="İlk gece"
+              toLabel="Bitiş günü"
+              from={r.from}
+              to={r.to}
+              toError={r.error}
+              onChange={(x) => patch(r.key, { from: x.from, to: x.to, error: undefined })}
+              minSpan={1}
+              unit="checkout"
+              presets={[]}
+              overlay={occupancy}
+            />
+          </div>
+        ))}
+        <button
+          type="button"
+          className="block-add"
+          onClick={() => setRows((rs) => [...rs, empty()])}
+        >
+          + Başka tarih aralığı ekle
+        </button>
+      </fieldset>
+      <TextAreaField
+        label="Not (ne için kapatıldı?)"
+        rows={2}
+        maxLength={500}
+        placeholder="Ör. Ev sahibinin ailesi kalacak"
+        value={note}
+        error={fieldErrors["note"]}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      {formError ? (
+        <p className="alert alert-error" role="alert">
+          {formError}
+        </p>
+      ) : null}
+      <Button type="submit" variant="primary" className="block-submit" busy={busy}>
+        {rows.length > 1 ? `${rows.length} aralığı kapat` : "Tarihleri kapat"}
+      </Button>
+    </form>
+  );
+}
+
+/** Kapatılmış dönemi düzenleme / kaldırma (takvimdeki kayıt panelinden "Düzenle"). */
 function BlockDialog({
   villaId,
   block,
   onClose,
 }: {
   villaId: string;
-  block: Block | null;
+  block: Block;
   onClose: () => void;
 }) {
   const can = useCan();
   const [f, setF] = useState({
-    firstNight: block?.firstNight ?? todayIso(),
-    lastNight: block?.lastNight ?? todayIso(),
-    note: block?.note ?? "",
-    source: block?.source ?? "",
+    firstNight: block.firstNight,
+    lastNight: block.lastNight,
+    note: block.note ?? "",
   });
   const body = () => ({
     firstNight: f.firstNight,
     lastNight: f.lastNight,
-    note: f.note || null,
-    source: f.source || null,
+    note: f.note.trim() || null,
+    source: block.source ?? null, // arayüzde gösterilmez; mevcut değer korunur
   });
   const opts = { invalidate: [["calendar"], ["dashboard"]], onSuccess: onClose };
-  const save = useAction(
-    () =>
-      block
-        ? put(`/calendar/blocks/${block.id}`, body())
-        : post(`/villas/${villaId}/blocks`, body()),
-    { success: "Takvim güncellendi.", ...opts },
-  );
-  const remove = useAction(() => del(`/calendar/blocks/${block?.id}`), {
+  const save = useAction(() => put(`/calendar/blocks/${block.id}`, body()), {
+    success: "Takvim güncellendi.",
+    ...opts,
+  });
+  const remove = useAction(() => del(`/calendar/blocks/${block.id}`), {
     success: "Blok kaldırıldı.",
     ...opts,
   });
-  const editable = block ? can("availability.update") : can("availability.create");
+  const editable = can("availability.update");
+  const occupancy = useOccupancyOverlay({
+    villaId,
+    around: block.firstNight,
+    ownBlockId: block.id,
+  });
   return (
     <Modal
       open
-      title={block ? "Kapatılmış dönem" : "Takvimi kapat"}
+      title="Kapatılmış dönem"
       onClose={onClose}
       footer={
         <>
-          {block && can("availability.delete") ? (
+          {can("availability.delete") ? (
             <Button
               variant="danger"
               busy={remove.isPending}
@@ -280,50 +797,46 @@ function BlockDialog({
         </>
       }
     >
-      <div className="grid grid-2">
-        <TextField
-          label="İlk gece"
-          type="date"
-          value={f.firstNight}
-          error={save.fieldErrors["firstNight"]}
-          onChange={(e) => setF({ ...f, firstNight: e.target.value })}
+      <div className="stack">
+        <DateRangeField
+          fromLabel="İlk gece"
+          toLabel="Bitiş günü"
+          from={f.firstNight}
+          to={f.lastNight ? addDaysIso(f.lastNight, 1) : ""}
+          fromError={save.fieldErrors["firstNight"]}
+          toError={save.fieldErrors["lastNight"]}
+          onChange={(r) =>
+            setF({ ...f, firstNight: r.from, lastNight: r.to ? addDaysIso(r.to, -1) : "" })
+          }
+          minSpan={1}
+          unit="checkout"
+          presets={[]}
+          overlay={occupancy}
         />
-        <TextField
-          label="Son gece"
-          type="date"
-          value={f.lastNight}
-          error={save.fieldErrors["lastNight"]}
-          onChange={(e) => setF({ ...f, lastNight: e.target.value })}
-        />
-        <TextField
-          label="Açıklama"
-          placeholder="Sahip kullanımı, bakım…"
+        <TextAreaField
+          label="Not (ne için kapatıldı?)"
+          rows={2}
+          maxLength={500}
           value={f.note}
+          error={save.fieldErrors["note"]}
           onChange={(e) => setF({ ...f, note: e.target.value })}
         />
-        <TextField
-          label="Kaynak"
-          value={f.source}
-          onChange={(e) => setF({ ...f, source: e.target.value })}
-        />
       </div>
-      <p className="muted">
-        Son gece dahildir; çıkış günü bir sonraki gündür. Rezervasyon veya harici takvimle çakışan
-        dönem kapatılamaz.
-      </p>
     </Modal>
   );
 }
 
-function SourcesCard({ villaId }: { villaId: string }) {
+function SourcesCard({
+  villaId,
+  sources: q,
+  onEvents,
+}: {
+  villaId: string;
+  sources: UseQueryResult<Source[]>;
+  onEvents: (s: Source) => void;
+}) {
   const can = useCan();
-  const q = useQuery({
-    queryKey: ["calendar", "sources", villaId],
-    queryFn: async () =>
-      (await get<{ items: Source[] }>(`/villas/${villaId}/calendar-sources`)).items,
-  });
   const [adding, setAdding] = useState(false);
-  const [events, setEvents] = useState<Source | null>(null);
   const inv = [["calendar"]];
   const toggle = useAction(
     (s: Source) => put(`/calendar/sources/${s.id}`, { isActive: !s.isActive }),
@@ -340,6 +853,7 @@ function SourcesCard({ villaId }: { villaId: string }) {
   return (
     <Card
       title="Harici takvimler (iCal)"
+      className="cal-sources"
       actions={
         can("availability.create") ? (
           <Button size="sm" onClick={() => setAdding(true)}>
@@ -351,90 +865,81 @@ function SourcesCard({ villaId }: { villaId: string }) {
       <QueryView
         query={q}
         isEmpty={(d) => d.length === 0}
-        empty={<EmptyState title="Harici takvim yok" />}
+        empty={
+          <EmptyState title="Harici takvim yok">
+            Airbnb, Booking gibi kanalların iCal adresini ekleyerek dolu günleri buraya aktarın.
+          </EmptyState>
+        }
       >
         {(rows) => (
-          <DataTable
-            rows={rows}
-            rowKey={(s) => s.id}
-            columns={[
-              {
-                key: "name",
-                header: "Ad",
-                render: (s) => (
-                  <span className="row">
-                    {s.name} {s.kind === "kiraligim" ? <Badge tone="info">Kiraligim</Badge> : null}
-                  </span>
-                ),
-              },
-              {
-                key: "state",
-                header: "Durum",
-                render: (s) =>
-                  s.isActive ? <Badge tone="success">Açık</Badge> : <Badge>Kapalı</Badge>,
-              },
-              {
-                key: "sync",
-                header: "Son senkron",
-                render: (s) =>
-                  s.lastError ? (
-                    <Badge tone="danger">{s.lastError}</Badge>
-                  ) : (
-                    formatDateTime(s.lastSuccessAt)
-                  ),
-              },
-              {
-                key: "count",
-                header: "Olay",
-                align: "right",
-                render: (s) => s.lastEventCount ?? "—",
-                hideOnMobile: true,
-              },
-              {
-                key: "actions",
-                header: "İşlem",
-                render: (s) => (
-                  <span className="row">
-                    <Button size="sm" variant="ghost" onClick={() => setEvents(s)}>
-                      Olaylar
-                    </Button>
-                    {s.kind === "ical" && can("availability.update") ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          busy={sync.isPending}
-                          disabled={!s.isActive}
-                          onClick={() => sync.mutate(s)}
-                        >
-                          Şimdi senkronize et
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => toggle.mutate(s)}>
-                          {s.isActive ? "Kapat" : "Aç"}
-                        </Button>
-                      </>
-                    ) : null}
-                    {s.kind === "ical" && can("availability.delete") ? (
+          <ul className="src-list">
+            {rows.map((s) => (
+              <li key={s.id} className={`src-item ${s.isActive ? "" : "is-off"}`}>
+                <div className="src-head">
+                  <span
+                    className={`src-dot ${s.lastError ? "is-err" : s.isActive ? "is-on" : ""}`}
+                    aria-hidden
+                  />
+                  <strong>{s.name}</strong>
+                  <span className="src-chip src-public">iCal</span>
+                  {s.isActive ? <Badge tone="success">Açık</Badge> : <Badge>Kapalı</Badge>}
+                </div>
+                <dl className="src-meta">
+                  {icalHost(s.icalUrl) ? (
+                    <div>
+                      <dt>Adres</dt>
+                      <dd>{icalHost(s.icalUrl)}</dd>
+                    </div>
+                  ) : null}
+                  <div>
+                    <dt>Son senkron</dt>
+                    <dd>{formatDateTime(s.lastSuccessAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>Olay</dt>
+                    <dd>{s.lastEventCount ?? "—"}</dd>
+                  </div>
+                </dl>
+                {s.lastError ? <p className="src-err">{s.lastError}</p> : null}
+                <div className="src-actions">
+                  <Button size="sm" variant="ghost" onClick={() => onEvents(s)}>
+                    Olaylar
+                  </Button>
+                  {s.kind === "ical" && can("availability.update") ? (
+                    <>
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() =>
-                          confirm(`"${s.name}" silinsin mi? Olayları takvimden kalkar.`) &&
-                          remove.mutate(s)
-                        }
+                        busy={sync.isPending}
+                        disabled={!s.isActive}
+                        onClick={() => sync.mutate(s)}
                       >
-                        Sil
+                        Şimdi senkronize et
                       </Button>
-                    ) : null}
-                  </span>
-                ),
-              },
-            ]}
-          />
+                      <Button size="sm" variant="ghost" onClick={() => toggle.mutate(s)}>
+                        {s.isActive ? "Kapat" : "Aç"}
+                      </Button>
+                    </>
+                  ) : null}
+                  {s.kind === "ical" && can("availability.delete") ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        confirm(`"${s.name}" silinsin mi? Olayları takvimden kalkar.`) &&
+                        remove.mutate(s)
+                      }
+                    >
+                      Sil
+                    </Button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </QueryView>
       {adding ? <AddSourceDialog villaId={villaId} onClose={() => setAdding(false)} /> : null}
-      {events ? <EventsDialog source={events} onClose={() => setEvents(null)} /> : null}
     </Card>
   );
 }
@@ -559,3 +1064,15 @@ function EventsDialog({ source, onClose }: { source: Source; onClose: () => void
     </Modal>
   );
 }
+
+/** Haftalara böl (ızgara satırları; erişilebilir "row" yapısı için). */
+const weeks = (days: string[]) =>
+  Array.from({ length: Math.ceil(days.length / 7) }, (_, i) => days.slice(i * 7, i * 7 + 7));
+/** "1 Kasım 2026": görünen gün numarasıyla başlar (erişilebilir ad, görünen metni içermeli). */
+const dayLong = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("tr-TR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });

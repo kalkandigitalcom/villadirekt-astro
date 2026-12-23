@@ -1,50 +1,40 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
-import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import {
-  Badge,
-  Button,
-  Card,
-  KeyValue,
-  Modal,
-  SelectField,
-  TextAreaField,
-  TextField,
-} from "../components/ui.tsx";
+import { dayMonth } from "../components/filters.tsx";
+import { ReceiptLine } from "../components/receipt.tsx";
+import { RequirePermission, guarded } from "../components/layout.tsx";
+import { QueryView } from "../components/states.tsx";
+import { Badge, Button, KeyValue, Modal, TextAreaField, TextField } from "../components/ui.tsx";
 import { useToast } from "../components/toast.tsx";
 import type { ReservationDetail } from "../features/reservations/types.ts";
 import { del, errorMessage, get, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
-import {
-  formatDate,
-  formatDateTime,
-  formatMoney,
-  LEDGER_KIND,
-  parseAmount,
-  PAYMENT_METHOD,
-  PAYMENT_STATE,
-  RESERVATION_STATUS,
-  todayIso,
-} from "../lib/format.ts";
+import { formatDate, formatDateTime, formatMoney, RESERVATION_STATUS } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import { CurrencyLock } from "../features/reservations/currency-lock.tsx";
+import { Icon } from "../components/icon.tsx";
 
 export const Route = createFileRoute("/_app/rezervasyonlar/$id/")({
   component: guarded(["reservations.view"], ReservationPage),
 });
 
 type Dialog =
-  | { kind: "confirm" }
   | { kind: "status"; to: "rejected" | "cancelled" | "pending" }
-  | { kind: "ledger" }
-  | { kind: "void"; entryId: string; label: string }
   | { kind: "link" }
-  | { kind: "expiry" }
   | { kind: "share"; url: string }
   | { kind: "voucher" }
+  | { kind: "delete" }
   | null;
+
+const CONFIRM_GUARD =
+  "Ödeme alınmadan rezervasyon onaylanamaz. Önce Düzenle'den 'Yapılmış ön ödeme' ya da 'Yapılmış kapıda ödeme' alanını doldurun.";
+const LINK_STATUS: Record<string, string> = {
+  pending: "Hazır",
+  sent: "Gönderildi",
+  paid: "Ödendi",
+  expired: "Geçersiz",
+};
 
 const STATUS_ACTION: Record<string, string> = {
   rejected: "Reddet",
@@ -67,6 +57,15 @@ function ReservationPage() {
     success: "Ödeme linki geçersiz kılındı.",
     invalidate,
   });
+  // Onay (eski sistemle aynı): ayrı ödeme penceresi yok; alınan tutar > 0 ise durum "Onaylandı" yapılır.
+  const confirm = useAction(() => post(`/reservations/${id}/status`, { to: "confirmed" }), {
+    success: "Rezervasyon onaylandı; misafire onay e-postası gönderilecek.",
+    invalidate,
+  });
+  const payRequest = useAction(
+    () => post<{ template: string }>(`/reservations/${id}/payment-request`),
+    { success: "Ödeme talebi e-postası gönderilecek.", invalidate },
+  );
   const share = useAction(() => post<{ url: string }>(`/reservations/${id}/share-links`), {
     success: "Paylaşım bağlantısı oluşturuldu.",
     onSuccess: (r) => setDialog({ kind: "share", url: r.url }),
@@ -81,10 +80,18 @@ function ReservationPage() {
         {(r) => {
           const st = RESERVATION_STATUS[r.status];
           const actions: ReactNode[] = [];
+          const closed = r.status === "rejected" || r.status === "cancelled";
           if (r.status === "pending" && can("reservations.confirm_payment"))
             actions.push(
-              <Button key="c" variant="primary" onClick={() => setDialog({ kind: "confirm" })}>
-                Ödemeyi onayla
+              <Button
+                key="c"
+                variant="primary"
+                busy={confirm.isPending}
+                disabled={r.paidTryMinor <= 0}
+                title={r.paidTryMinor <= 0 ? CONFIRM_GUARD : undefined}
+                onClick={() => confirm.mutate(undefined)}
+              >
+                Onayla
               </Button>,
             );
           if (r.status === "pending" && can("reservations.cancel"))
@@ -109,6 +116,13 @@ function ReservationPage() {
                 Yeniden aç
               </Button>,
             );
+          // Kalıcı silme: yalnız iptal edilmiş / reddedilmiş kayıt (aktif kayıt önce iptal edilir).
+          if (closed && can("reservations.cancel"))
+            actions.push(
+              <Button key="d" variant="danger" onClick={() => setDialog({ kind: "delete" })}>
+                Sil
+              </Button>,
+            );
           if (can("reservations.update") && !r.piiMasked)
             actions.push(
               <Link
@@ -125,247 +139,286 @@ function ReservationPage() {
               Voucher
             </Button>,
           );
-          const held =
-            r.depositReceivedTryMinor - r.depositReturnedTryMinor - r.depositWithheldTryMinor;
+          const closedReason = closed
+            ? ([...r.statusHistory].reverse().find((h) => h.toStatus === r.status)?.reason ?? null)
+            : null;
+          const paidPct =
+            r.totalTryMinor > 0
+              ? Math.min(100, Math.round((r.paidTryMinor / r.totalTryMinor) * 100))
+              : 0;
           return (
-            <div className="stack">
-              <PageHeader
-                title={
-                  <span className="row">
-                    {r.code} <Badge tone={st?.tone}>{st?.label}</Badge>{" "}
-                    <Badge tone={PAYMENT_STATE[r.payment.state]?.tone}>
-                      {PAYMENT_STATE[r.payment.state]?.label}
-                    </Badge>
-                  </span>
-                }
-                subtitle={`${r.villa?.realTitle ?? "Villa"} · ${formatDate(r.checkIn)} – ${formatDate(r.checkOut)} · ${r.nights} gece`}
-                back={{ to: "/rezervasyonlar", label: "Rezervasyonlar" }}
-                actions={<>{actions}</>}
-              />
-              {r.status === "pending" && r.expiresAt ? (
-                <div className="alert alert-warning row" role="status">
-                  Ödeme alınmazsa bu talep <strong>{formatDateTime(r.expiresAt)}</strong> tarihinde
-                  otomatik reddedilir (48 saat kuralı).
-                  {can("reservations.update") ? (
-                    <Button size="sm" onClick={() => setDialog({ kind: "expiry" })}>
-                      Süreyi uzat
-                    </Button>
-                  ) : null}
+            <div className="rd">
+              <section className="rd-hero">
+                <div className="rd-hero-main">
+                  <Link to="/rezervasyonlar" className="back-link">
+                    <Icon name="chevron-left" size={15} /> Rezervasyonlar
+                  </Link>
+                  <div className="rd-title-row">
+                    <h1>{r.code}</h1>
+                    <Badge tone={st?.tone}>{st?.label}</Badge>
+                    <span className={`src-chip src-${r.source}`}>
+                      {r.source === "public" ? "Site" : "Panel"}
+                    </span>
+                  </div>
+                  <p className="subtitle">
+                    {r.villa?.realTitle ?? "Villa"} · {formatDate(r.checkIn)} –{" "}
+                    {formatDate(r.checkOut)} · {r.nights} gece
+                  </p>
                 </div>
-              ) : null}
-              <div className="grid grid-2">
-                <Card title="Tutarlar">
-                  <KeyValue
-                    items={[
-                      ["Konaklama", formatMoney(r.accommodationTryMinor)],
-                      ["İndirim", formatMoney(r.discountAmountTryMinor)],
-                      ["Temizlik", formatMoney(r.cleaningTryMinor)],
-                      [
-                        "Havuz ısıtma",
-                        r.poolHeatingRequested ? formatMoney(r.poolHeatingTryMinor) : "—",
-                      ],
-                      ["Toplam", <strong key="t">{formatMoney(r.totalTryMinor)}</strong>],
-                      ["Ön ödeme", formatMoney(r.prepaymentTryMinor)],
-                      ["Alınan", formatMoney(r.paidTryMinor)],
-                      ["Kalan bakiye", formatMoney(r.payment.balanceMinor)],
-                      ["Komisyon", formatMoney(r.commissionTryMinor)],
-                      [
-                        "Kur",
-                        r.exchangeRate ? `1 ${r.quoteCurrency} = ${r.exchangeRate} TL` : "TRY",
-                      ],
-                      [
-                        "Fiyat",
-                        r.customPrice ? `Özel fiyat — ${r.customPriceNote ?? ""}` : "Fiyat motoru",
-                      ],
-                    ]}
-                  />
-                </Card>
-                <GuestCard r={r} />
-              </div>
+                <div className="rd-actions" aria-label="Rezervasyon işlemleri">
+                  {actions}
+                </div>
+              </section>
 
-              <Card
-                title="Ödeme defteri"
-                actions={
-                  can("reservations.confirm_payment") ? (
-                    <Button size="sm" onClick={() => setDialog({ kind: "ledger" })}>
-                      Kayıt ekle
-                    </Button>
-                  ) : null
-                }
-              >
-                {r.ledger.length === 0 ? (
-                  <EmptyState title="Henüz ödeme kaydı yok" />
-                ) : (
-                  <DataTable
-                    rows={r.ledger}
-                    rowKey={(e) => e.id}
-                    columns={[
-                      { key: "date", header: "Tarih", render: (e) => formatDate(e.receivedOn) },
-                      { key: "kind", header: "Tür", render: (e) => LEDGER_KIND[e.kind] },
-                      {
-                        key: "amount",
-                        header: "Tutar",
-                        align: "right",
-                        render: (e) => (
-                          <span style={e.voidedAt ? { textDecoration: "line-through" } : undefined}>
-                            {formatMoney(e.amountTryMinor)}
+              <dl className="rd-stay">
+                <div className="rd-stay-item">
+                  <dt>Giriş</dt>
+                  <dd>
+                    <StayDay iso={r.checkIn} />
+                  </dd>
+                </div>
+                <div className="rd-stay-arrow" aria-hidden>
+                  <span>{r.nights} gece</span>
+                </div>
+                <div className="rd-stay-item">
+                  <dt>Çıkış</dt>
+                  <dd>
+                    <StayDay iso={r.checkOut} />
+                  </dd>
+                </div>
+                <div className="rd-stay-item">
+                  <dt>Villa</dt>
+                  <dd className="rd-stay-text">{r.villa?.realTitle ?? "—"}</dd>
+                </div>
+                <div className="rd-stay-item">
+                  <dt>Kişi</dt>
+                  <dd className="rd-stay-text">{peopleLabel(r)}</dd>
+                </div>
+              </dl>
+
+              {closed && closedReason ? (
+                <p className="muted rd-guard" role="note">
+                  {r.status === "cancelled" ? "İptal" : "Red"} gerekçesi: {closedReason}
+                </p>
+              ) : null}
+              {r.status === "pending" &&
+              r.paidTryMinor <= 0 &&
+              can("reservations.confirm_payment") ? (
+                <p className="muted rd-guard" role="note">
+                  Onaylamak için önce Düzenle'den yapılmış ön ödemeyi ya da yapılmış kapıda ödemeyi
+                  girin.
+                </p>
+              ) : null}
+
+              <div className="rd-grid">
+                <div className="rd-main">
+                  {closed ? null : (
+                    <section className="card rd-money" aria-labelledby="rd-odeme">
+                      <div className="card-body">
+                        <h2 id="rd-odeme" className="rd-h">
+                          Ödeme
+                          <span className="rd-h-note">
+                            {r.paymentPreference === "full_payment" ? "Tamamı" : "Ön ödeme"} tercih
+                            edildi
                           </span>
-                        ),
-                      },
-                      {
-                        key: "method",
-                        header: "Yöntem",
-                        render: (e) => (e.method ? PAYMENT_METHOD[e.method] : "—"),
-                        hideOnMobile: true,
-                      },
-                      {
-                        key: "ref",
-                        header: "Referans",
-                        render: (e) => e.reference ?? "—",
-                        hideOnMobile: true,
-                      },
-                      {
-                        key: "state",
-                        header: "Durum",
-                        render: (e) =>
-                          e.voidedAt ? (
-                            <span title={e.voidReason ?? ""}>
-                              <Badge tone="neutral">İptal edildi</Badge>
-                            </span>
-                          ) : can("reservations.confirm_payment") ? (
+                        </h2>
+                        <div className="rd-kpis">
+                          <div>
+                            <span>Toplam</span>
+                            <strong>{formatMoney(r.totalTryMinor)}</strong>
+                          </div>
+                          <div>
+                            <span>Alınan</span>
+                            <strong className="is-paid">{formatMoney(r.paidTryMinor)}</strong>
+                          </div>
+                          <div>
+                            <span>Kalan</span>
+                            <strong className={r.payment.balanceMinor > 0 ? "is-due" : ""}>
+                              {formatMoney(r.payment.balanceMinor)}
+                            </strong>
+                          </div>
+                        </div>
+                        <div
+                          className="rd-progress"
+                          role="progressbar"
+                          aria-label="Tahsil edilen oran"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={paidPct}
+                        >
+                          <span style={{ width: `${paidPct}%` }} />
+                        </div>
+                        <table className="rd-paytable">
+                          <thead>
+                            <tr>
+                              <th scope="col">
+                                <span className="sr-only">Ödeme</span>
+                              </th>
+                              <th scope="col">Yapılacak</th>
+                              <th scope="col">Yapılmış</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <th scope="row">Ön ödeme</th>
+                              <td>{formatMoney(r.prepaymentTryMinor)}</td>
+                              <td>{formatMoney(r.prepaymentPaidTryMinor)}</td>
+                            </tr>
+                            <tr>
+                              <th scope="row">Kapıda ödeme</th>
+                              <td>{formatMoney(r.remainingTryMinor)}</td>
+                              <td>{formatMoney(r.onArrivalPaidTryMinor)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  )}
+
+                  <section className="card rd-money" aria-labelledby="rd-fiyat">
+                    <div className="card-body">
+                      <h2 id="rd-fiyat" className="rd-h">
+                        Fiyat
+                      </h2>
+                      <CurrencyLock v={r} />
+                      <dl className="receipt">
+                        {/* Konaklama indirimsiz yazılır, dönem indirimi altında düşülür: satırlar toplanınca
+                            toplamı verir (konaklama + temizlik + havuz − özel indirim − dönem indirimi). */}
+                        <ReceiptLine
+                          label={`Konaklama Ücreti (${r.nights} gece)`}
+                          value={formatMoney(
+                            r.accommodationTryMinor + (r.discountAmountTryMinor ?? 0),
+                          )}
+                        />
+                        {r.cleaningTryMinor > 0 ? (
+                          <ReceiptLine
+                            label="Temizlik Ücreti"
+                            value={formatMoney(r.cleaningTryMinor)}
+                          />
+                        ) : null}
+                        {r.poolHeatingRequested && r.poolHeatingTryMinor > 0 ? (
+                          <ReceiptLine
+                            label="Havuz Isıtma Ücreti"
+                            value={formatMoney(r.poolHeatingTryMinor)}
+                          />
+                        ) : null}
+                        {r.ownerDiscountTryMinor > 0 ? (
+                          <ReceiptLine
+                            label="Özel indirim (emlak sahibi)"
+                            value={`−${formatMoney(r.ownerDiscountTryMinor)}`}
+                          />
+                        ) : null}
+                        {r.companyDiscountTryMinor > 0 ? (
+                          <ReceiptLine
+                            label="Özel indirim (firma)"
+                            value={`−${formatMoney(r.companyDiscountTryMinor)}`}
+                          />
+                        ) : null}
+                        {(r.discountAmountTryMinor ?? 0) > 0 ? (
+                          <ReceiptLine
+                            label="Dönem indirimi"
+                            value={`−${formatMoney(r.discountAmountTryMinor ?? 0)}`}
+                          />
+                        ) : null}
+                        <ReceiptLine label="Toplam" value={formatMoney(r.totalTryMinor)} strong />
+                      </dl>
+                      <p className="rd-foot">
+                        {r.depositTryMinor ? (
+                          <span>
+                            Hasar depozitosu <b>{formatMoney(r.depositTryMinor)}</b> (toplama dahil
+                            değil)
+                          </span>
+                        ) : null}
+                        <span>
+                          Komisyon <b>{formatMoney(r.commissionTryMinor)}</b>
+                        </span>
+                      </p>
+                    </div>
+                  </section>
+                </div>
+
+                <aside className="rd-side">
+                  <GuestCard r={r} />
+
+                  {can("reservations.update") &&
+                  (r.status === "pending" || r.status === "confirmed") ? (
+                    <section className="card rd-send" aria-labelledby="rd-gonder">
+                      <div className="card-body">
+                        <h2 id="rd-gonder" className="rd-h">
+                          Misafire gönder
+                        </h2>
+                        {r.status === "pending" ? (
+                          <div className="rd-send-row">
+                            <div>
+                              <p className="rd-send-title">Ödeme talebi</p>
+                              <p className="rd-send-desc">
+                                Ödeme yöntemine göre ödeme linki veya banka bilgileri e-postayla
+                                gider.
+                                {r.paymentLinkUrl
+                                  ? ` Link: ${LINK_STATUS[r.paymentLinkStatus ?? ""] ?? "—"}.`
+                                  : ""}
+                              </p>
+                            </div>
+                            <div className="rd-send-btns">
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                busy={payRequest.isPending}
+                                disabled={!r.email || r.payment.state === "paid"}
+                                onClick={() => payRequest.mutate(undefined)}
+                              >
+                                Ödeme talebi gönder
+                              </Button>
+                              <Button size="sm" onClick={() => setDialog({ kind: "link" })}>
+                                {r.paymentLinkUrl ? "Linki değiştir" : "Link ekle"}
+                              </Button>
+                              {r.paymentLinkStatus === "sent" ||
+                              r.paymentLinkStatus === "pending" ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  busy={expireLink.isPending}
+                                  onClick={() => expireLink.mutate(undefined)}
+                                >
+                                  Linki geçersiz kıl
+                                </Button>
+                              ) : null}
+                            </div>
+                          </div>
+                        ) : null}
+                        <div className="rd-send-row">
+                          <div>
+                            <p className="rd-send-title">Paylaşım bağlantısı</p>
+                            <p className="rd-send-desc">
+                              Misafir rezervasyonunu ve voucher'ını bu bağlantıdan görür.
+                            </p>
+                          </div>
+                          <div className="rd-send-btns">
+                            <Button
+                              size="sm"
+                              busy={share.isPending}
+                              onClick={() => share.mutate(undefined)}
+                            >
+                              Yeni bağlantı
+                            </Button>
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() =>
-                                setDialog({
-                                  kind: "void",
-                                  entryId: e.id,
-                                  label: `${LEDGER_KIND[e.kind]} ${formatMoney(e.amountTryMinor)}`,
-                                })
-                              }
+                              busy={revokeShare.isPending}
+                              onClick={() => revokeShare.mutate(undefined)}
                             >
-                              İptal et
+                              Tümünü iptal et
                             </Button>
-                          ) : (
-                            <Badge tone="success">Geçerli</Badge>
-                          ),
-                      },
-                    ]}
-                  />
-                )}
-                <div style={{ marginTop: 12 }}>
-                  <KeyValue
-                    items={[
-                      ["Depozito (beklenen)", formatMoney(r.depositTryMinor)],
-                      ["Depozito alındı", formatMoney(r.depositReceivedTryMinor)],
-                      ["İade edildi", formatMoney(r.depositReturnedTryMinor)],
-                      ["Kesildi", formatMoney(r.depositWithheldTryMinor)],
-                      ["Elde tutulan", formatMoney(held)],
-                    ]}
-                  />
-                </div>
-              </Card>
-
-              <div className="grid grid-2">
-                <Card
-                  title="Ödeme linki"
-                  actions={
-                    can("reservations.update") && r.status === "pending" ? (
-                      <>
-                        <Button size="sm" onClick={() => setDialog({ kind: "link" })}>
-                          {r.paymentLinkUrl ? "Değiştir" : "Link ekle"}
-                        </Button>
-                        {r.paymentLinkStatus === "sent" || r.paymentLinkStatus === "pending" ? (
-                          <Button
-                            size="sm"
-                            busy={expireLink.isPending}
-                            onClick={() => expireLink.mutate(undefined)}
-                          >
-                            Geçersiz kıl
-                          </Button>
-                        ) : null}
-                      </>
-                    ) : null
-                  }
-                >
-                  {r.paymentLinkUrl ? (
-                    <KeyValue
-                      items={[
-                        ["Durum", r.paymentLinkStatus ?? "—"],
-                        [
-                          "Bağlantı",
-                          <span key="u" className="code">
-                            {r.paymentLinkUrl}
-                          </span>,
-                        ],
-                      ]}
-                    />
-                  ) : (
-                    <p className="muted">Ödeme linki yok.</p>
-                  )}
-                </Card>
-                <Card
-                  title="Misafir paylaşım bağlantısı"
-                  actions={
-                    can("reservations.update") &&
-                    (r.status === "pending" || r.status === "confirmed") ? (
-                      <>
-                        <Button
-                          size="sm"
-                          busy={share.isPending}
-                          onClick={() => share.mutate(undefined)}
-                        >
-                          Yeni bağlantı
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          busy={revokeShare.isPending}
-                          onClick={() => revokeShare.mutate(undefined)}
-                        >
-                          Tümünü iptal et
-                        </Button>
-                      </>
-                    ) : null
-                  }
-                >
-                  <p className="muted">
-                    Misafir bu bağlantıyla rezervasyonunu ve voucher'ını görür. Bağlantı yalnız
-                    oluşturulduğunda gösterilir.
-                  </p>
-                </Card>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  ) : null}
+                </aside>
               </div>
 
-              <Card title="Durum geçmişi">
-                <ul className="stack" style={{ margin: 0, paddingLeft: 18 }}>
-                  {r.statusHistory.map((h) => (
-                    <li key={h.id}>
-                      <strong>{RESERVATION_STATUS[h.toStatus]?.label}</strong> ·{" "}
-                      {formatDateTime(h.changedAt)}
-                      {h.changedByUserId ? "" : " · sistem"}
-                      {h.reason ? <span className="muted"> — {h.reason}</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-
-              {dialog?.kind === "confirm" ? (
-                <ConfirmPaymentDialog id={id} r={r} onClose={close} invalidate={invalidate} />
-              ) : null}
               {dialog?.kind === "status" ? (
                 <StatusDialog id={id} to={dialog.to} onClose={close} invalidate={invalidate} />
-              ) : null}
-              {dialog?.kind === "ledger" ? (
-                <LedgerDialog id={id} onClose={close} invalidate={invalidate} />
-              ) : null}
-              {dialog?.kind === "void" ? (
-                <VoidDialog
-                  id={id}
-                  entryId={dialog.entryId}
-                  label={dialog.label}
-                  onClose={close}
-                  invalidate={invalidate}
-                />
               ) : null}
               {dialog?.kind === "link" ? (
                 <LinkDialog
@@ -375,21 +428,31 @@ function ReservationPage() {
                   invalidate={invalidate}
                 />
               ) : null}
-              {dialog?.kind === "expiry" ? (
-                <ExpiryDialog
-                  id={id}
-                  current={r.expiresAt}
-                  onClose={close}
-                  invalidate={invalidate}
-                />
-              ) : null}
               {dialog?.kind === "share" ? <ShareDialog url={dialog.url} onClose={close} /> : null}
               {dialog?.kind === "voucher" ? <VoucherDialog id={id} onClose={close} /> : null}
+              {dialog?.kind === "delete" ? (
+                <DeleteDialog id={id} code={r.code} onClose={close} />
+              ) : null}
             </div>
           );
         }}
       </QueryView>
     </RequirePermission>
+  );
+}
+
+const DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+function StayDay({ iso }: { iso: string }) {
+  const d = dayMonth(iso);
+  const wd = DAYS[new Date(`${iso.slice(0, 10)}T00:00:00Z`).getUTCDay()];
+  return (
+    <span className="stay-day">
+      <b>{d.day}</b>
+      <span>
+        {d.month} {d.year}
+        <small>{wd}</small>
+      </span>
+    </span>
   );
 }
 
@@ -407,41 +470,86 @@ function GuestCard({ r }: { r: ReservationDetail }) {
       toast("error", errorMessage(err));
     }
   };
+  const place = [r.country, r.city].filter(Boolean).join(" / ");
+  const rows: [string, ReactNode][] = [];
+  if (place) rows.push(["Ülke / şehir", place]);
+  if (r.address) rows.push(["Adres", r.address]);
+  if (r.identityNumber)
+    rows.push([
+      "Kimlik / pasaport",
+      identity ?? (
+        <span className="row" key="id">
+          {r.identityNumber}
+          {can("guests.view_pii") ? (
+            <Button size="sm" variant="ghost" onClick={() => void reveal()}>
+              Göster (kayda geçer)
+            </Button>
+          ) : null}
+        </span>
+      ),
+    ]);
   return (
-    <Card title="Misafir">
-      {r.piiMasked ? (
-        <p className="muted" style={{ marginTop: 0 }}>
-          Kişisel veriler maskelendi (yetki gerekli).
+    <section className="card rd-guest" aria-labelledby="rd-misafir">
+      <div className="card-body">
+        <h2 id="rd-misafir" className="rd-h">
+          Misafir
+        </h2>
+        {r.piiMasked ? (
+          <p className="muted rd-empty-line">Kişisel veriler maskelendi (yetki gerekli).</p>
+        ) : null}
+        <p className="rd-guest-name">{r.guestName}</p>
+        <div className="rd-contact">
+          {r.phone ? (
+            <a href={`tel:${r.phone.replace(/\s/g, "")}`} aria-label={`Telefon: ${r.phone}`}>
+              {r.phone}
+            </a>
+          ) : null}
+          {r.email ? (
+            <a href={`mailto:${r.email}`} aria-label={`E-posta: ${r.email}`}>
+              {r.email}
+            </a>
+          ) : (
+            <span className="muted">E-posta yok</span>
+          )}
+        </div>
+        {rows.length ? (
+          <dl className="rd-facts">
+            {rows.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {r.note ? (
+          <div className="rd-note">
+            <span>Misafir notu</span>
+            <p>{r.note}</p>
+          </div>
+        ) : null}
+        {r.internalNote ? (
+          <div className="rd-note is-internal">
+            <span>Bizim not</span>
+            <p>{r.internalNote}</p>
+          </div>
+        ) : null}
+        <p className="rd-meta">
+          {r.source === "public" ? "Siteden" : "Panelden"} oluşturuldu ·{" "}
+          {formatDateTime(r.createdAt)}
         </p>
-      ) : null}
-      <KeyValue
-        items={[
-          ["Ad soyad", r.guestName],
-          ["Telefon", r.phone],
-          ["E-posta", r.email ?? "—"],
-          ["Kişi", r.guests ?? "—"],
-          [
-            "Kimlik / pasaport",
-            identity ?? (
-              <span className="row" key="id">
-                {r.identityNumber ?? "—"}
-                {r.identityNumber && can("guests.view_pii") ? (
-                  <Button size="sm" variant="ghost" onClick={() => void reveal()}>
-                    Göster (kayda geçer)
-                  </Button>
-                ) : null}
-              </span>
-            ),
-          ],
-          ["Ülke / şehir", [r.country, r.city].filter(Boolean).join(" / ") || "—"],
-          ["Adres", r.address ?? "—"],
-          ["Not", r.note ?? "—"],
-          ["Kaynak", r.source === "public" ? "Site" : "Panel"],
-          ["Oluşturma", formatDateTime(r.createdAt)],
-        ]}
-      />
-    </Card>
+      </div>
+    </section>
   );
+}
+
+/** "4 kişi (2 yetişkin, 2 çocuk)" — çocuk yoksa yalnız kişi sayısı. */
+function peopleLabel(r: { guests: number | null; children?: number | null }) {
+  if (!r.guests) return "—";
+  const kids = r.children ?? 0;
+  return kids > 0
+    ? `${r.guests} kişi (${r.guests - kids} yetişkin, ${kids} çocuk)`
+    : `${r.guests} kişi`;
 }
 
 type DialogProps = { id: string; onClose: () => void; invalidate: unknown[][] };
@@ -453,6 +561,7 @@ function FormDialog({
   busy,
   submitLabel,
   danger,
+  submitDisabled,
   children,
 }: {
   title: string;
@@ -461,6 +570,8 @@ function FormDialog({
   busy: boolean;
   submitLabel: string;
   danger?: boolean;
+  /** Alan tamamlanmamışsa (ör. tarih var, saat yok) gönderim kapalı. */
+  submitDisabled?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -471,167 +582,24 @@ function FormDialog({
       footer={
         <>
           <Button onClick={onClose}>Vazgeç</Button>
-          <Button variant={danger ? "danger" : "primary"} busy={busy} onClick={onSubmit}>
+          <Button
+            variant={danger ? "danger" : "primary"}
+            busy={busy}
+            disabled={submitDisabled}
+            onClick={onSubmit}
+          >
             {submitLabel}
           </Button>
         </>
       }
     >
-      <form className="stack" onSubmit={(e) => (e.preventDefault(), onSubmit())}>
+      <form
+        className="stack"
+        onSubmit={(e) => (e.preventDefault(), submitDisabled ? undefined : onSubmit())}
+      >
         {children}
       </form>
     </Modal>
-  );
-}
-
-function PaymentFields({
-  v,
-  set,
-  errors,
-  kind,
-}: {
-  v: Record<string, string>;
-  set: (k: string, val: string) => void;
-  errors: Record<string, string>;
-  kind?: boolean;
-}) {
-  return (
-    <div className="grid grid-2">
-      {kind ? (
-        <SelectField
-          label="Tür"
-          value={v["kind"] ?? "payment"}
-          onChange={(e) => set("kind", e.target.value)}
-          options={Object.entries(LEDGER_KIND).map(([value, label]) => ({ value, label }))}
-        />
-      ) : null}
-      <TextField
-        label="Tutar (TL)"
-        inputMode="decimal"
-        value={v["amount"] ?? ""}
-        error={errors["amount"]}
-        onChange={(e) => set("amount", e.target.value)}
-        required
-      />
-      <SelectField
-        label="Yöntem"
-        value={v["method"] ?? ""}
-        onChange={(e) => set("method", e.target.value)}
-        options={[
-          { value: "", label: "—" },
-          ...Object.entries(PAYMENT_METHOD).map(([value, label]) => ({ value, label })),
-        ]}
-      />
-      <TextField
-        label="Alındığı gün"
-        type="date"
-        value={v["receivedOn"] ?? ""}
-        error={errors["receivedOn"]}
-        onChange={(e) => set("receivedOn", e.target.value)}
-        required
-      />
-      <TextField
-        label="Referans (dekont no vb.)"
-        value={v["reference"] ?? ""}
-        onChange={(e) => set("reference", e.target.value)}
-      />
-      <TextField
-        label="Not"
-        value={v["note"] ?? ""}
-        onChange={(e) => set("note", e.target.value)}
-      />
-    </div>
-  );
-}
-
-function usePaymentForm(initial: Record<string, string>) {
-  const [v, setV] = useState<Record<string, string>>({
-    receivedOn: todayIso(),
-    method: "",
-    ...initial,
-  });
-  const [err, setErr] = useState<string | null>(null);
-  const body = () => {
-    const amount = parseAmount(v["amount"] ?? "");
-    if (!amount) {
-      setErr("Tutar geçersiz.");
-      return null;
-    }
-    setErr(null);
-    return {
-      amount,
-      method: v["method"] || null,
-      receivedOn: v["receivedOn"],
-      reference: v["reference"] || null,
-      note: v["note"] || null,
-      ...(v["kind"] ? { kind: v["kind"] } : {}),
-    };
-  };
-  return { v, set: (k: string, val: string) => setV((x) => ({ ...x, [k]: val })), err, body };
-}
-
-function ConfirmPaymentDialog({
-  id,
-  r,
-  onClose,
-  invalidate,
-}: DialogProps & { r: ReservationDetail }) {
-  const f = usePaymentForm({ amount: (r.prepaymentTryMinor / 100).toFixed(2) });
-  const m = useAction((b: object) => post(`/reservations/${id}/confirm-payment`, b), {
-    success: "Ödeme kaydedildi, rezervasyon onaylandı.",
-    invalidate,
-    onSuccess: onClose,
-  });
-  return (
-    <FormDialog
-      title="Ödemeyi onayla"
-      onClose={onClose}
-      busy={m.isPending}
-      submitLabel="Kaydet ve onayla"
-      onSubmit={() => {
-        const b = f.body();
-        if (b) m.mutate(b);
-      }}
-    >
-      <p className="muted">
-        Tahsilat kaydı, rezervasyon onayı ve ödeme linkinin "ödendi" olması tek işlemde yapılır;
-        misafire onay e-postası gider.
-      </p>
-      {f.err ? (
-        <div className="alert alert-error" role="alert">
-          {f.err}
-        </div>
-      ) : null}
-      <PaymentFields v={f.v} set={f.set} errors={m.fieldErrors} />
-    </FormDialog>
-  );
-}
-
-function LedgerDialog({ id, onClose, invalidate }: DialogProps) {
-  const f = usePaymentForm({ kind: "payment" });
-  const m = useAction((b: object) => post(`/reservations/${id}/ledger`, b), {
-    success: "Defter kaydı eklendi.",
-    invalidate,
-    onSuccess: onClose,
-  });
-  return (
-    <FormDialog
-      title="Ödeme defterine kayıt"
-      onClose={onClose}
-      busy={m.isPending}
-      submitLabel="Kaydet"
-      onSubmit={() => {
-        const b = f.body();
-        if (b) m.mutate(b);
-      }}
-    >
-      {f.err ? (
-        <div className="alert alert-error" role="alert">
-          {f.err}
-        </div>
-      ) : null}
-      <PaymentFields v={f.v} set={f.set} errors={m.fieldErrors} kind />
-    </FormDialog>
   );
 }
 
@@ -681,6 +649,34 @@ function ReasonDialog({
   );
 }
 
+/** Kalıcı silme onayı: geri alınamaz; silinince rezervasyon listesine dönülür. */
+function DeleteDialog({ id, code, onClose }: { id: string; code: string; onClose: () => void }) {
+  const navigate = useNavigate();
+  const m = useAction(() => del(`/reservations/${id}`), {
+    success: `${code} silindi.`,
+    invalidate: [["reservations"], ["dashboard"], ["calendar"]],
+    onSuccess: () => {
+      onClose();
+      void navigate({ to: "/rezervasyonlar" });
+    },
+  });
+  return (
+    <FormDialog
+      title="Rezervasyonu sil"
+      submitLabel="Kalıcı olarak sil"
+      danger
+      busy={m.isPending}
+      onClose={onClose}
+      onSubmit={() => m.mutate(undefined)}
+    >
+      <p style={{ margin: 0 }}>
+        <strong>{code}</strong> kalıcı olarak silinecek: durum geçmişi, paylaşım bağlantıları ve
+        gönderilmemiş e-postaları da silinir. <strong>Bu işlem geri alınamaz.</strong>
+      </p>
+    </FormDialog>
+  );
+}
+
 function StatusDialog({
   id,
   to,
@@ -701,33 +697,9 @@ function StatusDialog({
       run={(r) => m.mutate(r)}
       hint={
         to === "pending"
-          ? "Takvim boşsa talep yeniden açılır; otomatik ret süresi kaldırılır (admin yönetiminde)."
-          : "Takvim aynı işlemde açılır. İade gerekiyorsa ödeme defterine ayrıca girilir."
+          ? "Takvim boşsa talep yeniden açılır."
+          : "Takvim aynı işlemde açılır; misafire iptal e-postası gönderilir."
       }
-    />
-  );
-}
-
-function VoidDialog({
-  id,
-  entryId,
-  label,
-  onClose,
-  invalidate,
-}: DialogProps & { entryId: string; label: string }) {
-  const m = useAction(
-    (reason: string | null) => post(`/reservations/${id}/ledger/${entryId}/void`, { reason }),
-    { success: "Kayıt iptal edildi.", invalidate, onSuccess: onClose },
-  );
-  return (
-    <ReasonDialog
-      title={`Kaydı iptal et: ${label}`}
-      submitLabel="İptal et"
-      danger
-      onClose={onClose}
-      busy={m.isPending}
-      run={(r) => m.mutate(r)}
-      hint="Kayıt silinmez; iptal edildi olarak işaretlenir ve denetlenir."
     />
   );
 }
@@ -758,52 +730,6 @@ function LinkDialog({
         value={url}
         error={m.fieldErrors["url"]}
         onChange={(e) => setUrl(e.target.value)}
-      />
-    </FormDialog>
-  );
-}
-
-function ExpiryDialog({
-  id,
-  current,
-  onClose,
-  invalidate,
-}: DialogProps & { current: string | null }) {
-  const base = current ? new Date(new Date(current).getTime() + 24 * 3_600_000) : new Date();
-  const local = new Date(base.getTime() - base.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
-  const [until, setUntil] = useState(local);
-  const [reason, setReason] = useState("");
-  const m = useAction(
-    () => post(`/reservations/${id}/expiry`, { until: new Date(until).toISOString(), reason }),
-    { success: "Son tarih uzatıldı.", invalidate, onSuccess: onClose },
-  );
-  return (
-    <FormDialog
-      title="Otomatik ret süresini uzat"
-      onClose={onClose}
-      busy={m.isPending}
-      submitLabel="Uzat"
-      onSubmit={() => m.mutate(undefined)}
-    >
-      <p className="muted">
-        Yeni tarih mevcut tarihten sonra ve en fazla 30 gün ileri olabilir. İşlem denetim kaydına
-        yazılır.
-      </p>
-      <TextField
-        label="Yeni son tarih"
-        type="datetime-local"
-        value={until}
-        error={m.fieldErrors["until"]}
-        onChange={(e) => setUntil(e.target.value)}
-      />
-      <TextAreaField
-        label="Gerekçe"
-        rows={2}
-        value={reason}
-        error={m.fieldErrors["reason"]}
-        onChange={(e) => setReason(e.target.value)}
       />
     </FormDialog>
   );

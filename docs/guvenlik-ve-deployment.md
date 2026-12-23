@@ -62,11 +62,11 @@ kaydına `cli.*` olarak işlenir.
 - Coolify Scheduled Tasks: API imajında `node dist/jobs.js <iş>`; liste ve cron'lar ADR 0014'te. Cron için HTTP ucu
   ve paylaşılan sır yoktur.
 - Ortam: `MAIL_DRIVER=resend` + `RESEND_API_KEY` (üretimde `memory` reddedilir), `MAIL_FROM`, `MAIL_ADMIN_NOTIFY_TO`,
-  `PUBLIC_SITE_ORIGIN`, `PUBLIC_API_ORIGIN` (Kiraligim webhook), `KIRALIGIM_API_KEY` (boşsa entegrasyon kapalı).
+  `PUBLIC_SITE_ORIGIN`, `PUBLIC_API_ORIGIN` (iCal dışa aktarma bağlantıları).
 - Resend'de gönderen alan adı doğrulanmalı (SPF, DKIM); doğrulanmamış alan → kalıcı hata olarak kuyrukta görünür.
 - Dış istekler yalnız https; sunucu çıkış kurallarında iç ağa erişim ayrıca kapatılmalı (uygulama denetimi ikinci katman).
 - Saklama süreleri ADR 0014 §8.
-- **Canlı öncesi:** gerçek Resend gönderimi, Coolify görevleri, üretim ağından TCMB/KTB/Kiraligim erişimi.
+- **Canlı öncesi:** gerçek Resend gönderimi, Coolify görevleri, üretim ağından TCMB/KTB erişimi.
 
 ### Admin paneli (Faz 7)
 
@@ -78,20 +78,21 @@ kaydına `cli.*` olarak işlenir.
 
 Bu maddeler faz ilerlemesini engellemez; **yayından önce** hepsi işaretlenmiş olmalıdır (karar 2026-11-20).
 
-| #     | Madde                                                                                                                | Kaynak   | Durum |
-| ----- | -------------------------------------------------------------------------------------------------------------------- | -------- | ----- |
-| CL-1  | Gerçek R2 kovaları: imzalı yükleme (özel kova CORS dahil), işleme, herkese açık URL, silme kuyruğu uçtan uca         | Faz 4    | 📋    |
-| CL-2  | Resend: gönderen alan adı SPF ve DKIM doğrulaması                                                                    | Faz 6    | 📋    |
-| CL-3  | Resend: gerçek e-posta gönderimi (rezervasyon, davet, şifre sıfırlama, yönetici bildirimi) ve kuyruk izleme          | Faz 6    | 📋    |
-| CL-4  | Üretim ağından TCMB erişimi (`tcmb-rates` işi elle çalıştırılıp kur alınmalı)                                        | Faz 6    | 📋    |
-| CL-5  | Üretim ağından KTB belge sorgusu (tekil kontrol)                                                                     | Faz 6    | 📋    |
-| CL-6  | Üretim anahtarıyla Kiraligim: ilan listesi, villa bağlama, webhook kaydı ve imzalı olay                              | Faz 6    | 📋    |
-| CL-7  | Coolify Scheduled Tasks kurulumu (ADR 0014 tablosu) ve ilk çalışmaların "Görevler" ekranında görülmesi               | Faz 6    | 📋    |
-| CL-8  | Panel adresi = `ADMIN_ORIGIN`; HTTPS; ilk Super Admin CLI ile oluşturulup 2FA kurulumu                               | Faz 3, 7 | 📋    |
-| CL-9  | Public site: `SITE_ORIGIN` (canonical/hreflang/sitemap) ve API'de `PUBLIC_SITE_ORIGIN` aynı üretim adresi            | Faz 8    | 📋    |
-| CL-10 | Public site → API yalnız iç ağdan (`API_INTERNAL_URL`); API'de `TRUST_PROXY=true` ve API dışarıya kapalı             | Faz 8    | 📋    |
-| CL-11 | CDN/proxy `Cache-Control`'a uyuyor: tokenlı sayfalar önbelleğe alınmıyor, `s-maxage=60` diğerlerinde                 | Faz 8    | 📋    |
-| CL-12 | Logo/vitrin/kapak görselleri gerçek R2 ile panelden yüklenip sitede görüldü (CL-1'in içerik görselleri için tekrarı) | Faz 8    | 📋    |
+| #     | Madde                                                                                                                                                                                                                                                                                                                                                                                   | Kaynak   | Durum |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----- |
+| CL-1  | Gerçek R2 kovaları: imzalı yükleme (özel kova CORS dahil), işleme, herkese açık URL, silme kuyruğu uçtan uca                                                                                                                                                                                                                                                                            | Faz 4    | 📋    |
+| CL-2  | Resend: gönderen alan adı SPF ve DKIM doğrulaması                                                                                                                                                                                                                                                                                                                                       | Faz 6    | 📋    |
+| CL-3  | Resend: gerçek e-posta gönderimi (rezervasyon, davet, şifre sıfırlama, yönetici bildirimi) ve kuyruk izleme                                                                                                                                                                                                                                                                             | Faz 6    | 📋    |
+| CL-4  | Üretim ağından TCMB erişimi (`tcmb-rates` işi elle çalıştırılıp kur alınmalı)                                                                                                                                                                                                                                                                                                           | Faz 6    | 📋    |
+| CL-5  | Üretim ağından KTB belge sorgusu (tekil kontrol)                                                                                                                                                                                                                                                                                                                                        | Faz 6    | 📋    |
+| CL-7  | Coolify Scheduled Tasks kurulumu (ADR 0014 tablosu) ve ilk çalışmaların "Görevler" ekranında görülmesi                                                                                                                                                                                                                                                                                  | Faz 6    | 📋    |
+| CL-8  | Panel adresi = `ADMIN_ORIGIN`; HTTPS; ilk Super Admin CLI ile oluşturulup 2FA kurulumu                                                                                                                                                                                                                                                                                                  | Faz 3, 7 | 📋    |
+| CL-9  | Public site: `SITE_ORIGIN` (canonical/hreflang/sitemap) ve API'de `PUBLIC_SITE_ORIGIN` aynı üretim adresi                                                                                                                                                                                                                                                                               | Faz 8    | 📋    |
+| CL-10 | Public site → API yalnız iç ağdan (`API_INTERNAL_URL`); API'de `TRUST_PROXY=true` ve API dışarıya kapalı                                                                                                                                                                                                                                                                                | Faz 8    | 📋    |
+| CL-11 | CDN/proxy `Cache-Control`'a uyuyor: tokenlı sayfalar önbelleğe alınmıyor, `s-maxage=60` diğerlerinde                                                                                                                                                                                                                                                                                    | Faz 8    | 📋    |
+| CL-12 | Logo/vitrin/kapak görselleri gerçek R2 ile panelden yüklenip sitede görüldü (CL-1'in içerik görselleri için tekrarı)                                                                                                                                                                                                                                                                    | Faz 8    | 📋    |
+| CL-13 | KVKK aydınlatma metni ve kiralama koşulları hukukçu tarafından onaylanıp yayınlandı; Ayarlar'da seçili                                                                                                                                                                                                                                                                                  | Faz 8.4  | 📋    |
+| CL-14 | **Zorunlu:** API `TRUST_PROXY=true` ve proxy gerçek ziyaretçi IP'sini `X-Real-IP` ile iletiyor (doğrulama: iki farklı ağdan form gönderiminde limit ayrı sayılıyor). `false` iken siteden gelen tüm istekler tek IP sayılır; rezervasyon, iletişim ve teklif formlarının saatlik IP limiti (5) bütün ziyaretçiler arasında ortak tükenir. Yerel geliştirmede (`.env`) `false` kalabilir | Faz 8.5  | 📋    |
 
 ### Girdi, çıktı, veri
 
@@ -99,7 +100,7 @@ Bu maddeler faz ilerlemesini engellemez; **yayından önce** hepsi işaretlenmi�
 - SQL yalnız Drizzle'ın parametreli sorgularıyla; ham SQL yalnız `sql` şablonuyla.
 - Zengin metin (sayfa, blog) **kaydederken** sanitize edilir; public site güvenli HTML'i basar.
 - JSON-LD ve gömülü içerik kaçışlanır.
-- Dış adreslere istek (iCal, geocode, KTB, Kiraligim) SSRF korumalı tek bir HTTP istemcisinden geçer:
+- Dış adreslere istek (iCal, geocode, KTB) SSRF korumalı tek bir HTTP istemcisinden geçer:
   özel IP aralıkları, yönlendirme zinciri ve boyut/süre limitleri.
 - Dosya yükleme: R2 presigned URL, içerik tipi + boyut sınırı imzada; dosya adı sunucu üretir.
 - Kişisel veri (KVKK): kimlik/pasaport numarası uygulama seviyesinde şifrelenir; loglarda maskelenir;

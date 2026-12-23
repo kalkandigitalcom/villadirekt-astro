@@ -29,6 +29,9 @@ export const ASSET_PURPOSES = [
   "og_image",
   "region_cover",
   "villa_type_cover",
+  "favicon",
+  "admin_logo",
+  "admin_icon",
 ] as const;
 export const AssetPurposeSchema = z.enum(ASSET_PURPOSES);
 export type AssetPurpose = z.infer<typeof AssetPurposeSchema>;
@@ -46,6 +49,9 @@ export const AssetUpdateSchema = z.object({ alt: optionalText(250) });
 
 export const SiteImagesSchema = z.object({
   siteLogoAssetId: uuid.nullable().optional(),
+  faviconAssetId: uuid.nullable().optional(),
+  adminLogoAssetId: uuid.nullable().optional(),
+  adminIconAssetId: uuid.nullable().optional(),
   footerLogoAssetId: uuid.nullable().optional(),
   defaultOgImageAssetId: uuid.nullable().optional(),
   heroBackgroundAssetId: uuid.nullable().optional(),
@@ -84,6 +90,27 @@ export const PageSaveSchema = z.object({
   noindex: z.boolean().default(false),
   coverAssetId: uuid.nullable().default(null),
   translations: z.array(PageTranslationInput).min(1).max(10),
+});
+
+/* ───────────── SSS ───────────── */
+
+/** Sık sorulan soru: düz metin (satır sonları korunur, HTML yok). Sırayı liste düzeni belirler. */
+export const FAQ_MAX = 100;
+
+export const FaqTranslationInput = z.object({
+  locale,
+  question: z.string().trim().min(1).max(300),
+  answer: z.string().trim().min(1).max(4000),
+});
+
+export const FaqSaveSchema = z.object({
+  expectedUpdatedAt: isoDateTime.optional(),
+  isActive: z.boolean().default(true),
+  translations: z.array(FaqTranslationInput).min(1).max(10),
+});
+
+export const FaqOrderSchema = z.object({
+  ids: z.array(uuid).min(1).max(FAQ_MAX),
 });
 
 /* ───────────── Blog ───────────── */

@@ -1,4 +1,6 @@
 import {
+  storedBathrooms,
+  storedBedrooms,
   VillaCreateSchema,
   VillaListQuerySchema,
   VillaSaveSchema,
@@ -19,10 +21,13 @@ import {
 } from "@villa/domain";
 import {
   features,
+  distancePlaces,
   houseRules,
   priceInclusions,
   propertyOwners,
   regions,
+  reservations,
+  urlRedirects,
   villaDistances,
   villaFeatureLinks,
   villaImages,
@@ -39,6 +44,7 @@ import {
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Context } from "hono";
+import { sanitizeRichText } from "../content/html.ts";
 import { audit } from "../http/audit.ts";
 import { bumpCache } from "../http/cache.ts";
 import type { AppEnv } from "../http/context.ts";
@@ -47,7 +53,7 @@ import { AppError } from "../http/errors.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
 import { randomToken, sha256Hex } from "../security/crypto.ts";
 import { assertTranslationLocales, localeSettings, resolveSlug, syncRedirects } from "./content.ts";
-import { listImages } from "./media-routes.ts";
+import { flushStorageDeletions, listImages } from "./media-routes.ts";
 import { access, AdminRouter } from "./router.ts";
 
 type Db = AppEnv["Variables"]["services"]["db"];
@@ -134,6 +140,8 @@ export async function villaDetail(c: Context<AppEnv>, id: string) {
       : null;
   return {
     ...core,
+    bedroomLayout: storedBedrooms(core.bedroomLayout),
+    bathroomLayout: storedBathrooms(core.bathroomLayout),
     // Mülk sahibini görme izni olmayan kullanıcıya sahip kimliği de gösterilmez.
     ownerId: auth.authz.permissions.has("owners.view") ? villa.ownerId : null,
     owner,
@@ -168,7 +176,11 @@ export async function villaDetail(c: Context<AppEnv>, id: string) {
       .where(eq(villaPools.villaId, id))
       .orderBy(asc(villaPools.kind)),
     distances: await db
-      .select({ title: villaDistances.title, distance: villaDistances.distance })
+      .select({
+        placeId: villaDistances.placeId,
+        value: villaDistances.value,
+        unit: villaDistances.unit,
+      })
       .from(villaDistances)
       .where(eq(villaDistances.villaId, id))
       .orderBy(asc(villaDistances.sortOrder)),
@@ -272,6 +284,7 @@ async function assertReferences(tx: Tx, input: VillaSave) {
   await check("featureIds", input.featureIds, features);
   await check("ruleIds", input.ruleIds, houseRules);
   await check("inclusionIds", input.inclusionIds, priceInclusions);
+  await check("distances", [...new Set(input.distances.map((d) => d.placeId))], distancePlaces);
   const kinds = input.pools.map((p) => p.kind);
   if (new Set(kinds).size !== kinds.length)
     issues.push({ path: "pools", message: "Her havuz türü bir kez girilebilir." });
@@ -309,7 +322,12 @@ async function writeTranslations(tx: Tx, villaId: string, translations: VillaSav
     const values = {
       title: t.title,
       slug,
-      description: t.description ?? null,
+      // Açıklama editörden HTML gelir; izinli etiketlere göre temizlenir (düz metin olduğu gibi kalır).
+      description: t.description
+        ? /^\s*</.test(t.description)
+          ? sanitizeRichText(t.description)
+          : t.description
+        : null,
       badge: t.badge ?? null,
       seoTitle: t.seoTitle ?? null,
       seoDescription: t.seoDescription ?? null,
@@ -402,7 +420,10 @@ export function villasRoutes(): AdminRouter {
       .where(and(...filters))
       .orderBy(
         ...(q.sort === "title_asc"
-          ? [sql`lower(coalesce(${villas.realTitle}, ''))`, asc(villas.id)]
+          ? [
+              sql`lower(coalesce(${villas.realTitle}, (SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" ORDER BY (t.locale = 'tr') DESC, t.locale LIMIT 1), ''))`,
+              asc(villas.id),
+            ]
           : q.sort === "updated_desc"
             ? [desc(villas.updatedAt), asc(villas.id)]
             : [asc(villas.sortOrder), desc(villas.updatedAt), asc(villas.id)]),
@@ -447,11 +468,56 @@ export function villasRoutes(): AdminRouter {
         })
         .from(villas)
         .where(isNull(villas.deletedAt))
-        .orderBy(sql`lower(coalesce(${villas.realTitle}, ''))`, asc(villas.id))
+        .orderBy(
+          sql`lower(coalesce(${villas.realTitle}, (SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" ORDER BY (t.locale = 'tr') DESC, t.locale LIMIT 1), ''))`,
+          asc(villas.id),
+        )
         .limit(5000);
       return c.json({ items: rows });
     },
   );
+
+  /**
+   * Çöp kutusu: silinen villalar (en son silinen önce). Silen kişi ve zaman denetim kaydından; rezervasyonu olan
+   * villa kalıcı silinemez (`canPurge: false`).
+   */
+  r.on("GET", "/trash", access.permission("villas.view"), async (c) => {
+    const { db, storage } = c.get("services");
+    const { defaultLocale } = await localeSettings(db);
+    const rows = await db
+      .select({
+        id: villas.id,
+        realTitle: villas.realTitle,
+        deletedAt: villas.deletedAt,
+        title: sql<
+          string | null
+        >`(SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" AND t.locale = ${defaultLocale})`,
+        regionName: sql<
+          string | null
+        >`(SELECT t.name FROM region_translations t WHERE t.region_id = "villas"."region_id" AND t.locale = ${defaultLocale})`,
+        imageCount: sql<number>`(SELECT count(*)::int FROM villa_images i WHERE i.villa_id = "villas"."id")`,
+        reservationCount: sql<number>`(SELECT count(*)::int FROM reservations r WHERE r.villa_id = "villas"."id")`,
+        deletedBy: sql<
+          string | null
+        >`(SELECT coalesce(u.full_name, a.actor_email) FROM audit_events a LEFT JOIN users u ON u.id = a.actor_id WHERE a.action = 'villa.delete' AND a.entity_id = "villas"."id"::text ORDER BY a.created_at DESC LIMIT 1)`,
+        coverVariants: sql<
+          { width: number; key: string }[] | null
+        >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = "villas"."id" AND i.is_cover)`,
+      })
+      .from(villas)
+      .where(isNotNull(villas.deletedAt))
+      .orderBy(desc(villas.deletedAt), asc(villas.id));
+    return c.json({
+      items: rows.map(({ coverVariants, ...row }) => {
+        const thumb = coverVariants?.find((v) => v.width <= 400) ?? coverVariants?.at(-1);
+        return {
+          ...row,
+          coverUrl: thumb ? storage.publicUrl(thumb.key) : null,
+          canPurge: row.reservationCount === 0,
+        };
+      }),
+    });
+  });
 
   r.on("GET", "/:id", access.permission("villas.view"), async (c) =>
     c.json(await villaDetail(c, uuidParam(c, "id"))),
@@ -494,7 +560,7 @@ export function villasRoutes(): AdminRouter {
         actorId: auth.userId,
         entityType: "villas",
         entityId: created.id,
-        entityTitle: input.realTitle,
+        entityTitle: input.realTitle ?? input.translations[0]?.title,
         after: input,
       });
       return created.id;
@@ -515,6 +581,9 @@ export function villasRoutes(): AdminRouter {
     const settings = await localeSettings(db);
     assertTranslationLocales(input.translations, settings, { requireDefault: true });
     const videos = parseVideos(input.videos);
+    // Boş oda listeleri null saklanır.
+    const bedroomLayout = input.bedroomLayout?.length ? input.bedroomLayout : null;
+    const bathroomLayout = input.bathroomLayout?.length ? input.bathroomLayout : null;
     const before = await villaDetail(c, id);
     if (before.deletedAt) throw new AppError("NOT_FOUND", "Villa bulunamadı.");
 
@@ -555,6 +624,8 @@ export function villasRoutes(): AdminRouter {
         .update(villas)
         .set({
           ...core,
+          bedroomLayout,
+          bathroomLayout,
           ownerId,
           latitude: core.latitude?.toString() ?? null,
           longitude: core.longitude?.toString() ?? null,
@@ -617,7 +688,7 @@ export function villasRoutes(): AdminRouter {
         actorId: auth.userId,
         entityType: "villas",
         entityId: id,
-        entityTitle: input.realTitle,
+        entityTitle: input.realTitle ?? input.translations[0]?.title,
         before: beforeDoc,
         after: { ...input, videos },
       });
@@ -722,6 +793,50 @@ export function villasRoutes(): AdminRouter {
     });
     await bumpCache(redis, "villas", `villa:${id}`);
     return c.json(await villaDetail(c, id));
+  });
+
+  /**
+   * Kalıcı silme (yalnız çöp kutusundaki villa). Rezervasyonu olan villa silinemez (muhasebe geçmişi korunur).
+   * Görseller, fiyatlar, takvim, çeviriler vb. birlikte silinir; dosyalar silme kuyruğuna girer. Geri alınamaz.
+   */
+  r.on("DELETE", "/:id/permanent", access.permission("villas.delete"), async (c) => {
+    const services = c.get("services");
+    const { db, redis } = services;
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const villa = await villaOr404(db, id, { allowDeleted: true });
+    if (!villa.deletedAt)
+      throw new AppError("CONFLICT", "Yalnız çöp kutusundaki villa kalıcı silinebilir.");
+    await withActor(db, auth.userId, async (tx) => {
+      const [r] = await tx
+        .select({ n: count() })
+        .from(reservations)
+        .where(eq(reservations.villaId, id));
+      if ((r?.n ?? 0) > 0)
+        throw new AppError(
+          "CONFLICT",
+          "Bu villanın rezervasyon kaydı var; kayıtlar korunmalı olduğu için kalıcı silinemez.",
+        );
+      const titles = await tx
+        .select({ title: villaTranslations.title })
+        .from(villaTranslations)
+        .where(eq(villaTranslations.villaId, id));
+      await tx
+        .delete(urlRedirects)
+        .where(and(eq(urlRedirects.entityKind, "villa"), eq(urlRedirects.entityId, id)));
+      await tx.delete(villas).where(eq(villas.id, id));
+      await audit(tx, c, {
+        action: "villa.purge",
+        actorId: auth.userId,
+        entityType: "villas",
+        entityId: id,
+        entityTitle: villa.realTitle ?? titles[0]?.title ?? undefined,
+        before: { realTitle: villa.realTitle, titles: titles.map((t) => t.title) },
+      });
+    });
+    await flushStorageDeletions(services);
+    await bumpCache(redis, "villas", `villa:${id}`);
+    return c.body(null, 204);
   });
 
   /**

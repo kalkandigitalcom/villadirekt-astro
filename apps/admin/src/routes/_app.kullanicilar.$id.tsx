@@ -2,6 +2,7 @@ import type { Role, UserDetail } from "@villa/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { DateTimeField } from "../components/date-picker.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
@@ -16,10 +17,12 @@ import {
   TextAreaField,
   TextField,
 } from "../components/ui.tsx";
+import { initials } from "../features/inquiries.tsx";
 import { del, get, patch, post, put } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import { Icon } from "../components/icon.tsx";
 
 export const Route = createFileRoute("/_app/kullanicilar/$id")({
   component: guarded(["users.view"], UserPage),
@@ -70,9 +73,14 @@ function UserPage() {
           <div className="stack">
             <PageHeader
               title={
-                <span className="row">
-                  {u.fullName} {u.isSuperAdmin ? <Badge tone="info">Super Admin</Badge> : null}{" "}
-                  {!u.isActive ? <Badge>Pasif</Badge> : null}
+                <span className="user-title">
+                  <span className={`avatar avatar-lg ${u.isActive ? "" : "is-off"}`} aria-hidden>
+                    {initials(u.fullName)}
+                  </span>
+                  <span className="row">
+                    {u.fullName} {u.isSuperAdmin ? <Badge tone="info">Super Admin</Badge> : null}{" "}
+                    {!u.isActive ? <Badge>Pasif</Badge> : null}
+                  </span>
                 </span>
               }
               subtitle={u.email}
@@ -110,7 +118,28 @@ function UserPage() {
               }
             />
             <div className="grid grid-2">
-              <Card title="Hesap">
+              <Card title="Hesap ve güvenlik">
+                <ul className="sec-list" aria-label="Güvenlik durumu">
+                  <SecItem
+                    ok={!u.invitationPending && u.isActive}
+                    label={
+                      u.invitationPending
+                        ? "Davet kabul edilmedi"
+                        : u.isActive
+                          ? "Hesap aktif"
+                          : "Hesap pasif"
+                    }
+                  />
+                  <SecItem
+                    ok={u.totpEnabled}
+                    label={u.totpEnabled ? "2FA kurulu" : "2FA kurulmadı"}
+                  />
+                  <SecItem
+                    ok={u.overrides.every((o) => o.effect !== "grant")}
+                    neutral
+                    label={`${u.overrides.length} özel izin`}
+                  />
+                </ul>
                 <KeyValue
                   items={[
                     [
@@ -123,7 +152,7 @@ function UserPage() {
                   ]}
                 />
                 {!self && can("users.reset_credentials", "users.create") ? (
-                  <div className="row" style={{ marginTop: 12 }}>
+                  <div className="row sec-actions">
                     {u.invitationPending && can("users.create") ? (
                       <Button
                         size="sm"
@@ -237,13 +266,7 @@ function UserPage() {
               )}
             </Card>
             <Card title={`Etkin izinler (${u.effectivePermissions.length})`}>
-              <div className="row">
-                {u.effectivePermissions.map((p) => (
-                  <span key={p} className="code">
-                    {p}
-                  </span>
-                ))}
-              </div>
+              <PermGroups perms={u.effectivePermissions} />
             </Card>
             {dialog === "roles" ? (
               <RolesDialog user={u} roles={roles.data ?? []} onClose={() => setDialog(null)} />
@@ -256,6 +279,45 @@ function UserPage() {
         )}
       </QueryView>
     </RequirePermission>
+  );
+}
+
+/** Etkin izinler modül (ilk bölüm) bazında gruplanır; yalnız gösterim. */
+export function PermGroups({ perms }: { perms: string[] }) {
+  const groups = new Map<string, string[]>();
+  for (const p of perms) {
+    const m = p.split(".")[0] ?? p;
+    groups.set(m, [...(groups.get(m) ?? []), p]);
+  }
+  if (perms.length === 0) return <p className="muted">İzin yok.</p>;
+  return (
+    <div className="perm-groups">
+      {[...groups.entries()].map(([m, list]) => (
+        <section key={m} className="perm-group">
+          <h3>
+            {m} <span className="muted">{list.length}</span>
+          </h3>
+          <div className="perm-chips">
+            {list.map((p) => (
+              <span key={p} className="code">
+                {p}
+              </span>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function SecItem({ ok, label, neutral }: { ok: boolean; label: string; neutral?: boolean }) {
+  return (
+    <li className={`sec-item ${ok ? "is-ok" : neutral ? "is-neutral" : "is-warn"}`}>
+      <span className="sec-dot" aria-hidden>
+        <Icon name={ok ? "check" : neutral ? "dot" : "alert"} size={13} />
+      </span>
+      {label}
+    </li>
   );
 }
 
@@ -295,7 +357,7 @@ function RolesDialog({
         </>
       }
     >
-      <div className="stack">
+      <div className="picker-options role-picker">
         {roles.map((r) => (
           <Checkbox
             key={r.id}
@@ -355,6 +417,7 @@ function OverrideDialog({ userId, onClose }: { userId: string; onClose: () => vo
     queryFn: () => get<PermissionDef[]>("/permissions"),
   });
   const [f, setF] = useState({ permission: "", effect: "grant", reason: "", expiresAt: "" });
+  const [expiresIncomplete, setExpiresIncomplete] = useState(false);
   const m = useAction(
     () =>
       put(`/users/${userId}/overrides/${f.permission}`, {
@@ -375,7 +438,8 @@ function OverrideDialog({ userId, onClose }: { userId: string; onClose: () => vo
           <Button
             variant="primary"
             busy={m.isPending}
-            disabled={!f.permission}
+            // Bitiş isteğe bağlı; ama tarih girilip saat girilmediyse gönderilmez.
+            disabled={!f.permission || expiresIncomplete}
             onClick={() => m.mutate(undefined)}
           >
             Kaydet
@@ -412,11 +476,11 @@ function OverrideDialog({ userId, onClose }: { userId: string; onClose: () => vo
           error={m.fieldErrors["reason"]}
           onChange={(e) => setF({ ...f, reason: e.target.value })}
         />
-        <TextField
+        <DateTimeField
           label="Bitiş (isteğe bağlı)"
-          type="datetime-local"
           value={f.expiresAt}
-          onChange={(e) => setF({ ...f, expiresAt: e.target.value })}
+          onChange={(v) => setF({ ...f, expiresAt: v })}
+          onIncomplete={setExpiresIncomplete}
         />
       </div>
     </Modal>

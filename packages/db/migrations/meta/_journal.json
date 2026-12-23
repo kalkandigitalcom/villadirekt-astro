@@ -43,6 +43,160 @@
       "when": 1795176357701,
       "tag": "0005_faz8_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795196733828,
+      "tag": "0006_faz84_legal_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795272128141,
+      "tag": "0007_faz85_inquiry_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795352835116,
+      "tag": "0008_reservation_children_internal_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795361789057,
+      "tag": "0009_reservation_manual_paid",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795363648191,
+      "tag": "0010_remove_payment_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795365113982,
+      "tag": "0011_recompute_paid",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795366200027,
+      "tag": "0012_single_paid_amount",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795449186941,
+      "tag": "0013_two_paid_amounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795457169886,
+      "tag": "0014_special_discount",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795462294326,
+      "tag": "0015_remove_unused",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795540276472,
+      "tag": "0016_ical_export",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795626627704,
+      "tag": "0017_remove_pricing_currency",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795629153990,
+      "tag": "0018_villa_check_times",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795676769464,
+      "tag": "0019_distance_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795787245982,
+      "tag": "0020_pending_open",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795793983636,
+      "tag": "0021_feature_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795797273512,
+      "tag": "0022_catalog_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795798063675,
+      "tag": "0023_distance_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796249692038,
+      "tag": "0024_all_villas_page",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798039170282,
+      "tag": "0025_cookie_consent_gtm",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798039983319,
+      "tag": "0026_remove_kiraligim",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798041309350,
+      "tag": "0027_logo_icons",
+      "breakpoints": true
     }
   ]
 }

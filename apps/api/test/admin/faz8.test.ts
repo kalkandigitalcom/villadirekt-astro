@@ -1,13 +1,19 @@
 import {
   mediaAssets,
+  regions,
   siteSettings,
   storageDeletions,
   urlRedirects,
+  villaDistances,
+  villaTypeLinks,
+  villaTypeTranslations,
+  villaTypes,
   villas,
 } from "@villa/db/schema";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { bumpCache } from "../../src/http/cache.ts";
 import { cleanup } from "../../src/jobs/maintenance.ts";
 import { createRegion, createVilla, expectStatus, json, saveBody } from "./fixtures.ts";
 import {
@@ -400,7 +406,8 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
         await expectStatus(
           await root.client.post("/pages", {
             isActive: true,
-            translations: [{ locale: "tr", title: "İletişim" }],
+            // "İletişim" → "iletisim" Faz 8.5'ten beri site bölümü (yerleşik iletişim sayfası): ayrılmış ad
+            translations: [{ locale: "tr", title: "Bize Ulaşın" }],
           }),
           201,
         ),
@@ -496,7 +503,7 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       }>(await pub("/site/tr"));
       expect(site.menu.map((m) => m.name)).toEqual(["Anasayfa", "Blog"]);
       expect(site.menu[0]!.children).toEqual([
-        { name: "İletişim", href: "/tr/iletisim", external: false },
+        { name: "İletişim", href: "/tr/bize-ulasin", external: false },
       ]);
       expect(site.menu[1]!.href).toBe("/tr/blog");
 
@@ -522,11 +529,37 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       const parent = await createRegion(root, "Likya Kıyısı");
       const child = await createRegion(root, "Patara", parent);
       const v = await publishVilla("Zeytin Evi", child);
+      // Mesafeler: katalogdaki yer adı + sayı + birim (iki villa, iki yer: alt sorgu satır başına tek ad döner).
+      const places = [];
+      for (const name of ["Plaj", "Market"])
+        places.push(
+          await json<{ id: string }>(
+            await expectStatus(
+              await root.client.post("/distance-places", {
+                translations: [{ locale: "tr", name }],
+              }),
+              201,
+            ),
+          ),
+        );
+      const other = await publishVilla("Defne Evi", child);
+      await env.database.db.insert(villaDistances).values([
+        { villaId: v.id, placeId: places[0]!.id, value: 1.5, unit: "km", sortOrder: 0 },
+        { villaId: v.id, placeId: places[1]!.id, value: 300, unit: "m", sortOrder: 1 },
+        { villaId: other.id, placeId: places[0]!.id, value: 2, unit: "km", sortOrder: 0 },
+      ]);
       const detail = await json<
         Record<string, unknown> & { region: { name: string }[]; noindex: boolean }
       >(await expectStatus(await pub(`/villas/tr/${v.slug}`), 200));
       expect(detail.region.map((r) => r.name)).toEqual(["Likya Kıyısı", "Patara"]);
       expect(detail.noindex).toBe(false);
+      // Benzer villalar: aynı bölgedeki diğer yayındaki villa; kendisi yok.
+      expect((detail["similar"] as { title: string }[]).map((x) => x.title)).toEqual(["Defne Evi"]);
+      // İkon: boşsa addan öneri (plaj → dalga, market → sepet).
+      expect(detail["distances"]).toEqual([
+        { title: "Plaj", value: 1.5, unit: "km", icon: "waves-horizontal" },
+        { title: "Market", value: 300, unit: "m", icon: "shopping-cart" },
+      ]);
       for (const leak of [
         "realTitle",
         "ownerId",
@@ -548,6 +581,58 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       const draft = await createVilla(root, "Taslak Villa");
       expect((await pub(`/villas/tr/taslak-villa`)).status).toBe(404);
       expect(draft.id).toBeTruthy();
+
+      // Anasayfa kategori şeridi: tipte sitede görünen villa sayısı (taslak sayılmaz).
+      const [type] = await env.database.db
+        .insert(villaTypes)
+        .values({ showOnHomepage: true })
+        .returning({ id: villaTypes.id });
+      await env.database.db
+        .insert(villaTypeTranslations)
+        .values({ typeId: type!.id, locale: "tr", name: "Balayı", slug: "balayi-test" });
+      await env.database.db.insert(villaTypeLinks).values([
+        { villaId: v.id, typeId: type!.id },
+        { villaId: draft.id, typeId: type!.id },
+      ]);
+      const home = await json<{ villaTypes: { name: string; villaCount: number }[] }>(
+        await expectStatus(await pub("/home/tr"), 200),
+      );
+      expect(home.villaTypes.find((t) => t.name === "Balayı")?.villaCount).toBe(1);
+
+      // Öne çıkan bölgeler: kapaklı bölge; alt bölgedeki villalar üst bölgeye sayılır, taslak sayılmaz.
+      const [asset] = await env.database.db
+        .insert(mediaAssets)
+        .values({
+          purpose: "region_cover",
+          status: "ready",
+          fileBase: "test-region-cover",
+          originalKey: "private/test-region-cover",
+          width: 640,
+          height: 480,
+          variants: [{ key: "public/test-region-cover-640.webp", width: 640, height: 480 }],
+        })
+        .returning({ id: mediaAssets.id });
+      await env.database.db
+        .update(regions)
+        .set({ coverAssetId: asset!.id })
+        .where(eq(regions.id, parent));
+      await bumpCache(env.services.redis, "regions");
+      const home2 = await json<{
+        regions: {
+          name: string;
+          villaCount: number;
+          fromNightlyMinor: number | null;
+          path: string;
+        }[];
+      }>(await expectStatus(await pub("/home/tr"), 200));
+      expect(home2.regions).toEqual([
+        expect.objectContaining({
+          name: "Likya Kıyısı",
+          villaCount: 2,
+          fromNightlyMinor: null,
+          path: "/tr/bolge/likya-kiyisi",
+        }),
+      ]);
     });
 
     it("gizli bağlantı: taslak villa token ile açılır (noindex, önbelleksiz); yenilenince eski token geçersiz", async () => {

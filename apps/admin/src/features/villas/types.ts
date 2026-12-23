@@ -7,6 +7,8 @@ export interface VillaImage {
   isCover: boolean;
   sortOrder: number;
   errorMessage: string | null;
+  /** Bekleyen kaydın yükleme bağlantısının süresi geçti (tarayıcı dosyayı gönderemedi). Elle silinir. */
+  uploadAbandoned?: boolean;
   alts: Record<string, string>;
   variants: { width: number; height: number; url: string }[];
 }
@@ -23,9 +25,8 @@ export interface VillaDetail {
   maxGuests: number | null;
   bedrooms: number | null;
   bathrooms: number | null;
-  bedroomLayout: { name: string; detail: string }[] | null;
-  bathroomLayout: { name: string; detail: string }[] | null;
-  pricingCurrency: string;
+  bedroomLayout: { bed: "single" | "double" | "double_single"; count: number }[] | null;
+  bathroomLayout: { bath: "ensuite" | "shared"; count: number }[] | null;
   cleaningFeeMinor: number | null;
   cleaningCurrency: string;
   cleaningWaivedFromNights: number | null;
@@ -35,6 +36,8 @@ export interface VillaDetail {
   poolHeatingCurrency: string;
   poolHeatingMonths: number[] | null;
   minimumStayNights: number | null;
+  checkInTime: string | null;
+  checkOutTime: string | null;
   prepaymentRateBp: number | null;
   commissionRateBp: number;
   latitude: string | null;
@@ -60,12 +63,13 @@ export interface VillaDetail {
   pools: {
     kind: "main" | "indoor" | "child";
     poolType: string | null;
-    widthM: number | null;
-    lengthM: number | null;
-    depthM: number | null;
+    // API (numeric sütun) metin döndürür: "4.00"; formda sayıya dönebilir.
+    widthM: number | string | null;
+    lengthM: number | string | null;
+    depthM: number | string | null;
     sheltered: boolean;
   }[];
-  distances: { title: string; distance: string }[];
+  distances: { placeId: string; value: number; unit: "km" | "m" }[];
   videos: string[];
   images: VillaImage[];
   readiness: {
@@ -84,6 +88,6 @@ export const READINESS_LABEL: Record<string, string> = {
   NO_FUTURE_PRICES: "Gelecek 12 ay için fiyat yok",
   PRICE_GAPS: "Fiyatsız dönemler var",
   MISSING_TRANSLATION: "Çevirisi eksik dil",
-  IMAGES_PROCESSING: "İşlenen görseller var",
+  IMAGES_PROCESSING: "Tamamlanmamış (işlenen ya da yarım kalmış) görseller var",
   MISSING_OWNER: "Mülk sahibi seçilmedi",
 };

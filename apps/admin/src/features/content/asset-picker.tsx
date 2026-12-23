@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Button } from "../../components/ui.tsx";
+import { putToStorage } from "../../lib/upload.ts";
 import { useToast } from "../../components/toast.tsx";
 import { errorMessage, patch, post } from "../../lib/api.ts";
 
@@ -56,12 +57,7 @@ export function AssetPicker({
         byteSize: file.size,
         name: file.name.replace(/\.[^.]+$/, ""),
       });
-      const res = await fetch(target.url, {
-        method: target.method,
-        headers: target.headers,
-        body: file,
-      });
-      if (!res.ok) throw new Error(`Depoya yüklenemedi (${res.status}).`);
+      await putToStorage(target, file);
       setState("İşleniyor…");
       const asset = await post<AssetView>(`/assets/${assetId}/complete`);
       onChange(asset);

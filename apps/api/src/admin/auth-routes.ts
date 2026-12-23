@@ -11,7 +11,7 @@ import {
   type Me,
   type SessionInfo,
 } from "@villa/contracts";
-import { sessions, totpRecoveryCodes, userTokens, users } from "@villa/db/schema";
+import { sessions, siteSettings, totpRecoveryCodes, userTokens, users } from "@villa/db/schema";
 import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { loadAuthorization } from "../auth/authorization.ts";
@@ -46,6 +46,7 @@ import {
   verifyPassword,
 } from "../security/password.ts";
 import { base32Encode, generateTotpSecret, otpauthUri, verifyTotp } from "../security/totp.ts";
+import { assetViews } from "./assets.ts";
 import { access, AdminRouter } from "./router.ts";
 
 export const ACCOUNT_POLICY = {
@@ -216,6 +217,29 @@ async function setPasswordWithToken(c: Context<AppEnv>, purpose: "invite" | "pas
 
 export function authRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/auth");
+
+  /**
+   * Panel markası (giriş ekranı dahil; oturum gerekmez): ayarlardan yüklenen panel logosu ve sekme simgesi.
+   * Yalnız herkese açık görsel adresleri döner; yüklenmemişse null (panel varsayılan yazı/simgeyi kullanır).
+   */
+  r.on("GET", "/branding", access.public, async (c) => {
+    const services = c.get("services");
+    const [s] = await services.db
+      .select({ logo: siteSettings.adminLogoAssetId, icon: siteSettings.adminIconAssetId })
+      .from(siteSettings);
+    const views = await assetViews(services, [s?.logo, s?.icon]);
+    const ready = (id: string | null | undefined) => {
+      const v = id ? views.get(id) : undefined;
+      return v && v.status === "ready" && v.url ? v : null;
+    };
+    const logo = ready(s?.logo);
+    const icon = ready(s?.icon);
+    c.header("Cache-Control", "no-cache");
+    return c.json({
+      logo: logo ? { url: logo.url, width: logo.width, height: logo.height } : null,
+      icons: icon ? icon.variants.map((v) => ({ size: v.width, url: v.url })) : [],
+    });
+  });
 
   /* ─── 1. adım: şifre ─── */
   r.on("POST", "/login", access.public, async (c) => {
@@ -562,13 +586,15 @@ export function meRoutes(): AdminRouter {
 
   r.on("GET", "/", access.session, (c) => {
     const auth = c.get("auth");
-    return c.json(
-      meOf(
+    return c.json({
+      ...meOf(
         { id: auth.userId, email: auth.email, fullName: auth.fullName },
         auth.authz,
         auth.authzVersion,
       ),
-    );
+      siteUrl: c.get("services").integrations.publicSiteOrigin,
+      mapSatelliteKey: c.get("services").integrations.mapSatelliteKey ?? null,
+    });
   });
 
   r.on("PATCH", "/", access.session, async (c) => {

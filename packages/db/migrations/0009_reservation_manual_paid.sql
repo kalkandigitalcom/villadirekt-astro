@@ -1,0 +1,3 @@
+ALTER TABLE "reservations" ADD COLUMN "prepayment_paid_try_minor" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "reservations" ADD COLUMN "on_arrival_paid_try_minor" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "reservations" ADD CONSTRAINT "reservations_manual_paid_nonneg" CHECK ("reservations"."prepayment_paid_try_minor" >= 0 AND "reservations"."on_arrival_paid_try_minor" >= 0);

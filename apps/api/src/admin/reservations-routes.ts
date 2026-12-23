@@ -1,32 +1,30 @@
 import {
   AdminReservationCreateSchema,
   AdminReservationUpdateSchema,
-  ConfirmPaymentSchema,
-  ExpiryExtendSchema,
-  LedgerEntrySchema,
+  PaidAmountSchema,
   PaymentLinkSchema,
   QuoteRequestSchema,
   ReservationListQuerySchema,
   StatusChangeSchema,
-  VoidEntrySchema,
 } from "@villa/contracts";
 import {
   adminStayPolicy,
   fromDecimal,
   money,
-  planExpiryExtension,
+  applySpecialDiscount,
+  paymentSplit,
+  specialDiscountIssues,
   planStatusChange,
-  validateLedger,
-  type LedgerKind,
-  type LedgerRejection,
   sitePath,
 } from "@villa/domain";
 import {
+  bankAccounts,
+  mailOutbox,
   paymentMethods,
-  reservationPayments,
   reservationStatusHistory,
   reservations,
   villas,
+  westernUnionAccounts,
 } from "@villa/db/schema";
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import type { Context } from "hono";
@@ -36,14 +34,13 @@ import type { AppEnv } from "../http/context.ts";
 import { single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
-import { enqueueMail } from "../mail/outbox.ts";
+import { adminRecipients, enqueueMail } from "../mail/outbox.ts";
 import { createShareLink, revokeShareLinks } from "../reservations/share.ts";
 import { voucherData } from "../reservations/voucher.ts";
 import {
   assertAvailable,
   bookingVilla,
   guestFields,
-  loadRates,
   lockCalendars,
   parseStayOrThrow,
   pgRange,
@@ -61,6 +58,9 @@ import { localeSettings } from "./content.ts";
 import { access, AdminRouter } from "./router.ts";
 import { parseRange } from "./villas-routes.ts";
 
+const PAYMENT_GUARD =
+  "Ödeme alınmadan rezervasyon onaylanamaz. Önce 'Yapılmış ön ödeme' ya da 'Yapılmış kapıda ödeme' alanını doldurun.";
+
 /**
  * REZERVASYON YÖNETİMİ (Faz 5, ADR 0013).
  *
@@ -68,18 +68,16 @@ import { parseRange } from "./villas-routes.ts";
  * - Takvim: tüm yazımlar villa takvim kilidi altında; çakışma domain'de anlaşılır mesajla, veritabanında
  *   kesin olarak (EXCLUDE + harici takvim koruyucusu) engellenir. Ret/iptal bloğu aynı transaction'da kaldırır.
  * - Durum: domain `planStatusChange` + veritabanı geçiş koruyucusu; her geçiş gerekçesiyle geçmişe yazılır.
- * - Para: alınan tutar ve depozito YALNIZ defterden (ekleme-yalnız) hesaplanır; kayıt silinmez, iptal edilir.
- * - Yetki: onay ve tüm defter işlemleri `reservations.confirm_payment`; ret/iptal `reservations.cancel`;
+ * - Para (eski sistemle aynı): tek "Alınan tutar" (paid_try_minor) yönetici tarafından girilir; ödeme durumu
+ *   bundan hesaplanır. Şimdi ödenecek tutar otomatik (konaklama × oran) veya elle; girişte ödenecek = toplam − bu.
+ *   Kur ve tutarlar rezervasyonda SABİTTİR: yalnız tarih/villa, havuz ısıtma veya özel fiyat değişince yeniden
+ *   fiyatlanır (o anki kurla). Ödeme defteri ve depozito hareketleri yoktur (eski kayıtlar korunur).
+ * - Onay: durum "onaylandı" + alınan tutar > 0 → ödeme linki "ödendi", "Ödemeniz alındı" ve "Rezervasyonunuz
+ *   onaylandı" e-postaları (misafir) + yönetici bildirimleri — yalnız geçişte bir kez.
+ * - Yetki: onay `reservations.confirm_payment`; ret/iptal `reservations.cancel`;
  *   yeniden açma `reservations.update`. Kişisel veri `guests.view_pii` yoksa maskelenir.
  */
 type Services = AppEnv["Variables"]["services"];
-
-const LEDGER_MESSAGES: Record<LedgerRejection, string> = {
-  INVALID_AMOUNT: "Tutar sıfırdan büyük olmalı.",
-  REFUND_EXCEEDS_PAID: "İade, alınan tutarı aşamaz.",
-  DEPOSIT_EXCEEDS_HELD: "Depozito iadesi/kesintisi, alınan depozitoyu aşamaz.",
-  CONFIRMED_REQUIRES_PAYMENT: "Onaylı rezervasyonun alınan tutarı sıfıra düşemez; önce iptal edin.",
-};
 
 const STATUS_PERMISSION = {
   confirmed: "reservations.confirm_payment",
@@ -97,19 +95,17 @@ async function rowOr404(db: Services["db"] | Tx, id: string, options: { lock?: b
   return row;
 }
 
-async function ledgerOf(db: Services["db"] | Tx, reservationId: string) {
-  return db
-    .select()
-    .from(reservationPayments)
-    .where(eq(reservationPayments.reservationId, reservationId))
-    .orderBy(asc(reservationPayments.createdAt));
-}
-
 async function detail(c: Context<AppEnv>, id: string) {
   const { db, cipher } = c.get("services");
   const row = await rowOr404(db, id);
   const [villa] = await db
-    .select({ id: villas.id, realTitle: villas.realTitle })
+    .select({
+      id: villas.id,
+      // Gerçek isim isteğe bağlı: yoksa sitedeki başlık (Türkçe öncelikli) gösterilir.
+      realTitle: sql<
+        string | null
+      >`coalesce(${villas.realTitle}, (SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" ORDER BY (t.locale = 'tr') DESC, t.locale LIMIT 1))`,
+    })
     .from(villas)
     .where(eq(villas.id, row.villaId));
   const history = await db
@@ -117,83 +113,38 @@ async function detail(c: Context<AppEnv>, id: string) {
     .from(reservationStatusHistory)
     .where(eq(reservationStatusHistory.reservationId, id))
     .orderBy(asc(reservationStatusHistory.changedAt));
-  const ledger = await ledgerOf(db, id);
+  const rateBp = await prepaymentRateBp(db, row.villaId).catch(
+    async () => (await siteTerms(db)).prepaymentRateBp,
+  );
+  const split = paymentSplit({
+    // Otomatik ön ödeme indirimsiz tabandan (kayıtlı toplam + özel indirimler).
+    totalTryMinor: row.totalTryMinor + row.ownerDiscountTryMinor + row.companyDiscountTryMinor,
+    cleaningTryMinor: row.cleaningTryMinor,
+    poolHeatingTryMinor: row.poolHeatingTryMinor,
+    prepaymentRate: rateBp,
+    preference: "prepayment",
+  });
   return {
     ...presentReservation(row as ReservationRow, canSeePii(c), cipher),
     villa: villa ?? null,
     statusHistory: history,
-    ledger,
+    /** Otomatik ön ödeme (o anki oranla, kayıtlı tutarlardan) — "Otomatik ön ödemeyi doldur" için. */
+    autoPrepaymentTryMinor: split.autoPrepaymentTryMinor,
+    prepaymentRateBp: rateBp,
   };
-}
-
-function ledgerRejection(reason: LedgerRejection) {
-  return new AppError("CONFLICT", LEDGER_MESSAGES[reason], [
-    { path: "amount", message: LEDGER_MESSAGES[reason] },
-  ]);
-}
-
-/** Defterin yeni hali kurallara uyuyor mu? (Veritabanı CHECK'leri son güvencedir.) */
-async function assertLedger(
-  tx: Tx,
-  reservation: { id: string; status: string },
-  change: { add?: { kind: LedgerKind; amountMinor: number }; voidId?: string },
-) {
-  const entries = (await ledgerOf(tx, reservation.id)).map((e) => ({
-    kind: e.kind,
-    amountMinor: e.amountTryMinor,
-    voided: e.voidedAt !== null || e.id === change.voidId,
-  }));
-  if (change.add) entries.push({ ...change.add, voided: false });
-  const result = validateLedger(entries, { status: reservation.status });
-  if (!result.ok) throw ledgerRejection(result.reason);
-  return result.balance;
-}
-
-async function insertLedgerEntry(
-  tx: Tx,
-  reservationId: string,
-  input: {
-    kind: LedgerKind;
-    amount: string;
-    originalAmount: string | null;
-    originalCurrency: "TRY" | "EUR" | "USD" | "GBP" | null;
-    method: "credit_card" | "bank_transfer" | "western_union" | "cash" | null;
-    receivedOn: string;
-    reference: string | null;
-    note: string | null;
-  },
-) {
-  if ((input.originalAmount === null) !== (input.originalCurrency === null))
-    throw new AppError("VALIDATION_FAILED", "Asıl tutar ve para birimi birlikte girilir.", [
-      { path: "originalAmount", message: "Tutar ve para birimini birlikte girin" },
-    ]);
-  const amountTryMinor = fromDecimal(input.amount, "TRY").amount;
-  if (amountTryMinor <= 0) throw ledgerRejection("INVALID_AMOUNT");
-  return single(
-    await tx
-      .insert(reservationPayments)
-      .values({
-        reservationId,
-        kind: input.kind,
-        amountTryMinor,
-        originalAmountMinor:
-          input.originalAmount && input.originalCurrency
-            ? fromDecimal(input.originalAmount, input.originalCurrency).amount
-            : null,
-        originalCurrency: input.originalCurrency,
-        method: input.method,
-        receivedOn: input.receivedOn,
-        reference: input.reference,
-        note: input.note,
-      })
-      .returning(),
-  );
 }
 
 async function enqueueGuestMail(
   tx: Tx,
   row: { id: string; email: string | null; locale: string | null },
-  template: "reservation.confirmed" | "reservation.cancelled" | "reservation.payment_link",
+  template:
+    | "reservation.received"
+    | "reservation.confirmed"
+    | "reservation.cancelled"
+    | "reservation.payment_link"
+    | "reservation.payment_received"
+    | "reservation.bank_details"
+    | "reservation.western_union_details",
 ) {
   if (!row.email) return;
   await enqueueMail(tx, {
@@ -203,6 +154,100 @@ async function enqueueGuestMail(
     entityType: "reservations",
     entityId: row.id,
   });
+}
+
+async function enqueueAdminMail(
+  tx: Tx,
+  c: Context<AppEnv>,
+  reservationId: string,
+  template: "admin.reservation_request" | "admin.payment_received" | "admin.reservation_confirmed",
+) {
+  for (const to of await adminRecipients(tx, c.get("services").integrations.mail.adminNotifyTo))
+    await enqueueMail(tx, {
+      template,
+      to,
+      locale: "tr",
+      entityType: "reservations",
+      entityId: reservationId,
+    });
+}
+
+/**
+ * Onaya geçişin yan etkileri (eski sistemle aynı sıra): ödeme linki "ödendi", önce "Ödemeniz alındı", sonra
+ * "Rezervasyonunuz onaylandı" (misafir) + yönetici bildirimleri. Yalnız durum gerçekten onaya geçtiğinde çağrılır.
+ */
+async function onConfirmed(
+  tx: Tx,
+  c: Context<AppEnv>,
+  row: {
+    id: string;
+    email: string | null;
+    locale: string | null;
+    paymentLinkStatus: string | null;
+  },
+) {
+  if (row.paymentLinkStatus === "pending" || row.paymentLinkStatus === "sent")
+    await tx
+      .update(reservations)
+      .set({ paymentLinkStatus: "paid" })
+      .where(eq(reservations.id, row.id));
+  await enqueueGuestMail(tx, row, "reservation.payment_received");
+  await enqueueAdminMail(tx, c, row.id, "admin.payment_received");
+  await enqueueGuestMail(tx, row, "reservation.confirmed");
+  await enqueueAdminMail(tx, c, row.id, "admin.reservation_confirmed");
+}
+
+/**
+ * Onay sonrası: aynı villada tarihleri çakışan BEKLEYEN talepler otomatik reddedilir (site sahibinin kararı).
+ * Her biri için gerekçeli durum geçmişi, misafire iptal e-postası ve denetim kaydı yazılır; aynı transaction.
+ */
+async function rejectOverlappingPending(
+  tx: Tx,
+  c: Context<AppEnv>,
+  confirmed: { id: string; code: string; villaId: string; stay: string },
+) {
+  const auth = c.get("auth");
+  const others = await tx
+    .select()
+    .from(reservations)
+    .where(
+      and(
+        eq(reservations.villaId, confirmed.villaId),
+        eq(reservations.status, "pending"),
+        sql`${reservations.stay} && ${confirmed.stay}::daterange`,
+        sql`${reservations.id} <> ${confirmed.id}`,
+      ),
+    )
+    .for("update");
+  if (others.length === 0) return;
+  const reason = `Tarihler başka bir rezervasyonla (${confirmed.code}) onaylandı`;
+  await setStatusReason(tx, reason);
+  for (const other of others) {
+    const updated = single(
+      await tx
+        .update(reservations)
+        .set({ status: "rejected", revision: other.revision + 1 })
+        .where(eq(reservations.id, other.id))
+        .returning(),
+    );
+    await enqueueGuestMail(tx, updated, "reservation.cancelled");
+    await audit(tx, c, {
+      action: "reservation.status.rejected",
+      actorId: auth.userId,
+      entityType: "reservations",
+      entityId: other.id,
+      entityTitle: other.code,
+      before: { status: "pending" },
+      after: { status: "rejected", reason, automatic: true, confirmedReservationId: confirmed.id },
+    });
+  }
+}
+
+/** Villa/site ön ödeme oranı (yeni hesaplarda kullanılır; kayıtlı tutarlar değişmez). */
+async function prepaymentRateBp(db: Services["db"] | Tx, villaId: string) {
+  const terms = await siteTerms(db);
+  const villa = await bookingVilla(db, villaId, { publicOnly: false });
+  return villa.prepaymentRateBp ?? terms.prepaymentRateBp;
 }
 
 async function assertPaymentMethod(db: Services["db"] | Tx, id: string | null) {
@@ -227,7 +272,7 @@ async function priceStay(
     checkOut: string;
     poolHeating: boolean;
     paymentPreference: "prepayment" | "full_payment";
-    customPrice: { accommodation: string; cleaning: string; poolHeating: string } | null;
+    prepaymentAmount?: string | null;
   },
   ignoreReservationId?: string,
 ) {
@@ -240,15 +285,13 @@ async function priceStay(
     adminStayPolicy(today(now()), terms.maxStayNights),
   );
   const violations = await stayRuleViolations(tx, villa, stay, now(), ignoreReservationId);
-  const { quote, rates } = input.customPrice
-    ? { quote: null, rates: await loadRates(tx) }
-    : await quoteOrThrow(tx, villa, stay, input.poolHeating);
+  const { quote, rates } = await quoteOrThrow(tx, villa, stay, input.poolHeating);
   const snapshot = await snapshotFor(tx, villa, {
     quote,
     rates,
     preference: input.paymentPreference,
-    custom: input.customPrice,
     poolHeating: input.poolHeating,
+    manualPrepayment: input.prepaymentAmount ?? null,
   });
   return { villa, stay, violations, snapshot };
 }
@@ -265,11 +308,51 @@ function assertRules(
     );
 }
 
-function snapshotColumns(
-  snapshot: Awaited<ReturnType<typeof snapshotFor>>,
-  customNote: string | null,
+/**
+ * Rezervasyona özel indirim (emlak sahibi / firma) indirimsiz taban tutarlara uygulanır; sınır aşımı alan
+ * hatasıdır. Dönen sütunlar kayda yazılır (toplam, ön ödeme, kapıda ödeme, komisyon indirimli).
+ */
+function specialDiscountColumns(
+  base: {
+    totalTryMinor: number;
+    cleaningTryMinor: number;
+    poolHeatingTryMinor: number;
+    prepaymentTryMinor: number;
+    remainingTryMinor: number;
+    commissionTryMinor: number | null;
+  },
+  d: { ownerTryMinor: number; companyTryMinor: number },
 ) {
-  return { ...snapshot, customPriceNote: snapshot.customPrice ? customNote : null };
+  const issues = specialDiscountIssues(base, d);
+  if (issues.length > 0)
+    throw new AppError("VALIDATION_FAILED", issues[0]?.message ?? "İndirim geçersiz.", issues);
+  return {
+    ...applySpecialDiscount(base, d),
+    ownerDiscountTryMinor: d.ownerTryMinor,
+    companyDiscountTryMinor: d.companyTryMinor,
+  };
+}
+
+const discountMinor = (d: { owner: string; company: string }) => ({
+  ownerTryMinor: fromDecimal(d.owner, "TRY").amount,
+  companyTryMinor: fromDecimal(d.company, "TRY").amount,
+});
+
+/** Fiyat snapshot'ı kayıt sütunlarına. */
+function snapshotColumns(snapshot: Awaited<ReturnType<typeof snapshotFor>>) {
+  return snapshot;
+}
+
+/**
+ * Yalnız admin alanları: çocuk sayısı (toplam kişinin içinde; en az bir yetişkin) ve "bizim not". Public talep
+ * bu alanları göndermez (şema varsayılanı: 0 / boş).
+ */
+function adminOnlyFields(input: { guests: number; children: number; internalNote: string | null }) {
+  if (input.children >= input.guests)
+    throw new AppError("VALIDATION_FAILED", "Misafir bilgileri geçersiz.", [
+      { path: "children", message: "Çocuk sayısı toplam kişiden az olmalı (en az 1 yetişkin)" },
+    ]);
+  return { children: input.children, internalNote: input.internalNote };
 }
 
 const guestInput = (input: {
@@ -301,7 +384,7 @@ export function reservationsRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/reservations");
 
   r.on("GET", "/", access.permission("reservations.view"), async (c) => {
-    const { db, cipher } = c.get("services");
+    const { db, cipher, storage } = c.get("services");
     const q = parseQuery(c, ReservationListQuerySchema);
     const pii = canSeePii(c);
     const filters: (SQL | undefined)[] = [
@@ -328,7 +411,13 @@ export function reservationsRoutes(): AdminRouter {
     }
     const where = and(...filters);
     const rows = await db
-      .select()
+      .select({
+        row: reservations,
+        // Liste için villanın kapak görseli (küçük boyut); kapak yoksa null.
+        coverVariants: sql<
+          { width: number; key: string }[] | null
+        >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = "reservations"."villa_id" AND i.is_cover)`,
+      })
       .from(reservations)
       .where(where)
       .orderBy(desc(reservations.createdAt))
@@ -336,7 +425,17 @@ export function reservationsRoutes(): AdminRouter {
       .offset(q.offset);
     const [total] = await db.select({ n: count() }).from(reservations).where(where);
     return c.json({
-      items: rows.map((row) => presentReservation(row as ReservationRow, pii, cipher)),
+      items: rows.map(({ row, coverVariants }) => {
+        // En küçük boyut yeter (listede ~40 px).
+        const thumb = coverVariants?.reduce<{ width: number; key: string } | undefined>(
+          (a, v) => (!a || v.width < a.width ? v : a),
+          undefined,
+        );
+        return {
+          ...presentReservation(row as ReservationRow, pii, cipher),
+          villaCoverUrl: thumb ? storage.publicUrl(thumb.key) : null,
+        };
+      }),
       total: total?.n ?? 0,
       limit: q.limit,
       offset: q.offset,
@@ -369,23 +468,24 @@ export function reservationsRoutes(): AdminRouter {
 
   r.on("POST", "/quote", access.anyOf("reservations.create", "reservations.update"), async (c) => {
     const { db } = c.get("services");
-    const input = await parseBody(c, QuoteRequestSchema);
-    const priced = await priceStay(db, c, {
-      ...input,
-      paymentPreference: "prepayment",
-      customPrice: null,
-    });
+    const { reservationId, ...input } = await parseBody(c, QuoteRequestSchema);
+    // Düzenlemede yalnız kendi bloğu yok sayılır (PUT ile aynı kural); diğer kayıtlar denetlenmeye devam eder.
+    const priced = await priceStay(
+      db,
+      c,
+      { ...input, paymentPreference: "prepayment" },
+      reservationId,
+    );
     const { quote, rates } = await quoteOrThrow(db, priced.villa, priced.stay, input.poolHeating);
     const full = await snapshotFor(db, priced.villa, {
       quote,
       rates,
       preference: "full_payment",
-      custom: null,
       poolHeating: input.poolHeating,
     });
     let available = true;
     try {
-      await assertAvailable(db, input.villaId, priced.stay);
+      await assertAvailable(db, input.villaId, priced.stay, reservationId);
     } catch {
       available = false;
     }
@@ -394,6 +494,10 @@ export function reservationsRoutes(): AdminRouter {
       violations: priced.violations,
       prepayment: priced.snapshot,
       fullPayment: full,
+      /** Ön ödeme oranı (baz puan): formda otomatik ön ödeme ve elle tutar hesabı için. */
+      prepaymentRateBp: await prepaymentRateBp(db, priced.villa.id),
+      /** Villada bu tarihlerde havuz ısıtma sunuluyor mu (ücret tanımlı + ısıtma ayları); formda gösterim için. */
+      poolHeatingOffered: quote.poolHeating.offered,
     });
   });
 
@@ -417,9 +521,11 @@ export function reservationsRoutes(): AdminRouter {
             source: "admin",
             locale: input.locale,
             ...guestFields(guestInput(input), priced.villa, cipher, { requireIdentity: false }),
+            ...adminOnlyFields(input),
             paymentMethodId: input.paymentMethodId,
             paymentPreference: input.paymentPreference,
-            ...snapshotColumns(priced.snapshot, input.customPrice?.note ?? null),
+            ...snapshotColumns(priced.snapshot),
+            ...specialDiscountColumns(priced.snapshot, discountMinor(input.specialDiscount)),
             createdByUserId: auth.userId,
           })
           .returning(),
@@ -433,12 +539,18 @@ export function reservationsRoutes(): AdminRouter {
         after: {
           ...auditView(row),
           villaId: row.villaId,
-          customPrice: priced.snapshot.customPrice,
-          customPriceNote: input.customPrice?.note ?? null,
+          children: row.children,
+          hasInternalNote: Boolean(row.internalNote),
+          prepaymentTryMinor: row.prepaymentTryMinor,
+          ownerDiscountTryMinor: row.ownerDiscountTryMinor,
+          companyDiscountTryMinor: row.companyDiscountTryMinor,
           overriddenStayRules:
             priced.violations.length > 0 ? priced.violations.map((v) => v.code) : undefined,
         },
       });
+      // Eski sistemle aynı: admin oluşturmada da "talebiniz alındı" (misafir) + yönetici bildirimi.
+      await enqueueGuestMail(tx, row, "reservation.received");
+      await enqueueAdminMail(tx, c, row.id, "admin.reservation_request");
       return row;
     });
     await bumpCache(redis, `villa:${created.villaId}`);
@@ -467,6 +579,38 @@ export function reservationsRoutes(): AdminRouter {
         input.checkOut,
         adminStayPolicy(today(c.get("services").now()), terms.maxStayNights),
       );
+      const manual = adminOnlyFields(input);
+      // Yapılmış ön ödeme + yapılmış kapıda ödeme; toplam alınan tutarı tetikleyici hesaplar (0013).
+      const prepaymentPaidTryMinor =
+        input.prepaymentPaid === undefined
+          ? current.prepaymentPaidTryMinor
+          : fromDecimal(input.prepaymentPaid, "TRY").amount;
+      const onArrivalPaidTryMinor =
+        input.onArrivalPaid === undefined
+          ? current.onArrivalPaidTryMinor
+          : fromDecimal(input.onArrivalPaid, "TRY").amount;
+      const paidTryMinor = prepaymentPaidTryMinor + onArrivalPaidTryMinor;
+      const confirming = input.status === "confirmed" && current.status !== "confirmed";
+      if ((current.status === "confirmed" || confirming) && paidTryMinor <= 0)
+        throw new AppError("VALIDATION_FAILED", PAYMENT_GUARD, [
+          {
+            path: "prepaymentPaid",
+            message: "Onaylı rezervasyonda alınan tutar 0'dan büyük olmalı",
+          },
+        ]);
+      if (confirming && current.status !== "pending")
+        throw new AppError(
+          "CONFLICT",
+          "Reddedilen/iptal edilen rezervasyon önce yeniden açılmalı.",
+        );
+      if (confirming && !auth.authz.permissions.has("reservations.confirm_payment"))
+        throw new AppError("FORBIDDEN", "Rezervasyonu onaylama yetkiniz yok.");
+      if (
+        (prepaymentPaidTryMinor !== current.prepaymentPaidTryMinor ||
+          onArrivalPaidTryMinor !== current.onArrivalPaidTryMinor) &&
+        !auth.authz.permissions.has("reservations.confirm_payment")
+      )
+        throw new AppError("FORBIDDEN", "Alınan tutarı değiştirme yetkiniz yok.");
       const blocking = current.status === "pending" || current.status === "confirmed";
       const stayChanged =
         pgRange(stay) !== pgRange(parseRange(current.stay)) || villa.id !== current.villaId;
@@ -476,19 +620,64 @@ export function reservationsRoutes(): AdminRouter {
           input.overrideStayRules,
         );
         await assertAvailable(tx, villa.id, stay, id);
+      } else if (confirming) {
+        // Bekleyen talep blok tutmaz: onayda takvim yeniden kontrol edilir.
+        await assertAvailable(tx, villa.id, stay, id);
       }
-      const priceInputsChanged =
-        stayChanged ||
-        input.poolHeating !== current.poolHeatingRequested ||
-        input.paymentPreference !== current.paymentPreference ||
-        input.customPrice !== null;
-      const snapshot =
-        input.repriced && priceInputsChanged
-          ? snapshotColumns(
-              (await priceStay(tx, c, input, id)).snapshot,
-              input.customPrice?.note ?? null,
-            )
-          : {};
+      // Kur sabitleme (eski sistemle aynı): yalnız tarih/villa veya havuz ısıtma değişince yeniden
+      // fiyatlanır. Aksi halde kayıtlı tutarlar ve kur korunur; yalnız ödeme bölümü (tercih / elle ön ödeme)
+      // kayıtlı toplamdan yeniden hesaplanır. Tarih/villa değişince elle ön ödeme yok sayılır (otomatiğe döner).
+      const reprice = stayChanged || input.poolHeating !== current.poolHeatingRequested;
+      // Özel indirim: gönderilmezse kayıtlı değer korunur. Her iki yolda da indirimsiz tabana uygulanır.
+      const discount = input.specialDiscount
+        ? discountMinor(input.specialDiscount)
+        : {
+            ownerTryMinor: current.ownerDiscountTryMinor,
+            companyTryMinor: current.companyDiscountTryMinor,
+          };
+      let moneyCols;
+      if (reprice) {
+        const { snapshot } = await priceStay(
+          tx,
+          c,
+          { ...input, prepaymentAmount: stayChanged ? null : input.prepaymentAmount },
+          id,
+        );
+        moneyCols = {
+          ...snapshotColumns(snapshot),
+          ...specialDiscountColumns(snapshot, discount),
+        };
+      } else {
+        // Kayıtlı tutarlar indirimli: taban = kayıtlı + kayıtlı özel indirimler.
+        const baseTotal =
+          current.totalTryMinor + current.ownerDiscountTryMinor + current.companyDiscountTryMinor;
+        const split = paymentSplit({
+          totalTryMinor: baseTotal,
+          cleaningTryMinor: current.cleaningTryMinor,
+          poolHeatingTryMinor: current.poolHeatingTryMinor,
+          prepaymentRate: villa.prepaymentRateBp ?? terms.prepaymentRateBp,
+          preference: input.paymentPreference,
+          manualPrepaymentTryMinor:
+            input.prepaymentAmount === null
+              ? null
+              : fromDecimal(input.prepaymentAmount, "TRY").amount,
+        });
+        moneyCols = specialDiscountColumns(
+          {
+            totalTryMinor: baseTotal,
+            cleaningTryMinor: current.cleaningTryMinor,
+            poolHeatingTryMinor: current.poolHeatingTryMinor,
+            prepaymentTryMinor: split.prepaymentTryMinor,
+            remainingTryMinor: split.remainingTryMinor,
+            commissionTryMinor:
+              current.commissionTryMinor === null
+                ? null
+                : current.commissionTryMinor + current.companyDiscountTryMinor,
+          },
+          discount,
+        );
+      }
+      if (confirming) await setStatusReason(tx, "Ödeme alındı, rezervasyon onaylandı");
       const [row] = await tx
         .update(reservations)
         .set({
@@ -496,13 +685,17 @@ export function reservationsRoutes(): AdminRouter {
           ...(stayChanged ? { villaId: villa.id, stay: pgRange(stay) } : {}),
           locale: input.locale,
           ...guestFields(guestInput(input), villa, cipher, { requireIdentity: false }),
+          ...manual,
           // Kimlik alanı boş gönderildiyse mevcut şifreli değer korunur (istemci açık değeri bilmez).
           ...(input.identityNumber === null
             ? { identityNumberEncrypted: current.identityNumberEncrypted }
             : {}),
           paymentMethodId: input.paymentMethodId,
           paymentPreference: input.paymentPreference,
-          ...snapshot,
+          ...moneyCols,
+          prepaymentPaidTryMinor,
+          onArrivalPaidTryMinor,
+          ...(confirming ? { status: "confirmed" as const } : {}),
           revision: current.revision + 1,
         })
         .where(and(eq(reservations.id, id), eq(reservations.revision, input.expectedRevision)))
@@ -514,18 +707,82 @@ export function reservationsRoutes(): AdminRouter {
         entityType: "reservations",
         entityId: id,
         entityTitle: row.code,
-        before: { ...auditView(current), villaId: current.villaId },
+        before: {
+          ...auditView(current),
+          villaId: current.villaId,
+          paidTryMinor: current.paidTryMinor,
+          prepaymentPaidTryMinor: current.prepaymentPaidTryMinor,
+          onArrivalPaidTryMinor: current.onArrivalPaidTryMinor,
+          prepaymentTryMinor: current.prepaymentTryMinor,
+          ownerDiscountTryMinor: current.ownerDiscountTryMinor,
+          companyDiscountTryMinor: current.companyDiscountTryMinor,
+        },
         after: {
           ...auditView(row),
           villaId: row.villaId,
-          repriced: Object.keys(snapshot).length > 0,
-          customPrice: row.customPrice,
+          repriced: reprice,
+          children: row.children,
+          internalNoteChanged: row.internalNote !== current.internalNote,
+          paidTryMinor: row.paidTryMinor,
+          prepaymentPaidTryMinor: row.prepaymentPaidTryMinor,
+          onArrivalPaidTryMinor: row.onArrivalPaidTryMinor,
+          prepaymentTryMinor: row.prepaymentTryMinor,
+          ownerDiscountTryMinor: row.ownerDiscountTryMinor,
+          companyDiscountTryMinor: row.companyDiscountTryMinor,
         },
       });
+      if (confirming) await onConfirmed(tx, c, row);
+      // Onaylanan veya tarihi değişen onaylı rezervasyonla çakışan bekleyen talepler reddedilir.
+      if (row.status === "confirmed" && (confirming || stayChanged))
+        await rejectOverlappingPending(tx, c, row);
       return { before: current, after: row };
     });
     await bumpCache(redis, `villa:${result.before.villaId}`, `villa:${result.after.villaId}`);
     return c.json(await detail(c, id));
+  });
+
+  /**
+   * Kalıcı silme: yalnız iptal edilmiş / reddedilmiş rezervasyon (aktif kayıt önce iptal edilir). Durum geçmişi,
+   * paylaşım bağlantıları ve takvim bloğu birlikte silinir (yabancı anahtar: cascade); gönderilmemiş e-postaları
+   * kuyruktan kaldırılır. Denetim kaydında silinen rezervasyonun özeti kalır.
+   */
+  r.on("DELETE", "/:id", access.permission("reservations.cancel"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const removed = await withActor(db, auth.userId, async (tx) => {
+      const current = await rowOr404(tx, id, { lock: true });
+      if (current.status !== "cancelled" && current.status !== "rejected")
+        throw new AppError(
+          "CONFLICT",
+          "Yalnız iptal edilmiş veya reddedilmiş rezervasyon silinebilir. Önce rezervasyonu iptal edin.",
+        );
+      await tx
+        .delete(mailOutbox)
+        .where(
+          and(
+            eq(mailOutbox.entityType, "reservations"),
+            eq(mailOutbox.entityId, id),
+            or(eq(mailOutbox.status, "pending"), eq(mailOutbox.status, "failed")),
+          ),
+        );
+      await tx.delete(reservations).where(eq(reservations.id, id));
+      await audit(tx, c, {
+        action: "reservation.delete",
+        actorId: auth.userId,
+        entityType: "reservations",
+        entityId: id,
+        entityTitle: current.code,
+        before: {
+          ...auditView(current),
+          villaId: current.villaId,
+          paidTryMinor: current.paidTryMinor,
+        },
+      });
+      return current;
+    });
+    await bumpCache(redis, `villa:${removed.villaId}`);
+    return c.body(null, 204);
   });
 
   /** Durum değişikliği. Takvim: ret/iptal bloğu kaldırır; yeniden açma takvimi tekrar kontrol eder. */
@@ -555,28 +812,34 @@ export function reservationsRoutes(): AdminRouter {
           throw new AppError(
             "CONFLICT",
             plan.reason === "PAYMENT_REQUIRED"
-              ? "Ödeme kaydedilmeden rezervasyon onaylanamaz."
+              ? PAYMENT_GUARD
               : plan.reason === "NO_CHANGE"
                 ? "Rezervasyon zaten bu durumda."
                 : "Bu durum geçişine izin verilmiyor.",
           );
         if (plan.requiresAvailabilityCheck)
           await assertAvailable(tx, current.villaId, parseRange(current.stay), id);
-        await setStatusReason(tx, input.reason);
+        await setStatusReason(
+          tx,
+          input.reason ?? (plan.isConfirmation ? "Ödeme alındı, rezervasyon onaylandı" : null),
+        );
         const updated = single(
           await tx
             .update(reservations)
             .set({
               status: input.to,
               revision: current.revision + 1,
-              // KRR-22: yeniden açılan talep admin yönetimindedir; otomatik ret süresi işlemez.
-              ...(input.to === "pending" ? { expiresAt: null } : {}),
             })
             .where(eq(reservations.id, id))
             .returning(),
         );
-        if (plan.isConfirmation) await enqueueGuestMail(tx, updated, "reservation.confirmed");
-        if (input.to === "cancelled") await enqueueGuestMail(tx, updated, "reservation.cancelled");
+        // Eski sistemle aynı: onay → ödeme alındı + onay e-postaları; ret veya iptal → iptal e-postası.
+        if (plan.isConfirmation) {
+          await onConfirmed(tx, c, updated);
+          await rejectOverlappingPending(tx, c, updated);
+        }
+        if (input.to === "cancelled" || input.to === "rejected")
+          await enqueueGuestMail(tx, updated, "reservation.cancelled");
         await audit(tx, c, {
           action: `reservation.status.${input.to}`,
           actorId: auth.userId,
@@ -593,139 +856,48 @@ export function reservationsRoutes(): AdminRouter {
     },
   );
 
-  /** Defter kaydı: tahsilat, iade, depozito alındı/iade/kesinti. */
-  r.on("POST", "/:id/ledger", access.permission("reservations.confirm_payment"), async (c) => {
+  /** Tahsilat: yapılmış ön ödeme ve yapılmış kapıda ödeme (toplam alınan tutarı tetikleyici hesaplar). */
+  r.on("PUT", "/:id/paid-amount", access.permission("reservations.confirm_payment"), async (c) => {
     const { db } = c.get("services");
     const auth = c.get("auth");
     const id = uuidParam(c, "id");
-    const input = await parseBody(c, LedgerEntrySchema);
+    const input = await parseBody(c, PaidAmountSchema);
+    const prepaymentPaidTryMinor = fromDecimal(input.prepaymentPaid, "TRY").amount;
+    const onArrivalPaidTryMinor = fromDecimal(input.onArrivalPaid, "TRY").amount;
+    const paidTryMinor = prepaymentPaidTryMinor + onArrivalPaidTryMinor;
     await withActor(db, auth.userId, async (tx) => {
       const current = await rowOr404(tx, id, { lock: true });
-      await assertLedger(tx, current, {
-        add: { kind: input.kind, amountMinor: fromDecimal(input.amount, "TRY").amount },
-      });
-      const entry = await insertLedgerEntry(tx, id, input);
+      if (current.status === "confirmed" && paidTryMinor <= 0)
+        throw new AppError(
+          "VALIDATION_FAILED",
+          "Onaylı rezervasyonda alınan tutar 0 olamaz; önce rezervasyonu iptal edin.",
+          [
+            {
+              path: "prepaymentPaid",
+              message: "Onaylı rezervasyonda alınan tutar 0'dan büyük olmalı",
+            },
+          ],
+        );
+      await tx
+        .update(reservations)
+        .set({ prepaymentPaidTryMinor, onArrivalPaidTryMinor, revision: current.revision + 1 })
+        .where(eq(reservations.id, id));
       await audit(tx, c, {
-        action: `reservation.ledger.${input.kind}`,
+        action: "reservation.paid_amount",
         actorId: auth.userId,
         entityType: "reservations",
         entityId: id,
         entityTitle: current.code,
-        after: {
-          entryId: entry.id,
-          kind: entry.kind,
-          amountTryMinor: entry.amountTryMinor,
-          method: entry.method,
-          receivedOn: entry.receivedOn,
+        before: {
+          paidTryMinor: current.paidTryMinor,
+          prepaymentPaidTryMinor: current.prepaymentPaidTryMinor,
+          onArrivalPaidTryMinor: current.onArrivalPaidTryMinor,
         },
+        after: { paidTryMinor, prepaymentPaidTryMinor, onArrivalPaidTryMinor },
       });
     });
-    return c.json(await detail(c, id), 201);
+    return c.json(await detail(c, id));
   });
-
-  /**
-   * Ödemeyi onayla — TEK işlem: tahsilat kaydı + durum "onaylandı" + ödeme linki "ödendi".
-   * Herhangi bir adım başarısızsa hiçbiri uygulanmaz.
-   */
-  r.on(
-    "POST",
-    "/:id/confirm-payment",
-    access.permission("reservations.confirm_payment"),
-    async (c) => {
-      const { db, redis } = c.get("services");
-      const auth = c.get("auth");
-      const id = uuidParam(c, "id");
-      const input = await parseBody(c, ConfirmPaymentSchema);
-      const { villaId } = await rowOr404(db, id);
-      const row = await withActor(db, auth.userId, async (tx) => {
-        await lockCalendars(tx, villaId);
-        const current = await rowOr404(tx, id, { lock: true });
-        if (current.status !== "pending")
-          throw new AppError(
-            "CONFLICT",
-            current.status === "confirmed"
-              ? "Rezervasyon zaten onaylı; ek tahsilatı defterden girin."
-              : "Reddedilen/iptal edilen rezervasyon önce yeniden açılmalı.",
-          );
-        await assertLedger(tx, current, {
-          add: { kind: "payment", amountMinor: fromDecimal(input.amount, "TRY").amount },
-        });
-        const entry = await insertLedgerEntry(tx, id, { ...input, kind: "payment" });
-        await setStatusReason(tx, "Ödeme onaylandı");
-        const updated = single(
-          await tx
-            .update(reservations)
-            .set({
-              status: "confirmed",
-              revision: current.revision + 1,
-              ...(current.paymentLinkStatus === "pending" || current.paymentLinkStatus === "sent"
-                ? { paymentLinkStatus: "paid" as const }
-                : {}),
-            })
-            .where(eq(reservations.id, id))
-            .returning(),
-        );
-        await enqueueGuestMail(tx, updated, "reservation.confirmed");
-        await audit(tx, c, {
-          action: "reservation.payment_confirmed",
-          actorId: auth.userId,
-          entityType: "reservations",
-          entityId: id,
-          entityTitle: updated.code,
-          before: { status: current.status, paidTryMinor: current.paidTryMinor },
-          after: {
-            status: updated.status,
-            paidTryMinor: updated.paidTryMinor,
-            entryId: entry.id,
-            method: entry.method,
-          },
-        });
-        return updated;
-      });
-      await bumpCache(redis, `villa:${row.villaId}`);
-      return c.json(await detail(c, id));
-    },
-  );
-
-  /** Defter kaydını iptal et (silme yok; gerekçe zorunlu, bir kez). */
-  r.on(
-    "POST",
-    "/:id/ledger/:entryId/void",
-    access.permission("reservations.confirm_payment"),
-    async (c) => {
-      const { db } = c.get("services");
-      const auth = c.get("auth");
-      const id = uuidParam(c, "id");
-      const entryId = uuidParam(c, "entryId");
-      const input = await parseBody(c, VoidEntrySchema);
-      await withActor(db, auth.userId, async (tx) => {
-        const current = await rowOr404(tx, id, { lock: true });
-        const [entry] = await tx
-          .select()
-          .from(reservationPayments)
-          .where(
-            and(eq(reservationPayments.id, entryId), eq(reservationPayments.reservationId, id)),
-          );
-        if (!entry) throw new AppError("NOT_FOUND", "Defter kaydı bulunamadı.");
-        if (entry.voidedAt) throw new AppError("CONFLICT", "Kayıt zaten iptal edilmiş.");
-        await assertLedger(tx, current, { voidId: entryId });
-        await tx
-          .update(reservationPayments)
-          .set({ voidedAt: c.get("services").now(), voidReason: input.reason })
-          .where(eq(reservationPayments.id, entryId));
-        await audit(tx, c, {
-          action: "reservation.ledger.void",
-          actorId: auth.userId,
-          entityType: "reservations",
-          entityId: id,
-          entityTitle: current.code,
-          before: { entryId, kind: entry.kind, amountTryMinor: entry.amountTryMinor },
-          after: { reason: input.reason },
-        });
-      });
-      return c.json(await detail(c, id));
-    },
-  );
 
   /** Ödeme linki (kart ödemesi): misafire gönderilen bağlantı. Ödendi durumu yalnız ödeme onayıyla. */
   r.on("PUT", "/:id/payment-link", access.permission("reservations.update"), async (c) => {
@@ -788,56 +960,68 @@ export function reservationsRoutes(): AdminRouter {
   });
 
   /**
-   * KRR-22: bekleyen public talebin otomatik ret son tarihini uzatır. Yalnız ödemesi alınmamış, bekleyen,
-   * süresi işleyen talep; yeni tarih mevcut tarihten sonra ve en fazla 30 gün ileri. Gerekçe zorunlu; denetlenir.
+   * Ödeme talebi (eski sistemle aynı): misafirin ödeme yöntemine göre e-posta — kartla ödemede ödeme linki,
+   * havale/EFT'de banka bilgileri, Western Union'da WU bilgileri. Başarılıysa ödeme talebi "gönderildi".
    */
-  r.on("POST", "/:id/expiry", access.permission("reservations.update"), async (c) => {
+  r.on("POST", "/:id/payment-request", access.permission("reservations.update"), async (c) => {
     const { db, now } = c.get("services");
     const auth = c.get("auth");
     const id = uuidParam(c, "id");
-    const input = await parseBody(c, ExpiryExtendSchema);
-    const until = new Date(input.until);
     await withActor(db, auth.userId, async (tx) => {
       const current = await rowOr404(tx, id, { lock: true });
-      const plan = planExpiryExtension(
-        {
-          source: current.source,
-          status: current.status,
-          paidMinor: current.paidTryMinor,
-          expiresAt: current.expiresAt,
-        },
-        until,
-        now(),
-      );
-      if (!plan.ok)
-        throw plan.reason === "NOT_EXTENDABLE"
-          ? new AppError(
-              "CONFLICT",
-              "Yalnız ödemesi alınmamış, bekleyen public talebin süresi uzatılabilir.",
-            )
-          : new AppError("VALIDATION_FAILED", "Yeni son tarih geçersiz.", [
-              {
-                path: "until",
-                message:
-                  plan.reason === "NOT_LATER"
-                    ? "Mevcut son tarihten sonra olmalı"
-                    : plan.reason === "IN_PAST"
-                      ? "Gelecekte bir zaman olmalı"
-                      : "En fazla 30 gün ileri uzatılabilir",
-              },
-            ]);
+      if (current.status !== "pending")
+        throw new AppError("CONFLICT", "Ödeme talebi yalnız bekleyen rezervasyona gönderilir.");
+      if (current.paymentLinkStatus === "paid")
+        throw new AppError("CONFLICT", "Bu rezervasyonun ödemesi onaylanmış.");
+      if (!current.email) throw new AppError("CONFLICT", "Misafirin e-posta adresi yok.");
+      const [method] = current.paymentMethodId
+        ? await tx
+            .select({ type: paymentMethods.type })
+            .from(paymentMethods)
+            .where(eq(paymentMethods.id, current.paymentMethodId))
+        : [];
+      let template:
+        | "reservation.payment_link"
+        | "reservation.bank_details"
+        | "reservation.western_union_details";
+      if (method?.type === "credit_card") {
+        if (!current.paymentLinkUrl)
+          throw new AppError("CONFLICT", "Ödeme linki boş — önce link kaydedin.");
+        template = "reservation.payment_link";
+      } else if (method?.type === "bank_transfer") {
+        const [bank] = await tx
+          .select({ id: bankAccounts.id })
+          .from(bankAccounts)
+          .where(eq(bankAccounts.isActive, true))
+          .limit(1);
+        if (!bank) throw new AppError("CONFLICT", "Aktif banka hesabı bulunamadı.");
+        template = "reservation.bank_details";
+      } else if (method?.type === "western_union") {
+        const [wu] = await tx
+          .select({ id: westernUnionAccounts.id })
+          .from(westernUnionAccounts)
+          .where(eq(westernUnionAccounts.isActive, true))
+          .limit(1);
+        if (!wu) throw new AppError("CONFLICT", "Aktif Western Union kaydı bulunamadı.");
+        template = "reservation.western_union_details";
+      } else throw new AppError("CONFLICT", "Bu ödeme yöntemi için ödeme talebi gönderilemez.");
       await tx
         .update(reservations)
-        .set({ expiresAt: until, revision: current.revision + 1 })
+        .set({
+          paymentLinkStatus: "sent",
+          paymentLinkSentAt: now(),
+          revision: current.revision + 1,
+        })
         .where(eq(reservations.id, id));
+      await enqueueGuestMail(tx, current, template);
       await audit(tx, c, {
-        action: "reservation.expiry_extend",
+        action: "reservation.payment_request",
         actorId: auth.userId,
         entityType: "reservations",
         entityId: id,
         entityTitle: current.code,
-        before: { expiresAt: current.expiresAt?.toISOString() ?? null },
-        after: { expiresAt: until.toISOString(), reason: input.reason },
+        before: { status: current.paymentLinkStatus },
+        after: { status: "sent", template },
       });
     });
     return c.json(await detail(c, id));

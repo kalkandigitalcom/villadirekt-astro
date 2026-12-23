@@ -1,103 +1,52 @@
 /**
- * FİNANS / KOMİSYON RAPORU — saf hesap (kuruş, tam sayı; kayan nokta yok).
+ * FİNANS GÖSTERGELERİ — eski sistemdeki "Maki Finans" ile aynı sade yapı.
  *
- * Tanımlar (rapor dönemi = GİRİŞ tarihine göre):
- * - Brüt ciro: onaylı rezervasyonların toplam tutarı (snapshot).
- * - Komisyon: onaylı rezervasyonların snapshot komisyonu; sahip payı = brüt − komisyon.
- * - Tahsil edilen: defterden net alınan (tahsilat − iade); onaylı + iptal/ret sonrası elde kalan.
- * - Açık bakiye: onaylı rezervasyonda toplam − alınan (negatifse 0; fazla ödeme ayrıca gösterilir).
- * - İptalde elde kalan: iptal/reddedilmiş rezervasyonda iade edilmemiş tutar (ciro ve komisyona girmez).
- * - Elde tutulan depozito: alınan − iade − kesinti (iade edilmesi/kesilmesi gereken).
- * Bekleyen (pending) talepler rapora girmez.
+ * - Yalnız `pending` ve `confirmed` rezervasyonlar okunur (reddedilen/iptal edilen finansa girmez).
+ * - FİNANSAL toplamlar YALNIZ onaylılardan: satış = Σ toplam tutar, komisyon = Σ komisyon (rezervasyondaki
+ *   snapshot: toplam × villa komisyon oranı, varsayılan %20).
+ * - OPERASYONEL sayımlar: onaylı sayısı, bekleyen sayısı.
+ * - Tarih filtresi rezervasyonun OLUŞTURULMA zamanına göre: 7 gün / 30 gün / 1 yıl / tümü.
+ * Tutarlar kuruş (tam sayı).
  */
+export const FINANCE_RANGES = ["7d", "30d", "1y", "all"] as const;
+export type FinanceRange = (typeof FINANCE_RANGES)[number];
+export const DEFAULT_FINANCE_RANGE: FinanceRange = "30d";
+
+export const FINANCE_STATUSES = ["pending", "confirmed"] as const;
+
 export interface FinanceRow {
-  readonly villaId: string;
-  readonly checkIn: string;
-  readonly status: "pending" | "confirmed" | "rejected" | "cancelled";
+  readonly status: string;
   readonly totalMinor: number;
-  readonly paidMinor: number;
   readonly commissionMinor: number | null;
-  readonly depositReceivedMinor: number;
-  readonly depositReturnedMinor: number;
-  readonly depositWithheldMinor: number;
-  readonly nights: number;
 }
 
-export interface FinanceTotals {
-  reservations: number;
-  nights: number;
-  grossMinor: number;
-  commissionMinor: number;
-  ownerShareMinor: number;
-  collectedMinor: number;
-  outstandingMinor: number;
-  overpaidMinor: number;
-  cancelledRetainedMinor: number;
-  depositHeldMinor: number;
+export interface FinanceKpis {
+  totalSalesMinor: number;
+  totalCommissionMinor: number;
+  confirmedCount: number;
+  pendingCount: number;
 }
 
-export const emptyTotals = (): FinanceTotals => ({
-  reservations: 0,
-  nights: 0,
-  grossMinor: 0,
-  commissionMinor: 0,
-  ownerShareMinor: 0,
-  collectedMinor: 0,
-  outstandingMinor: 0,
-  overpaidMinor: 0,
-  cancelledRetainedMinor: 0,
-  depositHeldMinor: 0,
-});
-
-export function includeInFinance(row: Pick<FinanceRow, "status" | "paidMinor">): boolean {
-  return (
-    row.status === "confirmed" ||
-    ((row.status === "cancelled" || row.status === "rejected") && row.paidMinor !== 0)
-  );
+/** Aralığın başlangıcı (dahil); "all" → sınırsız. */
+export function financeRangeStart(range: FinanceRange, now: Date): Date | null {
+  if (range === "all") return null;
+  const days = range === "7d" ? 7 : range === "1y" ? 365 : 30;
+  return new Date(now.getTime() - days * 86_400_000);
 }
 
-export function addToTotals(t: FinanceTotals, r: FinanceRow): FinanceTotals {
-  if (!includeInFinance(r)) return t;
-  const held = r.depositReceivedMinor - r.depositReturnedMinor - r.depositWithheldMinor;
-  if (r.status === "confirmed") {
-    const commission = r.commissionMinor ?? 0;
-    const balance = r.totalMinor - r.paidMinor;
-    return {
-      reservations: t.reservations + 1,
-      nights: t.nights + r.nights,
-      grossMinor: t.grossMinor + r.totalMinor,
-      commissionMinor: t.commissionMinor + commission,
-      ownerShareMinor: t.ownerShareMinor + r.totalMinor - commission,
-      collectedMinor: t.collectedMinor + r.paidMinor,
-      outstandingMinor: t.outstandingMinor + Math.max(balance, 0),
-      overpaidMinor: t.overpaidMinor + Math.max(-balance, 0),
-      cancelledRetainedMinor: t.cancelledRetainedMinor,
-      depositHeldMinor: t.depositHeldMinor + held,
-    };
-  }
-  return {
-    ...t,
-    collectedMinor: t.collectedMinor + r.paidMinor,
-    cancelledRetainedMinor: t.cancelledRetainedMinor + r.paidMinor,
-    depositHeldMinor: t.depositHeldMinor + held,
+export function financeKpis(rows: readonly FinanceRow[]): FinanceKpis {
+  const k: FinanceKpis = {
+    totalSalesMinor: 0,
+    totalCommissionMinor: 0,
+    confirmedCount: 0,
+    pendingCount: 0,
   };
-}
-
-export interface FinanceReport {
-  totals: FinanceTotals;
-  byVilla: Record<string, FinanceTotals>;
-  /** Anahtar: giriş ayı "YYYY-MM". */
-  byMonth: Record<string, FinanceTotals>;
-}
-
-export function financeReport(rows: readonly FinanceRow[]): FinanceReport {
-  const report: FinanceReport = { totals: emptyTotals(), byVilla: {}, byMonth: {} };
   for (const r of rows) {
-    if (!includeInFinance(r)) continue;
-    const month = r.checkIn.slice(0, 7);
-    report.totals = addToTotals(report.totals, r);
-    report.byVilla[r.villaId] = addToTotals(report.byVilla[r.villaId] ?? emptyTotals(), r);
-    report.byMonth[month] = addToTotals(report.byMonth[month] ?? emptyTotals(), r);
+    if (r.status === "confirmed") {
+      k.confirmedCount += 1;
+      k.totalSalesMinor += r.totalMinor;
+      k.totalCommissionMinor += r.commissionMinor ?? 0;
+    } else if (r.status === "pending") k.pendingCount += 1;
   }
-  return report;
+  return k;
 }

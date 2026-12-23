@@ -103,6 +103,91 @@ slug yönlendirmelerinin public sitede uygulanması. Ek koşullar: public site a
   ayrı `/villas/options` ucu tüm silinmemiş villaları döner (eski `limit=100` sessizce eksik bırakıyordu).
 - İçerik listeleri: arama, durum, kategori filtresi, sıralama, gerçek toplamla sayfalama; filtreler URL'de.
 
+### 8. Villa araması ve fiyat gösterimi (Faz 8.2)
+
+- `GET /public/v1/search/:locale` — ölçütler: tarih (giriş/çıkış), kişi, en az yatak odası, bölge (alt ağaç dahil),
+  villa tipi, özellikler (hepsi), havuz (ısıtmalı, korunaklı, çocuk, kapalı), gecelik fiyat aralığı (TRY), sıralama
+  (önerilen, fiyat artan/azalan, kapasite), sayfa (24'lük). `GET /public/v1/search/:locale/filters` filtre seçeneklerini
+  (bölge ağacı, tipler, özellikler) önbellekten verir.
+- **Tek kural kaynağı:** tarih, müsaitlik, minimum konaklama, boş gün (orphan-gap) ve fiyat kararı domain'de
+  (`evaluateSearchCandidate`) — rezervasyon talebiyle aynı konaklama kuralları ve aynı fiyat motoru (`quoteStay`).
+  Aramanın gösterdiği toplam, teklif ucunun konaklama + temizlik tutarıyla birebir aynıdır (testli).
+- Fiyatı olmayan gece içeren tarih aramada gösterilmez (fail-closed). Kuru tanımsız para birimi tahmin edilmez.
+- Gösterim TRY: tarihsiz listede "gecelik en düşük" (bugünden sonra geçerli en düşük fiyat), tarihli aramada
+  konaklama + temizlik toplamı (havuz ısıtma isteğe bağlı olduğu için hariç). Aynı başlangıç fiyatı bölge, tip,
+  anasayfa ve paylaşım listesi kartlarında ve villa detayında da gösterilir.
+- Geçersiz parametre 400 değil, yok sayılan filtredir; API uygulanan ölçütleri (`applied`) ve tarih hatasını
+  (`dateError`) döner. Site boş/geçersiz alanlı adresi kanonik adrese 302 ile yönlendirir (tarih hatası hariç).
+- Önbellek: tarihsiz arama sayfası CDN'de 60 sn; tarihli arama `no-store` (anlık doluluk). Filtreli/sayfalı arama
+  `noindex`; filtresiz arama sayfası dizinlenir. Arama ucu IP başına dakikada 120 istek.
+- Arayüz JavaScript'siz GET formu (tarayıcının tarih alanı); ek filtreler `<details>` içinde. Takvimli tarih
+  seçici ve canlı teklif Faz 8.3'te ada olarak eklenecek.
+- `arama` / `search` bölüm adı ayrılmış slug'lara eklendi (bu slug'lı bir CMS sayfası artık oluşturulamaz).
+
+### 9. Villa sayfası takvimi ve canlı teklif (Faz 8.3)
+
+- **Kural tek yerde:** takvim yeni kural içermez. Domain'deki `checkStay` / `checkOutOptions` / `isCheckInDay`
+  (`stay-rules/selection.ts`) mevcut `isAvailable`, `evaluateStayRules` (minimum konaklama, boşluk doldurma istisnası,
+  boş gün kuralı) ve public tarih politikasını (geçmiş yok, azami gece) birleştirir; fiyatı olmayan gece satılamaz.
+  Tarayıcı bunu yalnız seçim kolaylığı için kullanır.
+- `GET /public/v1/villas/:id/availability` artık `today`, `unpriced` (fiyatsız geceler) ve `rules` (minimum gece, boş
+  gün kuralı, azami gece) da döner; kim/neden bilgisi yine yok.
+- `POST /public/v1/quote` (değişti): uygun olmayan konaklamada (dolu, kural ihlali, kapasite, fiyatsız gece, kur yok,
+  o tarihte havuz ısıtma yok) **tutar dönmez** — `bookable: false` + `reasons[]` (200). İsteğe bağlı `guests` kapasite
+  denetimi yapar. Uygunsa `breakdown` (aynı fiyatlı ardışık geceler, fiyatın kendi para biriminde; indirimde
+  indirimsiz fiyat; yabancı parada kullanılan kur) ve TRY özetleri döner. Eski alanlar (`available`, `violations`)
+  geriye dönük korunur.
+- Fiyat yalnız sunucuda; istemci tutar göndermez (sözleşmede alan yok). Talep oluşturulurken kurallar, müsaitlik ve
+  fiyat kilit altında yeniden hesaplanır (teklif sonrası fiyat değişirse talep yeni fiyatla oluşur — testli).
+- **Ada:** `BookingWidget` (React, `client:idle`). Takvim WAI-ARIA tarih ızgarası deseninde: roving tabindex, oklar,
+  Home/End, PageUp/PageDown, Enter/Space; seçilemeyen gün odaklanabilir ve nedeni okunur; durum yalnız renkle verilmez.
+  Ay sayısı adanın genişliğine göre (dar alanda tek ay). Seçim adres çubuğuna yazılır; aramadan gelen tarihler seçili
+  açılır. Teklif 250 ms gecikmeyle, eski yanıtlar yok sayılarak yenilenir. Yüklenme/hata/hız sınırı/uygun değil
+  durumları ayrı gösterilir. Villa sayfasında toplam JS ≈ 79 KB (gzip); CSP ihlali yok.
+- **CTA:** `/{dil}/rezervasyon-talebi?villa=…&checkIn=…&checkOut=…&guests=…` (kullanıcı kararı: ayrı talep sayfası).
+  Sayfa sunucu teklifini gösterir (`private, no-store`, `noindex`); online form 8.4'te eklenecek, o zamana kadar
+  telefon/e-posta (bilgiler hazır doldurulmuş).
+- Gizli bağlantıyla açılan taslak villada takvim ve teklif gösterilmez (`bookable: false`).
+
+### 10. Public rezervasyon talep formu (Faz 8.4)
+
+- **İş kuralları değişmedi (Faz 5):** kurallar, müsaitlik ve fiyat talep anında takvim kilidi altında sunucuda
+  yeniden hesaplanır; talep "bekliyor" durumunda oluşur, ödeme alınmaz; ödemesiz talep 48 saatte düşer (KRR-22).
+- **Kullanıcı kararları (2026-11-20):** yasal metinler ayarlardan sayfa seçimiyle; e-posta public talepte zorunlu;
+  fiyat değişirse talep oluşmaz, yeni tutarla onay istenir; ödeme tercihi (ön ödeme / tamamı) formda seçilir.
+- `site_settings.privacy_page_id`, `terms_page_id` (migration 0006, artımlı). İkisi seçili, yayında ve talebin
+  dilinde çevirisi olmalı; değilse public talep 409 ("şu an online alınamıyor"), sitede form gösterilmez.
+  Hukuki metin içeriği işletmenindir (CMS sayfası).
+- Public talep sözleşmesine eklenenler: `email` zorunlu, `privacyAcknowledged: true` (aydınlatma metninin okunduğu
+  beyanı; açık rıza değil), `requestKey` (mükerrer koruma), `expectedTotalMinor` (yalnız karşılaştırma).
+  Onaylar denetim kaydına yazılır (`termsAccepted`, `privacyAcknowledged`, sayfa yolları); `termsAcceptedAt` kayıtta.
+- **Mükerrer koruma:** form başına `requestKey`; Redis'te "işleniyor" (2 dk) → "tamamlandı" (24 saat; token
+  saklanmaz). Aynı anahtarla tekrar → aynı kod + yeni kontrol bağlantısı (200); işlem sürerken → 409; başka içerikle
+  → 400; başarısız deneme anahtarı serbest bırakır. Formda gönderim sürerken düğme kapalı.
+- **Fiyat değişimi:** `expectedTotalMinor` sunucu toplamından farklıysa 409 + `issues[].path = expectedTotalMinor`;
+  kayıt ve takvim bloğu oluşmaz. Form yeni teklifi alır, yeni toplamı gösterip yeniden onay ister.
+- **Kötüye kullanım:** bot tuzağı alanı, IP başına saatte 5 ve telefon başına günde 3 talep (mevcut); telefon
+  sınırı anahtar ayrıldıktan sonra uygulanır (eşzamanlı çift tıklama hak düşürmez); gövde ≤ 16 KB; aynı tarihe ikinci
+  talep takvim kilidiyle 409.
+- **Sonuç:** yanıt misafirin rezervasyon kontrol bağlantısını içerir (`checkPath`, token yalnız yanıtta); site
+  `/{dil}/rezervasyon-kontrol?talep=alindi#token` adresine gider: "talebiniz alındı" bandı + voucher.
+
+### 11. İletişim ve teklif al formları (Faz 8.5)
+
+- Adresler: `/tr/iletisim`, `/tr/teklif-al`, `/en/contact`, `/en/get-an-offer` (yerleşik bölüm adları; aynı slug'lı CMS
+  sayfası açılamaz). Site haritası ve hreflang'a dahil; alt bilgide bağlantı. Almanca sonraki fazda (tüm siteyle).
+- İletişim: ad, e-posta veya telefondan en az biri, mesaj (≥ 10), KVKK aydınlatma onayı. Teklif al: isteğe bağlı tarih
+  aralığı (ikisi birlikte, geçmiş olamaz), yetişkin/çocuk, gecelik bütçe + para birimi, bölge/tip/özellik tercihleri
+  (arama süzgeçlerinden, adlarıyla), not; ad, telefon ve **e-posta zorunlu**, KVKK onayı zorunlu.
+- Sunucu sırası: doğrulama + bot tuzağı → aynı `requestKey` ise ilk sonuç → KVKK sayfası yayında mı (değilse 409) →
+  IP limiti (saatte 5) → kayıt + mailler. **Hatalı istek, bot tuzağı ve tekrar gönderim limit tüketmez.**
+- Mükerrer koruma: Redis `pub:inq:req:{offer|contact}:{anahtar}` (işleniyor 120 sn, sonuç 24 saat, içerik parmak izi).
+- Kayıt (migration `0007`, yalnız ekleme): `locale` ve `privacy_acknowledged_at`; eski kayıtlarda boş.
+- Mail: yöneticiye (TR) zengin bildirim; misafire kendi dilinde (TR/EN) "talebiniz/mesajınız alındı" — yalnız kendi
+  gönderdiği bilgiler (durum, iç not, panel bağlantısı yok); kuyruk yükünde kişisel veri yok, gönderim anında okunur.
+- Formlar `method="post"`: ada yüklenmeden gönderilse bile kişisel veri adres satırına/loglara düşmez (rezervasyon
+  formu dahil).
+
 ## Sonuçlar
 
 - Görsel, içerik ve adres kuralları tek kaynakta; public site yalnız gösterir. Yeni bir dil açmak kod değişikliği

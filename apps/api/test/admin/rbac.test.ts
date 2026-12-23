@@ -50,12 +50,13 @@ describe.skipIf(!hasInfra)("yetkilendirme ve kullanıcı yönetimi", () => {
       for (const route of actual) expect(declared, route).toContain(route);
     });
 
-    it("yalnız giriş, 2FA, şifre sıfırlama ve davet kabulü anonimdir", () => {
+    it("yalnız giriş, 2FA, şifre sıfırlama, davet kabulü ve panel markası anonimdir", () => {
       const anonymous = env.app.adminRoutes
         .filter((r) => r.access.kind === "public")
         .map((r) => r.path);
       expect(anonymous.sort()).toEqual(
         [
+          "/admin/v1/auth/branding",
           "/admin/v1/auth/invite/accept",
           "/admin/v1/auth/login",
           "/admin/v1/auth/password-reset/confirm",

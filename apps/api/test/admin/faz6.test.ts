@@ -5,9 +5,7 @@ import {
   externalCalendarEvents,
   externalCalendarSources,
   jobRuns,
-  kiraligimConnections,
   mailOutbox,
-  reservationStatusHistory,
   reservations,
   shortGaps,
   villaBlocks,
@@ -16,17 +14,15 @@ import {
 } from "@villa/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { signWebhook } from "../../src/integrations/kiraligim/webhook.ts";
-import { expirePendingRequests, expireRequestsJob } from "../../src/jobs/expire-requests.ts";
 import { syncAllIcal } from "../../src/jobs/ical-sync.ts";
 import { runLicenseChecks } from "../../src/jobs/ktb.ts";
 import { cleanup, refreshShortGaps } from "../../src/jobs/maintenance.ts";
-import { kiraligimJob, mailJob } from "../../src/jobs/registry.ts";
+import { JOBS, mailJob } from "../../src/jobs/registry.ts";
 import { runJob } from "../../src/jobs/runner.ts";
 import { refreshTcmb } from "../../src/jobs/tcmb.ts";
 import { MAX_ATTEMPTS, processOutbox } from "../../src/mail/outbox.ts";
 import { MailSendError } from "../../src/mail/transport.ts";
-import { createRegion, createVilla, expectStatus, json } from "./fixtures.ts";
+import { createRegion, createVilla, enableLegalPages, expectStatus, json } from "./fixtures.ts";
 import {
   auditActions,
   bootstrapSuperAdmin,
@@ -52,6 +48,7 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
 
   beforeAll(async () => {
     env = await createTestEnv();
+    await enableLegalPages(env);
     root = await bootstrapSuperAdmin(env);
     rm = await inviteUser(env, root.client, "rm@example.com", ["reservation_manager"]);
     finance = await inviteUser(env, root.client, "finance@example.com", ["finance"]);
@@ -104,10 +101,11 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
         email: "ayse@example.com",
         guests: 2,
         termsAccepted: true,
+        privacyAcknowledged: true,
       }),
       201,
     );
-    const body = await json<{ code: string; expiresAt: string }>(res);
+    const body = await json<{ code: string }>(res);
     const [row] = await env.database.db
       .select()
       .from(reservations)
@@ -125,164 +123,17 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
       .map((m) => m.template)
       .sort();
 
-  /* ─────────────── KRR-22 ─────────────── */
+  /* ─────── 48 saatlik otomatik ret kaldırıldı (eski sistemle aynı: bekleyen talep süresiz bekler) ─────── */
 
-  describe("KRR-22: bekleyen public talep 48 saatte otomatik reddedilir", () => {
-    it("47 saatte dokunulmaz; 48 saatte ret + takvim açılır + mail + denetim + gerekçeli geçmiş; ikinci çalışma bir şey yapmaz", async () => {
-      const villaId = await villa("Süre Villa");
-      const req = await publicRequest(villaId, d(6, 1), d(6, 4));
-      expect(new Date(req.expiresAt).getTime() - env.clock.ms).toBe(48 * H);
-      env.clock.advance(47 * H);
-      expect((await expirePendingRequests(env.services)).expired).toBe(0);
-      expect((await row(req.id)).status).toBe("pending");
-      env.clock.advance(1 * H);
-      const first = await runJob(env.services, expireRequestsJob);
-      expect(first).toMatchObject({ status: "succeeded", summary: { expired: 1 } });
-      const r = await row(req.id);
-      expect(r.status).toBe("rejected");
-      expect(await blocks(villaId)).toBe(0);
-      expect(await outbox(req.id)).toContain("reservation.expired");
-      const history = await env.database.db
-        .select()
-        .from(reservationStatusHistory)
-        .where(eq(reservationStatusHistory.reservationId, req.id));
-      expect(history.find((h) => h.toStatus === "rejected")?.reason).toMatch(/48 saat/);
-      expect((await auditActions(env, "reservation.expired")).length).toBe(1);
-      // Takvim açıldı: aynı tarihlere yeni talep kabul edilir.
-      await publicRequest(villaId, d(6, 1), d(6, 4));
-      expect(await runJob(env.services, expireRequestsJob)).toMatchObject({
-        status: "succeeded",
-        summary: { expired: 0 },
-      });
-      expect((await outbox(req.id)).filter((t) => t === "reservation.expired")).toHaveLength(1);
-    });
-
-    it("admin kaydı, ödemesi alınmış talep ve onaylı talep etkilenmez", async () => {
-      const villaId = await villa("Etkilenmez Villa");
-      const admin = await json<{ id: string; expiresAt: string | null }>(
-        await expectStatus(
-          await rm.client.post("/reservations", {
-            villaId,
-            checkIn: d(7, 1),
-            checkOut: d(7, 3),
-            guestName: "Admin Misafir",
-            phone: "+905321112233",
-            guests: 2,
-          }),
-          201,
-        ),
-      );
-      expect(admin.expiresAt).toBeNull();
-      const paid = await publicRequest(villaId, d(7, 10), d(7, 13));
-      await expectStatus(
-        await finance.client.post(`/reservations/${paid.id}/ledger`, {
-          kind: "payment",
-          amount: "500",
-          receivedOn: d(1, 1),
-        }),
-        201,
-      );
-      const confirmed = await publicRequest(villaId, d(7, 20), d(7, 23));
-      await expectStatus(
-        await finance.client.post(`/reservations/${confirmed.id}/confirm-payment`, {
-          amount: "600",
-          receivedOn: d(1, 1),
-        }),
-        200,
-      );
-      env.clock.advance(100 * H);
-      await expirePendingRequests(env.services);
-      expect([
-        (await row(admin.id)).status,
-        (await row(paid.id)).status,
-        (await row(confirmed.id)).status,
-      ]).toEqual(["pending", "pending", "confirmed"]);
-    });
-
-    it("admin süreyi uzatır (gerekçe + denetim); uzatılan tarihten önce reddedilmez; geçersiz uzatmalar reddedilir", async () => {
-      const villaId = await villa("Uzatma Villa");
-      const req = await publicRequest(villaId, d(8, 1), d(8, 4));
-      const at = (h: number) => new Date(env.clock.ms + h * H).toISOString();
-      const extend = (until: string, reason = "Misafir havale yapacak") =>
-        rm.client.post(`/reservations/${req.id}/expiry`, { until, reason });
-      expect((await extend(at(40))).status).toBe(400); // mevcut tarihten önce
-      expect((await extend(at(31 * 24))).status).toBe(400); // 30 günden fazla
-      expect((await extend(at(-1))).status).toBe(400); // geçmiş
-      expect(
-        (await rm.client.post(`/reservations/${req.id}/expiry`, { until: at(72) })).status,
-      ).toBe(400); // gerekçe zorunlu
-      expect(
-        (
-          await viewer.client.post(`/reservations/${req.id}/expiry`, {
-            until: at(72),
-            reason: "abc",
-          })
-        ).status,
-      ).toBe(403);
-      await expectStatus(await extend(at(72)), 200);
-      const [entry] = await env.database.db
-        .select()
-        .from(auditEvents)
-        .where(
-          and(
-            eq(auditEvents.action, "reservation.expiry_extend"),
-            eq(auditEvents.entityId, req.id),
-          ),
-        );
-      expect(entry?.after).toMatchObject({ reason: "Misafir havale yapacak" });
-      env.clock.advance(50 * H);
-      await expirePendingRequests(env.services);
-      expect((await row(req.id)).status).toBe("pending");
-      env.clock.advance(23 * H);
-      await expirePendingRequests(env.services);
-      expect((await row(req.id)).status).toBe("rejected");
-      await ensureSession(env, rm); // saat ileri alındı: oturum yenilenir
-      // Reddedilmiş talep uzatılamaz; yeniden açılan talepte süre işlemez (admin yönetimi).
-      expect((await extend(new Date(env.clock.ms + 10 * H).toISOString())).status).toBe(409);
-      await expectStatus(
-        await rm.client.post(`/reservations/${req.id}/status`, {
-          to: "pending",
-          reason: "Misafir aradı",
-        }),
-        200,
-      );
-      expect((await row(req.id)).expiresAt).toBeNull();
-      env.clock.advance(100 * H);
-      await expirePendingRequests(env.services);
-      expect((await row(req.id)).status).toBe("pending");
-    });
-
-    it("eşzamanlı iki iş kopyası: biri atlanır, talep bir kez işlenir, tek mail", async () => {
-      const villaId = await villa("Eşzamanlı Villa");
-      const reqs = await Promise.all([
-        publicRequest(villaId, d(9, 1), d(9, 3)),
-        publicRequest(villaId, d(9, 5), d(9, 7)),
-      ]);
-      env.clock.advance(49 * H);
-      const outcomes = await Promise.all([
-        runJob(env.services, expireRequestsJob),
-        runJob(env.services, expireRequestsJob),
-      ]);
-      const statuses = outcomes.map((o) => o.status).sort();
-      expect(statuses.filter((s) => s === "succeeded").length).toBeGreaterThanOrEqual(1);
-      // Kopyalar aynı anda çalıştıysa biri atlanır; sırayla çalıştıysa ikincisi hiçbir şey bulmaz.
-      for (const r of reqs) {
-        expect((await row(r.id)).status).toBe("rejected");
-        expect((await outbox(r.id)).filter((t) => t === "reservation.expired")).toHaveLength(1);
-      }
-      // Doğrudan iki fonksiyon çağrısı (kilit olmadan) da aynı talebi iki kez işlemez.
-      const r3 = await publicRequest(villaId, d(9, 10), d(9, 12));
-      env.clock.advance(49 * H);
-      const [a, b] = await Promise.all([
-        expirePendingRequests(env.services),
-        expirePendingRequests(env.services),
-      ]);
-      expect(a.expired + b.expired).toBe(1);
-      expect((await outbox(r3.id)).filter((t) => t === "reservation.expired")).toHaveLength(1);
-    });
+  it("bekleyen public talebin son tarihi yoktur; talep kendiliğinden reddedilmez; zamanlanmış işlerde ret işi yok", async () => {
+    const villaId = await villa("Süresiz Villa");
+    const req = await publicRequest(villaId, d(7, 1), d(7, 4));
+    expect("expiresAt" in (await row(req.id))).toBe(false); // son geçerlilik sütunu yok (0015)
+    env.clock.advance(100 * H);
+    expect((await row(req.id)).status).toBe("pending");
+    expect(JOBS.map((j) => j.name)).not.toContain("expire-requests");
+    expect(await outbox(req.id)).toEqual(["admin.reservation_request", "reservation.received"]);
   });
-
-  /* ─────────────── İş çalıştırıcı ─────────────── */
 
   it("iş kaydı: başarılı/başarısız ve hata kodu (mesaj değil) yazılır", async () => {
     const ok = await runJob(env.services, {
@@ -340,6 +191,7 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
           email: "ali@example.com",
           guests: 2,
           termsAccepted: true,
+          privacyAcknowledged: true,
         }),
         201,
       );
@@ -613,192 +465,6 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
     expect((await rate())?.rate).toBe("37.12345678");
   });
 
-  /* ─────────────── Kiraligim ─────────────── */
-
-  describe("Kiraligim", () => {
-    const API = "https://kiraligim.example.com/api/v1";
-    const PROP = "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d";
-    let cursor = "c1";
-    let changes: unknown[] = [];
-    let expired = false;
-    let villaId: string;
-    let connId: string;
-
-    beforeAll(async () => {
-      villaId = await villa("Kiraligim Villa");
-      connId = "6f0f0d8e-1111-4222-8333-944455556666";
-      env.routes[`${API}/properties`] = () => ({
-        body: JSON.stringify({ data: [{ id: PROP, name: "Uzak Villa" }], next_cursor: null }),
-      });
-      env.routes[`${API}/calendar-connections`] = (req) =>
-        req.method === "POST"
-          ? {
-              status: 201,
-              body: JSON.stringify({
-                id: connId,
-                property_id: PROP,
-                external_property_id: villaId,
-                status: "active",
-              }),
-            }
-          : req.method === "DELETE"
-            ? { body: JSON.stringify({ id: connId, status: "disconnected" }) }
-            : {
-                body: JSON.stringify({
-                  id: connId,
-                  property_id: PROP,
-                  external_property_id: villaId,
-                  status: "active",
-                }),
-              };
-      env.routes[`${API}/calendar-connections/${connId}/snapshot`] = () => ({
-        body: JSON.stringify({
-          connection_id: connId,
-          from: d(1, 1),
-          to: d(12, 31),
-          busy_dates: [{ start_date: d(6, 1), end_date: d(6, 5) }],
-        }),
-      });
-      env.routes[`${API}/calendar-changes`] = () => {
-        if (expired) {
-          expired = false;
-          return { status: 410, body: JSON.stringify({ error: { code: "cursor_expired" } }) };
-        }
-        const page = { changes, next_cursor: `${cursor}+`, has_more: false };
-        cursor = `${cursor}+`;
-        changes = [];
-        return { body: JSON.stringify(page) };
-      };
-      env.routes[`${API}/webhook`] = (req) =>
-        req.method === "PUT"
-          ? {
-              body: JSON.stringify({
-                url: "https://api.test.local/webhooks/kiraligim",
-                secret: "whsec_test",
-              }),
-            }
-          : { body: JSON.stringify({ deleted: true }) };
-    });
-
-    const events = async () =>
-      (
-        await env.database.db
-          .select({
-            uid: externalCalendarEvents.externalUid,
-            active: externalCalendarEvents.isActive,
-          })
-          .from(externalCalendarEvents)
-          .where(eq(externalCalendarEvents.villaId, villaId))
-      )
-        .map((x) => x.uid)
-        .sort();
-
-    it("bağla → snapshot dolulukları yazar; iCal uçları Kiraligim kayıtlarını değiştiremez", async () => {
-      expect(
-        (await rm.client.post("/integrations/kiraligim/connections", { propertyId: PROP, villaId }))
-          .status,
-      ).toBe(403);
-      await expectStatus(
-        await root.client.post("/integrations/kiraligim/connections", {
-          propertyId: PROP,
-          propertyName: "Uzak Villa",
-          villaId,
-        }),
-        201,
-      );
-      expect(await events()).toEqual([`kiraligim:${d(6, 1)}:${d(6, 5)}`]);
-      const [ev] = await env.database.db
-        .select()
-        .from(externalCalendarEvents)
-        .where(eq(externalCalendarEvents.villaId, villaId));
-      expect((await rm.client.post(`/calendar/events/${ev!.id}/deactivate`)).status).toBe(409);
-      expect((await rm.client.delete(`/calendar/sources/${ev!.sourceId}`)).status).toBe(409);
-      expect((await rm.client.post(`/calendar/sources/${ev!.sourceId}/sync`)).status).toBe(409);
-      const status = await json<{ configured: boolean; connections: unknown[] }>(
-        await expectStatus(await viewer.client.get("/integrations/kiraligim"), 403),
-      );
-      expect(status).toBeDefined();
-    });
-
-    it("webhook: imzalı olay senkronu tetikler, değişiklik uygulanır; yanlış imza, eski zaman, tekrar olay reddedilir/yok sayılır", async () => {
-      await expectStatus(await root.client.post("/integrations/kiraligim/webhook"), 200);
-      const [stored] = (await env.database.db.execute(
-        sql`SELECT webhook_secret_encrypted IS NOT NULL AS secret FROM kiraligim_settings`,
-      )) as unknown as { secret: boolean }[];
-      expect(stored?.secret).toBe(true);
-      changes = [
-        {
-          change_id: "10",
-          connection_id: connId,
-          property_id: PROP,
-          external_property_id: villaId,
-          start_date: d(6, 1),
-          end_date: d(7, 1),
-          busy_dates: [
-            { start_date: d(6, 3), end_date: d(6, 6) },
-            { start_date: d(6, 20), end_date: d(6, 22) },
-          ],
-        },
-      ];
-      const id = "0b8f6c1e-2d3a-4b5c-8d7e-9f0a1b2c3d4e";
-      const raw = JSON.stringify({ id, type: "calendar.changed" });
-      const ts = Math.floor(env.clock.ms / 1000);
-      const hook = (body: string, sig: string, t = ts, eventId = id) =>
-        env.app.request("/webhooks/kiraligim", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "kiraligim-signature": sig,
-            "kiraligim-timestamp": String(t),
-            "kiraligim-event-id": eventId,
-          },
-          body,
-        });
-      expect((await hook(raw, "v1=00")).status).toBe(401);
-      expect((await hook(raw, signWebhook("whsec_test", ts - 400, raw), ts - 400)).status).toBe(
-        401,
-      );
-      expect((await hook(raw, signWebhook("whsec_test", ts, raw), ts, "baska-id")).status).toBe(
-        400,
-      );
-      expect((await hook(raw, signWebhook("whsec_test", ts, raw))).status).toBe(204);
-      // Arka plandaki senkronu deterministik görmek için iş doğrudan da çalıştırılır (kilit nedeniyle güvenli).
-      await new Promise((r) => setTimeout(r, 300));
-      await runJob(env.services, kiraligimJob);
-      expect(await events()).toEqual(
-        [`kiraligim:${d(6, 20)}:${d(6, 22)}`, `kiraligim:${d(6, 3)}:${d(6, 6)}`].sort(),
-      );
-      // Aynı olay tekrar → tetiklemez (tekrar koruması)
-      const countEvents = async () =>
-        (
-          (await env.database.db.execute(
-            sql`SELECT count(*)::int AS n FROM kiraligim_webhook_events`,
-          )) as unknown as { n: number }[]
-        )[0]?.n;
-      const n = await countEvents();
-      expect((await hook(raw, signWebhook("whsec_test", ts, raw))).status).toBe(204);
-      expect(await countEvents()).toBe(n);
-    });
-
-    it("cursor süresi dolarsa tüm bağlantılar yeniden snapshot alır; bağlantı kesilince doluluklar kalkar", async () => {
-      expired = true;
-      const r = await runJob(env.services, kiraligimJob);
-      expect(r).toMatchObject({ status: "succeeded", summary: { resnapshotted: 1 } });
-      expect(await events()).toEqual([`kiraligim:${d(6, 1)}:${d(6, 5)}`]);
-      await expectStatus(
-        await root.client.delete(`/integrations/kiraligim/connections/${connId}`),
-        204,
-      );
-      expect(await events()).toEqual([]);
-      const [c] = await env.database.db
-        .select()
-        .from(kiraligimConnections)
-        .where(eq(kiraligimConnections.id, connId));
-      expect(c?.status).toBe("disconnected");
-      expect((await auditActions(env, "integration.kiraligim.")).length).toBeGreaterThanOrEqual(3);
-    });
-  });
-
   /* ─────────────── KTB ─────────────── */
 
   it("KTB: geçerli / bulunamadı / desteklenmeyen biçim; 403 taramayı durdurur ve işlenmeyenlerin durumu değişmez", async () => {
@@ -941,11 +607,13 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
           startDate: d(7, 1),
           endDate: d(7, 8),
           note: "Havuzlu",
+          privacyAcknowledged: true,
         }),
         201,
       ),
     );
-    expect(await outbox(offer.id)).toEqual(["admin.offer_request"]);
+    // Faz 8.5: misafire de "talebiniz alındı" maili
+    expect(await outbox(offer.id)).toEqual(["admin.offer_request", "guest.offer_received"]);
     expect(
       (await pub("/offer-requests", { fullName: "Bot", phone: "+905321234500", website: "x" }))
         .status,
@@ -955,6 +623,8 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
         await pub("/offer-requests", {
           fullName: "Ters",
           phone: "+905321234500",
+          email: "t@example.com",
+          privacyAcknowledged: true,
           startDate: d(7, 8),
           endDate: d(7, 1),
         })
@@ -966,16 +636,18 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
           fullName: "Zeynep Ak",
           email: "z@example.com",
           message: "Merhaba, bilgi almak istiyorum.",
+          privacyAcknowledged: true,
         }),
         201,
       ),
     );
-    expect(await outbox(msg.id)).toEqual(["admin.contact_message"]);
+    expect(await outbox(msg.id)).toEqual(["admin.contact_message", "guest.contact_received"]);
     expect(
       (
         await pub("/contact-messages", {
           fullName: "İletişimsiz",
           message: "Merhaba, bilgi almak istiyorum.",
+          privacyAcknowledged: true,
         })
       ).status,
     ).toBe(400);
@@ -1029,8 +701,8 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
     const jobs = await json<{ items: { name: string; lastRun: unknown }[] }>(
       await expectStatus(await root.client.get("/system/jobs"), 200),
     );
-    expect(jobs.items.map((j) => j.name)).toContain("expire-pending-requests");
-    expect(jobs.items.find((j) => j.name === "expire-pending-requests")?.lastRun).not.toBeNull();
+    expect(jobs.items.map((j) => j.name)).toContain("short-gaps");
+    expect(jobs.items.map((j) => j.name)).not.toContain("expire-pending-requests");
     expect((await rm.client.post("/system/jobs/short-gaps/run")).status).toBe(403);
     expect((await root.client.post("/system/jobs/yok/run")).status).toBe(404);
     expect((await root.client.post("/system/jobs/short-gaps/run")).status).toBe(202);

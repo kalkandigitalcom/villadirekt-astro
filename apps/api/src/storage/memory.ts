@@ -7,6 +7,12 @@ import {
 
 /** Testler ve yerel geliştirme için bellek içi depo. İmzalı yükleme `simulateUpload` ile yapılır. */
 export class MemoryStorage implements ObjectStorage {
+  /** Testler `simulateUpload` ile yükler (true); geliştirme sunucusunda false (tarayıcı yükleyemez). */
+  readonly browserUploads: boolean;
+  constructor(options: { browserUploads?: boolean } = {}) {
+    this.browserUploads = options.browserUploads ?? true;
+  }
+
   readonly objects = new Map<string, { body: Buffer; contentType: string }>();
   readonly uploads = new Map<string, { contentType: string; contentLength: number }>();
   /** Hata senaryoları için: true ise silme başarısız olur. */

@@ -11,7 +11,7 @@ Faz 7 admin panelinin ana modüllerini tamamlar. Kullanıcı kararları (2026-11
    manuel kuru kaldırarak TCMB kuruna döner; bu işlemler denetlenir ve test edilir.
 2. KRR-22: admin tarafından yeniden açılan reddedilmiş talepte otomatik son tarih kaldırılır; talep admin yönetimindedir
    (mevcut uygulama onaylandı — ADR 0013 madde 8).
-3. R2, Resend (SPF/DKIM + gerçek gönderim) ve TCMB/KTB/Kiraligim erişim testleri Faz 7'yi engellemez; **canlıya geçiş
+3. R2, Resend (SPF/DKIM + gerçek gönderim) ve TCMB/KTB erişim testleri Faz 7'yi engellemez; **canlıya geçiş
    ön koşulu** olarak izlenir (`guvenlik-ve-deployment.md`).
 
 ## Karar

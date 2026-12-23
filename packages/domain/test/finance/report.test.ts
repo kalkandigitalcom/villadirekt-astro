@@ -1,70 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { financeReport, type FinanceRow } from "../../src/index.ts";
+import { financeKpis, financeRangeStart } from "../../src/index.ts";
 
-const row = (o: Partial<FinanceRow>): FinanceRow => ({
-  villaId: "v1",
-  checkIn: "2027-06-01",
-  status: "confirmed",
-  totalMinor: 100_000,
-  paidMinor: 20_000,
-  commissionMinor: 20_000,
-  depositReceivedMinor: 0,
-  depositReturnedMinor: 0,
-  depositWithheldMinor: 0,
-  nights: 3,
-  ...o,
-});
-
-describe("finans raporu", () => {
-  it("onaylı: brüt, komisyon, sahip payı, tahsil, açık bakiye, fazla ödeme (kuruş)", () => {
-    const r = financeReport([
-      row({}),
-      row({
-        villaId: "v2",
-        checkIn: "2027-07-10",
-        totalMinor: 50_001,
-        paidMinor: 60_000,
-        commissionMinor: 10_000,
-        nights: 2,
-      }),
-    ]);
-    expect(r.totals).toEqual({
-      reservations: 2,
-      nights: 5,
-      grossMinor: 150_001,
-      commissionMinor: 30_000,
-      ownerShareMinor: 120_001,
-      collectedMinor: 80_000,
-      outstandingMinor: 80_000,
-      overpaidMinor: 9_999,
-      cancelledRetainedMinor: 0,
-      depositHeldMinor: 0,
+describe("finans göstergeleri (eski sistemle aynı)", () => {
+  it("satış ve komisyon yalnız onaylılardan; bekleyen yalnız sayılır; ret/iptal hiç sayılmaz", () => {
+    expect(
+      financeKpis([
+        { status: "confirmed", totalMinor: 1_000_000, commissionMinor: 200_000 },
+        { status: "confirmed", totalMinor: 500_050, commissionMinor: null },
+        { status: "pending", totalMinor: 9_999_999, commissionMinor: 1_999_999 },
+        { status: "cancelled", totalMinor: 7_777_777, commissionMinor: 777_777 },
+        { status: "rejected", totalMinor: 1, commissionMinor: 1 },
+      ]),
+    ).toEqual({
+      totalSalesMinor: 1_500_050,
+      totalCommissionMinor: 200_000,
+      confirmedCount: 2,
+      pendingCount: 1,
     });
-    expect(Object.keys(r.byMonth).sort()).toEqual(["2027-06", "2027-07"]);
-    expect(r.byVilla["v2"]?.grossMinor).toBe(50_001);
-  });
-
-  it("bekleyen girmez; iptalde yalnız elde kalan tahsilat; depozito bakiyesi", () => {
-    const r = financeReport([
-      row({ status: "pending", paidMinor: 10_000 }),
-      row({ status: "cancelled", paidMinor: 5_000 }),
-      row({ status: "cancelled", paidMinor: 0 }),
-      row({
-        depositReceivedMinor: 50_000,
-        depositReturnedMinor: 30_000,
-        depositWithheldMinor: 5_000,
-      }),
-    ]);
-    expect(r.totals).toMatchObject({
-      reservations: 1,
-      grossMinor: 100_000,
-      collectedMinor: 25_000,
-      cancelledRetainedMinor: 5_000,
-      depositHeldMinor: 15_000,
+    expect(financeKpis([])).toEqual({
+      totalSalesMinor: 0,
+      totalCommissionMinor: 0,
+      confirmedCount: 0,
+      pendingCount: 0,
     });
   });
 
-  it("boş liste sıfır toplam", () => {
-    expect(financeReport([]).totals.grossMinor).toBe(0);
+  it("aralık başlangıcı: 7 gün / 30 gün / 1 yıl; tümü sınırsız", () => {
+    const now = new Date("2026-11-22T12:00:00Z");
+    expect(financeRangeStart("7d", now)?.toISOString()).toBe("2026-11-15T12:00:00.000Z");
+    expect(financeRangeStart("30d", now)?.toISOString()).toBe("2026-10-23T12:00:00.000Z");
+    expect(financeRangeStart("1y", now)?.toISOString()).toBe("2025-11-22T12:00:00.000Z");
+    expect(financeRangeStart("all", now)).toBeNull();
   });
 });

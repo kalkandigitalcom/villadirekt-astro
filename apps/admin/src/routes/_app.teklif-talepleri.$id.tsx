@@ -12,9 +12,13 @@ function OfferPage() {
     <RequirePermission perms={["inquiries.view"]}>
       <PageHeader
         title="Teklif talebi"
-        back={{ to: "/teklif-talepleri", label: "Teklif talepleri" }}
+        back={{ to: "/teklif-talepleri", label: "Teklif Talepleri" }}
       />
-      <OfferDetail id={id} />
+      <div className="card inq-page">
+        <div className="card-body">
+          <OfferDetail id={id} />
+        </div>
+      </div>
     </RequirePermission>
   );
 }

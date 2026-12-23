@@ -1,0 +1,253 @@
+/*
+ * Kalkan Digital tasarım belirteçleri (T0'da onaylanan palet).
+ * Tema <html data-theme="dark|light"> ile seçilir; "Sistem" tercihi theme.ts'de çözülüp buraya dark/light olarak
+ * yazılır. Bileşenler yalnız bu değişkenleri kullanır; renk sabiti bileşen CSS'ine yazılmaz.
+ * Kontrast: metin/zemin çiftleri test/design-tokens.test.ts'de WCAG AA (4.5:1) ile denetlenir.
+ */
+
+:root {
+  /* Yazı */
+  --font-display: "Sora", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Ölçek */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+
+  /* Hareket — prefers-reduced-motion altında sıfırlanır (aşağıda). */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 420ms;
+
+  /* Düzen */
+  --sidebar: 248px;
+  --topbar: 64px;
+}
+
+/* ── Gece (varsayılan kimlik: lacivert) ── */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --kd-bg: #050b1f;
+  --kd-bg-2: #071230;
+  --kd-side: #040a1c;
+  --kd-panel: rgba(15, 30, 68, 0.62);
+  --kd-panel-solid: #0c1a3d;
+  --kd-panel-2: rgba(22, 42, 92, 0.55);
+  --kd-raise: rgba(255, 255, 255, 0.04);
+  --kd-line: rgba(120, 160, 255, 0.16);
+  --kd-line-strong: rgba(120, 160, 255, 0.3);
+  --kd-text: #eaf1ff;
+  --kd-muted: #9fb0d0;
+  --kd-faint: #8396bb;
+  --kd-blue: #3b76ff;
+  --kd-blue-text: #7fa6ff;
+  --kd-teal: #19d3cb;
+  --kd-orange: #ff7a1a;
+  --kd-ok: #33d493;
+  --kd-warn: #f5b83d;
+  --kd-danger: #ff6170;
+  --kd-info: #7fa6ff;
+  --kd-on-accent: #ffffff;
+  /* Dolgu yüzeyleri (beyaz metin taşır): ≥4.5:1 için vurgu renginden koyu tutulur. */
+  --kd-accent-bg: #2a5ee8;
+  --kd-accent-bg-2: #1f4fd1;
+  --kd-danger-bg: #c62f3d;
+  --kd-input: rgba(4, 10, 28, 0.55);
+  --kd-focus: #19d3cb;
+  --kd-overlay: rgba(2, 6, 18, 0.66);
+  --kd-glow-a: rgba(59, 118, 255, 0.22);
+  --kd-glow-b: rgba(25, 211, 203, 0.12);
+  --kd-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.7);
+  --kd-shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  --kd-tint-ok: rgba(51, 212, 147, 0.14);
+  --kd-tint-warn: rgba(245, 184, 61, 0.14);
+  --kd-tint-danger: rgba(255, 97, 112, 0.14);
+  --kd-tint-info: rgba(59, 118, 255, 0.16);
+  --kd-tint-neutral: rgba(159, 176, 208, 0.12);
+  /* Grafik serileri (dataviz doğrulayıcısı: koyu yüzeyde tüm denetimler geçti). */
+  --kd-series-1: #4f86ff;
+  --kd-series-2: #10a29c;
+  --kd-series-3: #e0661a;
+  --kd-violet: #a08bf5;
+  --kd-chip-owner: #a08bf5;
+  --kd-chip-external: #8798bb;
+  /* Takvim türleri — işaret rengi (lejant, özet çubuğu, gece zemini ve çapraz yarıların kaynağı).
+     dataviz doğrulayıcısı (koyu yüzey #0c1a3d, tüm çiftler): CVD ΔE ≥ 9.1, normal ΔE ≥ 18.3, yüzeye ≥ 3:1. */
+  --kd-cal-confirmed: #3dd68c;
+  --kd-cal-pending: #e8b923;
+  --kd-cal-owner: #e0483e;
+  --kd-cal-external: #2f8fdb;
+  --kd-cal-tint: 46%;
+  /* Gece zemini nötr koyuya karışır (lacivertle karışınca sarı zeytine, kırmızı mora kaymasın). */
+  --kd-cal-tint-base: #121418;
+}
+
+/* ── Gündüz (buz mavisi zemin, lacivert metin) ── */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --kd-bg: #eef3fb;
+  --kd-bg-2: #e4ecf8;
+  --kd-side: #f7faff;
+  --kd-panel: rgba(255, 255, 255, 0.85);
+  --kd-panel-solid: #ffffff;
+  --kd-panel-2: rgba(236, 242, 252, 0.9);
+  --kd-raise: rgba(11, 27, 63, 0.03);
+  --kd-line: rgba(11, 27, 63, 0.1);
+  --kd-line-strong: rgba(11, 27, 63, 0.2);
+  --kd-text: #0b1b3f;
+  --kd-muted: #45577a;
+  --kd-faint: #4f6082; /* T9: açık zeminlerde (kenar menü tonu dahil) ≥4.5:1 */
+  --kd-blue: #2457e6;
+  --kd-blue-text: #2457e6;
+  --kd-teal: #0a9e98;
+  --kd-orange: #d95a05;
+  --kd-ok: #0e7049;
+  --kd-warn: #875400;
+  --kd-danger: #b8232f;
+  --kd-info: #2457e6;
+  --kd-on-accent: #ffffff;
+  --kd-accent-bg: #2457e6;
+  --kd-accent-bg-2: #1f4fd1;
+  --kd-danger-bg: #b8232f;
+  --kd-input: #ffffff;
+  --kd-focus: #2457e6;
+  --kd-overlay: rgba(11, 27, 63, 0.4);
+  --kd-glow-a: rgba(36, 87, 230, 0.1);
+  --kd-glow-b: rgba(10, 158, 152, 0.08);
+  --kd-shadow: 0 1px 2px rgba(11, 27, 63, 0.06), 0 12px 32px -16px rgba(11, 27, 63, 0.18);
+  --kd-shadow-pop: 0 30px 80px -24px rgba(11, 27, 63, 0.35);
+  --kd-tint-ok: rgba(19, 138, 90, 0.1);
+  --kd-tint-warn: rgba(168, 107, 18, 0.11);
+  --kd-tint-danger: rgba(210, 48, 63, 0.09);
+  --kd-tint-info: rgba(36, 87, 230, 0.09);
+  --kd-tint-neutral: rgba(11, 27, 63, 0.06);
+  /* Grafik serileri (dataviz doğrulayıcısı: açık yüzeyde tüm denetimler geçti). */
+  --kd-series-1: #2457e6;
+  --kd-series-2: #0a9e98;
+  --kd-series-3: #d95a05;
+  --kd-violet: #6d4fd6;
+  --kd-chip-owner: #6d4fd6;
+  --kd-chip-external: #52627f;
+  /* Takvim türleri (açık yüzey, tüm çiftler): CVD ΔE ≥ 13.3, normal ΔE ≥ 21. Sarı doğası gereği açık:
+     tek başına kullanılmaz (koyu yazı, kenar çizgisi, desen). */
+  --kd-cal-confirmed: #22a06b;
+  --kd-cal-pending: #e2b203;
+  --kd-cal-owner: #ae2a19;
+  --kd-cal-external: #0369a1;
+  --kd-cal-tint: 36%;
+  --kd-cal-tint-base: #ffffff;
+}
+
+/* ── Takvim renk standardı (bütün admin takvimleri tek kaynaktan) ──
+   Müsait: yüzey rengi · Onaylı: yeşil · Onay bekleyen / talep: sarı · Elle kapatma / yönetici blokajı: kırmızı ·
+   iCal (Airbnb / Booking): mavi. Takvim ekranında tür, hücre zemini ve çapraz yarılarla
+   gösterilir; her hücrenin erişilebilir adı ve kayıt paneli türü yazar. Tarih seçicide dolu gecelerde ek desen
+   vardır (bekleyen 135° çizgi, blokaj 45° çizgi, iCal nokta).
+   -chip  : kayıt panelindeki tür etiketi zemini (yazı -ink ile ≥4.5:1, iki temada aynı)
+   -tint  : gece zemini ve çapraz yarılar (temanın nötr tabanına karışır; rakam ≥4.5:1) */
+:root {
+  --kd-cal-confirmed-chip: #157a4b;
+  --kd-cal-pending-chip: #e2b203;
+  --kd-cal-owner-chip: #b42318;
+  --kd-cal-external-chip: #0369a1;
+  --kd-cal-chip-ink: #ffffff;
+  --kd-cal-pending-ink: #2a1f00;
+  --kd-cal-confirmed-tint: color-mix(
+    in srgb,
+    var(--kd-cal-confirmed) var(--kd-cal-tint),
+    var(--kd-cal-tint-base)
+  );
+  --kd-cal-pending-tint: color-mix(
+    in srgb,
+    var(--kd-cal-pending) var(--kd-cal-tint),
+    var(--kd-cal-tint-base)
+  );
+  --kd-cal-owner-tint: color-mix(
+    in srgb,
+    var(--kd-cal-owner) var(--kd-cal-tint),
+    var(--kd-cal-tint-base)
+  );
+  --kd-cal-external-tint: color-mix(
+    in srgb,
+    var(--kd-cal-external) var(--kd-cal-tint),
+    var(--kd-cal-tint-base)
+  );
+  /* Seçici desenleri (tarih seçicideki dolu geceler; ikincil kodlama). Onaylı düzdür. */
+  --kd-cal-ink-soft: color-mix(in srgb, var(--kd-text) 16%, transparent);
+  --kd-cal-pending-tint-pattern: repeating-linear-gradient(
+    135deg,
+    var(--kd-cal-ink-soft) 0 2px,
+    transparent 2px 7px
+  );
+  --kd-cal-owner-tint-pattern: repeating-linear-gradient(
+    45deg,
+    var(--kd-cal-ink-soft) 0 2px,
+    transparent 2px 7px
+  );
+  --kd-cal-external-tint-pattern: radial-gradient(
+      circle,
+      var(--kd-cal-ink-soft) 1px,
+      transparent 1.5px
+    )
+    0 0 / 5px 5px;
+  --kd-cal-confirmed-tint-pattern: none;
+}
+
+/* Eski ekranların kullandığı değişken adları yeni belirteçlere bağlanır (ekranlar T2–T8'de ayrıca yenilenir). */
+:root {
+  --bg: var(--kd-bg);
+  --surface: var(--kd-panel-solid);
+  --text: var(--kd-text);
+  --muted: var(--kd-muted);
+  --border: var(--kd-line);
+  --primary: var(--kd-blue-text);
+  --primary-text: var(--kd-on-accent);
+  --danger: var(--kd-danger);
+  --warning: var(--kd-warn);
+  --success: var(--kd-ok);
+  --info: var(--kd-info);
+  --radius: var(--r-md);
+}
+
+/* Tema değişiminde yumuşak renk geçişi: yalnız geçiş anında (theme.ts sınıfı ~400 ms ekler); sürekli
+   transition, liste/tablo çizimlerini yavaşlatacağı için kullanılmaz. */
+:root.theme-transition,
+:root.theme-transition *,
+:root.theme-transition *::before,
+:root.theme-transition *::after {
+  transition:
+    background-color var(--dur-3) var(--ease-out),
+    border-color var(--dur-3) var(--ease-out),
+    color var(--dur-3) var(--ease-out),
+    fill var(--dur-3) var(--ease-out),
+    box-shadow var(--dur-3) var(--ease-out) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

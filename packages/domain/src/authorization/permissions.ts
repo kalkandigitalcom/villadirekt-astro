@@ -98,7 +98,7 @@ export const PERMISSION_DEFINITIONS = [
   ["settings.update", "Site ayarlarını ve sistem parametrelerini değiştirme", true],
 
   ["integrations.view", "Entegrasyon durumunu görme", false],
-  ["integrations.update", "Entegrasyonları (Kiraligim, KTB, mail) yapılandırma", true],
+  ["integrations.update", "Entegrasyonları (KTB, mail) yapılandırma", true],
 
   ["audit.view", "Denetim kayıtlarını görme", true],
   ["system.view", "Zamanlanmış işler ve mail kuyruğunu görme", false],

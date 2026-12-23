@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ALL, apiError, me, mockApi, never, renderAt } from "./harness.tsx";
 
@@ -7,18 +7,6 @@ import { ALL, apiError, me, mockApi, never, renderAt } from "./harness.tsx";
  * Gerçek router ve sayfalar; yalnız ağ katmanı sahte.
  */
 
-const totals = {
-  reservations: 0,
-  nights: 0,
-  grossMinor: 0,
-  commissionMinor: 0,
-  ownerShareMinor: 0,
-  collectedMinor: 0,
-  outstandingMinor: 0,
-  overpaidMinor: 0,
-  cancelledRetainedMinor: 0,
-  depositHeldMinor: 0,
-};
 const villas = { "GET /villas/options": { body: { items: [] } } };
 
 describe("oturum", () => {
@@ -72,63 +60,41 @@ describe("menü ve sayfa yetkileri", () => {
 });
 
 describe("finans", () => {
+  const kpis = {
+    range: "30d",
+    totalSalesMinor: 1_000_000,
+    totalCommissionMinor: 150_000,
+    confirmedCount: 1,
+    pendingCount: 2,
+  };
   it("yüklenirken yükleniyor durumu gösterir", async () => {
-    mockApi({ "GET /me": { body: me() }, "GET /reports/finance": never, ...villas });
+    mockApi({ "GET /me": { body: me() }, "GET /reports/finance": never });
     renderAt("/finans");
     expect(await screen.findByRole("heading", { name: "Finans ve komisyon" })).toBeTruthy();
     expect(screen.getAllByText("Yükleniyor…").length).toBeGreaterThan(0);
   });
 
-  it("kayıt yoksa boş durum gösterir", async () => {
-    mockApi({
-      "GET /me": { body: me() },
-      "GET /reports/finance": {
-        body: {
-          from: "2026-01-01",
-          to: "2026-12-31",
-          totals,
-          byMonth: [],
-          byVilla: [],
-          reservations: [],
-        },
-      },
-      ...villas,
-    });
-    renderAt("/finans?from=2026-01-01&to=2026-12-31");
-    expect(await screen.findByText("Bu aralıkta finansal kayıt yok")).toBeTruthy();
-  });
-
-  it("yalnız iptalde kalan tutar olan aralık boş sayılmaz (onaylı sayısı 0 olsa da)", async () => {
-    const row = {
-      id: "r1",
-      code: "REZ-1",
-      villaTitle: "V",
-      status: "cancelled",
-      checkIn: "2026-07-01",
-      checkOut: "2026-07-03",
-      nights: 2,
-      totalMinor: 500_000,
-      paidMinor: 100_000,
-      commissionMinor: null,
-      commissionRateBp: null,
-    };
-    mockApi({
-      "GET /me": { body: me() },
-      "GET /reports/finance": {
-        body: {
-          from: "a",
-          to: "b",
-          totals: { ...totals, cancelledRetainedMinor: 100_000 },
-          byMonth: [],
-          byVilla: [],
-          reservations: [row],
-        },
-      },
-      ...villas,
-    });
+  it("4 gösterge (onaylı satış, komisyon, onaylı ve bekleyen adet); varsayılan aralık 30 gün", async () => {
+    const calls = mockApi({ "GET /me": { body: me() }, "GET /reports/finance": { body: kpis } });
     renderAt("/finans");
-    expect(await screen.findByText("İptalde kalan")).toBeTruthy();
-    expect(screen.queryByText("Bu aralıkta finansal kayıt yok")).toBeNull();
+    for (const t of [
+      "Onaylı satış",
+      "Onaylı komisyon",
+      "Onaylı rezervasyon",
+      "Bekleyen rezervasyon",
+    ])
+      expect(await screen.findByText(t)).toBeTruthy();
+    expect(screen.getByText("Son 30 gün")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "30 gün" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(calls.find((c) => c.path.startsWith("/reports/finance"))?.path).toBe(
+      "/reports/finance?range=30d",
+    );
+    // Eski karmaşık göstergeler yok
+    for (const t of ["Mülk sahibi payı", "Tahsil edilen", "İptalde kalan", "Fazla ödeme"])
+      expect(screen.queryByText(new RegExp(t))).toBeNull();
+    expect(screen.queryByRole("button", { name: "CSV indir" })).toBeNull();
   });
 
   it("sunucu hatasında mesaj ve tekrar dene gösterir; tekrar denemede veriyi yükler", async () => {
@@ -136,38 +102,7 @@ describe("finans", () => {
     mockApi({
       "GET /me": { body: me() },
       "GET /reports/finance": async () =>
-        fail
-          ? apiError(500, "Rapor alınamadı")
-          : {
-              body: {
-                from: "2026-01-01",
-                to: "2026-12-31",
-                totals: {
-                  ...totals,
-                  reservations: 1,
-                  grossMinor: 1_000_000,
-                  commissionMinor: 150_000,
-                },
-                byMonth: [],
-                byVilla: [],
-                reservations: [
-                  {
-                    id: "r",
-                    code: "REZ-9",
-                    villaTitle: "V",
-                    status: "confirmed",
-                    checkIn: "2026-07-01",
-                    checkOut: "2026-07-03",
-                    nights: 2,
-                    totalMinor: 1_000_000,
-                    paidMinor: 0,
-                    commissionMinor: 150_000,
-                    commissionRateBp: 1500,
-                  },
-                ],
-              },
-            },
-      ...villas,
+        fail ? apiError(500, "Rapor alınamadı") : { body: kpis },
     });
     renderAt("/finans");
     expect(await screen.findByText("Rapor alınamadı")).toBeTruthy();
@@ -177,19 +112,20 @@ describe("finans", () => {
     expect(screen.getAllByText(/1\.500,00/).length).toBeGreaterThan(0);
   });
 
-  it("filtre uygulanınca tarih aralığını API'ye gönderir", async () => {
-    const calls = mockApi({
-      "GET /me": { body: me() },
-      "GET /reports/finance": {
-        body: { from: "x", to: "y", totals, byMonth: [], byVilla: [], reservations: [] },
-      },
-      ...villas,
-    });
-    renderAt("/finans?from=2026-01-01&to=2026-12-31");
-    await screen.findByText("Bu aralıkta finansal kayıt yok");
-    fireEvent.change(screen.getByLabelText("Başlangıç"), { target: { value: "2026-06-01" } });
-    fireEvent.click(screen.getByRole("button", { name: "Uygula" }));
-    await waitFor(() => expect(calls.some((c) => c.path.includes("from=2026-06-01"))).toBe(true));
+  it("aralık düğmeleri (7 gün / 30 gün / 1 yıl / Tümü) API'ye gönderilir", async () => {
+    const calls = mockApi({ "GET /me": { body: me() }, "GET /reports/finance": { body: kpis } });
+    renderAt("/finans");
+    await screen.findByText("Onaylı satış");
+    for (const [label, range] of [
+      ["7 gün", "7d"],
+      ["1 yıl", "1y"],
+      ["Tümü", "all"],
+    ] as const) {
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      await waitFor(() =>
+        expect(calls.some((c) => c.path === `/reports/finance?range=${range}`)).toBe(true),
+      );
+    }
   });
 });
 
@@ -214,6 +150,27 @@ const settings = {
   watermarkPosition: null,
   watermarkSizePercent: null,
   translations: [],
+  privacyPageId: null,
+  termsPageId: null,
+};
+const pagesList = {
+  "GET /pages": {
+    body: {
+      items: [
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          title: "KVKK Aydınlatma Metni",
+          isActive: true,
+        },
+        {
+          id: "22222222-2222-4222-8222-222222222222",
+          title: "Kiralama Koşulları",
+          isActive: false,
+        },
+      ],
+      total: 2,
+    },
+  },
 };
 const locales = {
   "GET /settings/locales": {
@@ -233,6 +190,7 @@ describe("ayarlar", () => {
       "GET /me": { body: me() },
       "GET /settings": { body: settings },
       ...locales,
+      ...pagesList,
       "PUT /settings": apiError(409, "Ayarlar başka biri tarafından değiştirildi.", "CONFLICT"),
     });
     renderAt("/ayarlar");
@@ -247,6 +205,62 @@ describe("ayarlar", () => {
     });
   });
 
+  it("yasal metin sayfaları seçilir ve kaydedilir; taslak sayfa işaretli", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me() },
+      "GET /settings": { body: settings },
+      ...locales,
+      ...pagesList,
+      "PUT /settings": { body: settings },
+    });
+    renderAt("/ayarlar");
+    const privacy = (await screen.findByLabelText(
+      "KVKK aydınlatma metni sayfası",
+    )) as HTMLSelectElement;
+    await waitFor(() => expect(privacy.disabled).toBe(false));
+    expect(
+      screen.getAllByRole("option", { name: /Kiralama Koşulları \(taslak — yayında değil\)/ })
+        .length,
+    ).toBe(3); // KVKK, kiralama koşulları ve çerez politikası seçicileri
+    fireEvent.change(privacy, { target: { value: "11111111-1111-4111-8111-111111111111" } });
+    fireEvent.change(screen.getByLabelText("Kiralama koşulları sayfası"), {
+      target: { value: "22222222-2222-4222-8222-222222222222" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+        privacyPageId: "11111111-1111-4111-8111-111111111111",
+        termsPageId: "22222222-2222-4222-8222-222222222222",
+      }),
+    );
+  });
+
+  it("GTM kimliği büyük harfle, çerez politikası sayfası seçilerek kaydedilir", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me() },
+      "GET /settings": { body: settings },
+      ...locales,
+      ...pagesList,
+      "PUT /settings": { body: settings },
+    });
+    renderAt("/ayarlar");
+    const gtm = (await screen.findByLabelText("GTM kapsayıcı kimliği")) as HTMLInputElement;
+    expect(screen.getByText(/izleme kodu ve çerez bandı yoktur/)).toBeTruthy();
+    fireEvent.change(gtm, { target: { value: "gtm-ab12cd3" } });
+    expect(gtm.value).toBe("GTM-AB12CD3");
+    expect(screen.getByText(/Sitede çerez bandı gösterilir/)).toBeTruthy();
+    const cookie = screen.getByLabelText("Çerez politikası sayfası") as HTMLSelectElement;
+    await waitFor(() => expect(cookie.disabled).toBe(false));
+    fireEvent.change(cookie, { target: { value: "11111111-1111-4111-8111-111111111111" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+        gtmContainerId: "GTM-AB12CD3",
+        cookiePageId: "11111111-1111-4111-8111-111111111111",
+      }),
+    );
+  });
+
   it("settings.update yoksa alanlar salt okunur ve kaydet butonu yok", async () => {
     mockApi({
       "GET /me": { body: me(["settings.view"]) },
@@ -256,6 +270,7 @@ describe("ayarlar", () => {
     renderAt("/ayarlar");
     expect(((await screen.findByLabelText("Site adı")) as HTMLInputElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
+    expect(screen.getByText(/Sayfa seçimi için içerik görüntüleme izni gerekir/)).toBeTruthy();
   });
 
   it("alan doğrulama hatasını ilgili alanın altında gösterir", async () => {
@@ -263,6 +278,7 @@ describe("ayarlar", () => {
       "GET /me": { body: me() },
       "GET /settings": { body: settings },
       ...locales,
+      ...pagesList,
       "PUT /settings": apiError(400, "Geçersiz", "VALIDATION_FAILED", [
         { path: "maxStayNights", message: "En fazla 365" },
       ]),
@@ -409,6 +425,119 @@ describe("talepler ve mesajlar", () => {
     expect(await screen.findByText("Merhaba")).toBeTruthy();
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1));
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ isRead: true });
+  });
+
+  it("Faz 8.5: talep ve mesaj detayında form dili ve KVKK onayı; eski kayıtta 'kayıt yok'", async () => {
+    const offer = {
+      id: "33333333-3333-4333-8333-333333333333",
+      fullName: "Deniz Yıldız",
+      phone: "+905321112233",
+      email: "deniz@example.com",
+      startDate: null,
+      endDate: null,
+      adults: 2,
+      children: 0,
+      travelGroup: null,
+      budgetMin: 5000,
+      budgetMax: null,
+      budgetCurrency: "TRY",
+      regionTokens: ["Kalkan"],
+      villaTypeTokens: [],
+      featureTokens: [],
+      note: null,
+      locale: "en",
+      privacyAcknowledgedAt: "2026-11-21T14:00:00Z",
+      status: "pending",
+      createdAt: "2026-11-21T14:00:00Z",
+    };
+    mockApi({
+      "GET /me": { body: me() },
+      "GET /inquiries/offers/*": { body: offer },
+    });
+    renderAt(`/teklif-talepleri/${offer.id}`);
+    expect(await screen.findByText("İngilizce")).toBeTruthy();
+    expect(screen.getByText(/^Onaylandı \(/)).toBeTruthy();
+    cleanup();
+    mockApi({
+      "GET /me": { body: me() },
+      "GET /inquiries/messages/*": { body: { ...msg, isRead: true } },
+    });
+    renderAt(`/mesajlar/${msg.id}`);
+    expect(await screen.findByText("Kayıt yok (eski form)")).toBeTruthy();
+  });
+
+  it("Faz 8.5: listelerde Dil sütunu (TR/EN; eski kayıtta —), mobilde gizli", async () => {
+    const offerRow = (id: string, fullName: string, locale: string | null) => ({
+      id,
+      fullName,
+      phone: "+90 532 *** ** 33",
+      email: null,
+      startDate: null,
+      endDate: null,
+      adults: 2,
+      children: 0,
+      travelGroup: null,
+      budgetMin: null,
+      budgetMax: null,
+      budgetCurrency: "TRY",
+      regionTokens: [],
+      villaTypeTokens: [],
+      featureTokens: [],
+      note: null,
+      locale,
+      privacyAcknowledgedAt: locale ? "2026-11-21T14:00:00Z" : null,
+      status: "pending",
+      createdAt: "2026-11-21T14:00:00Z",
+    });
+    const langCells = () => {
+      const table = screen.getByRole("table");
+      const headers = within(table).getAllByRole("columnheader");
+      const idx = headers.findIndex((h) => h.textContent === "Dil");
+      expect(idx, "Dil sütunu").toBeGreaterThan(-1);
+      expect(headers[idx]!.className).toContain("hide-mobile");
+      return within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => within(r).getAllByRole("cell")[idx]!.textContent);
+    };
+    mockApi({
+      "GET /me": { body: me() },
+      "GET /inquiries/offers": {
+        body: {
+          items: [
+            offerRow("44444444-4444-4444-8444-444444444441", "Yeni Türkçe", "tr"),
+            offerRow("44444444-4444-4444-8444-444444444442", "New English", "en"),
+            offerRow("44444444-4444-4444-8444-444444444443", "Eski Talep", null),
+          ],
+          total: 3,
+        },
+      },
+    });
+    renderAt("/teklif-talepleri");
+    expect(await screen.findByText("New English")).toBeTruthy();
+    expect(langCells()).toEqual(["TR", "EN", "—"]);
+    cleanup();
+    mockApi({
+      "GET /me": { body: me() },
+      "GET /inquiries/messages": {
+        body: {
+          items: [
+            { ...msg, id: "55555555-5555-4555-8555-555555555551", fullName: "Eski Mesaj" },
+            {
+              ...msg,
+              id: "55555555-5555-4555-8555-555555555552",
+              fullName: "New Message",
+              locale: "en",
+              privacyAcknowledgedAt: "2026-11-21T14:00:00Z",
+            },
+          ],
+          total: 2,
+        },
+      },
+    });
+    renderAt("/mesajlar");
+    expect(await screen.findByText("New Message")).toBeTruthy();
+    expect(langCells()).toEqual(["—", "EN"]);
   });
 
   it("silinmiş talebin bağlantısı açılınca 'bulunamadı' gösterir", async () => {

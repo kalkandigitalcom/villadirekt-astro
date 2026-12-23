@@ -16,7 +16,6 @@ import { errorCode, type JobDefinition, type JobServices } from "./runner.ts";
  * - Görülen olay eklenir/güncellenir; elle kapatılan olay kapalı kalır. Bu senkronda görülmeyen olay pasifleşir
  *   (silinmez, denetlenebilir). Bitmiş (çıkışı bugünden önce) olaylar alınmaz ve kaynaktan silinir.
  * - Aynı UID aynı villada başka kaynağa aitse atlanır (iki kanal birbirinin kaydını ezmez).
- * - Kiraligim kaynakları bu işte değil, kendi senkronundadır.
  */
 export const ICAL_LIMITS = { maxBytes: 5 * 1024 * 1024, timeoutMs: 20_000, maxRedirects: 3 };
 

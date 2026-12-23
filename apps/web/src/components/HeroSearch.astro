@@ -1,0 +1,31 @@
+---
+import { sitePath } from "@villa/domain";
+import type { SearchFilters } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import { AdvancedPicker, DateRangePicker, GuestsPicker, RegionPicker, TypePicker } from "../islands/search/pickers.tsx";
+/**
+ * Vitrindeki arama çubuğu (GET formu): Bölge ve Villa tipi (çoklu; yalnız villası olanlar; hiç yoksa alan yine görünür, listede
+ * "seçenek yok" yazar — dilden dile çubuk düzeni değişmesin) · Tarihler (alana basınca açılan
+ * takvim) · Kişi · gelişmiş arama (ayar düğmesi: esnek tarih, havuz, özellikler) · Villa ara. Bölge ve tarih küçük React adaları.
+ */
+interface Props {
+  locale: string;
+  filters: SearchFilters;
+  today: string;
+}
+const { locale, filters, today } = Astro.props;
+const L = t(locale);
+const action = sitePath(locale, "search");
+---
+
+<form class="search-bar" method="get" action={action} role="search" aria-label={L.search}>
+  <RegionPicker client:load locale={locale} regions={filters.regions} />
+  <TypePicker client:load locale={locale} types={filters.types} />
+  <DateRangePicker client:load locale={locale} today={today} />
+  <GuestsPicker client:load locale={locale} />
+  <AdvancedPicker client:load locale={locale} features={filters.features} />
+  <button class="sb-submit" type="submit">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+    <span>{L.searchVillas}</span>
+  </button>
+</form>

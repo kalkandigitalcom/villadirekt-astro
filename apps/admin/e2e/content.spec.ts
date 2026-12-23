@@ -86,7 +86,7 @@ test.describe("Süper Admin", () => {
     await page.getByLabel(/^Ara/).fill("E2E");
     await page.getByLabel(/^Ara/).press("Enter");
     await expect(page).toHaveURL(/search=E2E/);
-    await expect(page.getByRole("cell", { name: /E2E Villa/ }).first()).toBeVisible();
+    await expect(page.getByText(/E2E Villa/).first()).toBeVisible();
     await page.getByLabel(/^Ara/).fill("bulunmayan-villa-xyz");
     await page.getByLabel(/^Ara/).press("Enter");
     await expect(page.getByText("Villa bulunamadı")).toBeVisible();

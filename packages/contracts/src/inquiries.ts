@@ -6,10 +6,24 @@ const text = (max: number) => z.string().trim().max(max).nullable().default(null
 const tokens = z.array(z.string().trim().min(1).max(80)).max(30).default([]);
 const honeypot = z.string().max(0).optional();
 
+/**
+ * Faz 8.5 (public formlar): site dili (misafire giden "talebiniz alındı" maili bu dilde; şimdilik TR/EN), KVKK
+ * aydınlatma metninin okunduğu beyanı (zorunlu) ve mükerrer gönderim anahtarı (aynı anahtarla ikinci kayıt
+ * oluşmaz; ilk sonuç döner).
+ */
+const publicFormFields = {
+  locale: z.enum(["tr", "en"]).default("tr"),
+  privacyAcknowledged: z.literal(true, {
+    error: "Aydınlatma metnini okuduğunuzu onaylamalısınız",
+  }),
+  requestKey: z.uuid().optional(),
+};
+
 export const OfferRequestSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   phone: z.string().trim().min(5).max(30),
-  email: z.email().max(254).nullable().default(null),
+  /** Faz 8.5: zorunlu ("talebiniz alındı" maili ve dönüş için). */
+  email: z.email({ error: "Geçerli bir e-posta adresi girin" }).max(254),
   startDate: CalendarDateSchema.nullable().default(null),
   endDate: CalendarDateSchema.nullable().default(null),
   adults: z.number().int().min(1).max(100).default(1),
@@ -23,6 +37,7 @@ export const OfferRequestSchema = z.object({
   featureTokens: tokens,
   note: text(2000),
   website: honeypot,
+  ...publicFormFields,
 });
 
 export const ContactMessageSchema = z.object({
@@ -32,6 +47,7 @@ export const ContactMessageSchema = z.object({
   message: z.string().trim().min(10).max(5000),
   sourcePage: text(300),
   website: honeypot,
+  ...publicFormFields,
 });
 
 export const ReservationCheckSchema = z.object({

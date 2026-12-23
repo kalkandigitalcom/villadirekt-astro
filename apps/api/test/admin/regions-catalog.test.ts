@@ -240,18 +240,38 @@ describe.skipIf(!hasInfra)("bölgeler ve katalog", () => {
           201,
         ),
       );
-      await expectStatus(
-        await editor.client.post("/house-rules", {
-          translations: [{ locale: "tr", name: "Evcil hayvan yok" }],
-        }),
-        201,
+      const rule = await json<{ id: string; icon: string | null }>(
+        await expectStatus(
+          await editor.client.post("/house-rules", {
+            translations: [{ locale: "tr", name: "Evcil hayvan yok" }],
+            icon: "dog",
+          }),
+          201,
+        ),
       );
-      await expectStatus(
-        await editor.client.post("/price-inclusions", {
-          translations: [{ locale: "tr", name: "Elektrik" }],
-        }),
-        201,
+      expect(rule.icon).toBe("dog");
+      const inc = await json<{ id: string; icon: string | null }>(
+        await expectStatus(
+          await editor.client.post("/price-inclusions", {
+            translations: [{ locale: "tr", name: "Elektrik" }],
+          }),
+          201,
+        ),
       );
+      expect(inc.icon).toBeNull();
+      expect(
+        (await editor.client.patch(`/price-inclusions/${inc.id}`, { icon: "olmayan" })).status,
+      ).toBe(400);
+      expect(
+        (
+          await json<{ icon: string | null }>(
+            await expectStatus(
+              await editor.client.patch(`/price-inclusions/${inc.id}`, { icon: "zap" }),
+              200,
+            ),
+          )
+        ).icon,
+      ).toBe("zap");
       expect((await editor.client.put("/features/order", { ids: [f2.id] })).status).toBe(409);
       expect(
         (await editor.client.put("/features/order", { ids: [f2.id, feature.id] })).status,

@@ -1,4 +1,4 @@
-import { encryptionKeys, propertyOwners, users } from "@villa/db/schema";
+import { encryptionKeys, propertyOwners, users, villaIcalExports } from "@villa/db/schema";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -18,6 +18,7 @@ import {
   type TestEnv,
 } from "./harness.ts";
 import { Client, PASSWORD } from "./harness.ts";
+import { createRegion, createVilla } from "./fixtures.ts";
 
 /** ŞİFRELEME ANAHTARI: açılış kontrolü, doğrulama ve anahtar değişimi (docs/sifreleme-anahtari.md). */
 describe.skipIf(!hasInfra)("şifreleme anahtarı yönetimi", () => {
@@ -33,6 +34,12 @@ describe.skipIf(!hasInfra)("şifreleme anahtarı yönetimi", () => {
       firstName: "A",
       lastName: "B",
       ibanEncrypted: new DataCipher(key1).encrypt(Buffer.from("TR330006100519786457841326")),
+    });
+    const villa = await createVilla(root, "Şifre Villa", await createRegion(root, "Kaş"));
+    await env.database.db.insert(villaIcalExports).values({
+      villaId: villa.id,
+      tokenHash: "h".repeat(64),
+      tokenEncrypted: new DataCipher(key1).encrypt(Buffer.from("t".repeat(43))),
     });
   });
   afterAll(() => env?.close());
@@ -71,7 +78,11 @@ describe.skipIf(!hasInfra)("şifreleme anahtarı yönetimi", () => {
       unreadable: 0,
     });
     const wrong = await verifyEncryptedData(env.database.db, new DataCipher(key2, { keyId: 2 }));
-    expect(wrong.reduce((n, r) => n + r.unreadable, 0)).toBe(2);
+    expect(reports.find((r) => r.table === "villa_ical_exports")).toMatchObject({
+      total: 1,
+      unreadable: 0,
+    });
+    expect(wrong.reduce((n, r) => n + r.unreadable, 0)).toBe(3);
   });
 
   it("anahtar değişimi: önceki anahtar olmadan başlamaz; sonra tüm veriler yeni anahtarla, giriş çalışmaya devam eder", async () => {
@@ -82,7 +93,7 @@ describe.skipIf(!hasInfra)("şifreleme anahtarı yönetimi", () => {
 
     const rotated = new DataCipher(key2, { keyId: 2, previous: [{ id: 1, key: key1 }] });
     await verifyEncryptionKeys(env.database.db, rotated);
-    expect(await rotateEncryptedData(env.database.db, rotated, env.clock.now())).toBe(2);
+    expect(await rotateEncryptedData(env.database.db, rotated, env.clock.now())).toBe(3);
     const reports = await verifyEncryptedData(env.database.db, onlyNew);
     expect(reports.every((r) => r.unreadable === 0)).toBe(true);
     expect(reports.find((r) => r.table === "users")!.byKey).toEqual({ "2": 1 });
@@ -117,7 +128,7 @@ describe.skipIf(!hasInfra)("şifreleme anahtarı yönetimi", () => {
       "users.totp_secret": 1,
       "property_owners.iban_encrypted": 1,
       "reservations.identity_number_encrypted": 0,
-      "kiraligim_settings.webhook_secret_encrypted": 0,
+      "villa_ical_exports.token_encrypted": 1,
     });
     expect(
       (await verifyEncryptedData(env.database.db, lostAndNew)).every((r) => r.total === 0),

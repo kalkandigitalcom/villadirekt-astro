@@ -14,3 +14,6 @@ export * from "./reservations.ts";
 export * from "./inquiries.ts";
 export * from "./settings.ts";
 export * from "./content.ts";
+export * from "./reviews.ts";
+export * from "./search.ts";
+export * from "./feature-icons.ts";

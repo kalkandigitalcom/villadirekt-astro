@@ -126,7 +126,7 @@ Her kural Faz 1'de saf fonksiyon olarak yazılır ve eski testlerden türetilen 
 ## 7. Diğer kurallar
 
 - ✅ **KTB belge numarası** biçim doğrulaması (Faz 1). Lisans durum makinesi KTB entegrasyonuyla birlikte **Faz 6**'da.
-- ✅ **Kiraligim** aralık birleştirme ve webhook imza doğrulaması — entegrasyonla birlikte **Faz 6**'da.
+- ~~**Kiraligim** aralık birleştirme ve webhook imza doğrulaması~~ — entegrasyon kaldırıldı (23.12.2026).
 - ✅ **Dil kuralları:** varsayılan dil kapatılamaz/silinemez; varsayılan dil yalnız aktif bir dile
   değiştirilebilir. Çevirisi olmayan içerik o dilde yayınlanmaz (TR sızıntısı yok) — kesin kural Faz 4'te.
 - ✅ **Arama metni normalizasyonu** (Türkçe karakter katlama) — Faz 1.

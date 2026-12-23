@@ -44,11 +44,28 @@ describe("resolveView", () => {
     expect(resolveView("tr", "villa/deniz-evi")).toEqual({ kind: "villa", slug: "deniz-evi" });
     expect(resolveView("en", "region/kalkan")).toEqual({ kind: "region", slug: "kalkan" });
     expect(resolveView("tr", "region/kalkan")).toEqual({ kind: "not_found" }); // en bölüm adı tr'de geçmez
+    expect(resolveView("tr", "favoriler")).toEqual({ kind: "favorites" });
+    expect(resolveView("en", "favorites")).toEqual({ kind: "favorites" });
+    const tok = "a".repeat(43);
+    expect(resolveView("tr", `favori-listesi/${tok}`)).toEqual({
+      kind: "shared_favorites",
+      token: tok,
+    });
+    expect(resolveView("tr", "favori-listesi/kisa")).toEqual({ kind: "not_found" });
     expect(resolveView("tr", "blog/kategori/gezi")).toEqual({
       kind: "blog_category",
       slug: "gezi",
     });
     expect(resolveView("tr", "rezervasyon-kontrol")).toEqual({ kind: "reservation_check" });
+    // Faz 8.5
+    expect(resolveView("tr", "iletisim")).toEqual({ kind: "contact" });
+    expect(resolveView("en", "contact")).toEqual({ kind: "contact" });
+    expect(resolveView("tr", "teklif-al")).toEqual({ kind: "offer_request" });
+    expect(resolveView("en", "get-an-offer")).toEqual({ kind: "offer_request" });
+    expect(resolveView("tr", "kiralik-villalar")).toEqual({ kind: "all_villas" });
+    expect(resolveView("en", "villas-for-rent")).toEqual({ kind: "all_villas" });
+    expect(resolveView("tr", "contact")).toEqual({ kind: "page", slug: "contact" }); // en adı tr'de CMS sayfası
+    expect(resolveView("tr", "iletisim/x")).toEqual({ kind: "not_found" });
     expect(resolveView("tr", "hakkimizda")).toEqual({ kind: "page", slug: "hakkimizda" });
     expect(resolveView("tr", "Buyuk-Harf")).toEqual({ kind: "not_found" });
     expect(resolveView("tr", "ozel-villa/kisa")).toEqual({ kind: "not_found" });
@@ -144,5 +161,92 @@ describe("loadPage", () => {
     );
     expect(cacheHeader("private")).toBe("private, no-store");
     expect(cacheHeader("none")).toBe("private, no-store");
+  });
+});
+
+describe("rezervasyon talebi sayfası (8.3 ara adım)", () => {
+  it("villa ve tarihlerle sunucu teklifini alır (ziyaretçi IP'si iletilir); önbelleksiz; geçersiz villa 404", async () => {
+    const calls: { method: string; path: string; ip: string | null; body: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string, init?: RequestInit) => {
+        const url = new URL(input);
+        const path = url.pathname.replace(/^\/public\/v1/, "");
+        calls.push({
+          method: init?.method ?? "GET",
+          path,
+          ip: new Headers(init?.headers).get("x-real-ip"),
+          body: init?.body ? JSON.parse(String(init.body)) : null,
+        });
+        const body =
+          path === "/site/tr"
+            ? { locale: "tr" }
+            : path === "/villas/tr/deniz"
+              ? { id: "v1", slug: "deniz", bookable: true }
+              : path === "/villas/tr/taslak"
+                ? { id: "v2", slug: "taslak", bookable: false }
+                : path === "/quote"
+                  ? { bookable: true }
+                  : null;
+        return Promise.resolve(
+          new Response(body ? JSON.stringify(body) : null, { status: body ? 200 : 404 }),
+        );
+      }),
+    );
+    const u = (q: string) => new URL(`http://site.test/tr/rezervasyon-talebi${q}`);
+    const r = await loadPage(
+      "tr",
+      "rezervasyon-talebi",
+      u("?villa=deniz&checkIn=2027-06-20&checkOut=2027-06-24&guests=4"),
+      "203.0.113.7",
+    );
+    expect(r).toMatchObject({
+      status: 200,
+      cache: "private",
+      data: {
+        stay: { checkIn: "2027-06-20", checkOut: "2027-06-24", guests: 4, poolHeating: false },
+      },
+    });
+    expect(calls.find((c) => c.path === "/quote")).toMatchObject({
+      method: "POST",
+      ip: "203.0.113.7",
+      body: {
+        villaId: "v1",
+        checkIn: "2027-06-20",
+        checkOut: "2027-06-24",
+        poolHeating: false,
+        guests: 4,
+      },
+    });
+    expect(await loadPage("tr", "rezervasyon-talebi", u("?villa=yok"), undefined)).toMatchObject({
+      status: 404,
+    });
+    expect(await loadPage("tr", "rezervasyon-talebi", u("?villa=taslak"), undefined)).toMatchObject(
+      { status: 404 },
+    );
+    expect(await loadPage("tr", "rezervasyon-talebi", u("?villa=../x"), undefined)).toMatchObject({
+      status: 404,
+    });
+  });
+
+  it("Faz 8.5: iletişim önbelleklenebilir; teklif al arama süzgeçlerini yükler (API yoksa boş seçenek)", async () => {
+    fakeApi({ "/site/tr": site });
+    expect(await loadPage("tr", "iletisim", u("/tr/iletisim"), undefined)).toMatchObject({
+      status: 200,
+      cache: "public",
+      view: { kind: "contact" },
+    });
+    const filters = { regions: [{ slug: "kas", name: "Kaş", depth: 0 }], types: [], features: [] };
+    fakeApi({ "/site/tr": site, "/search/tr/filters": { status: 200, body: filters } });
+    expect(await loadPage("tr", "teklif-al", u("/tr/teklif-al"), undefined)).toMatchObject({
+      status: 200,
+      cache: "public",
+      data: { filters },
+    });
+    fakeApi({ "/site/tr": site });
+    expect(await loadPage("tr", "teklif-al", u("/tr/teklif-al"), undefined)).toMatchObject({
+      status: 200,
+      data: { filters: { regions: [], types: [], features: [] } },
+    });
   });
 });

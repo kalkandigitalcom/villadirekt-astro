@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { SearchBox } from "../components/filters.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
 import { Button, Modal, TextField } from "../components/ui.tsx";
+import { initials } from "../features/inquiries.tsx";
 import { useOwners, type OwnerRow } from "../features/villas/hooks.ts";
 import { del, get, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
@@ -18,6 +19,7 @@ function OwnersPage() {
   const can = useCan();
   const q = useOwners();
   const [edit, setEdit] = useState<OwnerRow | "new" | null>(null);
+  const [term, setTerm] = useState("");
   const remove = useAction((id: string) => del(`/owners/${id}`), {
     success: "Mülk sahibi silindi.",
     invalidate: [["owners"]],
@@ -26,6 +28,7 @@ function OwnersPage() {
     <RequirePermission perms={["owners.view"]}>
       <PageHeader
         title="Mülk sahipleri"
+        subtitle="Villa sahipleri ve ödeme bilgileri. IBAN listede maskeli gösterilir."
         actions={
           can("owners.create") ? (
             <Button variant="primary" onClick={() => setEdit("new")}>
@@ -37,57 +40,106 @@ function OwnersPage() {
       <QueryView
         query={q}
         isEmpty={(d) => d.length === 0}
-        empty={<EmptyState title="Mülk sahibi yok" />}
+        empty={
+          <EmptyState title="Mülk sahibi yok">
+            Villalara bağlamak için önce mülk sahibi ekleyin.
+          </EmptyState>
+        }
       >
-        {(rows) => (
-          <DataTable
-            rows={rows}
-            rowKey={(o) => o.id}
-            columns={[
-              {
-                key: "name",
-                header: "Ad soyad",
-                render: (o) => `${o.firstName ?? ""} ${o.lastName ?? ""}`,
-              },
-              { key: "phone", header: "Telefon", render: (o) => o.phone ?? "—" },
-              {
-                key: "email",
-                header: "E-posta",
-                render: (o) => o.email ?? "—",
-                hideOnMobile: true,
-              },
-              {
-                key: "iban",
-                header: "IBAN",
-                render: (o) => <span className="code">{o.iban ?? "—"}</span>,
-                hideOnMobile: true,
-              },
-              { key: "villas", header: "Villa", align: "right", render: (o) => o.villaCount ?? 0 },
-              {
-                key: "act",
-                header: "İşlem",
-                render: (o) => (
-                  <span className="row">
-                    {can("owners.update") ? (
-                      <Button size="sm" variant="ghost" onClick={() => setEdit(o)}>
-                        Düzenle
-                      </Button>
-                    ) : null}
-                    {can("owners.delete") ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => confirm("Silinsin mi?") && remove.mutate(o.id)}
-                      >
-                        Sil
-                      </Button>
-                    ) : null}
-                  </span>
-                ),
-              },
-            ]}
-          />
-        )}
+        {(rows) => {
+          const f = term.trim().toLocaleLowerCase("tr");
+          const shown = rows.filter(
+            (o) =>
+              !f ||
+              [fullName(o), o.phone, o.email]
+                .filter(Boolean)
+                .some((x) => (x as string).toLocaleLowerCase("tr").includes(f)),
+          );
+          return (
+            <div className="stack">
+              <dl className="mini-stats">
+                <div>
+                  <dt>Mülk sahibi</dt>
+                  <dd>{rows.length}</dd>
+                </div>
+                <div>
+                  <dt>Bağlı villa</dt>
+                  <dd>{rows.reduce((n, o) => n + (o.villaCount ?? 0), 0)}</dd>
+                </div>
+                <div>
+                  <dt>Villasız</dt>
+                  <dd>{rows.filter((o) => !o.villaCount).length}</dd>
+                </div>
+                <div>
+                  <dt>IBAN kayıtlı</dt>
+                  <dd>{rows.filter((o) => o.iban).length}</dd>
+                </div>
+              </dl>
+              <div className="list-toolbar">
+                <SearchBox
+                  label="Ara"
+                  placeholder="Ad, telefon veya e-posta"
+                  value={term}
+                  onCommit={(v) => setTerm(v ?? "")}
+                />
+                <span className="muted">{shown.length} kişi</span>
+              </div>
+              {shown.length === 0 ? (
+                <EmptyState title="Eşleşen mülk sahibi yok" />
+              ) : (
+                <ul className="owner-grid">
+                  {shown.map((o) => (
+                    <li key={o.id} className="owner-card">
+                      <div className="owner-head">
+                        <span className="avatar" aria-hidden>
+                          {initials(fullName(o) || "?")}
+                        </span>
+                        <span className="owner-name">
+                          <strong>{fullName(o) || "(adsız)"}</strong>
+                          <span className={o.villaCount ? "owner-villas" : "muted"}>
+                            {o.villaCount ?? 0} villa
+                          </span>
+                        </span>
+                      </div>
+                      <dl className="owner-facts">
+                        <div>
+                          <dt>Telefon</dt>
+                          <dd>{o.phone ? <a href={`tel:${o.phone}`}>{o.phone}</a> : "—"}</dd>
+                        </div>
+                        <div>
+                          <dt>E-posta</dt>
+                          <dd>{o.email ? <a href={`mailto:${o.email}`}>{o.email}</a> : "—"}</dd>
+                        </div>
+                        <div>
+                          <dt>IBAN</dt>
+                          <dd>{o.iban ? <span className="code">{o.iban}</span> : "—"}</dd>
+                        </div>
+                      </dl>
+                      {can("owners.update") || can("owners.delete") ? (
+                        <div className="owner-actions">
+                          {can("owners.update") ? (
+                            <Button size="sm" variant="ghost" onClick={() => setEdit(o)}>
+                              Düzenle
+                            </Button>
+                          ) : null}
+                          {can("owners.delete") ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => confirm("Silinsin mi?") && remove.mutate(o.id)}
+                            >
+                              Sil
+                            </Button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        }}
       </QueryView>
       {edit ? (
         <OwnerDialog owner={edit === "new" ? null : edit} onClose={() => setEdit(null)} />
@@ -95,6 +147,8 @@ function OwnersPage() {
     </RequirePermission>
   );
 }
+
+const fullName = (o: OwnerRow) => `${o.firstName ?? ""} ${o.lastName ?? ""}`.trim();
 
 function OwnerDialog({ owner, onClose }: { owner: OwnerRow | null; onClose: () => void }) {
   const [f, setF] = useState({

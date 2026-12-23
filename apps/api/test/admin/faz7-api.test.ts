@@ -1,5 +1,5 @@
-import { exchangeRates, villas } from "@villa/db/schema";
-import { eq } from "drizzle-orm";
+import { exchangeRates, reservations, villas } from "@villa/db/schema";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { refreshTcmb } from "../../src/jobs/tcmb.ts";
 import { createRegion, createVilla, expectStatus, json } from "./fixtures.ts";
@@ -108,7 +108,16 @@ describe.skipIf(!hasInfra)("Faz 7 API — kur kaynağı, ayarlar, ödeme, panel,
         orphanGapRuleEnabled: true,
         heroEnabled: true,
         watermarkEnabled: false,
-        translations: [{ locale: "tr", heroTitle: "Kalkan'da tatil" }],
+        translations: [
+          {
+            locale: "tr",
+            heroTitle: "Kalkan'da tatil",
+            allVillasTitle: "Kalkan kiralık villalar",
+            allVillasIntro: "Tüm villalarımız.",
+            allVillasMetaTitle: "Kiralık villalar | Kalkan",
+            allVillasMetaDescription: "Kalkan ve Kaş'taki tüm kiralık villalar.",
+          },
+        ],
       };
       const saved = await json<{
         prepaymentRateBp: number;
@@ -117,6 +126,16 @@ describe.skipIf(!hasInfra)("Faz 7 API — kur kaynağı, ayarlar, ödeme, panel,
       }>(await expectStatus(await root.client.put("/settings", body), 200));
       expect(saved.prepaymentRateBp).toBe(2500);
       expect(saved.translations).toHaveLength(1);
+      // "Kiralık villalar" sayfası metinleri kaydedilir ve public site ayarında döner.
+      const site = await json<{ allVillas: Record<string, string | null> }>(
+        await expectStatus(await env.app.request("/public/v1/site/tr"), 200),
+      );
+      expect(site.allVillas).toEqual({
+        title: "Kalkan kiralık villalar",
+        intro: "Tüm villalarımız.",
+        metaTitle: "Kiralık villalar | Kalkan",
+        metaDescription: "Kalkan ve Kaş'taki tüm kiralık villalar.",
+      });
       // Aynı eski sürümle ikinci kayıt
       expect((await root.client.put("/settings", { ...body, siteName: "Başka" })).status).toBe(409);
       expect(
@@ -273,7 +292,7 @@ describe.skipIf(!hasInfra)("Faz 7 API — kur kaynağı, ayarlar, ödeme, panel,
       );
     });
 
-    it("finans raporu: kuruş toplamları, ay/villa kırılımı, bekleyen dahil değil; CSV formül enjeksiyonu kaçışlı", async () => {
+    it("finans (eski sistemle aynı): onaylı satış + komisyon, onaylı/bekleyen sayısı; aralık; iptal sayılmaz; kişisel veri yok", async () => {
       const mk = async (checkIn: string, checkOut: string, name = "Ali Veli") =>
         json<{ id: string; totalTryMinor: number; commissionTryMinor: number }>(
           await expectStatus(
@@ -288,70 +307,76 @@ describe.skipIf(!hasInfra)("Faz 7 API — kur kaynağı, ayarlar, ödeme, panel,
             201,
           ),
         );
+      const confirm = async (id: string, amount: string) => {
+        await expectStatus(
+          await finance.client.put(`/reservations/${id}/paid-amount`, {
+            prepaymentPaid: amount,
+            onArrivalPaid: "0",
+          }),
+          200,
+        );
+        await expectStatus(
+          await finance.client.post(`/reservations/${id}/status`, { to: "confirmed" }),
+          200,
+        );
+      };
+      type Kpi = {
+        range: string;
+        totalSalesMinor: number;
+        totalCommissionMinor: number;
+        confirmedCount: number;
+        pendingCount: number;
+      };
+      // aynı ortamda önceki testlerin kayıtları da sayılır: farka bakılır
+      const base = await json<Kpi>(
+        await expectStatus(await finance.client.get("/reports/finance?range=all"), 200),
+      );
       const a = await mk(d(6, 1), d(6, 4));
       const b = await mk(d(7, 1), d(7, 3));
-      await mk(d(8, 1), d(8, 3)); // bekleyen: rapora girmez
+      await mk(d(8, 1), d(8, 3)); // bekleyen: yalnız sayılır
+      const cancelled = await mk(d(9, 1), d(9, 3));
+      await confirm(a.id, "1000.01");
+      await confirm(b.id, "200");
+      await confirm(cancelled.id, "50");
       await expectStatus(
-        await finance.client.post(`/reservations/${a.id}/confirm-payment`, {
-          amount: "1000.01",
-          receivedOn: d(1, 1),
+        await root.client.post(`/reservations/${cancelled.id}/status`, {
+          to: "cancelled",
+          reason: "Misafir vazgeçti",
         }),
         200,
       );
-      await expectStatus(
-        await finance.client.post(`/reservations/${b.id}/confirm-payment`, {
-          amount: "200",
-          receivedOn: d(1, 1),
-        }),
-        200,
+      const all = await json<Kpi>(
+        await expectStatus(await finance.client.get("/reports/finance?range=all"), 200),
       );
-      const report = await json<{
-        totals: {
-          reservations: number;
-          grossMinor: number;
-          commissionMinor: number;
-          collectedMinor: number;
-          outstandingMinor: number;
-        };
-        byMonth: { month: string }[];
-        byVilla: { villaTitle: string }[];
-        reservations: { guestName?: string }[];
-      }>(
-        await expectStatus(
-          await finance.client.get(`/reports/finance?from=${d(1, 1)}&to=${d(12, 31)}`),
-          200,
-        ),
-      );
-      expect(report.totals.reservations).toBe(2);
-      expect(report.totals.grossMinor).toBe(a.totalTryMinor + b.totalTryMinor);
-      expect(report.totals.commissionMinor).toBe(a.commissionTryMinor + b.commissionTryMinor);
-      expect(report.totals.collectedMinor).toBe(100_001 + 20_000);
-      expect(report.totals.outstandingMinor).toBe(a.totalTryMinor + b.totalTryMinor - 120_001);
-      expect(report.byMonth.map((m) => m.month)).toEqual(["2027-06", "2027-07"]);
-      expect(report.byVilla[0]?.villaTitle).toBe("Finans Villa");
-      expect(JSON.stringify(report)).not.toContain("Ali Veli");
-      expect((await rm.client.get(`/reports/finance?from=${d(1, 1)}&to=${d(12, 31)}`)).status).toBe(
-        403,
-      );
+      expect(all).toEqual({
+        range: "all",
+        totalSalesMinor: base.totalSalesMinor + a.totalTryMinor + b.totalTryMinor,
+        totalCommissionMinor:
+          base.totalCommissionMinor + a.commissionTryMinor + b.commissionTryMinor,
+        confirmedCount: base.confirmedCount + 2,
+        pendingCount: base.pendingCount + 1,
+      });
+      // varsayılan aralık 30 gün; aralık oluşturulma tarihine göre: 10 gün önce oluşturulan kayıtlar 7 günlüğe girmez
       expect(
-        (await finance.client.get(`/reports/finance?from=${d(12, 1)}&to=${d(1, 1)}`)).status,
-      ).toBe(400);
-      // CSV: villa adı formülle başlarsa kaçışlanır
-      await env.database.db
-        .update(villas)
-        .set({ realTitle: '=HYPERLINK("x")' })
-        .where(eq(villas.id, villaId));
-      const bytes = Buffer.from(
-        await (
-          await expectStatus(
-            await finance.client.get(`/reports/finance.csv?from=${d(1, 1)}&to=${d(12, 31)}`),
-            200,
-          )
-        ).arrayBuffer(),
+        (await json<Kpi>(await expectStatus(await finance.client.get("/reports/finance"), 200)))
+          .range,
+      ).toBe("30d");
+      const week0 = await json<Kpi>(
+        await expectStatus(await finance.client.get("/reports/finance?range=7d"), 200),
       );
-      expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-      const csv = bytes.toString("utf8");
-      expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+      await env.database.db
+        .update(reservations)
+        .set({ createdAt: new Date(env.clock.ms - 10 * 86_400_000) })
+        .where(inArray(reservations.id, [a.id, b.id]));
+      const week = await json<Kpi>(
+        await expectStatus(await finance.client.get("/reports/finance?range=7d"), 200),
+      );
+      expect(week.totalSalesMinor).toBe(week0.totalSalesMinor - a.totalTryMinor - b.totalTryMinor);
+      expect(week.confirmedCount).toBe(week0.confirmedCount - 2);
+      expect(JSON.stringify(all)).not.toContain("Ali Veli");
+      expect((await rm.client.get("/reports/finance")).status).toBe(403);
+      expect((await finance.client.get("/reports/finance?range=2y")).status).toBe(400);
+      expect((await finance.client.get("/reports/finance.csv")).status).toBe(404);
     });
 
     it("panel özeti: bölümler izne göre (yetkisiz bölüm null); kişisel veri maskeleme", async () => {

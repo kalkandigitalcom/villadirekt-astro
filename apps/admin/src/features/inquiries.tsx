@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { QueryView } from "../components/states.tsx";
-import { Badge, Button, Card, KeyValue } from "../components/ui.tsx";
+import { Badge, Button, KeyValue } from "../components/ui.tsx";
 import { del, get, patch } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDate, formatDateTime, formatMoney, type Tone } from "../lib/format.ts";
@@ -25,6 +25,10 @@ export interface Offer {
   villaTypeTokens: string[];
   featureTokens: string[];
   note: string | null;
+  /** Faz 8.5: formun gönderildiği site dili; öncesindeki kayıtlarda null. */
+  locale?: string | null;
+  /** Faz 8.5: KVKK aydınlatma metninin okunduğu an; öncesindeki kayıtlarda null. */
+  privacyAcknowledgedAt?: string | null;
   status: "pending" | "contacted" | "closed";
   createdAt: string;
 }
@@ -35,6 +39,8 @@ export interface Message {
   phone: string | null;
   message: string;
   sourcePage: string | null;
+  locale?: string | null;
+  privacyAcknowledgedAt?: string | null;
   isRead: boolean;
   archivedAt: string | null;
   createdAt: string;
@@ -45,6 +51,14 @@ export const OFFER_STATUS: Record<Offer["status"], { label: string; tone: Tone }
   contacted: { label: "İletişime geçildi", tone: "info" },
   closed: { label: "Kapandı", tone: "neutral" },
 };
+
+const LOCALE_LABEL: Record<string, string> = { tr: "Türkçe", en: "İngilizce", de: "Almanca" };
+/** Form dili (misafire giden otomatik mail bu dilde). */
+export const formLocale = (l: string | null | undefined) =>
+  l ? (LOCALE_LABEL[l] ?? l.toUpperCase()) : "—";
+/** KVKK aydınlatma onayı: Faz 8.5 öncesi kayıtlarda onay kaydı tutulmuyordu. */
+export const privacyAck = (at: string | null | undefined) =>
+  at ? `Onaylandı (${formatDateTime(at)})` : "Kayıt yok (eski form)";
 
 /** Bütçe tam TL/döviz birimi olarak tutulur (kuruş değil). */
 const budget = (o: Offer) =>
@@ -71,15 +85,22 @@ export function OfferDetail({ id }: { id: string }) {
   return (
     <QueryView query={q}>
       {(o) => (
-        <Card
-          title={
-            <span>
-              {o.fullName}{" "}
-              <Badge tone={OFFER_STATUS[o.status].tone}>{OFFER_STATUS[o.status].label}</Badge>
+        <article className="inq">
+          <header className="inq-head">
+            <span className="inq-avatar" aria-hidden>
+              {initials(o.fullName)}
             </span>
-          }
-          actions={
-            <>
+            <div className="inq-who">
+              <h2>{o.fullName}</h2>
+              <div className="row">
+                <Badge tone={OFFER_STATUS[o.status].tone}>{OFFER_STATUS[o.status].label}</Badge>
+                <span className="muted inq-time">{formatDateTime(o.createdAt)}</span>
+              </div>
+            </div>
+          </header>
+          <ContactLinks phone={o.phone} email={o.email} />
+          {can("inquiries.update") || can("inquiries.delete") ? (
+            <div className="inq-actions" aria-label="Talep işlemleri">
               {can("inquiries.update")
                 ? (Object.keys(OFFER_STATUS) as Offer["status"][])
                     .filter((s) => s !== o.status)
@@ -106,34 +127,52 @@ export function OfferDetail({ id }: { id: string }) {
                   Sil
                 </Button>
               ) : null}
-            </>
-          }
-        >
-          <div className="card-body">
+            </div>
+          ) : null}
+          <section className="inq-block">
+            <h3 className="pv-title">Konaklama isteği</h3>
+            <dl className="inq-facts">
+              <div>
+                <dt>Tarih</dt>
+                <dd>
+                  {o.startDate
+                    ? `${formatDate(o.startDate)} – ${o.endDate ? formatDate(o.endDate) : "…"}`
+                    : "Esnek"}
+                </dd>
+              </div>
+              <div>
+                <dt>Kişi</dt>
+                <dd>
+                  {`${o.adults} yetişkin${o.children ? `, ${o.children} çocuk` : ""}${o.travelGroup ? ` (${o.travelGroup})` : ""}`}
+                </dd>
+              </div>
+              <div>
+                <dt>Bütçe</dt>
+                <dd>{budget(o)}</dd>
+              </div>
+            </dl>
+          </section>
+          <section className="inq-block">
+            <h3 className="pv-title">Tercihler</h3>
+            <TokenRow label="Bölge" tokens={o.regionTokens} />
+            <TokenRow label="Villa tipi" tokens={o.villaTypeTokens} />
+            <TokenRow label="Özellikler" tokens={o.featureTokens} />
+          </section>
+          <section className="inq-block">
+            <h3 className="pv-title">Not</h3>
+            {o.note ? <p className="pv-note">{o.note}</p> : <p className="muted inq-none">—</p>}
+          </section>
+          <section className="inq-block">
+            <h3 className="pv-title">Kayıt bilgisi</h3>
             <KeyValue
               items={[
-                ["Telefon", o.phone ?? "—"],
-                ["E-posta", o.email ?? "—"],
-                [
-                  "Tarih",
-                  o.startDate
-                    ? `${formatDate(o.startDate)} – ${o.endDate ? formatDate(o.endDate) : "…"}`
-                    : "Esnek",
-                ],
-                [
-                  "Kişi",
-                  `${o.adults} yetişkin${o.children ? `, ${o.children} çocuk` : ""}${o.travelGroup ? ` (${o.travelGroup})` : ""}`,
-                ],
-                ["Bütçe", budget(o)],
-                ["Bölge", o.regionTokens.join(", ") || "—"],
-                ["Villa tipi", o.villaTypeTokens.join(", ") || "—"],
-                ["Özellikler", o.featureTokens.join(", ") || "—"],
-                ["Not", o.note ? <span style={{ whiteSpace: "pre-wrap" }}>{o.note}</span> : "—"],
+                ["Form dili", formLocale(o.locale)],
+                ["KVKK aydınlatma", privacyAck(o.privacyAcknowledgedAt)],
                 ["Gönderim", formatDateTime(o.createdAt)],
               ]}
             />
-          </div>
-        </Card>
+          </section>
+        </article>
       )}
     </QueryView>
   );
@@ -167,14 +206,23 @@ export function MessageDetail({ id }: { id: string }) {
   return (
     <QueryView query={q}>
       {(m) => (
-        <Card
-          title={
-            <span>
-              {m.fullName} {m.archivedAt ? <Badge>Arşivde</Badge> : null}
+        <article className="inq">
+          <header className="inq-head">
+            <span className="inq-avatar" aria-hidden>
+              {initials(m.fullName)}
             </span>
-          }
-          actions={
-            <>
+            <div className="inq-who">
+              <h2>{m.fullName}</h2>
+              <div className="row">
+                {m.archivedAt ? <Badge>Arşivde</Badge> : null}
+                {!m.isRead ? <Badge tone="warning">Yeni</Badge> : null}
+                <span className="muted inq-time">{formatDateTime(m.createdAt)}</span>
+              </div>
+            </div>
+          </header>
+          <ContactLinks phone={m.phone} email={m.email} />
+          {can("inquiries.update") || can("inquiries.delete") ? (
+            <div className="inq-actions" aria-label="Mesaj işlemleri">
               {can("inquiries.update") ? (
                 <>
                   <Button size="sm" onClick={() => update.mutate({ isRead: !m.isRead })}>
@@ -197,22 +245,80 @@ export function MessageDetail({ id }: { id: string }) {
                   Sil
                 </Button>
               ) : null}
-            </>
-          }
-        >
-          <div className="card-body stack">
+            </div>
+          ) : null}
+          <section className="inq-block">
+            <h3 className="pv-title">Mesaj</h3>
+            <p className="inq-message">{m.message}</p>
+          </section>
+          <section className="inq-block">
+            <h3 className="pv-title">Kayıt bilgisi</h3>
             <KeyValue
               items={[
-                ["E-posta", m.email ?? "—"],
-                ["Telefon", m.phone ?? "—"],
                 ["Sayfa", m.sourcePage ?? "—"],
+                ["Form dili", formLocale(m.locale)],
+                ["KVKK aydınlatma", privacyAck(m.privacyAcknowledgedAt)],
                 ["Gönderim", formatDateTime(m.createdAt)],
               ]}
             />
-            <p style={{ whiteSpace: "pre-wrap" }}>{m.message}</p>
-          </div>
-        </Card>
+          </section>
+        </article>
       )}
     </QueryView>
+  );
+}
+
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toLocaleUpperCase("tr"))
+    .join("");
+
+/** Telefon ve e-posta: maskeli değerlerde bağlantı verilmez (yalnız metin). */
+function ContactLinks({ phone, email }: { phone: string | null; email: string | null }) {
+  if (!phone && !email) return null;
+  const masked = (v: string) => v.includes("*");
+  return (
+    <div className="inq-contact">
+      {phone ? (
+        masked(phone) ? (
+          <span className="inq-chip">{phone}</span>
+        ) : (
+          <a className="inq-chip" href={`tel:${phone.replace(/\s+/g, "")}`}>
+            {phone}
+          </a>
+        )
+      ) : null}
+      {email ? (
+        masked(email) ? (
+          <span className="inq-chip">{email}</span>
+        ) : (
+          <a className="inq-chip" href={`mailto:${email}`}>
+            {email}
+          </a>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+function TokenRow({ label, tokens }: { label: string; tokens: string[] }) {
+  return (
+    <div className="token-row">
+      <span className="token-label">{label}</span>
+      {tokens.length ? (
+        <span className="token-list">
+          {tokens.map((t) => (
+            <span key={t} className="token">
+              {t}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span className="muted">—</span>
+      )}
+    </div>
   );
 }

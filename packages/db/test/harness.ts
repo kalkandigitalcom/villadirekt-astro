@@ -129,16 +129,14 @@ export async function insertUser(
   });
 }
 
-/** Ödeme defterine kayıt (rezervasyonun alınan tutarı yalnız defterden değişir). */
+/** Alınan tutarı artırır (tek "Alınan tutar" — eski sistemle aynı; ödeme defteri yok). */
 export async function recordPayment(
   sql: Sql,
   reservationId: string,
   amountTryMinor: number,
-  kind:
-    "payment" | "refund" | "deposit_received" | "deposit_returned" | "deposit_withheld" = "payment",
 ): Promise<string> {
-  const [row] = await sql<{ id: string }[]>`
-    INSERT INTO reservation_payments (reservation_id, kind, amount_try_minor, received_on)
-    VALUES (${reservationId}, ${kind}, ${amountTryMinor}, CURRENT_DATE) RETURNING id`;
-  return row!.id;
+  // 0013: toplam alınan = yapılmış ön ödeme + yapılmış kapıda ödeme (tetikleyici hesaplar)
+  await sql`UPDATE reservations SET prepayment_paid_try_minor = prepayment_paid_try_minor + ${amountTryMinor}
+             WHERE id = ${reservationId}`;
+  return reservationId;
 }

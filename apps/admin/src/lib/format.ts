@@ -20,6 +20,9 @@ export function parseAmount(input: string): string | null {
   let s = input.trim().replace(/\s|₺|TL/gi, "");
   if (!s) return null;
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  // Virgülsüz binlik yazım ("10.000", "1.250.000"): üç haneli gruplar → nokta ondalık değil, binlik ayırıcı.
+  // Önceden geçerli olan hiçbir değerin anlamı değişmez (eski kural yalnız 1–2 ondalık haneyi kabul ediyordu).
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
   return /^\d{1,10}(\.\d{1,2})?$/.test(s) ? s : null;
 }
 
@@ -54,17 +57,8 @@ export const RESERVATION_STATUS: Record<string, { label: string; tone: Tone }> =
 
 export const PAYMENT_STATE: Record<string, { label: string; tone: Tone }> = {
   unpaid: { label: "Ödenmedi", tone: "danger" },
-  partial: { label: "Kısmi ödeme", tone: "warning" },
-  paid: { label: "Ödendi", tone: "success" },
-  overpaid: { label: "Fazla ödeme", tone: "info" },
-};
-
-export const LEDGER_KIND: Record<string, string> = {
-  payment: "Tahsilat",
-  refund: "İade",
-  deposit_received: "Depozito alındı",
-  deposit_returned: "Depozito iade",
-  deposit_withheld: "Depozito kesinti",
+  partial: { label: "Kısmi ödendi", tone: "warning" },
+  paid: { label: "Tamamı ödendi", tone: "success" },
 };
 
 export const PAYMENT_METHOD: Record<string, string> = {

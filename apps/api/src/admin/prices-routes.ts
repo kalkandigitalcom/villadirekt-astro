@@ -13,6 +13,7 @@ import {
   fromDecimal,
   lastDayOf,
   nightCount,
+  overlaps,
   overwritePeriod,
   parseCalendarDate,
   percentToBasisPoints,
@@ -192,12 +193,71 @@ async function overview(
   };
 }
 
-function discountValues(input: {
-  kind: "percent" | "fixed";
-  percent?: number | undefined;
-  fixedAmount?: string | undefined;
-  fixedCurrency?: Currency | undefined;
-}) {
+/**
+ * Özel gecelik fiyatın para birimi = o tarihlerdeki GERÇEK fiyat döneminin para birimi (kullanıcı kararı,
+ * 22.11.2026). Elle seçilmez; böylece GBP dönemine yazılan "8.500" yanlışlıkla 8.500 TL olarak kaydedilemez.
+ */
+function stayPriceCurrency(
+  prices: readonly { period: DateRange; currency: Currency }[],
+  period: DateRange,
+): Currency {
+  const found = [
+    ...new Set(prices.filter((p) => overlaps(p.period, period)).map((p) => p.currency)),
+  ];
+  if (found.length === 0)
+    throw new AppError("VALIDATION_FAILED", "Bu tarihlerde fiyat dönemi yok.", [
+      {
+        path: "fixedAmount",
+        message:
+          "Özel gecelik fiyat için önce bu tarihlere fiyat girin (para birimi fiyattan alınır).",
+      },
+    ]);
+  if (found.length > 1)
+    throw new AppError(
+      "VALIDATION_FAILED",
+      "Seçilen tarihler farklı para birimli fiyat dönemlerine yayılıyor.",
+      [
+        {
+          path: "firstNight",
+          message: `Tarihler ${found.join(" ve ")} fiyatlı dönemleri kapsıyor; özel fiyatı her dönem için ayrı girin.`,
+        },
+      ],
+    );
+  return found[0] as Currency;
+}
+
+/** Fiyat dönemi kaydedilirken: çakışan özel gecelik fiyatlar başka para birimindeyse reddedilir. */
+function assertDiscountCurrencies(
+  discounts: readonly { period: DateRange; kind: string; fixedCurrency: Currency | null }[],
+  period: DateRange,
+  currency: Currency,
+) {
+  const other = discounts.find(
+    (d) => d.kind === "fixed" && d.fixedCurrency !== currency && overlaps(d.period, period),
+  );
+  if (other) {
+    const d = display(other.period);
+    throw new AppError(
+      "CONFLICT",
+      `Bu tarihlerde ${other.fixedCurrency} ile girilmiş özel gecelik fiyat var (${d.firstNight} – ${d.lastNight}).`,
+      [
+        {
+          path: "currency",
+          message: `Fiyatı ${currency} yapmadan önce o özel fiyatı silin; özel fiyat, fiyatın para birimiyle girilir.`,
+        },
+      ],
+    );
+  }
+}
+
+function discountValues(
+  input: {
+    kind: "percent" | "fixed";
+    percent?: number | undefined;
+    fixedAmount?: string | undefined;
+  },
+  fixedCurrency: () => Currency,
+) {
   if (input.kind === "percent") {
     if (input.percent === undefined || input.fixedAmount !== undefined)
       throw new AppError("VALIDATION_FAILED", "Yüzde indirimde yalnız yüzde girilir.", [
@@ -210,15 +270,16 @@ function discountValues(input: {
       fixedCurrency: null,
     };
   }
-  if (!input.fixedAmount || !input.fixedCurrency || input.percent !== undefined)
-    throw new AppError("VALIDATION_FAILED", "Özel fiyatta tutar ve para birimi girilir.", [
-      { path: "fixedAmount", message: "Tutar ve para birimi girin" },
+  if (!input.fixedAmount || input.percent !== undefined)
+    throw new AppError("VALIDATION_FAILED", "Özel fiyatta gecelik tutar girilir.", [
+      { path: "fixedAmount", message: "Gecelik tutarı girin" },
     ]);
+  const currency = fixedCurrency();
   return {
     kind: "fixed" as const,
     percentBp: null,
-    fixedMinor: amount(input.fixedAmount, input.fixedCurrency, "fixedAmount"),
-    fixedCurrency: input.fixedCurrency,
+    fixedMinor: amount(input.fixedAmount, currency, "fixedAmount"),
+    fixedCurrency: currency,
   };
 }
 
@@ -264,6 +325,7 @@ export function pricesRoutes(): AdminRouter {
         const clash = findOverlap([...records, { id: "new", period, value: null }]);
         if (clash) throw conflict("fiyat", clash[0].id === "new" ? clash[1] : clash[0]);
       }
+      assertDiscountCurrencies(await loadDiscounts(tx, villaId), period, input.currency);
       const plan = overwritePeriod(records, period, { nightlyMinor, currency: input.currency });
       await applyPlan(tx, plan, villaPrices, villaId, (v) => v);
       await audit(tx, c, {
@@ -303,6 +365,7 @@ export function pricesRoutes(): AdminRouter {
         { id: priceId, period, nightlyMinor, currency: input.currency },
       ]);
       if (clash) throw conflict("fiyat", clash[0].id === priceId ? clash[1] : clash[0]);
+      assertDiscountCurrencies(await loadDiscounts(tx, villaId), period, input.currency);
       await tx
         .update(villaPrices)
         .set({ period: pg(period), nightlyMinor, currency: input.currency })
@@ -383,7 +446,7 @@ export function pricesRoutes(): AdminRouter {
     const villaId = uuidParam(c, "id");
     const input = await parseBody(c, DiscountInputSchema);
     const period = range(input);
-    const values = discountValues(input);
+    if (input.kind === "percent") discountValues(input, () => "TRY"); // biçim denetimi erken
     await villaOr404(db, villaId);
     if (input.mode === "overwrite" && !auth.authz.permissions.has("prices.update"))
       throw new AppError(
@@ -392,6 +455,8 @@ export function pricesRoutes(): AdminRouter {
       );
     await withActor(db, auth.userId, async (tx) => {
       await lockVilla(tx, villaId);
+      const prices = await loadPrices(tx, villaId);
+      const values = discountValues(input, () => stayPriceCurrency(prices, period));
       const existing = await loadDiscounts(tx, villaId);
       const records = existing.map(({ id, period: p, ...v }) => ({ id, period: p, value: v }));
       if (input.mode === "strict") {

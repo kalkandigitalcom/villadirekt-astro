@@ -1,0 +1,32 @@
+---
+import { ApiUnavailable, apiGet, type VillaCard as Card } from "../../../lib/api.ts";
+import VillaCard from "../../../components/VillaCard.astro";
+/**
+ * Favoriler sayfası için kart parçası (yalnız HTML parçası; sayfa düzeni yok). Favori listesi tarayıcıda
+ * tutulduğu için sayfa kimlikleri buraya gönderir: `/partials/favorites/tr?ids=a,b,…` → verilen sırayla
+ * fotoğraflı villa kartları. Yayında olmayan villalar API'de elenir. Önbelleğe alınmaz, dizine girmez.
+ */
+export const partial = true;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const locale = Astro.params["locale"] ?? "";
+const ids = (Astro.url.searchParams.get("ids") ?? "").split(",").filter((x) => UUID.test(x)).slice(0, 100);
+Astro.response.headers.set("Cache-Control", "private, no-store");
+Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
+
+let villas: Card[] = [];
+if (!/^[a-z]{2}$/.test(locale)) {
+  Astro.response.status = 404;
+} else if (ids.length) {
+  try {
+    const res = await apiGet<{ villas: Card[] }>(`/favorites/${locale}/villas?ids=${ids.join(",")}`, { ip: Astro.clientAddress });
+    if (res) villas = res.villas;
+    else Astro.response.status = 404;
+  } catch (e) {
+    if (!(e instanceof ApiUnavailable)) throw e;
+    Astro.response.status = 503;
+  }
+}
+---
+
+{villas.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2} variant="photo" />)}

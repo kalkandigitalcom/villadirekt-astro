@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { DateField } from "../components/date-picker.tsx";
 import { useMemo, useState } from "react";
 import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
+import { StatusTabs } from "../components/filters.tsx";
 import { Badge, Button, Checkbox, Modal, TextAreaField, TextField } from "../components/ui.tsx";
 import { useVillaOptions, villaLabel } from "../features/reservations/hooks.ts";
 import { get, post } from "../lib/api.ts";
@@ -25,6 +26,10 @@ interface Row {
   createdAt: string;
 }
 
+type ListTab = "all" | "active" | "expired" | "revoked";
+const stateOf = (r: Row, now: number): Exclude<ListTab, "all"> =>
+  r.revokedAt ? "revoked" : r.expiresAt && Date.parse(r.expiresAt) <= now ? "expired" : "active";
+
 /**
  * Müşteriye özel villa seçkisi. Bağlantı yalnız oluşturulduğu anda gösterilir (veritabanında hash'i saklanır);
  * kaybolursa yeni liste oluşturulur. Listede yalnız yayındaki villalar sitede görünür.
@@ -42,6 +47,9 @@ function SharedListsPage() {
     success: "Bağlantı iptal edildi.",
     invalidate: [["shared-lists"]],
   });
+  const [tab, setTab] = useState<ListTab>("all");
+  const villas = useVillaOptions();
+  const byId = useMemo(() => new Map((villas.data ?? []).map((v) => [v.id, v])), [villas.data]);
   const now = Date.now();
   return (
     <>
@@ -75,59 +83,98 @@ function SharedListsPage() {
           </div>
         </div>
       ) : null}
-      <QueryView query={q} isEmpty={(d) => d.length === 0} empty={<EmptyState title="Liste yok" />}>
-        {(rows) => (
-          <DataTable
-            rows={rows}
-            rowKey={(r) => r.id}
-            columns={[
-              { key: "t", header: "Başlık", render: (r) => r.title ?? "(başlıksız)" },
-              { key: "v", header: "Villa", align: "right", render: (r) => r.villaIds.length },
-              {
-                key: "c",
-                header: "Oluşturma",
-                render: (r) => formatDateTime(r.createdAt),
-                hideOnMobile: true,
-              },
-              {
-                key: "e",
-                header: "Geçerlilik",
-                render: (r) => (r.expiresAt ? formatDateTime(r.expiresAt) : "Süresiz"),
-                hideOnMobile: true,
-              },
-              {
-                key: "s",
-                header: "Durum",
-                render: (r) =>
-                  r.revokedAt ? (
-                    <Badge>İptal</Badge>
-                  ) : r.expiresAt && Date.parse(r.expiresAt) <= now ? (
-                    <Badge tone="warning">Süresi doldu</Badge>
-                  ) : (
-                    <Badge tone="success">Etkin</Badge>
-                  ),
-              },
-              {
-                key: "a",
-                header: "",
-                render: (r) =>
-                  canCreate && !r.revokedAt ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      busy={revoke.isPending && revoke.variables === r.id}
-                      onClick={() =>
-                        confirm("Bağlantı iptal edilsin mi? Müşteri listeyi artık açamaz.") &&
-                        revoke.mutate(r.id)
-                      }
-                    >
-                      İptal et
-                    </Button>
-                  ) : null,
-              },
-            ]}
-          />
-        )}
+      <QueryView
+        query={q}
+        isEmpty={(d) => d.length === 0}
+        empty={
+          <EmptyState title="Liste yok">
+            Müşteriye birden çok villayı tek bağlantıyla göndermek için yeni liste oluşturun.
+          </EmptyState>
+        }
+      >
+        {(rows) => {
+          const counts = { all: rows.length, active: 0, expired: 0, revoked: 0 };
+          for (const r of rows) counts[stateOf(r, now)] += 1;
+          const shown = rows.filter((r) => tab === "all" || stateOf(r, now) === tab);
+          return (
+            <div className="stack">
+              <StatusTabs<ListTab>
+                label="Liste durumu"
+                value={tab}
+                onChange={(v) => setTab(v ?? "all")}
+                options={[
+                  { value: "all", label: "Tümü", count: counts.all },
+                  { value: "active", label: "Etkin", count: counts.active },
+                  { value: "expired", label: "Süresi doldu", count: counts.expired },
+                  { value: "revoked", label: "İptal", count: counts.revoked },
+                ]}
+              />
+              {shown.length === 0 ? (
+                <EmptyState title="Bu durumda liste yok" />
+              ) : (
+                <ul className="share-grid">
+                  {shown.map((r) => {
+                    const st = stateOf(r, now);
+                    return (
+                      <li key={r.id} className={`share-card is-${st}`}>
+                        <div className="share-head">
+                          <strong>{r.title ?? "(başlıksız)"}</strong>
+                          {st === "revoked" ? (
+                            <Badge>İptal</Badge>
+                          ) : st === "expired" ? (
+                            <Badge tone="warning">Süresi doldu</Badge>
+                          ) : (
+                            <Badge tone="success">Etkin</Badge>
+                          )}
+                        </div>
+                        {r.note ? <p className="share-note">{r.note}</p> : null}
+                        <ul className="share-villas" aria-label="Listedeki villalar">
+                          {r.villaIds.slice(0, 6).map((id) => {
+                            const v = byId.get(id);
+                            return <li key={id}>{v ? villaLabel(v) : "Villa"}</li>;
+                          })}
+                          {r.villaIds.length > 6 ? (
+                            <li className="more">+{r.villaIds.length - 6}</li>
+                          ) : null}
+                        </ul>
+                        <dl className="share-facts">
+                          <div>
+                            <dt>Villa</dt>
+                            <dd className="num">{r.villaIds.length}</dd>
+                          </div>
+                          <div>
+                            <dt>Oluşturma</dt>
+                            <dd>{formatDateTime(r.createdAt)}</dd>
+                          </div>
+                          <div>
+                            <dt>Geçerlilik</dt>
+                            <dd>{r.expiresAt ? formatDateTime(r.expiresAt) : "Süresiz"}</dd>
+                          </div>
+                        </dl>
+                        {canCreate && !r.revokedAt ? (
+                          <div className="share-actions">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              busy={revoke.isPending && revoke.variables === r.id}
+                              onClick={() =>
+                                confirm(
+                                  "Bağlantı iptal edilsin mi? Müşteri listeyi artık açamaz.",
+                                ) && revoke.mutate(r.id)
+                              }
+                            >
+                              İptal et
+                            </Button>
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        }}
       </QueryView>
       {creating ? (
         <CreateDialog
@@ -201,19 +248,19 @@ function CreateDialog({
           maxLength={2000}
           onChange={(e) => setNote(e.target.value)}
         />
-        <TextField
+        <DateField
           label="Son geçerlilik günü"
-          type="date"
           value={expires}
           error={save.fieldErrors["expiresAt"]}
           hint="Boşsa iptal edilene kadar geçerli."
-          onChange={(e) => setExpires(e.target.value)}
+          onChange={setExpires}
         />
         <TextField label="Villa ara" value={filter} onChange={(e) => setFilter(e.target.value)} />
         {save.fieldErrors["villaIds"] ? (
           <p className="field-msg">{save.fieldErrors["villaIds"]}</p>
         ) : null}
-        <div className="stack" style={{ maxHeight: 260, overflowY: "auto" }}>
+        <p className="muted share-picked">{selected.length} villa seçildi</p>
+        <div className="share-picker">
           {list.map((v) => (
             <Checkbox
               key={v.id}

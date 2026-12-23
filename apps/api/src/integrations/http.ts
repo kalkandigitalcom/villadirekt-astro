@@ -4,7 +4,7 @@ import { Agent, fetch as undiciFetch } from "undici";
 
 /**
  * DIŞ İSTEK İSTEMCİSİ (SSRF korumalı). Sunucunun dış dünyaya yaptığı TÜM istekler (iCal, TCMB, KTB,
- * Kiraligim, mail sağlayıcısı) bu modülden geçer.
+ * mail sağlayıcısı) bu modülden geçer.
  *
  * - Yalnız `https:`; kullanıcı/şifre içeren URL yok; standart dışı port yok (443).
  * - Ad çözümlemesi bağlantı anında yapılır ve DÖNEN HER ADRES denetlenir: özel, loopback, link-local,

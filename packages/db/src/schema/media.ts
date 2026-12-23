@@ -31,6 +31,9 @@ export const assetPurpose = pgEnum("asset_purpose", [
   "og_image",
   "region_cover",
   "villa_type_cover",
+  "favicon",
+  "admin_logo",
+  "admin_icon",
 ]);
 
 export const assetStatus = pgEnum("asset_status", ["pending", "ready", "failed"]);

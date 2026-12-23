@@ -1,5 +1,5 @@
 import type { CalendarDate } from "../calendar/calendar-date.ts";
-import { monthOf } from "../calendar/calendar-date.ts";
+import { addDays, monthOf } from "../calendar/calendar-date.ts";
 import { eachNight, nightCount, type DateRange } from "../calendar/date-range.ts";
 import { convert, convertAndSum, type ExchangeRates } from "../money/exchange.ts";
 import { multiply, subtract, zero, add, type Currency, type Money } from "../money/money.ts";
@@ -212,4 +212,33 @@ function groupByCurrency(items: readonly Money[]): Money[] {
     groups.set(item.currency, prev ? add(prev, item) : item);
   }
   return [...groups.values()];
+}
+
+/**
+ * Takvim gösterimi için gecelik fiyatlar (indirim uygulanmış, hedef para biriminde), aynı fiyatlı ardışık
+ * geceler tek aralıkta. Fiyatı olmayan ya da kuru tanımsız para birimindeki geceler atlanır (takvimde fiyatsız
+ * görünür). Bilgi amaçlıdır: kesin tutar her zaman teklif ucunda hesaplanır.
+ */
+export function nightlyPriceRanges(
+  window: DateRange,
+  pricing: Pick<VillaPricing, "prices" | "discounts">,
+  currency: Currency,
+  rates: ExchangeRates,
+): { start: CalendarDate; end: CalendarDate; nightly: number }[] {
+  const out: { start: CalendarDate; end: CalendarDate; nightly: number }[] = [];
+  for (const night of eachNight(window)) {
+    const rule = priceRuleFor(night, pricing.prices);
+    if (!rule || rule.nightly.amount <= 0) continue;
+    let amount: number;
+    try {
+      const final = applyDiscount(rule.nightly, discountRuleFor(night, pricing.discounts), rates);
+      amount = convert(final, currency, rates).amount;
+    } catch {
+      continue;
+    }
+    const last = out.at(-1);
+    if (last && last.end === night && last.nightly === amount) last.end = addDays(night, 1);
+    else out.push({ start: night, end: addDays(night, 1), nightly: amount });
+  }
+  return out;
 }

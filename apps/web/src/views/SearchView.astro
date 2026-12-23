@@ -1,0 +1,165 @@
+---
+import Icon from "../components/Icon.astro";
+import { sitePath } from "@villa/domain";
+import type { Img as Image, SearchApplied, SearchData, Site } from "../lib/api.ts";
+import { fill, formatShortDate, t } from "../lib/i18n.ts";
+import { pageWindow, searchHref, stayQuery } from "../lib/search.ts";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+import Img from "../components/Img.astro";
+import SearchFilters from "../components/SearchFilters.astro";
+import VillaCard from "../components/VillaCard.astro";
+/**
+ * Villa arama sayfası (SSR): başlıkta sonuç sayısı ve seçim özetleri; solda filtre paneli; sağda sıralama + sayfa
+ * boyutu, kartlar (tarihli aramada konaklama toplamı), numaralı sayfalama. Esnek tarih (±3 gün) sonuçları normal
+ * sonuçlara karışmaz: ayrı bölümde, son sayfada, fiyatsız ve ana tarihlerle gösterilir.
+ *
+ * `mode="all"`: "Kiralık villalar" sayfası (tüm yayındaki villalar). Aynı düzen; koyu başlık (sayfa başlığı görseli),
+ * başlık/metin adminden (site ayarları), sıralama ve sayfalama bu sayfada kalır, "Filtrele" arama sayfasına gider.
+ */
+interface Props {
+  data: SearchData;
+  locale: string;
+  today: string;
+  mode?: "search" | "all";
+  all?: Site["allVillas"] | undefined;
+  cover?: Image | null | undefined;
+}
+const { data, locale, today, mode = "search", all, cover = null } = Astro.props;
+const isAll = mode === "all";
+const { result, filters } = data;
+const a = result.applied;
+const L = t(locale);
+const allPath = sitePath(locale, "all_villas");
+// Sıralama/sayfa bağlantılarının tabanı: arama sayfası ya da kiralık villalar sayfası.
+const base = isAll ? allPath : sitePath(locale, "search");
+const allTitle = all?.title || L.sxAllTitle;
+const intro = isAll && all?.intro ? all.intro.split(/\n{2,}/) : [];
+const pages = Math.max(1, Math.ceil(result.total / result.perPage));
+const flexible = result.flexible ?? [];
+const flexCount = result.flexibleCount ?? 0;
+const toVilla = stayQuery(a);
+const dates = a.checkIn && a.checkOut ? { checkIn: a.checkIn, checkOut: a.checkOut } : null;
+const sorts: [SearchApplied["sort"], string][] = [
+  ["recommended", L.sxSortSmart],
+  ["price_asc", L.sxSortPriceAsc],
+  ["price_desc", L.sxSortPriceDesc],
+  ["capacity_asc", L.sxSortCapAsc],
+  ["capacity_desc", L.sxSortCapDesc],
+];
+const sortLabel = sorts.find(([k]) => k === a.sort)?.[1] ?? L.sxSortSmart;
+const pageSize = a.pageSize ?? result.perPage;
+const pills = [
+  a.regions.length ? fill(L.sxPillRegions, { n: a.regions.length }) : null,
+  a.types?.length ? fill(L.sxPillTypes, { n: a.types.length }) : null,
+  a.guests ? fill(L.sxPillGuests, { n: a.guests }) : null,
+  dates ? `${formatShortDate(dates.checkIn, locale)} → ${formatShortDate(dates.checkOut, locale)}` : null,
+].filter((p): p is string => p !== null);
+---
+
+{isAll ? (
+  <section class={cover ? "lx-hero has-cover" : "lx-hero"}>
+    {cover && <Img image={cover} priority sizes="100vw" class="lx-bg" alt="" />}
+    <div class="container lx-inner">
+      <Breadcrumbs items={[{ name: L.home, path: sitePath(locale, "home") }, { name: allTitle, path: allPath }]} label={L.location} />
+      <p class="sx-eyebrow">{L.sxEyebrow}</p>
+      <h1>{allTitle}</h1>
+      <ul class="sx-pills"><li><strong class="tnum">{result.total}</strong> {L.sxVillaCount}</li></ul>
+    </div>
+  </section>
+) : (
+  <section class="sx-hero">
+    <div class="container">
+      <Breadcrumbs items={[{ name: L.home, path: sitePath(locale, "home") }, { name: L.sxVillas, path: allPath }]} label={L.location} />
+      <p class="sx-eyebrow">{L.sxEyebrow}</p>
+      <h1>
+        {result.total > 0 || flexCount > 0 ? (
+          <><span class="tnum">{result.total}</span> {L.sxFound}</>
+        ) : (
+          <>{L.sxIdleLead} <span class="sx-accent">{L.sxIdleAccent}</span></>
+        )}
+      </h1>
+      {a.flex && flexCount > 0 && <p class="sx-flexpill"><Icon name="sparkle" size={14} /> <strong class="tnum">{flexCount}</strong> {L.sxFlexFound}</p>}
+      {pills.length > 0 && <ul class="sx-pills">{pills.map((p) => <li>{p}</li>)}</ul>}
+    </div>
+  </section>
+)}
+
+<div class="container sx">
+  <button type="button" class="sx-trigger" aria-controls="sx-panel" aria-expanded="false" data-sx-open>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+    <span><strong>{L.sxMobileTrigger}</strong><small>{L.sxMobileHint}</small></span>
+  </button>
+  <aside class="sx-side" id="sx-panel" data-sx-panel>
+    <SearchFilters locale={locale} filters={filters} applied={a} action={sitePath(locale, "search")} today={today} />
+  </aside>
+
+  <div class="sx-main">
+    {result.dateError && <p class="alert" role="alert">{result.dateError}</p>}
+    {result.total === 0 && flexCount === 0 ? (
+      <div class="sx-empty">
+        <div class="sx-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></div>
+        <p class="sx-eyebrow">{L.sxEmptyEyebrow}</p>
+        <h2>{L.sxEmptyLead}<br /><span class="sx-accent">{L.sxEmptyAccent}</span></h2>
+        <p class="muted">{L.sxEmptyBody}</p>
+        <div class="sx-empty-actions">
+          <a class="btn" href={allPath}>{L.clearFilters}</a>
+          <a class="btn btn-light" href={allPath}>{L.sxShowAll}</a>
+        </div>
+      </div>
+    ) : (
+      <>
+        {result.total > 0 && (
+          <>
+            <div class="sx-toolbar">
+              <details class="sx-sort">
+                <summary><span class="muted">{L.sxSortLabel}</span> {sortLabel} <Icon name="chevron-down" size={14} /></summary>
+                <ul role="menu">
+                  {sorts.map(([k, label]) => (
+                    <li role="none"><a role="menuitemradio" aria-checked={k === a.sort ? "true" : "false"} href={searchHref(base, a, { sort: k })}>{label}</a></li>
+                  ))}
+                </ul>
+              </details>
+              <div class="sx-sizes">
+                <span class="muted">{L.sxPageSize}</span>
+                <div role="group" aria-label={L.sxPageSizeAria}>
+                  {[12, 30, 50, 100].map((n) => (
+                    <a href={searchHref(base, a, { pageSize: n })} aria-current={n === pageSize ? "page" : undefined}>{n}</a>
+                  ))}
+                </div>
+              </div>
+            </div>
+            {a.checkIn && <p class="muted small">{L.stayTotalNote}</p>}
+            <div class="grid vgrid sx-grid">
+              {result.items.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2} query={toVilla} variant="photo" dates={dates} />)}
+            </div>
+            {pages > 1 && (
+              <nav class="sx-pages" aria-label={L.page}>
+                {result.page > 1 ? <a href={searchHref(base, a, { page: result.page - 1 })} rel="prev"><Icon name="arrow-left" size={15} /> {L.previous}</a> : <span aria-disabled="true"><Icon name="arrow-left" size={15} /> {L.previous}</span>}
+                {pageWindow(result.page, pages).map((p) =>
+                  p === "…" ? <span aria-hidden="true">…</span> : <a href={searchHref(base, a, { page: p })} aria-current={p === result.page ? "page" : undefined}>{p}</a>,
+                )}
+                {result.page < pages ? <a href={searchHref(base, a, { page: result.page + 1 })} rel="next">{L.next} <Icon name="arrow-right" size={15} /></a> : <span aria-disabled="true">{L.next} <Icon name="arrow-right" size={15} /></span>}
+              </nav>
+            )}
+          </>
+        )}
+        {flexible.length > 0 && (
+          <section class="sx-flexsec" aria-labelledby="sx-flex-title">
+            <p class="sx-eyebrow sx-eyebrow-warm">{L.sxFlexEyebrow}</p>
+            <h2 id="sx-flex-title">{L.sxFlexTitle}</h2>
+            <p class="muted">{L.sxFlexBody}</p>
+            <p class="sx-flexcount"><strong class="tnum">{flexCount}</strong> {L.sxFlexCount}</p>
+            <div class="grid vgrid sx-grid">
+              {flexible.map((v) => <VillaCard villa={v} locale={locale} query={toVilla} variant="photo" flexible />)}
+            </div>
+          </section>
+        )}
+      </>
+    )}
+    {intro.length > 0 && (
+      <section class="sx-about" aria-label={allTitle}>
+        <div class="prose">{intro.map((p) => <p>{p}</p>)}</div>
+      </section>
+    )}
+  </div>
+</div>

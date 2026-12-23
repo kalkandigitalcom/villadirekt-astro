@@ -69,10 +69,38 @@ export function sanitizeRichText(html: string | null | undefined): string | null
 /** Düz metin özeti (meta açıklaması yoksa): etiketsiz, boşlukları sadeleştirilmiş, en fazla `max` karakter. */
 export function plainExcerpt(html: string | null | undefined, max = 160): string | null {
   if (!html) return null;
-  const text = sanitize(html, { allowedTags: [], allowedAttributes: {} })
+  // Blok sonları boşluğa dönsün (paragraflar birbirine yapışmasın); varlıklar düz metne çözülür.
+  const text = sanitize(html.replace(/<\/(p|h[1-6]|li|td|th|blockquote)>|<br\s*\/?>/gi, "$& "), {
+    allowedTags: [],
+    allowedAttributes: {},
+  })
     .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
   if (!text) return null;
   return text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
+}
+
+const esc = (t: string) =>
+  t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * Saklanan açıklamayı güvenli HTML'e çevirir. Editörle yazılmış değer HTML'dir ve yeniden temizlenir; eski düz
+ * metin değer (boş satırla ayrılmış paragraflar) kaçışlanıp paragraflara bölünür. Veritabanındaki değer değişmez.
+ */
+export function richTextFromStored(value: string | null | undefined): string | null {
+  if (!value || !value.trim()) return null;
+  if (/^\s*</.test(value)) return sanitizeRichText(value);
+  const html = value
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+  return html || null;
 }

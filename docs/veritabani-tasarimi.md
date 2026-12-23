@@ -36,7 +36,7 @@ eski id veya tablo uyumu yoktur. Eski sistem yalnız iş kuralı referansıdır.
 | Katalog         | `villa_types`, `features`, `house_rules`, `price_inclusions` (+ çevirileri), `property_owners`                                                                                                                                        |
 | Villa           | `villas`, `villa_translations`, `villa_images`, `villa_image_translations`, `villa_videos`, `villa_pools`, `villa_distances`, `villa_*_links` (4)                                                                                     |
 | Fiyat ve kur    | `villa_prices`, `villa_discounts`, `exchange_rates`, `exchange_rate_history`                                                                                                                                                          |
-| Doluluk         | `villa_blocks`, `external_calendar_sources`, `external_calendar_events`, `short_gaps`, `kiraligim_*` (3)                                                                                                                              |
+| Doluluk         | `villa_blocks`, `external_calendar_sources`, `external_calendar_events`, `short_gaps`                                                                                                                                                 |
 | Rezervasyon     | `reservations`, `reservation_status_history`, `reservation_code_counters`, `reservation_share_links`, `payment_methods` (+ çeviri), `bank_accounts`, `western_union_accounts`                                                         |
 | İçerik          | `pages`, `menu_items`, `blog_posts`, `faqs`, `homepage_collections`, `discount_collections`, `site_popup` (+ çevirileri), `url_redirects`, `villa_reviews`, `shared_*_lists`, `villa_zip_links`, `offer_requests`, `contact_messages` |
 | Uyum (KTB)      | `villa_license_states`, `villa_license_checks`, `villa_license_check_runs`                                                                                                                                                            |
@@ -237,7 +237,6 @@ başka bir Super Admin yönetir (KRR-20).
 | G26 | Silinmiş villaya rezervasyon girilemez/taşınamaz                                                                 | trigger                              | aynı                               |
 | G27 | Sonradan gelen harici olay, tarihi değişmeyen rezervasyonun onayını engellemez; tarih değişikliği kontrol edilir | `reservations_sync_block`            | `availability.integration.test.ts` |
 | G28 | Otomatik ret süresi yalnız public talepte tanımlanabilir (KRR-22)                                                | CHECK                                | `availability.integration.test.ts` |
-| G29 | Kiraligim webhook sırrı uygulama anahtarıyla şifreli; anahtar değişimi ve doğrulamasına dahil                    | şifreli bytea + `ENCRYPTED_COLUMNS`  | `encryption.test.ts`               |
 
 ## 8. Migration kuralı
 

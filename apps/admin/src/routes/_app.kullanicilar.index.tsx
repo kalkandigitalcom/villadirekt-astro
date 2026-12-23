@@ -3,10 +3,12 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
+import { FilterChips, SearchBox, StatusTabs } from "../components/filters.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Checkbox, Modal, SelectField, TextField } from "../components/ui.tsx";
+import { Badge, Button, Checkbox, Modal, TextField } from "../components/ui.tsx";
+import { initials } from "../features/inquiries.tsx";
 import { get, post, qs } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
@@ -38,6 +40,7 @@ function UsersPage() {
     <RequirePermission perms={["users.view"]}>
       <PageHeader
         title="Kullanıcılar"
+        subtitle="Yönetim paneline erişen ekip üyeleri, rolleri ve güvenlik durumu."
         actions={
           can("users.create") ? (
             <Button variant="primary" onClick={() => setInviting(true)}>
@@ -46,27 +49,38 @@ function UsersPage() {
           ) : null
         }
       />
-      <div className="filters">
-        <TextField
-          label="Ara"
-          placeholder="Ad veya e-posta"
-          defaultValue={s.search ?? ""}
-          onKeyDown={(e) =>
-            e.key === "Enter" &&
-            void navigate({
-              search: { ...s, search: (e.target as HTMLInputElement).value || undefined },
-            })
-          }
-        />
-        <SelectField
+      <div className="list-toolbar" role="search">
+        <StatusTabs<"active" | "inactive" | "all">
           label="Durum"
           value={s.status ?? "active"}
-          onChange={(e) => void navigate({ search: { ...s, status: e.target.value as "active" } })}
+          onChange={(v) => void navigate({ search: { ...s, status: v ?? "active" } })}
           options={[
-            { value: "active", label: "Aktif" },
-            { value: "inactive", label: "Pasif" },
+            { value: "active", label: "Aktif", tone: "ok" },
+            { value: "inactive", label: "Pasif", tone: "neutral" },
             { value: "all", label: "Tümü" },
           ]}
+        />
+        <div className="filters list-filters">
+          <SearchBox
+            label="Ara"
+            placeholder="Ad veya e-posta"
+            value={s.search ?? ""}
+            onCommit={(search) => void navigate({ search: { ...s, search } })}
+          />
+        </div>
+        <FilterChips
+          chips={
+            s.search
+              ? [
+                  {
+                    key: "q",
+                    label: `Arama: “${s.search}”`,
+                    onRemove: () => void navigate({ search: { ...s, search: undefined } }),
+                  },
+                ]
+              : []
+          }
+          onClearAll={() => void navigate({ search: { ...s, search: undefined } })}
         />
       </div>
       <QueryView
@@ -75,49 +89,90 @@ function UsersPage() {
         empty={<EmptyState title="Kullanıcı bulunamadı" />}
       >
         {(rows) => (
-          <DataTable
-            rows={rows}
-            rowKey={(u) => u.id}
-            onRowClick={(u) => void navigate({ to: "/kullanicilar/$id", params: { id: u.id } })}
-            columns={[
-              {
-                key: "name",
-                header: "Ad",
-                render: (u) => (
-                  <span>
-                    <strong>{u.fullName}</strong>{" "}
-                    {u.isSuperAdmin ? <Badge tone="info">Super Admin</Badge> : null}
-                  </span>
-                ),
-              },
-              { key: "email", header: "E-posta", render: (u) => u.email },
-              {
-                key: "roles",
-                header: "Roller",
-                render: (u) => u.roles.map((r) => r.name).join(", ") || "—",
-              },
-              {
-                key: "state",
-                header: "Durum",
-                render: (u) =>
-                  !u.isActive ? (
-                    <Badge>Pasif</Badge>
-                  ) : u.invitationPending ? (
-                    <Badge tone="warning">Davet bekliyor</Badge>
-                  ) : !u.totpEnabled ? (
-                    <Badge tone="warning">2FA kurulmadı</Badge>
-                  ) : (
-                    <Badge tone="success">Aktif</Badge>
+          <div className="stack">
+            <dl className="mini-stats">
+              <div>
+                <dt>Listelenen</dt>
+                <dd>{rows.length}</dd>
+              </div>
+              <div>
+                <dt>Davet bekleyen</dt>
+                <dd>{rows.filter((u) => u.invitationPending).length}</dd>
+              </div>
+              <div>
+                <dt>2FA kurulmamış</dt>
+                <dd>
+                  {rows.filter((u) => u.isActive && !u.invitationPending && !u.totpEnabled).length}
+                </dd>
+              </div>
+              <div>
+                <dt>Super Admin</dt>
+                <dd>{rows.filter((u) => u.isSuperAdmin).length}</dd>
+              </div>
+            </dl>
+            <DataTable
+              rows={rows}
+              rowKey={(u) => u.id}
+              onRowClick={(u) => void navigate({ to: "/kullanicilar/$id", params: { id: u.id } })}
+              columns={[
+                {
+                  key: "name",
+                  header: "Ad",
+                  render: (u) => (
+                    <span className="user-cell">
+                      <span className={`avatar ${u.isActive ? "" : "is-off"}`} aria-hidden>
+                        {initials(u.fullName)}
+                      </span>
+                      <span>
+                        <span className="uc-name">
+                          <strong>{u.fullName}</strong>
+                          {u.isSuperAdmin ? <Badge tone="info">Super Admin</Badge> : null}
+                        </span>
+                        <span className="user-mail">{u.email}</span>
+                      </span>
+                    </span>
                   ),
-              },
-              {
-                key: "last",
-                header: "Son giriş",
-                render: (u) => formatDateTime(u.lastLoginAt),
-                hideOnMobile: true,
-              },
-            ]}
-          />
+                },
+                {
+                  key: "roles",
+                  header: "Roller",
+                  render: (u) =>
+                    u.roles.length ? (
+                      <span className="role-chips">
+                        {u.roles.map((r) => (
+                          <span key={r.id} className="cat-pill">
+                            {r.name}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      "—"
+                    ),
+                  hideOnMobile: true,
+                },
+                {
+                  key: "state",
+                  header: "Durum",
+                  render: (u) =>
+                    !u.isActive ? (
+                      <Badge>Pasif</Badge>
+                    ) : u.invitationPending ? (
+                      <Badge tone="warning">Davet bekliyor</Badge>
+                    ) : !u.totpEnabled ? (
+                      <Badge tone="warning">2FA kurulmadı</Badge>
+                    ) : (
+                      <Badge tone="success">Aktif</Badge>
+                    ),
+                },
+                {
+                  key: "last",
+                  header: "Son giriş",
+                  render: (u) => formatDateTime(u.lastLoginAt),
+                  hideOnMobile: true,
+                },
+              ]}
+            />
+          </div>
         )}
       </QueryView>
       {inviting ? <InviteDialog onClose={() => setInviting(false)} /> : null}
@@ -162,11 +217,11 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
           error={m.fieldErrors["fullName"]}
           onChange={(e) => setF({ ...f, fullName: e.target.value })}
         />
-        <fieldset style={{ border: 0, padding: 0 }}>
+        <fieldset className="picker">
           <legend className="muted">
             Roller (yalnız sahip olduğunuz izinleri içeren roller verilebilir)
           </legend>
-          <div className="stack">
+          <div className="picker-options">
             {(roles.data ?? []).map((r) => (
               <Checkbox
                 key={r.id}

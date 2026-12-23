@@ -1,6 +1,7 @@
 import { CoverField } from "../features/content/cover.tsx";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { SearchBox } from "../components/filters.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { Badge, Button, Checkbox, Modal, SelectField, TextField } from "../components/ui.tsx";
@@ -13,6 +14,7 @@ import { flattenRegions, nameOf, useRegions, type RegionNode } from "../features
 import { del, patch, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { useAction } from "../lib/mutation.ts";
+import { Icon } from "../components/icon.tsx";
 
 export const Route = createFileRoute("/_app/bolgeler")({
   component: guarded(["regions.view"], RegionsPage),
@@ -38,19 +40,51 @@ function RegionsPage() {
     invalidate: [["regions"]],
   });
 
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const [term, setTerm] = useState("");
+  const toggle = (id: string) =>
+    setClosed((c) => {
+      const x = new Set(c);
+      if (x.has(id)) x.delete(id);
+      else x.add(id);
+      return x;
+    });
+  // Arama: adı eşleşen bölge ve onu içeren üst dallar görünür kalır (yalnız görüntü; veri değişmez).
+  const matches = (n: RegionNode): boolean =>
+    !term ||
+    n.translations.some((t) =>
+      t.name.toLocaleLowerCase("tr").includes(term.toLocaleLowerCase("tr")),
+    ) ||
+    n.children.some(matches);
+
   const renderNodes = (nodes: RegionNode[], parentId: string | null) => (
-    <ul className="tree" style={{ listStyle: "none", paddingLeft: parentId ? 20 : 0, margin: 0 }}>
-      {nodes.map((n, i) => (
+    <ul className={`rtree ${parentId ? "rtree-sub" : ""}`}>
+      {nodes.filter(matches).map((n, i) => (
         <li key={n.id}>
-          <div
-            className="row"
-            style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}
-          >
-            <strong>{nameOf(n.translations)}</strong>
-            {!n.isActive ? <Badge>Pasif</Badge> : null}
-            {!n.showInFilter ? <Badge tone="info">Filtrede gizli</Badge> : null}
-            <span className="muted">{n.villaCount} villa</span>
-            <span style={{ marginLeft: "auto" }} className="row">
+          <div className={`rnode ${n.isActive ? "" : "is-off"}`}>
+            {n.children.length ? (
+              <button
+                type="button"
+                className="rnode-toggle"
+                aria-expanded={!closed.has(n.id) || Boolean(term)}
+                aria-label={`${nameOf(n.translations)} alt bölgeleri`}
+                onClick={() => toggle(n.id)}
+              >
+                <Icon name="chevron-right" />
+              </button>
+            ) : (
+              <span className="rnode-leaf" aria-hidden />
+            )}
+            <span className="rnode-name">
+              <strong>{nameOf(n.translations)}</strong>
+              <span className="rnode-meta">
+                <span className="rnode-count">{n.villaCount} villa</span>
+                {n.children.length ? <span>{n.children.length} alt bölge</span> : null}
+                {!n.isActive ? <Badge>Pasif</Badge> : null}
+                {!n.showInFilter ? <Badge tone="info">Filtrede gizli</Badge> : null}
+              </span>
+            </span>
+            <span className="rnode-actions">
               {can("regions.update") ? (
                 <>
                   <Button
@@ -69,7 +103,7 @@ function RegionsPage() {
                       })
                     }
                   >
-                    ↑
+                    <Icon name="arrow-up" />
                   </Button>
                   <Button
                     size="sm"
@@ -87,7 +121,7 @@ function RegionsPage() {
                       })
                     }
                   >
-                    ↓
+                    <Icon name="arrow-down" />
                   </Button>
                   <Button
                     size="sm"
@@ -123,7 +157,7 @@ function RegionsPage() {
               ) : null}
             </span>
           </div>
-          {n.children.length ? renderNodes(n.children, n.id) : null}
+          {n.children.length && (!closed.has(n.id) || term) ? renderNodes(n.children, n.id) : null}
         </li>
       ))}
     </ul>
@@ -133,6 +167,7 @@ function RegionsPage() {
     <RequirePermission perms={["regions.view"]}>
       <PageHeader
         title="Bölgeler"
+        subtitle="Villaların listelendiği bölge ağacı (en fazla 6 seviye)."
         actions={
           can("regions.create") ? (
             <Button variant="primary" onClick={() => setEdit({ node: null, parentId: null })}>
@@ -141,17 +176,66 @@ function RegionsPage() {
           ) : null
         }
       />
-      <div className="card">
-        <div className="card-body">
-          <QueryView
-            query={q}
-            isEmpty={(d) => d.length === 0}
-            empty={<EmptyState title="Bölge yok" />}
-          >
-            {(tree) => renderNodes(tree, null)}
-          </QueryView>
-        </div>
-      </div>
+      <QueryView
+        query={q}
+        isEmpty={(d) => d.length === 0}
+        empty={
+          <EmptyState title="Bölge yok">
+            Villaların listelenmesi ve filtrelenmesi için önce ana bölge ekleyin.
+          </EmptyState>
+        }
+      >
+        {(tree) => {
+          const all = flattenRegions(tree).map((r) => r.node);
+          return (
+            <div className="stack">
+              <dl className="mini-stats">
+                <div>
+                  <dt>Toplam bölge</dt>
+                  <dd>{all.length}</dd>
+                </div>
+                <div>
+                  <dt>Aktif</dt>
+                  <dd>{all.filter((r) => r.isActive).length}</dd>
+                </div>
+                <div>
+                  <dt>Ana bölge</dt>
+                  <dd>{tree.length}</dd>
+                </div>
+                <div>
+                  <dt>Villa (ana bölgeler)</dt>
+                  <dd>{tree.reduce((n, r) => n + r.villaCount, 0)}</dd>
+                </div>
+              </dl>
+              <section className="card rtree-card">
+                <div className="rtree-tools">
+                  <SearchBox
+                    label="Bölge ara"
+                    placeholder="Bölge adı ara"
+                    value={term}
+                    onCommit={(v) => setTerm(v ?? "")}
+                  />
+                  <span className="row">
+                    <Button size="sm" variant="ghost" onClick={() => setClosed(new Set())}>
+                      Tümünü aç
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setClosed(new Set(all.filter((r) => r.children.length).map((r) => r.id)))
+                      }
+                    >
+                      Tümünü kapat
+                    </Button>
+                  </span>
+                </div>
+                {renderNodes(tree, null)}
+              </section>
+            </div>
+          );
+        }}
+      </QueryView>
       {edit ? (
         <RegionDialog node={edit.node} parentId={edit.parentId} onClose={() => setEdit(null)} />
       ) : null}

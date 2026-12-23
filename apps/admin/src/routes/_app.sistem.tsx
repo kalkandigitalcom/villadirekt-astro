@@ -9,6 +9,7 @@ import { get, post } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import { Icon } from "../components/icon.tsx";
 
 export const Route = createFileRoute("/_app/sistem")({
   component: guarded(["system.view"], SystemPage),
@@ -75,57 +76,59 @@ function SystemPage() {
         subtitle="Görevler sunucuda zamanlanmış olarak çalışır; burada durumlarını görür ve gerekirse elle başlatırsınız."
       />
       <div className="stack">
-        <Card title="Zamanlanmış görevler">
+        <Card
+          title="Zamanlanmış görevler"
+          actions={
+            jobs.data ? (
+              <span className="sys-sum" aria-label="Görev özeti">
+                <span className="tone-ok">
+                  {jobs.data.filter((j) => j.lastRun?.status === "succeeded").length} sorunsuz
+                </span>
+                <span className="tone-danger">
+                  {jobs.data.filter((j) => j.lastRun?.status === "failed").length} hatalı
+                </span>
+                <span className="tone-neutral">
+                  {jobs.data.filter((j) => !j.lastRun).length} çalışmamış
+                </span>
+              </span>
+            ) : null
+          }
+        >
           <QueryView query={jobs}>
             {(rows) => (
-              <DataTable
-                rows={rows}
-                rowKey={(j) => j.name}
-                columns={[
-                  {
-                    key: "n",
-                    header: "Görev",
-                    render: (j) => (
-                      <span>
+              <ul className="job-list">
+                {rows.map((j) => {
+                  const st = j.lastRun ? JOB_STATUS[j.lastRun.status] : undefined;
+                  return (
+                    <li
+                      key={j.name}
+                      className={`job-row is-${j.lastRun ? (st?.tone ?? "info") : "never"}`}
+                    >
+                      <span className="job-dot" aria-hidden />
+                      <span className="job-main">
                         <strong>{j.description}</strong>
-                        <br />
-                        <span className="code">{j.name}</span>
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "s",
-                    header: "Zamanlama (UTC)",
-                    render: (j) => <span className="code">{j.schedule}</span>,
-                    hideOnMobile: true,
-                  },
-                  {
-                    key: "l",
-                    header: "Son çalışma",
-                    render: (j) =>
-                      j.lastRun ? (
-                        <span>
-                          {formatDateTime(j.lastRun.started_at)}{" "}
-                          <Badge tone={JOB_STATUS[j.lastRun.status]?.tone}>
-                            {JOB_STATUS[j.lastRun.status]?.label}
-                          </Badge>
+                        <span className="job-meta">
+                          <span className="code">{j.name}</span>
+                          <span className="job-cron" title="Zamanlama (UTC)">
+                            <Icon name="clock" size={13} />{" "}
+                            <span className="code">{j.schedule}</span> UTC
+                          </span>
                         </span>
-                      ) : (
-                        <Badge tone="warning">Hiç çalışmadı</Badge>
-                      ),
-                  },
-                  {
-                    key: "e",
-                    header: "Hata",
-                    render: (j) =>
-                      j.lastRun?.error ? <span className="code">{j.lastRun.error}</span> : "—",
-                    hideOnMobile: true,
-                  },
-                  {
-                    key: "a",
-                    header: "İşlem",
-                    render: (j) => (
-                      <span className="row">
+                        {j.lastRun?.error ? (
+                          <span className="job-error code">{j.lastRun.error}</span>
+                        ) : null}
+                      </span>
+                      <span className="job-last">
+                        {j.lastRun ? (
+                          <>
+                            <Badge tone={st?.tone}>{st?.label}</Badge>
+                            <span className="muted">{formatDateTime(j.lastRun.started_at)}</span>
+                          </>
+                        ) : (
+                          <Badge tone="warning">Hiç çalışmadı</Badge>
+                        )}
+                      </span>
+                      <span className="job-actions">
                         {j.lastRun ? (
                           <Button size="sm" variant="ghost" onClick={() => setSummary(j)}>
                             Özet
@@ -134,7 +137,6 @@ function SystemPage() {
                         {can("integrations.update") ? (
                           <Button
                             size="sm"
-                            variant="ghost"
                             busy={run.isPending && run.variables === j.name}
                             onClick={() => run.mutate(j.name)}
                           >
@@ -142,10 +144,10 @@ function SystemPage() {
                           </Button>
                         ) : null}
                       </span>
-                    ),
-                  },
-                ]}
-              />
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </QueryView>
         </Card>
@@ -153,7 +155,7 @@ function SystemPage() {
           <QueryView query={mail}>
             {(m) => (
               <div className="stack">
-                <div className="row">
+                <div className="mail-stats">
                   {["pending", "sending", "sent", "failed"].map((s) => (
                     <Badge
                       key={s}
@@ -232,13 +234,12 @@ function SystemPage() {
       {summary ? (
         <Modal
           open
+          wide
           title={summary.description}
           onClose={() => setSummary(null)}
           footer={<Button onClick={() => setSummary(null)}>Kapat</Button>}
         >
-          <pre className="code" style={{ whiteSpace: "pre-wrap" }}>
-            {JSON.stringify(summary.lastRun, null, 2)}
-          </pre>
+          <pre className="code code-block">{JSON.stringify(summary.lastRun, null, 2)}</pre>
         </Modal>
       ) : null}
     </RequirePermission>

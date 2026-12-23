@@ -1,0 +1,72 @@
+---
+import Icon from "../components/Icon.astro";
+import { sitePath } from "@villa/domain";
+import type { BookingRequestData, Site } from "../lib/api.ts";
+import { formatShortDate, t } from "../lib/i18n.ts";
+import Img from "../components/Img.astro";
+import QuoteSummary from "../components/QuoteSummary.astro";
+import BookingRequestForm from "../islands/BookingRequestForm.tsx";
+/**
+ * Rezervasyon talebi (Faz 8.4): seçilen villa ve tarihler + SUNUCU teklifi + talep formu (ada).
+ * Form yalnız uygun teklif ve yayındaki yasal metin sayfaları varken gösterilir; aksi halde iletişim bilgisi.
+ */
+interface Props { data: BookingRequestData; site: Site; }
+const { data, site } = Astro.props;
+const locale = site.locale;
+const L = t(locale);
+const { villa, stay, quote } = data;
+const villaHref = (() => {
+  const base = sitePath(locale, "villa", villa.slug);
+  if (!stay) return base;
+  const p = new URLSearchParams({ checkIn: stay.checkIn, checkOut: stay.checkOut });
+  if (stay.guests) p.set("guests", String(stay.guests));
+  if (stay.poolHeating) p.set("poolHeating", "1");
+  return `${base}?${p.toString()}`;
+})();
+const legal = site.legal.privacy && site.legal.terms ? { privacy: site.legal.privacy, terms: site.legal.terms } : null;
+const canRequest = !!(stay && quote?.bookable && legal);
+const tel = site.contact.phone ? `tel:${site.contact.phone.replace(/[^\d+]/g, "")}` : null;
+const mailto = site.contact.email ? `mailto:${site.contact.email}?subject=${encodeURIComponent(`${L.bookingRequestTitle}: ${villa.title}`)}` : null;
+---
+
+<div class="container booking-request">
+  <h1>{L.bookingRequestTitle}</h1>
+  <div class="request-layout">
+    <aside class="panel request-villa">
+      {villa.images[0] && <Img image={villa.images[0]} sizes="(max-width: 900px) 100vw, 380px" />}
+      <h2>{villa.title}</h2>
+      {stay ? (
+        <dl class="kv">
+          <dt>{L.stayDates}</dt>
+          <dd>{formatShortDate(stay.checkIn, locale)} – {formatShortDate(stay.checkOut, locale)}{quote ? ` (${quote.nights} ${L.nights})` : ""}</dd>
+          {stay.poolHeating && <><dt>{L.poolHeating}</dt><dd><Icon name="check" size={16} /></dd></>}
+        </dl>
+      ) : (
+        <p class="muted">{L.selectDates}</p>
+      )}
+      <p><a href={villaHref}><Icon name="arrow-left" size={15} /> {L.changeDates}</a></p>
+    </aside>
+    <div class="request-main">
+      {canRequest && stay && quote && legal ? (
+        <BookingRequestForm
+          client:load
+          locale={locale}
+          villa={{ id: villa.id, title: villa.title, maxGuests: villa.maxGuests }}
+          stay={stay}
+          quote={quote}
+          legal={legal}
+        />
+      ) : (
+        <section class="panel">
+          {quote && <QuoteSummary quote={quote} locale={locale} />}
+          {(!quote || quote.bookable) && <p>{stay ? L.bookingUnavailable : L.selectDates}</p>}
+          <div class="actions">
+            {tel && <a class="btn" href={tel}>{L.callUs}: {site.contact.phone}</a>}
+            {mailto && <a class="btn btn-light" href={mailto}>{L.emailUs}</a>}
+          </div>
+        </section>
+      )}
+      <noscript><p class="notice">{L.noscriptCalendar}</p></noscript>
+    </div>
+  </div>
+</div>

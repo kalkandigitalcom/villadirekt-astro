@@ -102,6 +102,8 @@ async function watermarkLayer(mark: Watermark, width: number, height: number) {
 export interface ProcessOptions {
   minDimension?: number;
   widths?: readonly number[];
+  /** Kare çıktı (simgeler): görsel kareye sığdırılır, boşluk saydam. */
+  square?: boolean;
 }
 
 export function processImage(
@@ -154,7 +156,17 @@ export function processImage(
     for (const target of targets) {
       const resized = await sharp(input, { limitInputPixels: IMAGE_LIMITS.maxPixels })
         .rotate()
-        .resize({ width: target, withoutEnlargement: true })
+        .resize(
+          options.square
+            ? {
+                width: target,
+                height: target,
+                fit: "contain",
+                background: { r: 0, g: 0, b: 0, alpha: 0 },
+                withoutEnlargement: true,
+              }
+            : { width: target, withoutEnlargement: true },
+        )
         .toBuffer({ resolveWithObject: true });
       let pipeline = sharp(resized.data);
       if (watermark)

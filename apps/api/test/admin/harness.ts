@@ -11,6 +11,7 @@ import { DataCipher } from "../../src/security/crypto.ts";
 import { MemoryTransport } from "../../src/mail/transport.ts";
 import { fakeHttp } from "../support/fake-http.ts";
 import { MemoryStorage } from "../../src/storage/memory.ts";
+import type { ObjectStorage } from "../../src/storage/storage.ts";
 import { base32Decode, hotp, totpStep } from "../../src/security/totp.ts";
 
 export const TEST_DATABASE_URL = process.env["TEST_DATABASE_URL"];
@@ -44,7 +45,7 @@ export interface TestEnv {
 }
 
 /** Her test dosyası: migration'ları uygulanmış boş veritabanı + izole Redis anahtar alanı. */
-export async function createTestEnv(): Promise<TestEnv> {
+export async function createTestEnv(options: { storage?: ObjectStorage } = {}): Promise<TestEnv> {
   const name = `villa_api_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
   const admin = postgres(TEST_DATABASE_URL!, { max: 1, onnotice: () => undefined });
   await admin.unsafe(`CREATE DATABASE ${name}`);
@@ -54,7 +55,9 @@ export async function createTestEnv(): Promise<TestEnv> {
   const database = createDatabase({ url: url.toString(), maxConnections: 5 });
   const redis = new Redis(TEST_REDIS_URL!, { keyPrefix: `${name}:`, lazyConnect: false });
   const clock = new Clock();
-  const storage = new MemoryStorage();
+  // Varsayılan bellek deposu; yerel dosya deposu testleri kendi deposunu verir (o testlerde `env.storage`
+  // bellek deposu yardımcıları kullanılmaz).
+  const storage = (options.storage ?? new MemoryStorage()) as MemoryStorage;
   const routes: Parameters<typeof fakeHttp>[0] = {};
   const http = fakeHttp(routes);
   const mailer = new MemoryTransport();
@@ -77,7 +80,6 @@ export async function createTestEnv(): Promise<TestEnv> {
         fromName: "Test Villa",
         adminNotifyTo: ["ops@example.com"],
       },
-      kiraligim: { base: "https://kiraligim.example.com", apiKey: "kg_test_key" },
     },
   };
   const app = createApp({ version: "test", healthChecks: {}, admin: services });

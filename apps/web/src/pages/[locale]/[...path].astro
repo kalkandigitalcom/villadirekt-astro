@@ -1,12 +1,12 @@
 ---
-import { sitePath } from "@villa/domain";
+import { BUSINESS_TIME_ZONE, sitePath, todayIn } from "@villa/domain";
 import Layout from "../../components/Layout.astro";
 import type { SeoProps } from "../../components/Seo.astro";
-import type { BlogList, Home, Listing, Page, Post, SharedList, Site, Villa } from "../../lib/api.ts";
+import type { BlogList, BookingRequestData, Home, Listing, Page, Post, SearchData, SearchFilters, SharedFavorites, SharedList, Site, Villa } from "../../lib/api.ts";
 import { apiGet } from "../../lib/api.ts";
 import { t } from "../../lib/i18n.ts";
 import { env } from "../../lib/env.ts";
-import { cacheHeader, loadPage } from "../../lib/load.ts";
+import { cacheHeader, initialStay, loadPage } from "../../lib/load.ts";
 import HomeView from "../../views/HomeView.astro";
 import PageView from "../../views/PageView.astro";
 import BlogListView from "../../views/BlogListView.astro";
@@ -14,7 +14,14 @@ import PostView from "../../views/PostView.astro";
 import VillaView from "../../views/VillaView.astro";
 import ListingView from "../../views/ListingView.astro";
 import SharedListView from "../../views/SharedListView.astro";
+import FavoritesView from "../../views/FavoritesView.astro";
+import SharedFavoritesView from "../../views/SharedFavoritesView.astro";
 import CheckView from "../../views/CheckView.astro";
+import SearchView from "../../views/SearchView.astro";
+import BookingRequestView from "../../views/BookingRequestView.astro";
+import ContactView from "../../views/ContactView.astro";
+import OfferRequestView from "../../views/OfferRequestView.astro";
+import { searchQuery } from "../../lib/search.ts";
 import NotFoundView from "../../views/NotFoundView.astro";
 import UnavailableView from "../../views/UnavailableView.astro";
 
@@ -44,6 +51,8 @@ const crumbLd = (items: { name: string; path: string }[]) => ({
 
 let seo: Omit<SeoProps, "siteName" | "defaultLocale" | "locale"> | null = null;
 let categories: { name: string; path: string }[] = [];
+let homeFilters: SearchFilters | null = null;
+const today = todayIn(BUSINESS_TIME_ZONE, new Date());
 if (site && view.kind !== "unavailable") {
   const d = loaded.data;
   const pageSuffix = loaded.page && loaded.page > 1 ? ` — ${L.page} ${loaded.page}` : "";
@@ -52,6 +61,7 @@ if (site && view.kind !== "unavailable") {
   switch (view.kind) {
     case "home": {
       const home = d as Home;
+      homeFilters = await apiGet<SearchFilters>(`/search/${site.locale}/filters`);
       seo = {
         title: site.seo.title ?? site.hero.title ?? site.siteName ?? "Villa",
         description: site.seo.description ?? site.hero.subtitle,
@@ -62,6 +72,7 @@ if (site && view.kind !== "unavailable") {
           { "@type": "WebSite", name: site.siteName ?? undefined, url: `${env.siteOrigin}${sitePath(site.locale, "home")}`, inLanguage: site.locale },
           ...(orgLd ? [orgLd] : []),
           ...(home.villas.length ? [{ "@type": "ItemList", itemListElement: home.villas.map((v, i) => ({ "@type": "ListItem", position: i + 1, url: `${env.siteOrigin}${v.path}`, name: v.title })) }] : []),
+          ...(home.faqs?.length ? [{ "@type": "FAQPage", mainEntity: home.faqs.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })) }] : []),
         ],
       };
       break;
@@ -140,6 +151,12 @@ if (site && view.kind !== "unavailable") {
                 ...(v.location ? { geo: { "@type": "GeoCoordinates", latitude: v.location.lat, longitude: v.location.lng } } : {}),
                 ...(v.features.length ? { amenityFeature: v.features.map((f) => ({ "@type": "LocationFeatureSpecification", name: f, value: true })) } : {}),
                 ...(v.region.length ? { address: { "@type": "PostalAddress", addressLocality: v.region.at(-1)?.name, addressCountry: "TR" } } : {}),
+                ...(v.reviews && v.reviews.count > 0 && v.reviews.average !== null
+                  ? {
+                      aggregateRating: { "@type": "AggregateRating", ratingValue: v.reviews.average, reviewCount: v.reviews.count, bestRating: 5, worstRating: 1 },
+                      review: v.reviews.items.slice(0, 5).map((r) => ({ "@type": "Review", author: { "@type": "Person", name: r.guestName }, datePublished: r.createdAt.slice(0, 10), reviewBody: r.comment, reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 } })),
+                    }
+                  : {}),
               },
               ...(v.region.length ? [crumbLd([...v.region, { name: v.title, path }])] : []),
             ],
@@ -149,6 +166,8 @@ if (site && view.kind !== "unavailable") {
     case "region":
     case "villa_type": {
       const l = d as Listing;
+      // Sol panel (arama sayfasıyla aynı) için arama süzgeçleri (önbellekli uç).
+      homeFilters = await apiGet<SearchFilters>(`/search/${site.locale}/filters`);
       const base = sitePath(site.locale, view.kind, view.slug);
       seo = {
         title: (l.seoTitle ?? l.name) + pageSuffix,
@@ -165,8 +184,75 @@ if (site && view.kind !== "unavailable") {
       seo = { title: s.title ?? L.sharedListFor, path: `/${site.locale}/`, noindex: true };
       break;
     }
+    case "search": {
+      const { result } = d as SearchData;
+      const base = sitePath(site.locale, "search");
+      // Filtreli/sayfalı aramalar dizine girmez (sonsuz kombinasyon); filtresiz arama sayfası dizinlenir.
+      const filtered = searchQuery(result.applied, result.page) !== "";
+      seo = {
+        title: (result.applied.regions?.length ? `${result.applied.regions.map((r) => r.name).join(", ")} — ${L.searchTitle}` : L.searchTitle) + pageSuffix,
+        description: site.seo.description,
+        path: base,
+        alternates: filtered ? [] : site.locales.map((l) => ({ locale: l, path: sitePath(l, "search") })),
+        noindex: filtered,
+        image: site.seo.image,
+        jsonLd: [
+          crumbLd([{ name: L.home, path: sitePath(site.locale, "home") }, { name: L.sxVillas, path: base }]),
+          ...(result.items.length ? [{ "@type": "ItemList", itemListElement: result.items.map((v, i) => ({ "@type": "ListItem", position: i + 1, url: `${env.siteOrigin}${v.path}`, name: v.title })) }] : []),
+        ],
+      };
+      break;
+    }
+    case "all_villas": {
+      const { result } = d as SearchData;
+      const base = sitePath(site.locale, "all_villas");
+      const title = site.allVillas?.title || L.sxAllTitle;
+      // Sıralama/sayfa boyutu değişmiş liste dizine girmez; sayfalı liste dizinlenir (kanonik kendisi).
+      const reordered = searchQuery({ ...result.applied }, 1) !== "";
+      seo = {
+        title: (site.allVillas?.metaTitle || title) + pageSuffix,
+        description: site.allVillas?.metaDescription ?? site.seo.description,
+        path: pathWithPage(base),
+        alternates: reordered || (loaded.page ?? 1) > 1 ? [] : site.locales.map((l) => ({ locale: l, path: sitePath(l, "all_villas") })),
+        noindex: reordered,
+        image: site.pageHeroBackground ?? site.seo.image,
+        jsonLd: [
+          crumbLd([{ name: L.home, path: sitePath(site.locale, "home") }, { name: title, path: base }]),
+          ...(result.items.length ? [{ "@type": "ItemList", itemListElement: result.items.map((v, i) => ({ "@type": "ListItem", position: i + 1, url: `${env.siteOrigin}${v.path}`, name: v.title })) }] : []),
+        ],
+      };
+      break;
+    }
+    case "contact":
+      seo = {
+        title: L.contactTitle,
+        description: L.contactIntro,
+        path: sitePath(site.locale, "contact"),
+        alternates: site.locales.map((l) => ({ locale: l, path: sitePath(l, "contact") })),
+        image: site.seo.image,
+        jsonLd: orgLd ? [{ "@type": "ContactPage", name: L.contactTitle, url: `${env.siteOrigin}${sitePath(site.locale, "contact")}`, about: orgLd }] : [],
+      };
+      break;
+    case "offer_request":
+      seo = {
+        title: L.offerTitle,
+        description: L.offerIntro,
+        path: sitePath(site.locale, "offer_request"),
+        alternates: site.locales.map((l) => ({ locale: l, path: sitePath(l, "offer_request") })),
+        image: site.seo.image,
+      };
+      break;
+    case "booking_request":
+      seo = { title: L.bookingRequestTitle, path: sitePath(site.locale, "booking_request"), noindex: true };
+      break;
+    case "favorites":
+      seo = { title: L.favorites, path: sitePath(site.locale, "favorites"), noindex: true };
+      break;
+    case "shared_favorites":
+      seo = { title: L.favSharedTitle, path: sitePath(site.locale, "favorites"), noindex: true };
+      break;
     case "reservation_check":
-      seo = { title: L.checkTitle, path: sitePath(site.locale, "reservation_check"), noindex: true };
+      seo = { title: url.searchParams.get("talep") === "alindi" ? L.requestReceivedTitle : L.checkTitle, path: sitePath(site.locale, "reservation_check"), noindex: true };
       break;
     case "not_found":
       seo = { title: L.notFoundTitle, path: url.pathname, noindex: true };
@@ -179,14 +265,21 @@ if (site && view.kind !== "unavailable") {
   <UnavailableView />
 ) : (
   <Layout site={site} seo={seo}>
-    {view.kind === "home" && <HomeView site={site} data={loaded.data as Home} />}
+    {view.kind === "home" && <HomeView site={site} data={loaded.data as Home} filters={homeFilters} today={today} />}
+    {view.kind === "search" && <SearchView data={loaded.data as SearchData} locale={site.locale} today={today} />}
+    {view.kind === "all_villas" && <SearchView data={loaded.data as SearchData} locale={site.locale} today={today} mode="all" all={site.allVillas} cover={site.pageHeroBackground} />}
     {view.kind === "page" && <PageView data={loaded.data as Page} />}
     {(view.kind === "blog" || view.kind === "blog_category") && <BlogListView data={loaded.data as BlogList} locale={site.locale} categories={categories} />}
     {view.kind === "blog_post" && <PostView data={loaded.data as Post} locale={site.locale} />}
-    {(view.kind === "villa" || view.kind === "private_villa") && <VillaView data={loaded.data as Villa} locale={site.locale} />}
-    {(view.kind === "region" || view.kind === "villa_type") && <ListingView data={loaded.data as Listing} locale={site.locale} basePath={sitePath(site.locale, view.kind, view.slug)} />}
+    {(view.kind === "villa" || view.kind === "private_villa") && <VillaView data={loaded.data as Villa} locale={site.locale} initial={initialStay(url)} />}
+    {view.kind === "booking_request" && <BookingRequestView data={loaded.data as BookingRequestData} site={site} />}
+    {view.kind === "contact" && <ContactView site={site} />}
+    {view.kind === "offer_request" && <OfferRequestView site={site} filters={(loaded.data as { filters: SearchFilters }).filters} today={today} />}
+    {(view.kind === "region" || view.kind === "villa_type") && <ListingView data={loaded.data as Listing} locale={site.locale} basePath={sitePath(site.locale, view.kind, view.slug)} kind={view.kind} slug={view.slug} filters={homeFilters} today={today} />}
     {view.kind === "shared_list" && <SharedListView data={loaded.data as SharedList} locale={site.locale} />}
-    {view.kind === "reservation_check" && <CheckView locale={site.locale} />}
+    {view.kind === "favorites" && <FavoritesView locale={site.locale} />}
+    {view.kind === "shared_favorites" && <SharedFavoritesView data={loaded.data as SharedFavorites} locale={site.locale} />}
+    {view.kind === "reservation_check" && <CheckView locale={site.locale} justCreated={url.searchParams.get("talep") === "alindi"} />}
     {view.kind === "not_found" && <NotFoundView locale={site.locale} />}
   </Layout>
 )}

@@ -7,7 +7,15 @@ const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), 
 const external = Object.keys(pkg.dependencies ?? {}).filter((name) => !name.startsWith("@villa/"));
 
 await build({
-  entryPoints: { server: "src/server.ts", cli: "src/cli.ts", jobs: "src/jobs.ts" },
+  entryPoints: {
+    server: "src/server.ts",
+    cli: "src/cli.ts",
+    jobs: "src/jobs.ts",
+    migrate: "src/migrate.ts",
+    // Tek seferlik villadirekt taşıma araçları (docs/legacy/villadirekt-tasima.md); sunucuda çalıştırılır.
+    "import-villadirekt": "../../packages/db/scripts/import-villadirekt.ts",
+    "import-villadirekt-images": "scripts/import-villadirekt-images.ts",
+  },
   outdir: "dist",
   bundle: true,
   platform: "node",

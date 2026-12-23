@@ -1,39 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Card, KeyValue, Modal, SelectField } from "../components/ui.tsx";
-import { useVillaOptions, villaLabel } from "../features/reservations/hooks.ts";
-import { del, get, post } from "../lib/api.ts";
+import { Badge, Button, Card } from "../components/ui.tsx";
+import { get, post } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import { Icon } from "../components/icon.tsx";
 
 export const Route = createFileRoute("/_app/entegrasyonlar")({
   component: guarded(["integrations.view"], IntegrationsPage),
 });
 
-interface KiraligimStatus {
-  configured: boolean;
-  accountCursorSet: boolean;
-  webhookUrl: string | null;
-  webhookRegisteredAt: string | null;
-  webhookSecretStored: boolean;
-  lastSyncAt: string | null;
-  lastSyncOk: boolean | null;
-  lastErrorCode: string | null;
-  connections: {
-    id: string;
-    villaId: string;
-    propertyId: string;
-    propertyName: string | null;
-    status: string;
-    snapshotAt: string | null;
-    lastErrorCode: string | null;
-  }[];
-}
 interface KtbState {
   villaId: string;
   realTitle: string | null;
@@ -69,7 +49,7 @@ const LICENSE: Record<
   INVALID: { label: "Geçersiz", tone: "danger" },
 };
 
-/** Kiraligim ve KTB belge kontrolü. Anahtarlar sunucu ortam değişkenlerindedir; burada yalnız durum ve işlemler var. */
+/** KTB belge kontrolü. Anahtarlar sunucu ortam değişkenlerindedir; burada yalnız durum ve işlemler var. */
 function IntegrationsPage() {
   return (
     <RequirePermission perms={["integrations.view"]}>
@@ -78,281 +58,34 @@ function IntegrationsPage() {
         subtitle="Dış servis hataları yalnız kısa kodla gösterilir."
       />
       <div className="stack">
-        <KiraligimCard />
         <KtbCard />
       </div>
     </RequirePermission>
   );
 }
 
-function KiraligimCard() {
-  const can = useCan();
-  const q = useQuery({
-    queryKey: ["integrations", "kiraligim"],
-    queryFn: () => get<KiraligimStatus>("/integrations/kiraligim"),
-  });
-  const villas = useVillaOptions();
-  const [connect, setConnect] = useState(false);
-  const inv = { invalidate: [["integrations"], ["calendar"]] };
-  const sync = useAction(() => post("/integrations/kiraligim/sync"), {
-    success: "Senkronizasyon tamamlandı.",
-    ...inv,
-  });
-  const webhook = useAction(
-    (op: "register" | "rotate" | "delete") =>
-      op === "delete"
-        ? del("/integrations/kiraligim/webhook")
-        : post(
-            op === "rotate"
-              ? "/integrations/kiraligim/webhook/rotate"
-              : "/integrations/kiraligim/webhook",
-          ),
-    { success: "Webhook güncellendi.", ...inv },
-  );
-  const disconnect = useAction((id: string) => del(`/integrations/kiraligim/connections/${id}`), {
-    success: "Bağlantı kesildi.",
-    ...inv,
-  });
-  const snapshot = useAction(
-    (id: string) => post(`/integrations/kiraligim/connections/${id}/snapshot`),
-    { success: "Takvim yenilendi.", ...inv },
-  );
-  const edit = can("integrations.update");
-  const villaName = (id: string) => {
-    const v = villas.data?.find((x) => x.id === id);
-    return v ? villaLabel(v) : id.slice(0, 8);
-  };
+function IntegTitle({
+  mark,
+  name,
+  desc,
+  state,
+}: {
+  mark: string;
+  name: string;
+  desc: string;
+  state: { tone: "ok" | "danger" | "neutral"; label: string } | null;
+}) {
   return (
-    <Card
-      title="Kiraligim"
-      actions={
-        edit && q.data?.configured ? (
-          <>
-            <Button size="sm" busy={sync.isPending} onClick={() => sync.mutate(undefined)}>
-              Şimdi senkronize et
-            </Button>
-            <Button size="sm" variant="primary" onClick={() => setConnect(true)}>
-              Villa bağla
-            </Button>
-          </>
-        ) : null
-      }
-    >
-      <QueryView query={q}>
-        {(s) =>
-          !s.configured ? (
-            <EmptyState title="Kiraligim yapılandırılmamış">
-              Sunucu ortamında Kiraligim API anahtarı tanımlı değil. Canlıya geçiş kontrol listesine
-              bakın.
-            </EmptyState>
-          ) : (
-            <div className="stack">
-              <KeyValue
-                items={[
-                  [
-                    "Son senkron",
-                    s.lastSyncAt ? (
-                      <span>
-                        {formatDateTime(s.lastSyncAt)}{" "}
-                        {s.lastSyncOk ? (
-                          <Badge tone="success">Başarılı</Badge>
-                        ) : (
-                          <Badge tone="danger">Hata {s.lastErrorCode ?? ""}</Badge>
-                        )}
-                      </span>
-                    ) : (
-                      "—"
-                    ),
-                  ],
-                  [
-                    "Webhook",
-                    s.webhookRegisteredAt ? (
-                      <span>
-                        {s.webhookUrl} <Badge tone="success">Kayıtlı</Badge>
-                      </span>
-                    ) : (
-                      <Badge tone="warning">Kayıtlı değil — yalnız periyodik senkron</Badge>
-                    ),
-                  ],
-                ]}
-              />
-              {edit ? (
-                <div className="row">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    busy={webhook.isPending}
-                    onClick={() => webhook.mutate("register")}
-                  >
-                    Webhook kaydet
-                  </Button>
-                  {s.webhookRegisteredAt ? (
-                    <Button size="sm" variant="ghost" onClick={() => webhook.mutate("rotate")}>
-                      Gizli anahtarı yenile
-                    </Button>
-                  ) : null}
-                  {s.webhookRegisteredAt ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => confirm("Webhook silinsin mi?") && webhook.mutate("delete")}
-                    >
-                      Webhook sil
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-              {s.connections.length === 0 ? (
-                <EmptyState title="Bağlı villa yok" />
-              ) : (
-                <DataTable
-                  rows={s.connections}
-                  rowKey={(c) => c.id}
-                  columns={[
-                    { key: "v", header: "Villa", render: (c) => villaName(c.villaId) },
-                    {
-                      key: "p",
-                      header: "Kiraligim ilanı",
-                      render: (c) => c.propertyName ?? c.propertyId,
-                    },
-                    {
-                      key: "s",
-                      header: "Durum",
-                      render: (c) => (
-                        <Badge tone={c.status === "active" ? "success" : "warning"}>
-                          {c.status}
-                        </Badge>
-                      ),
-                    },
-                    {
-                      key: "t",
-                      header: "Son takvim",
-                      render: (c) => (c.snapshotAt ? formatDateTime(c.snapshotAt) : "—"),
-                      hideOnMobile: true,
-                    },
-                    {
-                      key: "e",
-                      header: "Hata",
-                      render: (c) => c.lastErrorCode ?? "—",
-                      hideOnMobile: true,
-                    },
-                    {
-                      key: "a",
-                      header: "",
-                      render: (c) =>
-                        edit ? (
-                          <span className="row">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              busy={snapshot.isPending && snapshot.variables === c.id}
-                              onClick={() => snapshot.mutate(c.id)}
-                            >
-                              Takvimi yenile
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() =>
-                                confirm(
-                                  "Bağlantı kesilsin mi? Kiraligim'den gelen bloklar kaldırılır.",
-                                ) && disconnect.mutate(c.id)
-                              }
-                            >
-                              Bağlantıyı kes
-                            </Button>
-                          </span>
-                        ) : null,
-                    },
-                  ]}
-                />
-              )}
-            </div>
-          )
-        }
-      </QueryView>
-      {connect ? (
-        <ConnectDialog
-          connected={new Set(q.data?.connections.map((c) => c.villaId))}
-          onClose={() => setConnect(false)}
-        />
-      ) : null}
-    </Card>
-  );
-}
-
-function ConnectDialog({ connected, onClose }: { connected: Set<string>; onClose: () => void }) {
-  const props = useQuery({
-    queryKey: ["integrations", "kiraligim", "properties"],
-    queryFn: async () =>
-      (await get<{ items: { id: string; name: string }[] }>("/integrations/kiraligim/properties"))
-        .items,
-  });
-  const villas = useVillaOptions();
-  const [f, setF] = useState({ propertyId: "", villaId: "" });
-  const m = useAction(
-    () =>
-      post("/integrations/kiraligim/connections", {
-        ...f,
-        propertyName: props.data?.find((p) => p.id === f.propertyId)?.name ?? null,
-      }),
-    {
-      success: "Villa bağlandı; mevcut doluluk alındı.",
-      invalidate: [["integrations"], ["calendar"]],
-      onSuccess: onClose,
-    },
-  );
-  return (
-    <Modal
-      open
-      title="Kiraligim ilanını villaya bağla"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Vazgeç</Button>
-          <Button
-            variant="primary"
-            disabled={!f.propertyId || !f.villaId}
-            busy={m.isPending}
-            onClick={() => m.mutate(undefined)}
-          >
-            Bağla
-          </Button>
-        </>
-      }
-    >
-      <QueryView
-        query={props}
-        isEmpty={(d) => d.length === 0}
-        empty={<EmptyState title="Kiraligim'de ilan yok" />}
-      >
-        {(items) => (
-          <div className="stack">
-            <SelectField
-              label="Kiraligim ilanı"
-              value={f.propertyId}
-              onChange={(e) => setF({ ...f, propertyId: e.target.value })}
-              options={[
-                { value: "", label: "Seçin" },
-                ...items.map((p) => ({ value: p.id, label: p.name })),
-              ]}
-            />
-            <SelectField
-              label="Villa"
-              value={f.villaId}
-              error={m.fieldErrors["villaId"]}
-              onChange={(e) => setF({ ...f, villaId: e.target.value })}
-              options={[
-                { value: "", label: "Seçin" },
-                ...(villas.data ?? [])
-                  .filter((v) => !v.deletedAt && !connected.has(v.id))
-                  .map((v) => ({ value: v.id, label: villaLabel(v) })),
-              ]}
-            />
-          </div>
-        )}
-      </QueryView>
-    </Modal>
+    <span className="integ-title">
+      <span className="integ-mark" aria-hidden>
+        {mark}
+      </span>
+      <span className="integ-name">
+        <span>{name}</span>
+        <span className="integ-desc">{desc}</span>
+      </span>
+      {state ? <span className={`integ-state tone-${state.tone}`}>{state.label}</span> : null}
+    </span>
   );
 }
 
@@ -367,7 +100,23 @@ function KtbCard() {
     invalidate: [["integrations", "ktb"], ["dashboard"]],
   });
   return (
-    <Card title="KTB turizm belgesi kontrolü">
+    <Card
+      className="integ-card"
+      title={
+        <IntegTitle
+          mark="KTB"
+          name="KTB turizm belgesi kontrolü"
+          desc="Villaların turizm belgesi geçerliliği"
+          state={
+            !q.data
+              ? null
+              : q.data.states.some((x) => x.reviewState === "needs_review")
+                ? { tone: "danger", label: "İnceleme bekleyen var" }
+                : { tone: "ok", label: "Sorun yok" }
+          }
+        />
+      }
+    >
       <QueryView
         query={q}
         isEmpty={(d) => d.states.length === 0}
@@ -379,6 +128,16 @@ function KtbCard() {
       >
         {(d) => (
           <div className="stack">
+            <div className="integ-stats">
+              {(Object.keys(LICENSE) as KtbState["currentStatus"][]).map((k) => (
+                <div key={k} className={`tone-${LICENSE[k].tone}`}>
+                  <span className="integ-k">{LICENSE[k].label}</span>
+                  <span className="integ-v">
+                    {d.states.filter((x) => x.currentStatus === k).length}
+                  </span>
+                </div>
+              ))}
+            </div>
             <DataTable
               rows={d.states}
               rowKey={(s) => s.villaId}
@@ -450,8 +209,23 @@ function KtbCard() {
                     {
                       key: "x",
                       header: "Sonuç",
-                      render: (r) =>
-                        `✓${r.validCount} ?${r.notFoundCount} ✗${r.invalidCount} !${r.checkFailedCount}`,
+                      render: (r) => (
+                        <span className="ktb-result">
+                          <span title="Geçerli">
+                            <Icon name="check" size={13} label="Geçerli" /> {r.validCount}
+                          </span>
+                          <span title="Bulunamadı">
+                            <Icon name="help" size={13} label="Bulunamadı" /> {r.notFoundCount}
+                          </span>
+                          <span title="Geçersiz">
+                            <Icon name="x" size={13} label="Geçersiz" /> {r.invalidCount}
+                          </span>
+                          <span title="Kontrol edilemedi">
+                            <Icon name="alert" size={13} label="Kontrol edilemedi" />{" "}
+                            {r.checkFailedCount}
+                          </span>
+                        </span>
+                      ),
                     },
                     {
                       key: "e",

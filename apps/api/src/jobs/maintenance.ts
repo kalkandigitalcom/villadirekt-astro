@@ -2,11 +2,11 @@ import { findShortGaps } from "@villa/domain";
 import {
   auditEvents,
   jobRuns,
-  kiraligimWebhookEvents,
   mailOutbox,
   mediaAssets,
   reservationShareLinks,
   sessions,
+  sharedFavoriteLists,
   shortGaps,
   storageDeletions,
   userTokens,
@@ -79,7 +79,6 @@ export const RETENTION_DAYS = {
   auditEvents: 730,
   mailOutbox: 180,
   jobRuns: 180,
-  webhookEvents: 30,
   sessions: 30,
   userTokens: 30,
   shareLinks: 90,
@@ -109,12 +108,6 @@ export async function cleanup(services: JobServices) {
       .where(lt(jobRuns.startedAt, ago(RETENTION_DAYS.jobRuns)))
       .returning({ id: jobRuns.id }),
   );
-  result["webhookEvents"] = count(
-    await db
-      .delete(kiraligimWebhookEvents)
-      .where(lt(kiraligimWebhookEvents.receivedAt, ago(RETENTION_DAYS.webhookEvents)))
-      .returning({ id: kiraligimWebhookEvents.eventId }),
-  );
   result["sessions"] = count(
     await db
       .delete(sessions)
@@ -142,6 +135,13 @@ export async function cleanup(services: JobServices) {
       .delete(reservationShareLinks)
       .where(lt(reservationShareLinks.expiresAt, ago(RETENTION_DAYS.shareLinks)))
       .returning({ id: reservationShareLinks.id }),
+  );
+  // Misafir favori paylaşımları: süresi dolan hemen silinir (geçici veri).
+  result["favoriteLists"] = count(
+    await db
+      .delete(sharedFavoriteLists)
+      .where(lt(sharedFavoriteLists.expiresAt, now()))
+      .returning({ id: sharedFavoriteLists.id }),
   );
   result["licenseRuns"] = count(
     await db

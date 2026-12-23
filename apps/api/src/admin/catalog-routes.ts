@@ -6,6 +6,8 @@ import {
 } from "@villa/contracts";
 import { isValidIban, maskIban, normalizeIban } from "@villa/domain";
 import {
+  distancePlaceTranslations,
+  distancePlaces,
   featureTranslations,
   features,
   houseRuleTranslations,
@@ -13,6 +15,7 @@ import {
   priceInclusionTranslations,
   priceInclusions,
   propertyOwners,
+  villaDistances,
   villaFeatureLinks,
   villaInclusionLinks,
   villaRuleLinks,
@@ -34,7 +37,7 @@ import { assertTranslationLocales, localeSettings, resolveSlug, syncRedirects } 
 import { access, AdminRouter } from "./router.ts";
 
 /**
- * KATALOG: villa tipleri, özellikler, ev kuralları, fiyata dahil olanlar.
+ * KATALOG: villa tipleri, özellikler, ev kuralları, fiyata dahil olanlar, mesafe yerleri.
  * Hepsi aynı kalıpta: çok dilli ad, sıra; villa tiplerinde ayrıca dil bazlı SEO slug'ı.
  * Kullanımdaki bir kayıt silinemez (villalardan sessizce kaybolmasın): önce villalardan kaldırılır.
  */
@@ -53,6 +56,8 @@ interface CatalogKind {
   links: PgTable;
   linkFk: PgColumn;
   slug: boolean;
+  /** Özellik, ev kuralı ve fiyata dahil: ikon anahtarı sütunu. */
+  icon?: PgColumn;
 }
 
 const KINDS: CatalogKind[] = [
@@ -83,6 +88,7 @@ const KINDS: CatalogKind[] = [
     links: villaFeatureLinks,
     linkFk: villaFeatureLinks.featureId,
     slug: false,
+    icon: features.icon,
   },
   {
     path: "house-rules",
@@ -97,6 +103,7 @@ const KINDS: CatalogKind[] = [
     links: villaRuleLinks,
     linkFk: villaRuleLinks.ruleId,
     slug: false,
+    icon: houseRules.icon,
   },
   {
     path: "price-inclusions",
@@ -111,6 +118,23 @@ const KINDS: CatalogKind[] = [
     links: villaInclusionLinks,
     linkFk: villaInclusionLinks.inclusionId,
     slug: false,
+    icon: priceInclusions.icon,
+  },
+  {
+    // Mesafe yerleri: villa mesafelerinde seçilir; kullanım = bu yere bağlı mesafe satırı sayısı.
+    path: "distance-places",
+    entity: "distance_place",
+    table: distancePlaces,
+    translations: distancePlaceTranslations,
+    translationFk: distancePlaceTranslations.placeId,
+    fkKey: "placeId",
+    fkColumn: "place_id",
+    linkColumn: "place_id",
+    nameColumn: "title",
+    links: villaDistances,
+    linkFk: villaDistances.placeId,
+    slug: false,
+    icon: distancePlaces.icon,
   },
 ];
 
@@ -132,6 +156,7 @@ async function listItems(
       id: kind.table.id,
       sortOrder: kind.table.sortOrder,
       ...(kind.slug ? { showOnHomepage: villaTypes.showOnHomepage } : {}),
+      ...(kind.icon ? { icon: sql<string | null>`${kind.icon}` } : {}),
       usage: sql<number>`(SELECT count(*)::int FROM ${sql.identifier(getTableName(kind.links))} l WHERE l.${sql.identifier(kind.linkColumn)} = ${sql.identifier(getTableName(kind.table))}.id)`,
       translations: sql<
         ItemTranslation[]
@@ -221,6 +246,7 @@ export function catalogRoutes(): AdminRouter[] {
               ...(kind.slug && input.showOnHomepage !== undefined
                 ? { showOnHomepage: input.showOnHomepage }
                 : {}),
+              ...(kind.icon && input.icon !== undefined ? { icon: input.icon } : {}),
             })
             .returning({ id: kind.table.id }),
         ) as { id: string };
@@ -254,6 +280,7 @@ export function catalogRoutes(): AdminRouter[] {
         if (input.sortOrder !== undefined) set["sortOrder"] = input.sortOrder;
         if (kind.slug && input.showOnHomepage !== undefined)
           set["showOnHomepage"] = input.showOnHomepage;
+        if (kind.icon && input.icon !== undefined) set["icon"] = input.icon;
         if (Object.keys(set).length > 0)
           await tx.update(kind.table).set(set).where(eq(kind.table.id, id));
         if (input.translations)

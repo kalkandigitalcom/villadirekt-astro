@@ -16,6 +16,7 @@ import {
   locales,
   paymentMethods,
   paymentMethodTranslations,
+  pages,
   siteSettings,
   siteSettingsTranslations,
   westernUnionAccounts,
@@ -86,6 +87,9 @@ const SITE_IMAGE_FIELDS = [
   "heroBackgroundAssetId",
   "pageHeroBackgroundAssetId",
   "watermarkLogoAssetId",
+  "faviconAssetId",
+  "adminLogoAssetId",
+  "adminIconAssetId",
 ] as const;
 type SiteImageField = (typeof SITE_IMAGE_FIELDS)[number];
 const SITE_IMAGE_PURPOSE: Record<SiteImageField, AssetPurpose> = {
@@ -95,6 +99,9 @@ const SITE_IMAGE_PURPOSE: Record<SiteImageField, AssetPurpose> = {
   heroBackgroundAssetId: "hero_background",
   pageHeroBackgroundAssetId: "page_hero_background",
   watermarkLogoAssetId: "watermark_logo",
+  faviconAssetId: "favicon",
+  adminLogoAssetId: "admin_logo",
+  adminIconAssetId: "admin_icon",
 };
 
 async function siteImagesView(services: Pick<AdminServices, "db" | "storage">) {
@@ -169,6 +176,15 @@ export function settingsRoutes(): AdminRouter {
         { path: "defaultLocale", message: "Dil kapalı veya tanımsız" },
       ]);
     assertTranslationLocales(input.translations, ls, { requireDefault: false });
+    for (const field of ["privacyPageId", "termsPageId", "cookiePageId"] as const) {
+      const id = input[field];
+      if (!id) continue;
+      const [page] = await db.select({ id: pages.id }).from(pages).where(eq(pages.id, id));
+      if (!page)
+        throw new AppError("VALIDATION_FAILED", "Seçilen sayfa bulunamadı.", [
+          { path: field, message: "Sayfa bulunamadı" },
+        ]);
+    }
     const after = await withActor(db, auth.userId, async (tx) => {
       const [current] = await tx.select().from(siteSettings).for("update");
       if (!current) throw new Error("site_settings yok");
@@ -183,6 +199,10 @@ export function settingsRoutes(): AdminRouter {
         expectedUpdatedAt: _e,
         prepaymentPercent,
         watermarkOpacity,
+        privacyPageId,
+        termsPageId,
+        cookiePageId,
+        gtmContainerId,
         ...rest
       } = input;
       await tx
@@ -191,6 +211,10 @@ export function settingsRoutes(): AdminRouter {
           ...rest,
           prepaymentRateBp: percentToBasisPoints(prepaymentPercent),
           watermarkOpacity: watermarkOpacity === null ? null : watermarkOpacity.toFixed(2),
+          ...(privacyPageId !== undefined ? { privacyPageId } : {}),
+          ...(termsPageId !== undefined ? { termsPageId } : {}),
+          ...(cookiePageId !== undefined ? { cookiePageId } : {}),
+          ...(gtmContainerId !== undefined ? { gtmContainerId } : {}),
         })
         .where(eq(siteSettings.id, 1));
       await tx.delete(siteSettingsTranslations);
@@ -209,7 +233,7 @@ export function settingsRoutes(): AdminRouter {
       });
       return view;
     });
-    await bumpCache(redis, "settings", "villas");
+    await bumpCache(redis, "settings", "villas", "content");
     return c.json(after);
   });
 

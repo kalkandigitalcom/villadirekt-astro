@@ -1,5 +1,7 @@
 import { assetsRoutes, coverRoutes } from "./assets.ts";
 import { blogCategoriesRoutes, blogPostsRoutes, pagesRoutes } from "./content-routes.ts";
+import { faqRoutes } from "./faq-routes.ts";
+import { reviewsRoutes } from "./reviews-routes.ts";
 import { menuRoutes, sharedListsRoutes } from "./menu-routes.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -56,6 +58,8 @@ export function createAdminApi(services: AdminServices) {
     ...coverRoutes(),
     pagesRoutes(),
     blogCategoriesRoutes(),
+    faqRoutes(),
+    reviewsRoutes(),
     blogPostsRoutes(),
     menuRoutes(),
     sharedListsRoutes(),

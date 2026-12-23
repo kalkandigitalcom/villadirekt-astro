@@ -1,0 +1,542 @@
+import { villas } from "@villa/db/schema";
+import { eq } from "drizzle-orm";
+import { bumpCache } from "../../src/http/cache.ts";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  createRegion,
+  createVilla,
+  expectStatus,
+  json,
+  saveBody,
+  type VillaDoc,
+} from "./fixtures.ts";
+import {
+  bootstrapSuperAdmin,
+  createTestEnv,
+  ensureSession,
+  hasInfra,
+  type LoggedIn,
+  type TestEnv,
+} from "./harness.ts";
+
+/**
+ * FAZ 8.2 — public villa araması ve liste fiyatları (ADR 0016 §8). Gerçek veritabanı + Redis; tek kullanımlık
+ * test veritabanı (geliştirme verisine dokunulmaz).
+ */
+const Y = 2027;
+const d = (m: number, day: number) =>
+  `${Y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+interface Item {
+  id: string;
+  title: string;
+  slug: string;
+  path: string;
+  fromNightlyMinor: number | null;
+  stay: {
+    nights: number;
+    accommodationMinor: number;
+    totalMinor: number;
+    nightlyAverageMinor: number;
+  } | null;
+}
+interface Result {
+  items: Item[];
+  total: number;
+  page: number;
+  perPage: number;
+  dateError: string | null;
+  applied: Record<string, unknown>;
+}
+
+describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () => {
+  let env: TestEnv;
+  let root: LoggedIn;
+  const ids: Record<string, string> = {};
+  let featureId = "";
+
+  const pub = (path: string) =>
+    env.app.request(`/public/v1${path}`, { headers: { "x-real-ip": "198.51.100.20" } });
+  const search = async (qs = "") =>
+    json<Result>(await expectStatus(await pub(`/search/tr${qs ? `?${qs}` : ""}`), 200));
+  const titles = (r: Result) => r.items.map((i) => i.title);
+
+  async function villa(
+    title: string,
+    region: string | null,
+    opts: {
+      guests?: number | null;
+      bedrooms?: number;
+      price?: { amount: string; currency: "TRY" | "EUR" };
+      minNights?: number;
+      active?: boolean;
+      changes?: Record<string, unknown>;
+      sortOrder?: number;
+    },
+  ) {
+    const v = await createVilla(root, title, region);
+    const doc = await json<VillaDoc>(await root.client.get(`/villas/${v.id}`));
+    if (opts.changes)
+      await expectStatus(
+        await root.client.put(`/villas/${v.id}`, saveBody(doc, opts.changes)),
+        200,
+      );
+    await env.database.db
+      .update(villas)
+      .set({
+        isActive: opts.active ?? true,
+        maxGuests: opts.guests === undefined ? 6 : opts.guests,
+        bedrooms: opts.bedrooms ?? 3,
+        minimumStayNights: opts.minNights ?? null,
+        sortOrder: opts.sortOrder ?? 0,
+      })
+      .where(eq(villas.id, v.id));
+    if (opts.price)
+      await expectStatus(
+        await root.client.post(`/villas/${v.id}/prices`, {
+          firstNight: d(1, 1),
+          lastNight: d(12, 30),
+          nightlyAmount: opts.price.amount,
+          currency: opts.price.currency,
+        }),
+        201,
+      );
+    ids[title] = v.id;
+    return v.id;
+  }
+
+  beforeAll(async () => {
+    env = await createTestEnv();
+    root = await bootstrapSuperAdmin(env);
+    await expectStatus(await root.client.put("/exchange-rates/EUR", { rate: "40" }), 200);
+    const kalkan = await createRegion(root, "Kalkan");
+    const kiziltas = await createRegion(root, "Kızıltaş", kalkan);
+    const kas = await createRegion(root, "Kaş");
+    // Villası olmayan bölge (yalnız pasif villa) filtre listesinde görünmez.
+    const bos = await createRegion(root, "Boş Koy");
+    const type = await json<{ id: string }>(
+      await expectStatus(
+        await root.client.post("/villa-types", {
+          translations: [{ locale: "tr", name: "Lüks Villa" }],
+        }),
+        201,
+      ),
+    );
+    // İkinci tip yalnız Kaş Villa'da; üçüncü tipin villası yok (filtre listesinde görünmez).
+    const aile = await json<{ id: string }>(
+      await expectStatus(
+        await root.client.post("/villa-types", {
+          translations: [{ locale: "tr", name: "Aile Villası" }],
+        }),
+        201,
+      ),
+    );
+    await expectStatus(
+      await root.client.post("/villa-types", {
+        translations: [{ locale: "tr", name: "Boş Tip" }],
+      }),
+      201,
+    );
+    featureId = (
+      await json<{ id: string }>(
+        await expectStatus(
+          await root.client.post("/features", { translations: [{ locale: "tr", name: "Jakuzi" }] }),
+          201,
+        ),
+      )
+    ).id;
+    await villa("Deniz Villa", kiziltas, {
+      guests: 8,
+      bedrooms: 4,
+      price: { amount: "5000", currency: "TRY" },
+      sortOrder: 2,
+      changes: {
+        typeIds: [type.id],
+        featureIds: [featureId],
+        cleaningFeeMinor: 150_000,
+        cleaningCurrency: "TRY",
+        poolHeatingFeeMinor: 50_000,
+        poolHeatingCurrency: "TRY",
+        poolHeatingMonths: [1, 2, 3, 4, 5, 10, 11, 12],
+        pools: [
+          { kind: "main", widthM: 4, lengthM: 8, depthM: 1.5, sheltered: true, poolType: null },
+          { kind: "child", widthM: 2, lengthM: 3, depthM: 0.5, sheltered: false, poolType: null },
+        ],
+      },
+    });
+    await villa("Orman Villa", kalkan, {
+      guests: 4,
+      bedrooms: 2,
+      price: { amount: "100", currency: "EUR" },
+      minNights: 5,
+      sortOrder: 1,
+    });
+    await villa("Kaş Villa", kas, {
+      guests: 6,
+      price: { amount: "3000", currency: "TRY" },
+      sortOrder: 3,
+      changes: { typeIds: [aile.id] },
+    });
+    await villa("Taslak Villa", kas, { price: { amount: "1000", currency: "TRY" }, active: false });
+    await villa("Fiyatsız Villa", kas, { guests: null, sortOrder: 4 });
+    await villa("Pasif Koy Villa", bos, { active: false });
+    await expectStatus(
+      await root.client.post(`/villas/${ids["Kaş Villa"]}/blocks`, {
+        firstNight: d(6, 10),
+        lastNight: d(6, 19),
+      }),
+      201,
+    );
+  });
+  afterAll(() => env?.close());
+  beforeEach(async () => ensureSession(env, root));
+
+  it("filtresiz: yalnız yayındaki villalar, önerilen sırada; başlangıç fiyatı TRY; iç başlık sızmaz", async () => {
+    const r = await search();
+    expect(titles(r)).toEqual(["Orman Villa", "Deniz Villa", "Kaş Villa", "Fiyatsız Villa"]);
+    expect(r.total).toBe(4);
+    const price = Object.fromEntries(r.items.map((i) => [i.title, i.fromNightlyMinor]));
+    expect(price).toEqual({
+      "Orman Villa": 400_000,
+      "Deniz Villa": 500_000,
+      "Kaş Villa": 300_000,
+      "Fiyatsız Villa": null,
+    });
+    expect(r.items.every((i) => i.stay === null)).toBe(true);
+    const raw = JSON.stringify(r);
+    for (const leak of ["realTitle", "commission", "owner", "Taslak"])
+      expect(raw).not.toContain(leak);
+  });
+
+  it("bölge alt ağacı, tip, özellik, havuz, kişi ve yatak odası", async () => {
+    expect(titles(await search("region=kalkan"))).toEqual(["Orman Villa", "Deniz Villa"]);
+    expect(titles(await search("region=kiziltas"))).toEqual(["Deniz Villa"]);
+    // Çoklu bölge: virgülle; herhangi birindeki villalar (alt bölgeler dahil), geçersiz slug atılır.
+    const multi = await search("region=kiziltas,kas,yok-boyle");
+    expect(titles(multi).sort()).toEqual(["Deniz Villa", "Fiyatsız Villa", "Kaş Villa"]);
+    expect(multi.applied).toMatchObject({
+      region: null,
+      regions: [
+        { slug: "kiziltas", name: "Kızıltaş" },
+        { slug: "kas", name: "Kaş" },
+      ],
+    });
+    expect((await search("region=kas")).applied).toMatchObject({
+      region: { slug: "kas", name: "Kaş" },
+      regions: [{ slug: "kas", name: "Kaş" }],
+    });
+    expect(titles(await search("type=luks-villa"))).toEqual(["Deniz Villa"]);
+    // Çoklu tip AND: villa seçilen tiplerin hepsine sahip olmalı (Deniz yalnız Lüks, Kaş yalnız Aile).
+    const multiType = await search("type=luks-villa,aile-villasi,yok");
+    expect(titles(multiType)).toEqual([]);
+    expect(multiType.applied).toMatchObject({
+      type: null,
+      types: [
+        { slug: "luks-villa", name: "Lüks Villa" },
+        { slug: "aile-villasi", name: "Aile Villası" },
+      ],
+    });
+    expect(titles(await search(`features=${featureId}`))).toEqual(["Deniz Villa"]);
+    for (const f of ["childPool=1", "shelteredPool=1", "heatedPool=1"])
+      expect(titles(await search(f))).toEqual(["Deniz Villa"]);
+    expect(titles(await search("indoorPool=1"))).toEqual([]);
+    expect(titles(await search("guests=6"))).toEqual(["Deniz Villa", "Kaş Villa"]);
+    expect(titles(await search("bedrooms=4"))).toEqual(["Deniz Villa"]);
+  });
+
+  it("tarih: dolu villa, minimum konaklama ve fiyatsız villa elenir; toplam fiyat teklif motoruyla aynı", async () => {
+    const r = await search(`checkIn=${d(6, 10)}&checkOut=${d(6, 15)}`);
+    expect(titles(r)).toEqual(["Orman Villa", "Deniz Villa"]);
+    const deniz = r.items.find((i) => i.title === "Deniz Villa");
+    expect(deniz?.stay).toEqual({
+      nights: 5,
+      accommodationMinor: 2_500_000,
+      cleaningMinor: 150_000,
+      totalMinor: 2_650_000,
+      totalBeforeDiscountMinor: 2_650_000,
+      nightlyAverageMinor: 500_000,
+    });
+    expect(r.applied).toMatchObject({ checkIn: d(6, 10), checkOut: d(6, 15) });
+
+    // Aynı tarihler için teklif ucu aynı konaklama ve temizlik tutarını verir
+    const quote = await json<{
+      fullPayment: { accommodationMinor: number; cleaningMinor: number };
+    }>(
+      await expectStatus(
+        await env.app.request("/public/v1/quote", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-real-ip": "198.51.100.20" },
+          body: JSON.stringify({
+            villaId: deniz?.id,
+            checkIn: d(6, 10),
+            checkOut: d(6, 15),
+            poolHeating: false,
+          }),
+        }),
+        200,
+      ),
+    );
+    expect(quote.fullPayment.accommodationMinor + quote.fullPayment.cleaningMinor).toBe(
+      deniz?.stay?.totalMinor,
+    );
+
+    // 3 gece: Orman Villa'nın minimumu 5
+    expect(titles(await search(`checkIn=${d(6, 10)}&checkOut=${d(6, 13)}`))).toEqual([
+      "Deniz Villa",
+    ]);
+  });
+
+  it("esnek tarih (flex): ana tarihte dolu, ±3 gün içinde boş villa ayrı listede; ana tarih/toplam değişmez", async () => {
+    const qs = `checkIn=${d(6, 17)}&checkOut=${d(6, 20)}`;
+    const plain = await search(qs);
+    expect(titles(plain)).toEqual(["Deniz Villa"]);
+    expect(plain).toMatchObject({ flexible: [], flexibleCount: 0 });
+    const r = await search(`${qs}&flex=1`);
+    // Kaş Villa 10–19 Haziran gecesi dolu: 20 Haziran girişli pencere boş → esnek sonuç (fiyatsız).
+    expect(titles(r)).toEqual(["Deniz Villa"]);
+    expect(r.total).toBe(1);
+    expect(r).toMatchObject({ flexibleCount: 1 });
+    expect((r as unknown as { flexible: Item[] }).flexible.map((v) => [v.title, v.stay])).toEqual([
+      ["Kaş Villa", null],
+    ]);
+    expect(r.applied).toMatchObject({ flex: true, checkIn: d(6, 17), checkOut: d(6, 20) });
+    // ±3 gün içinde hiç boş pencere yoksa esnek sonuç yok (Kaş 10–19 dolu; 12–15 aramasında 9–12 / 15–18 dolu).
+    expect(await search(`checkIn=${d(6, 13)}&checkOut=${d(6, 16)}&flex=1`)).toMatchObject({
+      flexibleCount: 0,
+    });
+    // Tarihsiz esnek arama etkisiz; çocuk sayısı toplamdan küçük tutulur.
+    expect((await search("flex=1")).applied).toMatchObject({ flex: false });
+    expect((await search("guests=3&children=5")).applied).toMatchObject({ guests: 3, children: 2 });
+    expect((await search("children=2")).applied).toMatchObject({ guests: null, children: 0 });
+  });
+
+  it("sayfa boyutu 12/30/50/100 (geçersiz → 12); sayfa toplamı aşarsa son sayfa", async () => {
+    expect((await search("pageSize=30")).perPage).toBe(30);
+    expect((await search("pageSize=7")).perPage).toBe(12);
+    expect(await search("page=9")).toMatchObject({ page: 1, total: 4 });
+  });
+
+  it("kapasite sıralaması artan/azalan; kapasitesi bilinmeyen sonda", async () => {
+    expect(titles(await search("sort=capacity_asc"))).toEqual([
+      "Orman Villa",
+      "Kaş Villa",
+      "Deniz Villa",
+      "Fiyatsız Villa",
+    ]);
+  });
+
+  it("fiyat aralığı ve sıralama; ters aralık düzeltilir; fiyatsız villa fiyat sıralamasında sonda", async () => {
+    expect(titles(await search("priceMax=4000"))).toEqual(["Orman Villa", "Kaş Villa"]);
+    expect(titles(await search("priceMin=4000&priceMax=5000&sort=price_desc"))).toEqual([
+      "Deniz Villa",
+      "Orman Villa",
+    ]);
+    expect((await search("priceMin=5000&priceMax=4000")).applied).toMatchObject({
+      priceMin: 4000,
+      priceMax: 5000,
+    });
+    expect(titles(await search("sort=price_asc"))).toEqual([
+      "Kaş Villa",
+      "Orman Villa",
+      "Deniz Villa",
+      "Fiyatsız Villa",
+    ]);
+    expect(titles(await search("sort=capacity_desc"))).toEqual([
+      "Deniz Villa",
+      "Kaş Villa",
+      "Orman Villa",
+      "Fiyatsız Villa",
+    ]);
+  });
+
+  it("geçersiz parametre hata değil, yok sayılır; tarih hatası açıklanır", async () => {
+    const r = await search("guests=abc&region=yok-boyle-bolge&features=x,y&sort=zz&page=-3");
+    expect(r.total).toBe(4);
+    expect(r.applied).toMatchObject({
+      guests: null,
+      region: null,
+      features: [],
+      sort: "recommended",
+    });
+    expect((await search(`checkIn=${d(6, 10)}`)).dateError).toMatch(/birlikte/);
+    expect((await search("checkIn=2020-01-01&checkOut=2020-01-05")).dateError).toMatch(/geçmiş/);
+    expect((await search(`checkIn=${d(6, 15)}&checkOut=${d(6, 10)}`)).dateError).toMatch(/sonra/);
+    const bad = await search(`checkIn=${d(1, 1)}&checkOut=${d(12, 1)}`);
+    expect(bad.dateError).toMatch(/En fazla/);
+    expect(bad.applied).toMatchObject({ checkIn: null, checkOut: null });
+  });
+
+  it("sayfalama gerçek toplamla; olmayan dil 404", async () => {
+    const r = await search("pageSize=12&page=2");
+    expect(r).toMatchObject({ total: 4, page: 1 });
+    expect((await pub("/search/de")).status).toBe(404);
+    expect((await pub("/search/x1")).status).toBe(404);
+  });
+
+  it("filtre seçenekleri: bölgeler ağaç sırasında derinlikle; tipler ve özellikler", async () => {
+    const f = await json<{
+      regions: { slug: string; name: string; depth: number }[];
+      types: { slug: string }[];
+      features: { id: string; name: string }[];
+    }>(await expectStatus(await pub("/search/tr/filters"), 200));
+    // Villa sayısı alt bölgeleri kapsar (Kalkan: Orman + Kızıltaş'taki Deniz); pasif villa sayılmaz.
+    expect(f.regions).toEqual([
+      { slug: "kalkan", name: "Kalkan", depth: 0, villaCount: 2 },
+      { slug: "kiziltas", name: "Kızıltaş", depth: 1, villaCount: 1 },
+      { slug: "kas", name: "Kaş", depth: 0, villaCount: 2 },
+    ]);
+    expect(f.types.map((t) => t.slug).sort()).toEqual(["aile-villasi", "luks-villa"]);
+    expect(f.features).toEqual([{ id: featureId, name: "Jakuzi" }]);
+  });
+
+  it("bölge listesi ve villa detayı başlangıç fiyatını gösterir", async () => {
+    const region = await json<{ villas: Item[] }>(
+      await expectStatus(await pub("/regions/tr/kalkan"), 200),
+    );
+    expect(region.villas.map((v) => [v.title, v.fromNightlyMinor])).toEqual([
+      ["Orman Villa", 400_000],
+      ["Deniz Villa", 500_000],
+    ]);
+    const deniz = (await search("region=kiziltas")).items[0];
+    const detail = await json<{
+      fromNightlyMinor: number | null;
+      pricePeriods: { firstNight: string; lastNight: string; nightlyMinor: number }[];
+      rates: Record<string, number>;
+    }>(await expectStatus(await pub(`/villas/tr/${deniz?.slug}`), 200));
+    expect(detail.fromNightlyMinor).toBe(500_000);
+    // Fiyat tablosu: dönem başına gecelik TRY (son gece dahil).
+    expect(detail.pricePeriods).toHaveLength(1);
+    expect(detail.pricePeriods[0]).toMatchObject({ lastNight: d(12, 30), nightlyMinor: 500_000 });
+    // Para birimi seçimi için yalnız tanımlı kurlar (testte EUR = 40).
+    expect(detail.rates).toEqual({ EUR: 40 });
+    // Site ayarı da kurları taşır (başlıktaki para birimi seçici için).
+    const site = await json<{ rates: Record<string, number> }>(
+      await expectStatus(await pub("/site/tr"), 200),
+    );
+    expect(site.rates).toEqual({ EUR: 40 });
+  });
+
+  it("başlık araması: villa adıyla (Türkçe/büyük-küçük harf duyarsız), önce adla başlayanlar; kısa sorgu boş", async () => {
+    type R = {
+      items: { title: string; path: string; image: unknown; regionName: string | null }[];
+    };
+    const q = async (text: string) =>
+      json<R>(
+        await expectStatus(await pub(`/search/tr/villas?q=${encodeURIComponent(text)}`), 200),
+      );
+    expect((await q("d")).items).toEqual([]);
+    const all = (await search("")).items.map((x) => x.title);
+    const first = all[0]!;
+    const part = first.slice(1, 4).toLocaleUpperCase("tr");
+    const res = await q(part);
+    expect(res.items.map((x) => x.title)).toContain(first);
+    expect(res.items[0]).toHaveProperty("path");
+    expect((await q("%_%")).items).toEqual([]);
+    // Gerçek adla da bulunur; yanıtta gerçek ad yer almaz.
+    const target = (await search("")).items[0]!;
+    await env.database.db
+      .update(villas)
+      .set({ realTitle: "Gizli Çınar Evi" })
+      .where(eq(villas.id, target.id));
+    const byReal = await q("cinar ev");
+    expect(byReal.items.map((x) => x.title)).toEqual([target.title]);
+    expect(JSON.stringify(byReal)).not.toContain("Çınar");
+  });
+
+  it("ek ücretler: TL'ye çevrilmiş temizlik (ücretsiz gece eşiğiyle), depozito ve havuz ısıtma; tanımsız null", async () => {
+    const deniz = (await search("region=kiziltas")).items[0];
+    await env.database.db
+      .update(villas)
+      .set({
+        cleaningFeeMinor: 50_000,
+        cleaningCurrency: "EUR",
+        cleaningWaivedFromNights: 7,
+        depositMinor: 1_000_000,
+        depositCurrency: "TRY",
+        poolHeatingFeeMinor: null,
+      })
+      .where(eq(villas.id, deniz!.id));
+    await bumpCache(env.services.redis, "villas");
+    const detail = await json<{ fees: Record<string, unknown> }>(
+      await expectStatus(await pub(`/villas/tr/${deniz?.slug}`), 200),
+    );
+    expect(detail.fees).toEqual({
+      cleaningMinor: 2_000_000, // 500 € × 40
+      cleaningFreeFromNights: 7,
+      depositMinor: 1_000_000,
+      poolHeatingNightlyMinor: null,
+      poolHeatingMonths: null,
+    });
+  });
+
+  it("özellik ikonları: boşsa addan öneri; seçilen ikon ve site ayarındaki renk/boyut detayda; geçersiz ikon 400", async () => {
+    type Detail = {
+      featureItems: { name: string; icon: string }[];
+      featureIconStyle: { color: string; size: number };
+    };
+    const deniz = (await search("region=kiziltas")).items[0];
+    const detail = async () =>
+      json<Detail>(await expectStatus(await pub(`/villas/tr/${deniz?.slug}`), 200));
+    expect((await detail()).featureItems).toEqual([{ name: "Jakuzi", icon: "bath" }]);
+    expect((await detail()).featureIconStyle).toEqual({ color: "#5f5a54", size: 24 });
+    expect((await root.client.patch(`/features/${featureId}`, { icon: "yok-boyle" })).status).toBe(
+      400,
+    );
+    const saved = await json<{ icon: string | null }>(
+      await expectStatus(await root.client.patch(`/features/${featureId}`, { icon: "flame" }), 200),
+    );
+    expect(saved.icon).toBe("flame");
+    expect((await detail()).featureItems).toEqual([{ name: "Jakuzi", icon: "flame" }]);
+    // Site ayarı: renk ve boyut.
+    const settings = await json<Record<string, unknown> & { updatedAt: string }>(
+      await expectStatus(await root.client.get("/settings"), 200),
+    );
+    const { updatedAt, ...rest } = settings;
+    const body = Object.fromEntries(
+      Object.entries(rest).filter(([k]) =>
+        [
+          "siteName",
+          "contactEmail",
+          "contactPhone",
+          "contactAddress",
+          "mailFromAddress",
+          "mailFromName",
+          "defaultLocale",
+          "multilingualEnabled",
+          "prepaymentPercent",
+          "maxStayNights",
+          "orphanGapRuleEnabled",
+          "heroEnabled",
+          "heroPrimaryCtaHref",
+          "heroSecondaryCtaHref",
+          "watermarkEnabled",
+          "watermarkOpacity",
+          "watermarkPosition",
+          "watermarkSizePercent",
+          "translations",
+        ].includes(k),
+      ),
+    );
+    expect(
+      (
+        await root.client.put("/settings", {
+          ...body,
+          expectedUpdatedAt: updatedAt,
+          featureIconColor: "red",
+        })
+      ).status,
+    ).toBe(400);
+    await expectStatus(
+      await root.client.put("/settings", {
+        ...body,
+        expectedUpdatedAt: updatedAt,
+        featureIconColor: "#0E6B6B",
+        featureIconSize: 28,
+      }),
+      200,
+    );
+    expect((await detail()).featureIconStyle).toEqual({ color: "#0E6B6B", size: 28 });
+    await expectStatus(await root.client.patch(`/features/${featureId}`, { icon: null }), 200);
+    expect((await detail()).featureItems[0]?.icon).toBe("bath");
+  });
+});

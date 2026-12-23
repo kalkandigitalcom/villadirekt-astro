@@ -20,6 +20,7 @@ import { Route as AppBolgelerRouteImport } from './routes/_app.bolgeler'
 import { Route as AppDenetimRouteImport } from './routes/_app.denetim'
 import { Route as AppEntegrasyonlarRouteImport } from './routes/_app.entegrasyonlar'
 import { Route as AppFinansRouteImport } from './routes/_app.finans'
+import { Route as AppIcalKayitlariRouteImport } from './routes/_app.ical-kayitlari'
 import { Route as AppKatalogRouteImport } from './routes/_app.katalog'
 import { Route as AppPaylasimListeleriRouteImport } from './routes/_app.paylasim-listeleri'
 import { Route as AppProfilRouteImport } from './routes/_app.profil'
@@ -27,8 +28,11 @@ import { Route as AppRollerRouteImport } from './routes/_app.roller'
 import { Route as AppSahiplerRouteImport } from './routes/_app.sahipler'
 import { Route as AppSistemRouteImport } from './routes/_app.sistem'
 import { Route as AppTakvimRouteImport } from './routes/_app.takvim'
+import { Route as AppTakvimKapatmaRouteImport } from './routes/_app.takvim-kapatma'
+import { Route as AppYorumlarRouteImport } from './routes/_app.yorumlar'
 import { Route as AppIcerikBlogKategorileriRouteImport } from './routes/_app.icerik.blog-kategorileri'
 import { Route as AppIcerikMenuRouteImport } from './routes/_app.icerik.menu'
+import { Route as AppIcerikSssRouteImport } from './routes/_app.icerik.sss'
 import { Route as AppKullanicilarIndexRouteImport } from './routes/_app.kullanicilar.index'
 import { Route as AppKullanicilarIdRouteImport } from './routes/_app.kullanicilar.$id'
 import { Route as AppMesajlarIndexRouteImport } from './routes/_app.mesajlar.index'
@@ -39,6 +43,7 @@ import { Route as AppTeklifTalepleriIndexRouteImport } from './routes/_app.tekli
 import { Route as AppTeklifTalepleriIdRouteImport } from './routes/_app.teklif-talepleri.$id'
 import { Route as AppVillalarIndexRouteImport } from './routes/_app.villalar.index'
 import { Route as AppVillalarIdRouteImport } from './routes/_app.villalar.$id'
+import { Route as AppVillalarCopKutusuRouteImport } from './routes/_app.villalar.cop-kutusu'
 import { Route as AppIcerikBlogIndexRouteImport } from './routes/_app.icerik.blog.index'
 import { Route as AppIcerikBlogIdRouteImport } from './routes/_app.icerik.blog.$id'
 import { Route as AppIcerikSayfalarIndexRouteImport } from './routes/_app.icerik.sayfalar.index'
@@ -100,6 +105,11 @@ const AppFinansRoute = AppFinansRouteImport.update({
   path: '/finans',
   getParentRoute: () => AppRoute,
 } as any)
+const AppIcalKayitlariRoute = AppIcalKayitlariRouteImport.update({
+  id: '/ical-kayitlari',
+  path: '/ical-kayitlari',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppKatalogRoute = AppKatalogRouteImport.update({
   id: '/katalog',
   path: '/katalog',
@@ -135,6 +145,16 @@ const AppTakvimRoute = AppTakvimRouteImport.update({
   path: '/takvim',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTakvimKapatmaRoute = AppTakvimKapatmaRouteImport.update({
+  id: '/takvim-kapatma',
+  path: '/takvim-kapatma',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppYorumlarRoute = AppYorumlarRouteImport.update({
+  id: '/yorumlar',
+  path: '/yorumlar',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppIcerikBlogKategorileriRoute =
   AppIcerikBlogKategorileriRouteImport.update({
     id: '/icerik/blog-kategorileri',
@@ -144,6 +164,11 @@ const AppIcerikBlogKategorileriRoute =
 const AppIcerikMenuRoute = AppIcerikMenuRouteImport.update({
   id: '/icerik/menu',
   path: '/icerik/menu',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppIcerikSssRoute = AppIcerikSssRouteImport.update({
+  id: '/icerik/sss',
+  path: '/icerik/sss',
   getParentRoute: () => AppRoute,
 } as any)
 const AppKullanicilarIndexRoute = AppKullanicilarIndexRouteImport.update({
@@ -196,6 +221,11 @@ const AppVillalarIdRoute = AppVillalarIdRouteImport.update({
   path: '/villalar/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppVillalarCopKutusuRoute = AppVillalarCopKutusuRouteImport.update({
+  id: '/villalar/cop-kutusu',
+  path: '/villalar/cop-kutusu',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppIcerikBlogIndexRoute = AppIcerikBlogIndexRouteImport.update({
   id: '/icerik/blog/',
   path: '/icerik/blog/',
@@ -240,6 +270,7 @@ export interface FileRoutesByFullPath {
   '/denetim': typeof AppDenetimRoute
   '/entegrasyonlar': typeof AppEntegrasyonlarRoute
   '/finans': typeof AppFinansRoute
+  '/ical-kayitlari': typeof AppIcalKayitlariRoute
   '/katalog': typeof AppKatalogRoute
   '/paylasim-listeleri': typeof AppPaylasimListeleriRoute
   '/profil': typeof AppProfilRoute
@@ -247,13 +278,17 @@ export interface FileRoutesByFullPath {
   '/sahipler': typeof AppSahiplerRoute
   '/sistem': typeof AppSistemRoute
   '/takvim': typeof AppTakvimRoute
+  '/takvim-kapatma': typeof AppTakvimKapatmaRoute
+  '/yorumlar': typeof AppYorumlarRoute
   '/icerik/blog-kategorileri': typeof AppIcerikBlogKategorileriRoute
   '/icerik/menu': typeof AppIcerikMenuRoute
+  '/icerik/sss': typeof AppIcerikSssRoute
   '/kullanicilar/$id': typeof AppKullanicilarIdRoute
   '/mesajlar/$id': typeof AppMesajlarIdRoute
   '/rezervasyonlar/yeni': typeof AppRezervasyonlarYeniRoute
   '/teklif-talepleri/$id': typeof AppTeklifTalepleriIdRoute
   '/villalar/$id': typeof AppVillalarIdRoute
+  '/villalar/cop-kutusu': typeof AppVillalarCopKutusuRoute
   '/kullanicilar/': typeof AppKullanicilarIndexRoute
   '/mesajlar/': typeof AppMesajlarIndexRoute
   '/rezervasyonlar/': typeof AppRezervasyonlarIndexRoute
@@ -276,6 +311,7 @@ export interface FileRoutesByTo {
   '/denetim': typeof AppDenetimRoute
   '/entegrasyonlar': typeof AppEntegrasyonlarRoute
   '/finans': typeof AppFinansRoute
+  '/ical-kayitlari': typeof AppIcalKayitlariRoute
   '/katalog': typeof AppKatalogRoute
   '/paylasim-listeleri': typeof AppPaylasimListeleriRoute
   '/profil': typeof AppProfilRoute
@@ -283,14 +319,18 @@ export interface FileRoutesByTo {
   '/sahipler': typeof AppSahiplerRoute
   '/sistem': typeof AppSistemRoute
   '/takvim': typeof AppTakvimRoute
+  '/takvim-kapatma': typeof AppTakvimKapatmaRoute
+  '/yorumlar': typeof AppYorumlarRoute
   '/': typeof AppIndexRoute
   '/icerik/blog-kategorileri': typeof AppIcerikBlogKategorileriRoute
   '/icerik/menu': typeof AppIcerikMenuRoute
+  '/icerik/sss': typeof AppIcerikSssRoute
   '/kullanicilar/$id': typeof AppKullanicilarIdRoute
   '/mesajlar/$id': typeof AppMesajlarIdRoute
   '/rezervasyonlar/yeni': typeof AppRezervasyonlarYeniRoute
   '/teklif-talepleri/$id': typeof AppTeklifTalepleriIdRoute
   '/villalar/$id': typeof AppVillalarIdRoute
+  '/villalar/cop-kutusu': typeof AppVillalarCopKutusuRoute
   '/kullanicilar': typeof AppKullanicilarIndexRoute
   '/mesajlar': typeof AppMesajlarIndexRoute
   '/rezervasyonlar': typeof AppRezervasyonlarIndexRoute
@@ -315,6 +355,7 @@ export interface FileRoutesById {
   '/_app/denetim': typeof AppDenetimRoute
   '/_app/entegrasyonlar': typeof AppEntegrasyonlarRoute
   '/_app/finans': typeof AppFinansRoute
+  '/_app/ical-kayitlari': typeof AppIcalKayitlariRoute
   '/_app/katalog': typeof AppKatalogRoute
   '/_app/paylasim-listeleri': typeof AppPaylasimListeleriRoute
   '/_app/profil': typeof AppProfilRoute
@@ -322,14 +363,18 @@ export interface FileRoutesById {
   '/_app/sahipler': typeof AppSahiplerRoute
   '/_app/sistem': typeof AppSistemRoute
   '/_app/takvim': typeof AppTakvimRoute
+  '/_app/takvim-kapatma': typeof AppTakvimKapatmaRoute
+  '/_app/yorumlar': typeof AppYorumlarRoute
   '/_app/': typeof AppIndexRoute
   '/_app/icerik/blog-kategorileri': typeof AppIcerikBlogKategorileriRoute
   '/_app/icerik/menu': typeof AppIcerikMenuRoute
+  '/_app/icerik/sss': typeof AppIcerikSssRoute
   '/_app/kullanicilar/$id': typeof AppKullanicilarIdRoute
   '/_app/mesajlar/$id': typeof AppMesajlarIdRoute
   '/_app/rezervasyonlar/yeni': typeof AppRezervasyonlarYeniRoute
   '/_app/teklif-talepleri/$id': typeof AppTeklifTalepleriIdRoute
   '/_app/villalar/$id': typeof AppVillalarIdRoute
+  '/_app/villalar/cop-kutusu': typeof AppVillalarCopKutusuRoute
   '/_app/kullanicilar/': typeof AppKullanicilarIndexRoute
   '/_app/mesajlar/': typeof AppMesajlarIndexRoute
   '/_app/rezervasyonlar/': typeof AppRezervasyonlarIndexRoute
@@ -355,6 +400,7 @@ export interface FileRouteTypes {
     | '/denetim'
     | '/entegrasyonlar'
     | '/finans'
+    | '/ical-kayitlari'
     | '/katalog'
     | '/paylasim-listeleri'
     | '/profil'
@@ -362,13 +408,17 @@ export interface FileRouteTypes {
     | '/sahipler'
     | '/sistem'
     | '/takvim'
+    | '/takvim-kapatma'
+    | '/yorumlar'
     | '/icerik/blog-kategorileri'
     | '/icerik/menu'
+    | '/icerik/sss'
     | '/kullanicilar/$id'
     | '/mesajlar/$id'
     | '/rezervasyonlar/yeni'
     | '/teklif-talepleri/$id'
     | '/villalar/$id'
+    | '/villalar/cop-kutusu'
     | '/kullanicilar/'
     | '/mesajlar/'
     | '/rezervasyonlar/'
@@ -391,6 +441,7 @@ export interface FileRouteTypes {
     | '/denetim'
     | '/entegrasyonlar'
     | '/finans'
+    | '/ical-kayitlari'
     | '/katalog'
     | '/paylasim-listeleri'
     | '/profil'
@@ -398,14 +449,18 @@ export interface FileRouteTypes {
     | '/sahipler'
     | '/sistem'
     | '/takvim'
+    | '/takvim-kapatma'
+    | '/yorumlar'
     | '/'
     | '/icerik/blog-kategorileri'
     | '/icerik/menu'
+    | '/icerik/sss'
     | '/kullanicilar/$id'
     | '/mesajlar/$id'
     | '/rezervasyonlar/yeni'
     | '/teklif-talepleri/$id'
     | '/villalar/$id'
+    | '/villalar/cop-kutusu'
     | '/kullanicilar'
     | '/mesajlar'
     | '/rezervasyonlar'
@@ -429,6 +484,7 @@ export interface FileRouteTypes {
     | '/_app/denetim'
     | '/_app/entegrasyonlar'
     | '/_app/finans'
+    | '/_app/ical-kayitlari'
     | '/_app/katalog'
     | '/_app/paylasim-listeleri'
     | '/_app/profil'
@@ -436,14 +492,18 @@ export interface FileRouteTypes {
     | '/_app/sahipler'
     | '/_app/sistem'
     | '/_app/takvim'
+    | '/_app/takvim-kapatma'
+    | '/_app/yorumlar'
     | '/_app/'
     | '/_app/icerik/blog-kategorileri'
     | '/_app/icerik/menu'
+    | '/_app/icerik/sss'
     | '/_app/kullanicilar/$id'
     | '/_app/mesajlar/$id'
     | '/_app/rezervasyonlar/yeni'
     | '/_app/teklif-talepleri/$id'
     | '/_app/villalar/$id'
+    | '/_app/villalar/cop-kutusu'
     | '/_app/kullanicilar/'
     | '/_app/mesajlar/'
     | '/_app/rezervasyonlar/'
@@ -544,6 +604,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFinansRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/ical-kayitlari': {
+      id: '/_app/ical-kayitlari'
+      path: '/ical-kayitlari'
+      fullPath: '/ical-kayitlari'
+      preLoaderRoute: typeof AppIcalKayitlariRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/katalog': {
       id: '/_app/katalog'
       path: '/katalog'
@@ -593,6 +660,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTakvimRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/takvim-kapatma': {
+      id: '/_app/takvim-kapatma'
+      path: '/takvim-kapatma'
+      fullPath: '/takvim-kapatma'
+      preLoaderRoute: typeof AppTakvimKapatmaRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/yorumlar': {
+      id: '/_app/yorumlar'
+      path: '/yorumlar'
+      fullPath: '/yorumlar'
+      preLoaderRoute: typeof AppYorumlarRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/icerik/blog-kategorileri': {
       id: '/_app/icerik/blog-kategorileri'
       path: '/icerik/blog-kategorileri'
@@ -605,6 +686,13 @@ declare module '@tanstack/react-router' {
       path: '/icerik/menu'
       fullPath: '/icerik/menu'
       preLoaderRoute: typeof AppIcerikMenuRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/icerik/sss': {
+      id: '/_app/icerik/sss'
+      path: '/icerik/sss'
+      fullPath: '/icerik/sss'
+      preLoaderRoute: typeof AppIcerikSssRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/kullanicilar/': {
@@ -677,6 +765,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppVillalarIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/villalar/cop-kutusu': {
+      id: '/_app/villalar/cop-kutusu'
+      path: '/villalar/cop-kutusu'
+      fullPath: '/villalar/cop-kutusu'
+      preLoaderRoute: typeof AppVillalarCopKutusuRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/icerik/blog/': {
       id: '/_app/icerik/blog/'
       path: '/icerik/blog'
@@ -728,6 +823,7 @@ interface AppRouteChildren {
   AppDenetimRoute: typeof AppDenetimRoute
   AppEntegrasyonlarRoute: typeof AppEntegrasyonlarRoute
   AppFinansRoute: typeof AppFinansRoute
+  AppIcalKayitlariRoute: typeof AppIcalKayitlariRoute
   AppKatalogRoute: typeof AppKatalogRoute
   AppPaylasimListeleriRoute: typeof AppPaylasimListeleriRoute
   AppProfilRoute: typeof AppProfilRoute
@@ -735,14 +831,18 @@ interface AppRouteChildren {
   AppSahiplerRoute: typeof AppSahiplerRoute
   AppSistemRoute: typeof AppSistemRoute
   AppTakvimRoute: typeof AppTakvimRoute
+  AppTakvimKapatmaRoute: typeof AppTakvimKapatmaRoute
+  AppYorumlarRoute: typeof AppYorumlarRoute
   AppIndexRoute: typeof AppIndexRoute
   AppIcerikBlogKategorileriRoute: typeof AppIcerikBlogKategorileriRoute
   AppIcerikMenuRoute: typeof AppIcerikMenuRoute
+  AppIcerikSssRoute: typeof AppIcerikSssRoute
   AppKullanicilarIdRoute: typeof AppKullanicilarIdRoute
   AppMesajlarIdRoute: typeof AppMesajlarIdRoute
   AppRezervasyonlarYeniRoute: typeof AppRezervasyonlarYeniRoute
   AppTeklifTalepleriIdRoute: typeof AppTeklifTalepleriIdRoute
   AppVillalarIdRoute: typeof AppVillalarIdRoute
+  AppVillalarCopKutusuRoute: typeof AppVillalarCopKutusuRoute
   AppKullanicilarIndexRoute: typeof AppKullanicilarIndexRoute
   AppMesajlarIndexRoute: typeof AppMesajlarIndexRoute
   AppRezervasyonlarIndexRoute: typeof AppRezervasyonlarIndexRoute
@@ -762,6 +862,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDenetimRoute: AppDenetimRoute,
   AppEntegrasyonlarRoute: AppEntegrasyonlarRoute,
   AppFinansRoute: AppFinansRoute,
+  AppIcalKayitlariRoute: AppIcalKayitlariRoute,
   AppKatalogRoute: AppKatalogRoute,
   AppPaylasimListeleriRoute: AppPaylasimListeleriRoute,
   AppProfilRoute: AppProfilRoute,
@@ -769,14 +870,18 @@ const AppRouteChildren: AppRouteChildren = {
   AppSahiplerRoute: AppSahiplerRoute,
   AppSistemRoute: AppSistemRoute,
   AppTakvimRoute: AppTakvimRoute,
+  AppTakvimKapatmaRoute: AppTakvimKapatmaRoute,
+  AppYorumlarRoute: AppYorumlarRoute,
   AppIndexRoute: AppIndexRoute,
   AppIcerikBlogKategorileriRoute: AppIcerikBlogKategorileriRoute,
   AppIcerikMenuRoute: AppIcerikMenuRoute,
+  AppIcerikSssRoute: AppIcerikSssRoute,
   AppKullanicilarIdRoute: AppKullanicilarIdRoute,
   AppMesajlarIdRoute: AppMesajlarIdRoute,
   AppRezervasyonlarYeniRoute: AppRezervasyonlarYeniRoute,
   AppTeklifTalepleriIdRoute: AppTeklifTalepleriIdRoute,
   AppVillalarIdRoute: AppVillalarIdRoute,
+  AppVillalarCopKutusuRoute: AppVillalarCopKutusuRoute,
   AppKullanicilarIndexRoute: AppKullanicilarIndexRoute,
   AppMesajlarIndexRoute: AppMesajlarIndexRoute,
   AppRezervasyonlarIndexRoute: AppRezervasyonlarIndexRoute,

@@ -24,6 +24,7 @@ import {
   propertyOwners,
   regions,
   villaTypes,
+  distancePlaces,
 } from "./catalog.ts";
 import { locales } from "./system.ts";
 
@@ -60,8 +61,6 @@ export const villas = pgTable(
     bathroomLayout: jsonb(),
 
     // Fiyatlandırma yapılandırması (fiyatlar `villa_prices` tablosunda)
-    /** Admin yeni fiyat girerken varsayılan para birimi. */
-    pricingCurrency: currency().notNull().default("TRY"),
     cleaningFeeMinor: minor(),
     cleaningCurrency: currency().notNull().default("TRY"),
     /** Bu gece sayısına ulaşan konaklamada temizlik alınmaz; NULL = her zaman alınır. */
@@ -73,6 +72,9 @@ export const villas = pgTable(
     /** Isıtmanın sunulduğu aylar (1–12). NULL = 12 ay. */
     poolHeatingMonths: smallint().array(),
     minimumStayNights: integer(),
+    /** Giriş (check-in) ve çıkış (check-out) saati, "SS:DD" (24 saat). NULL = belirtilmedi. */
+    checkInTime: text(),
+    checkOutTime: text(),
     /** Villaya özel ön ödeme oranı (baz puan); NULL = site ayarı. */
     prepaymentRateBp: integer(),
     /** Komisyon oranı (baz puan). Rezervasyon anında snapshot'a kopyalanır. */
@@ -114,6 +116,10 @@ export const villas = pgTable(
     check(
       "villas_counts_nonneg",
       sql`coalesce(${t.maxGuests}, 1) > 0 AND coalesce(${t.bedrooms}, 0) >= 0 AND coalesce(${t.bathrooms}, 0) >= 0`,
+    ),
+    check(
+      "villas_times_format",
+      sql`(${t.checkInTime} IS NULL OR ${t.checkInTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') AND (${t.checkOutTime} IS NULL OR ${t.checkOutTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')`,
     ),
     check(
       "villas_fees_nonneg",
@@ -294,7 +300,10 @@ export const villaVideos = pgTable(
   ],
 );
 
-/** Önemli yerlere mesafeler (plaj, market, havalimanı…). */
+/**
+ * Önemli yerlere mesafeler: yer katalogdan (mesafe yerleri) seçilir, mesafe sayı + birim (km / m) olarak girilir.
+ * Kullanımdaki bir mesafe yeri katalogdan silinemez.
+ */
 export const villaDistances = pgTable(
   "villa_distances",
   {
@@ -302,12 +311,20 @@ export const villaDistances = pgTable(
     villaId: uuid()
       .notNull()
       .references(() => villas.id, { onDelete: "cascade" }),
-    title: text().notNull(),
-    distance: text().notNull(),
+    placeId: uuid()
+      .notNull()
+      .references(() => distancePlaces.id, { onDelete: "restrict" }),
+    value: numeric({ precision: 9, scale: 2, mode: "number" }).notNull(),
+    unit: text().notNull(),
     sortOrder: integer().notNull().default(0),
     createdAt: createdAt(),
   },
-  (t) => [index("villa_distances_villa_idx").on(t.villaId, t.sortOrder)],
+  (t) => [
+    index("villa_distances_villa_idx").on(t.villaId, t.sortOrder),
+    index("villa_distances_place_idx").on(t.placeId),
+    check("villa_distances_value_positive", sql`${t.value} > 0`),
+    check("villa_distances_unit", sql`${t.unit} in ('km', 'm')`),
+  ],
 );
 
 /* ───────────── Villa ↔ sınıflandırma bağlantıları ───────────── */

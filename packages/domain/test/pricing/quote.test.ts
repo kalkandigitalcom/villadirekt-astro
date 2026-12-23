@@ -3,6 +3,7 @@ import { exchangeRates, type Currency } from "../../src/money/index.ts";
 import {
   cleaningFeeFor,
   isPoolHeatingOffered,
+  nightlyPriceRanges,
   quoteStay,
   type DiscountRule,
   type PriceRule,
@@ -330,5 +331,39 @@ describe("havuz ısıtma", () => {
     const q = quote("2026-07-10", "2026-07-15", heated(winter), { heat: true });
     expect(q.poolHeating).toMatchObject({ requested: true, offered: false });
     expect(q.total).toEqual(m(50000));
+  });
+});
+
+describe("nightlyPriceRanges (takvim gecelik fiyatları)", () => {
+  it("aynı fiyatlı ardışık geceleri birleştirir; indirim ve kur uygulanır; fiyatsız gece atlanır", () => {
+    const out = nightlyPriceRanges(
+      r("2026-06-01", "2026-06-08"),
+      {
+        prices: [
+          price("2026-06-01", "2026-06-04", 10000),
+          price("2026-06-05", "2026-06-10", 100, "EUR"),
+        ],
+        discounts: [percentOff("2026-06-02", "2026-06-03", 10)],
+      },
+      "TRY",
+      rates,
+    );
+    expect(out).toEqual([
+      { start: "2026-06-01", end: "2026-06-02", nightly: 1_000_000 },
+      { start: "2026-06-02", end: "2026-06-03", nightly: 900_000 },
+      { start: "2026-06-03", end: "2026-06-04", nightly: 1_000_000 },
+      { start: "2026-06-05", end: "2026-06-08", nightly: 330_000 },
+    ]);
+  });
+
+  it("kuru tanımsız para birimindeki geceyi atlar", () => {
+    expect(
+      nightlyPriceRanges(
+        r("2026-06-01", "2026-06-03"),
+        { prices: [price("2026-06-01", "2026-06-03", 100, "GBP")], discounts: [] },
+        "TRY",
+        rates,
+      ),
+    ).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@
 
 ## Bağlam
 
-Eski sistemde cron uçları paylaşılan sırla korunan public HTTP uçlarıydı; dış istekler (iCal, KTB, TCMB, Kiraligim)
+Eski sistemde cron uçları paylaşılan sırla korunan public HTTP uçlarıydı; dış istekler (iCal, KTB, TCMB)
 farklı yerlerde farklı korumalarla yapılıyordu; mail istekle aynı akışta gönderiliyor, hata olunca kayboluyordu.
 
 ## Karar
@@ -34,14 +34,13 @@ farklı yerlerde farklı korumalarla yapılıyordu; mail istekle aynı akışta 
    bitmiş olaylar silinir. 2 saatte bir + admin "şimdi senkronize et".
 5. **TCMB**: `ForexSelling`, yalnız birim 1 EUR/USD/GBP; XML varlık işleme kapalı; değişmeyen kur geçmişe yazılmaz;
    bir önceki kurdan %20'den fazla sapan kur **uygulanmaz** ve iş başarısız işaretlenir (yanlış yayın koruması).
-6. **Kiraligim**: eski eklentinin davranışı korunarak taşındı (cursor + sayfa tek transaction, 410'da yeniden
-   snapshot, duraklatılan bağlantı korunur, kesilende doluluk kalkar, webhook yalnız tetikleyici, olay tekrar
-   koruması, ±5 dk imza penceresi). Farklar: webhook sırrı ayrı anahtar yerine uygulama anahtarıyla şifreli
-   (anahtar değişimine dahil); Kiraligim kayıtları iCal uçlarından değiştirilemez (409).
+6. **Kiraligim**: ~~eski eklentiden taşınmıştı~~ — **kaldırıldı (23.12.2026, proje iptal)**. Kod, webhook ucu,
+   `kiraligim-sync` işi, ortam değişkenleri ve tablolar silindi; migration 0026 Kiraligim takvim kaynaklarını ve
+   tablolarını kaldırır. Harici takvimler yalnız iCal'dir.
 7. **KTB**: eski durum makinesi ve ayrıştırıcı kuralları aynen; aynı numara taramada bir kez sorgulanır; 403/429/
    CAPTCHA veya art arda 3 yapısal hata taramayı durdurur (işlenmeyenlerin durumu değişmez); sonuç otomatik işlem
    yapmaz, "inceleme gerekli" işaretler; KTB kaydındaki kişisel veriler okunmaz/saklanmaz.
-8. **Saklama süreleri** (`cleanup` işi): mail 180 gün, iş geçmişi 180, webhook olayları 30, süresi dolmuş oturum ve
+8. **Saklama süreleri** (`cleanup` işi): mail 180 gün, iş geçmişi 180, süresi dolmuş oturum ve
    token 30, paylaşım bağlantısı (süre bitiminden) 90, KTB taramaları 365, denetim kaydı 730 gün. Denetim kaydı yalnız
    bu iş tarafından, saklama bayrağıyla silinebilir.
 
@@ -52,7 +51,6 @@ farklı yerlerde farklı korumalarla yapılıyordu; mail istekle aynı akışta 
 | expire-pending-requests | `*/10 * * * *`  | `node dist/jobs.js expire-pending-requests` |
 | mail-send (yedek)       | `*/5 * * * *`   | `node dist/jobs.js mail-send`               |
 | ical-sync               | `0 */2 * * *`   | `node dist/jobs.js ical-sync`               |
-| kiraligim-sync (yedek)  | `*/5 * * * *`   | `node dist/jobs.js kiraligim-sync`          |
 | tcmb-rates              | `15 6,13 * * *` | `node dist/jobs.js tcmb-rates`              |
 | short-gaps              | `20 */2 * * *`  | `node dist/jobs.js short-gaps`              |
 | ktb-license-check       | `30 2 * * 1`    | `node dist/jobs.js ktb-license-check`       |
@@ -60,5 +58,5 @@ farklı yerlerde farklı korumalarla yapılıyordu; mail istekle aynı akışta 
 
 ## Sonuçlar
 
-- İnternete açık cron ucu ve paylaşılan cron sırrı yok; tek dış giriş `/webhooks/kiraligim` (imzalı).
+- İnternete açık cron ucu ve paylaşılan cron sırrı yok; dışarıdan tetiklenen uç (webhook) yok.
 - Dış servis kesintisi veri kaybı veya yanlış "boş takvim" üretmez; hata `job_runs`/kaynak kaydında görünür.

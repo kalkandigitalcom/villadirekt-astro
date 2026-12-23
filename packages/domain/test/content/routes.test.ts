@@ -10,14 +10,37 @@ import {
 
 describe("public site adresleri", () => {
   it("dile göre yerelleştirilmiş bölümler; tanımsız dil İngilizce bölüm adlarını kullanır", () => {
+    expect(sitePath("fr", "blog_category", "voyage")).toBe("/fr/blog/category/voyage");
     expect(sitePath("tr", "villa", "deniz-evi")).toBe("/tr/villa/deniz-evi");
     expect(sitePath("tr", "region", "kas")).toBe("/tr/bolge/kas");
     expect(sitePath("en", "region", "kas")).toBe("/en/region/kas");
-    expect(sitePath("de", "blog_category", "reise")).toBe("/de/blog/category/reise");
+    expect(sitePath("de", "blog_category", "reise")).toBe("/de/blog/kategorie/reise");
+    // Almanca bölüm adları villadirekt.com'daki mevcut adreslerle aynı.
+    expect(sitePath("de", "villa_type", "luxusvillen")).toBe("/de/villentypen/luxusvillen");
+    expect(sitePath("de", "region", "kalkan")).toBe("/de/regionen/kalkan");
+    expect(sitePath("de", "all_villas")).toBe("/de/villen");
+    expect(sitePath("de", "search")).toBe("/de/suche");
+    expect(sitePath("de", "contact")).toBe("/de/kontakt");
+    expect(sitePath("de", "offer_request")).toBe("/de/angebot-anfragen");
+    expect(sitePath("de", "reservation_check")).toBe("/de/buchungsstatus");
+    expect(sitePath("de", "favorites")).toBe("/de/favoriten");
     expect(sitePath("tr", "blog_category", "rehber")).toBe("/tr/blog/kategori/rehber");
     expect(sitePath("tr", "page", "hakkimizda")).toBe("/tr/hakkimizda");
     expect(sitePath("tr", "home")).toBe("/tr/");
     expect(sitePath("tr", "reservation_check")).toBe("/tr/rezervasyon-kontrol");
+    expect(sitePath("tr", "search")).toBe("/tr/arama");
+    expect(sitePath("en", "search")).toBe("/en/search");
+    expect(sitePath("tr", "booking_request")).toBe("/tr/rezervasyon-talebi");
+    expect(sitePath("en", "booking_request")).toBe("/en/booking-request");
+    expect(sitePath("tr", "contact")).toBe("/tr/iletisim");
+    expect(sitePath("en", "contact")).toBe("/en/contact");
+    expect(sitePath("tr", "offer_request")).toBe("/tr/teklif-al");
+    expect(sitePath("en", "offer_request")).toBe("/en/get-an-offer");
+    expect(sitePath("tr", "all_villas")).toBe("/tr/kiralik-villalar");
+    expect(sitePath("en", "all_villas")).toBe("/en/villas-for-rent");
+    expect(sitePath("tr", "favorites")).toBe("/tr/favoriler");
+    expect(sitePath("en", "favorites")).toBe("/en/favorites");
+    expect(sitePath("tr", "shared_favorites", "abc")).toBe("/tr/favori-listesi/abc");
     expect(routeSegments("en").private_villa).toBe("private-villa");
   });
 
@@ -34,6 +57,14 @@ describe("public site adresleri", () => {
       "region",
       "rezervasyon-kontrol",
       "reservation-check",
+      "arama",
+      "search",
+      "rezervasyon-talebi",
+      "iletisim",
+      "teklif-al",
+      "contact",
+      "get-an-offer",
+      "booking-request",
       "api",
       "sitemap",
       "_astro",

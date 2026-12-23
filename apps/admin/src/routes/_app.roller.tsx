@@ -4,7 +4,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
 import {
   Badge,
   Button,
@@ -17,6 +16,7 @@ import {
 import { del, get, patch, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { useAction } from "../lib/mutation.ts";
+import { Icon } from "../components/icon.tsx";
 
 export const Route = createFileRoute("/_app/roller")({
   component: guarded(["roles.view"], RolesPage),
@@ -43,6 +43,7 @@ function RolesPage() {
     <RequirePermission perms={["roles.view"]}>
       <PageHeader
         title="Roller ve izinler"
+        subtitle="Rol oluşturma ve düzenleme yalnız Super Admin'e açıktır; Super Admin rolü korunur."
         actions={
           can("roles.create") ? (
             <Button variant="primary" onClick={() => setEdit("new")}>
@@ -53,38 +54,45 @@ function RolesPage() {
       />
       <QueryView query={roles}>
         {(rows) => (
-          <DataTable
-            rows={rows}
-            rowKey={(r) => r.id}
-            columns={[
-              {
-                key: "name",
-                header: "Rol",
-                render: (r) => (
-                  <span>
-                    <strong>{r.name}</strong> {r.isSystem ? <Badge>Sistem</Badge> : null}{" "}
-                    {r.grantsAll ? <Badge tone="info">Tüm izinler</Badge> : null}
-                  </span>
-                ),
-              },
-              {
-                key: "desc",
-                header: "Açıklama",
-                render: (r) => r.description ?? "—",
-                hideOnMobile: true,
-              },
-              {
-                key: "perm",
-                header: "İzin",
-                align: "right",
-                render: (r) => (r.grantsAll ? "Tümü" : r.permissions.length),
-              },
-              { key: "users", header: "Kullanıcı", align: "right", render: (r) => r.userCount },
-              {
-                key: "act",
-                header: "İşlem",
-                render: (r) => (
-                  <span className="row">
+          <ul className="role-grid">
+            {rows.map((r) => {
+              const modules = [...new Set(r.permissions.map((p) => p.split(".")[0] ?? p))];
+              return (
+                <li key={r.id} className={`role-card ${r.grantsAll ? "is-all" : ""}`}>
+                  <div className="share-head">
+                    <span className="role-name">
+                      <strong>{r.name}</strong>
+                      <span className="row">
+                        {r.isSystem ? <Badge>Sistem</Badge> : null}
+                        {r.grantsAll ? <Badge tone="info">Tüm izinler</Badge> : null}
+                      </span>
+                    </span>
+                  </div>
+                  <p className="role-desc">{r.description ?? "Açıklama yok."}</p>
+                  <dl className="role-facts">
+                    <div>
+                      <dt>İzin</dt>
+                      <dd>{r.grantsAll ? "Tümü" : r.permissions.length}</dd>
+                    </div>
+                    <div>
+                      <dt>Kullanıcı</dt>
+                      <dd>{r.userCount}</dd>
+                    </div>
+                    <div>
+                      <dt>Modül</dt>
+                      <dd>{r.grantsAll ? "Tümü" : modules.length}</dd>
+                    </div>
+                  </dl>
+                  {!r.grantsAll && modules.length ? (
+                    <div className="role-modules" aria-label="İzin verilen modüller">
+                      {modules.map((m) => (
+                        <span key={m} className="locale-chip">
+                          {m}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="owner-actions">
                     <Button size="sm" variant="ghost" onClick={() => setEdit(r)}>
                       {can("roles.update") && !r.grantsAll ? "Düzenle" : "İncele"}
                     </Button>
@@ -99,11 +107,11 @@ function RolesPage() {
                         Sil
                       </Button>
                     ) : null}
-                  </span>
-                ),
-              },
-            ]}
-          />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </QueryView>
       {edit ? (
@@ -206,13 +214,34 @@ function RoleDialog({ role, onClose }: { role: Role | null; onClose: () => void 
             {() => (
               <div className="perm-grid">
                 {groups.map(([module, list]) => (
-                  <Card key={module} title={module}>
+                  <Card
+                    key={module}
+                    title={module}
+                    className="perm-card"
+                    actions={
+                      <span className="status-tab-count">
+                        {list.filter((p) => f.permissions.includes(p.key)).length}/{list.length}
+                      </span>
+                    }
+                  >
                     <div className="stack">
                       {list.map((p) => (
                         <Checkbox
                           key={p.key}
                           disabled={!editable}
-                          label={`${p.description}${p.critical ? " ⚠" : ""}`}
+                          label={
+                            <>
+                              {p.description}
+                              {p.critical ? (
+                                <Icon
+                                  name="alert"
+                                  size={14}
+                                  className="icon-warn"
+                                  label="kritik izin"
+                                />
+                              ) : null}
+                            </>
+                          }
                           checked={f.permissions.includes(p.key)}
                           onChange={(on) => toggle(p.key, on)}
                         />
@@ -225,8 +254,8 @@ function RoleDialog({ role, onClose }: { role: Role | null; onClose: () => void 
           </QueryView>
         )}
         <p className="muted">
-          ⚠ kritik izin (finans, kişisel veri, kullanıcı yönetimi). Sahip olmadığınız bir izni role
-          ekleyemezsiniz.
+          <Icon name="alert" size={14} className="icon-warn" /> kritik izin (finans, kişisel veri,
+          kullanıcı yönetimi). Sahip olmadığınız bir izni role ekleyemezsiniz.
         </p>
       </div>
     </Modal>

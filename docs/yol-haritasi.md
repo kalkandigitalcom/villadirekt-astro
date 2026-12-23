@@ -100,7 +100,7 @@ yazılıyor), voucher ve paylaşım linki, teklif talepleri ve iletişim mesajla
 - SSRF korumalı dış istek istemcisi (bağlantı anında adres denetimi, yönlendirme, boyut/zaman sınırı).
 - Mail: Resend taşıyıcısı, tr/en şablonlar, outbox gönderici (API sürecinde + yedek iş), yönetici bildirimleri.
 - KRR-22: bekleyen public talebin 48 saatte otomatik reddi, admin uzatma (ADR 0013).
-- iCal senkronu, TCMB kurları, Kiraligim (senkron + webhook), KTB belge kontrolü, kısa boşluklar, saklama temizliği.
+- iCal senkronu, TCMB kurları, ~~Kiraligim~~ (kaldırıldı, 23.12.2026), KTB belge kontrolü, kısa boşluklar, saklama temizliği.
 - Faz 5'ten: paylaşım bağlantısı + voucher verisi + misafir rezervasyon kontrol ucu, teklif talepleri, iletişim mesajları.
 
 **Faz 6'dan sonraya kalan:** voucher PDF/HTML görünümü ve "rezervasyon kontrol" sayfası (public site, Faz 8; veri ucu
@@ -108,7 +108,7 @@ hazır), mail şablonlarının panelden düzenlenmesi (şimdilik kodda), finans/
 
 **Canlıya çıkış ön koşulları:** gerçek R2 yükleme/silme testi (Faz 4'ten); gerçek Resend hesabıyla alan adı
 doğrulaması (SPF/DKIM) ve deneme gönderimi; Coolify Scheduled Tasks kurulumu (ADR 0014 tablosu); üretim ağından
-TCMB/KTB/Kiraligim erişim denemesi.
+TCMB/KTB erişim denemesi.
 
 ## Faz 7 — Admin paneli ✅ (onaylandı, `4b29604`)
 
@@ -122,30 +122,35 @@ TCMB/KTB/Kiraligim erişim denemesi.
 - Ayarlar: genel site ayarları (eşzamanlı kayıt korumalı), diller, ödeme yöntemleri, banka/WU hesapları, döviz
   kurları (Manuel/TCMB kaynağı, TCMB'ye dönüş).
 - Sistem görevleri (son çalışma, elle başlatma) ve e-posta kuyruğu (hatalı mailler, yeniden deneme); entegrasyonlar
-  (Kiraligim bağlantı/webhook/senkron, KTB belge durumu ve tekil kontrol).
+  (KTB belge durumu ve tekil kontrol; Kiraligim kaldırıldı).
 - Testler: arayüz bileşen testleri (jsdom) + Playwright E2E (gerçek API ve veritabanı; masaüstü ve mobil).
 
 **Faz 7'den sonraya kalan:** logo/vitrin görseli yükleme ve içerik (sayfa, blog, menü) yönetimi public site ile (Faz 8);
 mail şablonlarının panelden düzenlenmesi; fiyat takviminin sürükle-seç düzenleyicisi (şimdilik aralık formu).
 
-## Faz 8 — Public site 🔨 (1. bölüm teslim — onay bekliyor)
+## Faz 8 — Public site 🔨 (8.1 ✅ `2e20333`; 8.2 ✅; 8.3 ✅; 8.4 ✅; 8.5 onay bekliyor)
 
-**1. bölüm (ADR 0016):** site görselleri (logo, alt bilgi logosu, vitrin, sayfa üst görseli, filigran, OG; bölge ve villa
+**8.1 (ADR 0016):** site görselleri (logo, alt bilgi logosu, vitrin, sayfa üst görseli, filigran, OG; bölge ve villa
 tipi kapakları), dinamik sayfalar, blog ve kategoriler, menü, içerik/SEO alanları; public site (Astro SSR): anasayfa,
 CMS sayfası, blog listesi/yazısı/kategorisi, villa detayı (salt görüntüleme), bölge ve villa tipi listeleri, gizli villa,
 paylaşım listesi, rezervasyon kontrol + voucher; eski slug 301/308; sitemap, robots, hreflang, canonical, JSON-LD;
 güvenlik başlıkları ve CSP. Admin denetimi: villa listesi gerçek toplam + sıralama, seçim kutuları tüm villalar,
 içerik ekranlarında arama/filtre/sıralama, RBAC ve mobil kontrolleri.
 
-**Faz 8'in kalan bölümü (sonraki onayla):**
+**Faz 8'in kalan bölümü — alt fazlar (her biri ayrı onayla; sıra bağımlılığa göre):**
 
-- Arama (filtre + AI ayrıştırıcı `@villa/domain/search` + sesli) ve arama sonuç sayfası; villa detayında takvim,
-  fiyat teklifi ve rezervasyon formu (React adaları, köprü hazır); kısa boşluklar; favoriler; iletişim ve teklif al
-  formları.
-- Mail şablonlarının panelden düzenlenmesi; zengin metin düzenleyicinin geliştirilmesi (şimdilik araç çubuklu HTML
-  alanı + güvenli önizleme).
-- Performans bütçesi ölçümü (Lighthouse/LCP): villa detayı LCP < 2,5 sn (mobil), sayfa başına JS < 100 KB. İçerik
-  sayfaları şu an sıfır JS.
+| Alt faz | Kapsam                                                                                                                                         | Bağımlılık                                   | Durum                       |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------- |
+| 8.2     | Villa arama ve filtreleme (tarih, kişi, bölge, tip, özellik, havuz, fiyat, sıralama); kartlarda ve detayda fiyat                               | —                                            | ✅                          |
+| 8.3     | Villa detayında müsaitlik takvimi ve canlı fiyat teklifi (React adası, `/availability` + `/quote`); aramadan gelen tarihlerin detayda açılması | 8.2 (tarih parametreleri)                    | ✅                          |
+| 8.4     | Rezervasyon talep formu (ada; KVKK onayı, bot koruması, ödeme tercihi, sonuç sayfası)                                                          | 8.3 (seçilen tarih ve teklif)                | ✅ Mac'te doğrulandı        |
+| 8.5     | İletişim ve teklif al formları (sayfa + ada; KVKK onayı, misafire otomatik mail, migration 0007; TR/EN — DE sonraki fazda)                     | —                                            | ✅ uygulandı, onay bekliyor |
+| 8.6     | Favoriler (tarayıcıda, hesap gerektirmez) ve paylaşılabilir favori bağlantısı                                                                  | 8.2 (kartlar)                                | 📋                          |
+| 8.7     | Kısa boşluklar (son dakika fırsat tarihleri) sayfası                                                                                           | 8.2, 8.3                                     | 📋                          |
+| 8.8     | Doğal dil (AI) arama ayrıştırıcısı (TR/EN/DE, kural tabanlı, `@villa/domain/search`) ve sesli arama (tarayıcı konuşma tanıma)                  | 8.2 (ölçütler)                               | 📋                          |
+| 8.9     | Performans ve erişilebilirlik: ölçüm (Lighthouse, mobil LCP < 2,5 sn, JS < 100 KB), görsel/önbellek iyileştirmeleri, otomatik bütçe testi      | 8.3–8.8 (adalar eklendikten sonra ölçülmeli) | 📋                          |
+
+Diğer: mail şablonlarının panelden düzenlenmesi ve zengin metin düzenleyicinin geliştirilmesi Faz 9 öncesine kadar.
 
 ## Faz 9 — Sertleştirme ve yayın
 

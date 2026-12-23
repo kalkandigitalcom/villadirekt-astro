@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
-  date,
   index,
   integer,
   numeric,
@@ -99,8 +98,9 @@ export const paymentLinkStatus = pgEnum("payment_link_status", [
  * Rezervasyon. Finansal alanlar rezervasyon anında DONDURULUR (snapshot); villa fiyatı
  * sonradan değişse de rezervasyon tutarı değişmez. Tüm tutarlar kuruş cinsinden.
  *
- * Takvim: status pending/confirmed iken `villa_blocks`'ta bloğu vardır (trigger yönetir);
- * çakışan rezervasyon VERİTABANI tarafından reddedilir (SQLSTATE 23P01).
+ * Takvim: yalnız ONAYLI rezervasyonun `villa_blocks`'ta bloğu vardır (trigger yönetir); çakışan onay
+ * VERİTABANI tarafından reddedilir (SQLSTATE 23P01). Bekleyen talep takvimi kapatmaz (aynı tarihlere birden çok
+ * talep olabilir) ama dolu (bloklu) tarihlere giremez (0020).
  *
  * Onay kuralı veritabanında da: confirmed rezervasyonda alınan tutar > 0.
  */
@@ -129,8 +129,12 @@ export const reservations = pgTable(
     city: text(),
     address: text(),
     guests: integer(),
+    /** Toplam kişi (`guests`) içindeki çocuk sayısı; yetişkin = guests − children. */
+    children: integer().notNull().default(0),
     guestNames: text().array(),
     note: text(),
+    /** "Bizim not": yalnız yönetim panelinde görünür; misafire, public siteye ve e-postalara gitmez. */
+    internalNote: text(),
     termsAcceptedAt: timestamp({ withTimezone: true }),
 
     // Ödeme tercihi
@@ -160,32 +164,32 @@ export const reservations = pgTable(
     totalTryMinor: minor().notNull(),
     prepaymentTryMinor: minor().notNull().default(0),
     remainingTryMinor: minor().notNull().default(0),
-    /** Alınan tutar = defterdeki tahsilatlar − iadeler. YALNIZ `reservation_payments` trigger'ı yazar. */
+    /**
+     * Toplam alınan tutar = yapılmış ön ödeme + yapılmış kapıda ödeme. Tetikleyici hesaplar (0013);
+     * uygulama doğrudan yazmaz.
+     */
     paidTryMinor: minor().notNull().default(0),
-    /** Hasar depozitosu hareketleri (defterden; trigger yazar). */
-    depositReceivedTryMinor: minor().notNull().default(0),
-    depositReturnedTryMinor: minor().notNull().default(0),
-    depositWithheldTryMinor: minor().notNull().default(0),
+    /** Yapılmış ön ödeme / yapılmış kapıda ödeme: yönetici ayrı ayrı girer (0013). */
+    prepaymentPaidTryMinor: minor().notNull().default(0),
+    onArrivalPaidTryMinor: minor().notNull().default(0),
+    /**
+     * Rezervasyona özel indirim (0014; villa fiyat dönemi indiriminden ayrı, admin elle girer). Kayıtlı toplam,
+     * ön ödeme, kapıda ödeme ve komisyon bu indirimler UYGULANMIŞ tutarlardır; indirimsiz taban = kayıtlı +
+     * indirimler. Emlak sahibi indirimi kapıda ödemeden, firma indirimi ön ödemeden (ve komisyondan) düşer.
+     */
+    ownerDiscountTryMinor: minor().notNull().default(0),
+    companyDiscountTryMinor: minor().notNull().default(0),
     depositOriginalMinor: minor(),
     depositCurrency: currency(),
     depositTryMinor: minor(),
     commissionRateBp: integer(),
     commissionTryMinor: minor(),
-    /** Admin fiyatı elle belirlediyse true; tutarlar motordan değil admin'den gelir. */
-    customPrice: boolean().notNull().default(false),
-    customPriceNote: text(),
 
     // Ödeme linki
     paymentLinkUrl: text(),
     paymentLinkStatus: paymentLinkStatus(),
     paymentLinkSentAt: timestamp({ withTimezone: true }),
 
-    /**
-     * Ödemesiz bekleyen PUBLIC talebin son geçerlilik anı (KRR-22: oluşturma + 48 saat). Süre dolunca
-     * zamanlanmış iş talebi "reddedildi" yapar ve takvimi açar. Admin talep bazında uzatabilir (denetlenir).
-     * Admin kayıtlarında ve yeniden açılan taleplerde NULL (otomatik ret uygulanmaz).
-     */
-    expiresAt: timestamp({ withTimezone: true }),
     confirmedAt: timestamp({ withTimezone: true }),
     cancelledAt: timestamp({ withTimezone: true }),
     /** İyimser eşzamanlılık: düzenlemede artar; eski revizyonla kayıt reddedilir. */
@@ -198,15 +202,24 @@ export const reservations = pgTable(
     index("reservations_villa_stay_idx").using("gist", t.villaId, t.stay),
     index("reservations_status_created_idx").on(t.status, t.createdAt.desc()),
     index("reservations_created_idx").on(t.createdAt.desc()),
-    index("reservations_expiry_idx")
-      .on(t.expiresAt)
-      .where(sql`${t.status} = 'pending' AND ${t.expiresAt} IS NOT NULL`),
-    check("reservations_expiry_public_only", sql`${t.expiresAt} IS NULL OR ${t.source} = 'public'`),
     check(
       "reservations_stay",
       sql`NOT isempty(${t.stay}) AND NOT upper_inf(${t.stay}) AND NOT lower_inf(${t.stay})`,
     ),
     check("reservations_guests_positive", sql`${t.guests} IS NULL OR ${t.guests} > 0`),
+    // Çocuklar toplam kişinin içindedir: en az bir yetişkin kalır.
+    check(
+      "reservations_children_valid",
+      sql`${t.children} >= 0 AND (${t.guests} IS NULL OR ${t.children} < ${t.guests})`,
+    ),
+    check(
+      "reservations_special_discount_nonneg",
+      sql`${t.ownerDiscountTryMinor} >= 0 AND ${t.companyDiscountTryMinor} >= 0`,
+    ),
+    check(
+      "reservations_manual_paid_nonneg",
+      sql`${t.prepaymentPaidTryMinor} >= 0 AND ${t.onArrivalPaidTryMinor} >= 0`,
+    ),
     check(
       "reservations_amounts_nonneg",
       sql`${t.accommodationTryMinor} >= 0 AND ${t.cleaningTryMinor} >= 0 AND ${t.poolHeatingTryMinor} >= 0
@@ -216,11 +229,6 @@ export const reservations = pgTable(
     check(
       "reservations_confirmed_requires_payment",
       sql`${t.status} <> 'confirmed' OR ${t.paidTryMinor} > 0`,
-    ),
-    check(
-      "reservations_deposit_balance",
-      sql`${t.depositReceivedTryMinor} >= 0 AND ${t.depositReturnedTryMinor} >= 0 AND ${t.depositWithheldTryMinor} >= 0
-      AND ${t.depositReturnedTryMinor} + ${t.depositWithheldTryMinor} <= ${t.depositReceivedTryMinor}`,
     ),
     check(
       "reservations_exchange_rate_positive",
@@ -235,55 +243,6 @@ export const reservations = pgTable(
       sql`(${t.discountKind} IS NULL AND ${t.discountPercentBp} IS NULL AND ${t.discountFixedMinor} IS NULL)
        OR (${t.discountKind} = 'percent' AND ${t.discountPercentBp} BETWEEN 1 AND 10000)
        OR (${t.discountKind} = 'fixed' AND ${t.discountFixedMinor} > 0 AND ${t.discountCurrency} IS NOT NULL)`,
-    ),
-  ],
-);
-
-export const ledgerEntryKind = pgEnum("ledger_entry_kind", [
-  "payment",
-  "refund",
-  "deposit_received",
-  "deposit_returned",
-  "deposit_withheld",
-]);
-
-/**
- * ÖDEME DEFTERİ (ADR 0013) — ekleme-yalnız. Tahsilat, iade ve depozito hareketleri; tutarlar TRY kuruş.
- * Satır silinemez; yalnız bir kez, gerekçeyle iptal (void) edilebilir. Rezervasyondaki alınan tutar ve
- * depozito bakiyesi bu tablodan trigger ile hesaplanır (aynı transaction, rezervasyon satırı kilitli).
- */
-export const reservationPayments = pgTable(
-  "reservation_payments",
-  {
-    id: id(),
-    reservationId: uuid()
-      .notNull()
-      .references(() => reservations.id, { onDelete: "restrict" }),
-    kind: ledgerEntryKind().notNull(),
-    amountTryMinor: minor().notNull(),
-    /** Yabancı parayla alındıysa asıl tutar (bilgi amaçlı; bakiye TRY'dir). */
-    originalAmountMinor: minor(),
-    originalCurrency: currency(),
-    method: paymentMethodType(),
-    receivedOn: date().notNull(),
-    reference: text(),
-    note: text(),
-    recordedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
-    createdAt: createdAt(),
-    voidedAt: timestamp({ withTimezone: true }),
-    voidedByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
-    voidReason: text(),
-  },
-  (t) => [
-    index("reservation_payments_reservation_idx").on(t.reservationId, t.createdAt),
-    check("reservation_payments_amount_positive", sql`${t.amountTryMinor} > 0`),
-    check(
-      "reservation_payments_original",
-      sql`(${t.originalAmountMinor} IS NULL) = (${t.originalCurrency} IS NULL) AND coalesce(${t.originalAmountMinor}, 1) > 0`,
-    ),
-    check(
-      "reservation_payments_void_shape",
-      sql`(${t.voidedAt} IS NULL AND ${t.voidReason} IS NULL) OR (${t.voidedAt} IS NOT NULL AND coalesce(char_length(btrim(${t.voidReason})), 0) >= 3)`,
     ),
   ],
 );

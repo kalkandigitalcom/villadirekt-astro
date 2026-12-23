@@ -1,6 +1,4 @@
-import { pullChanges } from "../integrations/kiraligim/sync.ts";
 import { processOutbox } from "../mail/outbox.ts";
-import { expireRequestsJob } from "./expire-requests.ts";
 import { icalSyncJob } from "./ical-sync.ts";
 import { ktbJob } from "./ktb.ts";
 import { cleanupJob, shortGapsJob } from "./maintenance.ts";
@@ -25,20 +23,10 @@ export const mailJob: JobDefinition = {
   },
 };
 
-export const kiraligimJob: JobDefinition = {
-  name: "kiraligim-sync",
-  description: "Kiraligim değişiklik akışını uygular (webhook kaçarsa yedek yol)",
-  schedule: "*/5 * * * *",
-  run: async (services) =>
-    services.integrations.kiraligim ? pullChanges(services) : { skipped: "not_configured" },
-};
-
 /** Tüm zamanlanmış işler. Coolify Scheduled Tasks: `node dist/jobs.js <ad>`. */
 export const JOBS: readonly JobDefinition[] = [
-  expireRequestsJob,
   mailJob,
   icalSyncJob,
-  kiraligimJob,
   tcmbJob,
   shortGapsJob,
   ktbJob,

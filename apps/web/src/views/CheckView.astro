@@ -4,27 +4,44 @@ import { localeTag, t } from "../lib/i18n.ts";
  * Misafir rezervasyon kontrol / voucher. Token adresin # kısmındadır (sunucuya, loglara, Referer'a gitmez);
  * tarayıcı onu gövdede API'ye gönderir. Sonuç textContent ile basılır (HTML enjeksiyonu yok).
  */
-interface Props { locale: string; }
-const { locale } = Astro.props;
+interface Props { locale: string; /** Talep formundan yeni gelindi (sonuç sayfası). */ justCreated?: boolean; }
+const { locale, justCreated = false } = Astro.props;
 const L = t(locale);
-const tr = locale === "tr";
+const TEXT = {
+  tr: {
+    code: "Rezervasyon kodu", villa: "Villa", guest: "Misafir", dates: "Tarihler", total: "Toplam",
+    prepayment: "Şimdi ödenecek", paid: "Ödenen", balance: "Kalan", deposit: "Hasar depozitosu", status: "Durum",
+    pay: "Ödeme yap", noJs: "Bu sayfa için JavaScript gerekir.",
+    statuses: { pending: "Ödeme bekleniyor", confirmed: "Onaylandı", cancelled: "İptal edildi", rejected: "Reddedildi" },
+  },
+  en: {
+    code: "Reservation code", villa: "Villa", guest: "Guest", dates: "Dates", total: "Total",
+    prepayment: "Due now", paid: "Paid", balance: "Balance", deposit: "Security deposit", status: "Status",
+    pay: "Pay now", noJs: "This page requires JavaScript.",
+    statuses: { pending: "Awaiting payment", confirmed: "Confirmed", cancelled: "Cancelled", rejected: "Declined" },
+  },
+  de: {
+    code: "Buchungscode", villa: "Villa", guest: "Gast", dates: "Reisedaten", total: "Gesamt",
+    prepayment: "Jetzt fällig", paid: "Bezahlt", balance: "Restbetrag", deposit: "Kaution", status: "Status",
+    pay: "Jetzt bezahlen", noJs: "Diese Seite benötigt JavaScript.",
+    statuses: { pending: "Zahlung ausstehend", confirmed: "Bestätigt", cancelled: "Storniert", rejected: "Abgelehnt" },
+  },
+} as const;
+const X = TEXT[locale as keyof typeof TEXT] ?? TEXT.en;
 const labels = {
-  code: tr ? "Rezervasyon kodu" : "Reservation code",
-  villa: tr ? "Villa" : "Villa",
-  guest: tr ? "Misafir" : "Guest",
-  dates: tr ? "Tarihler" : "Dates",
+  code: X.code,
+  villa: X.villa,
+  guest: X.guest,
+  dates: X.dates,
   guests: L.guests,
-  total: tr ? "Toplam" : "Total",
-  prepayment: tr ? "Ön ödeme" : "Prepayment",
-  paid: tr ? "Ödenen" : "Paid",
-  balance: tr ? "Kalan" : "Balance",
-  deposit: tr ? "Hasar depozitosu" : "Security deposit",
-  status: tr ? "Durum" : "Status",
-  pay: tr ? "Ödeme yap" : "Pay now",
-  expires: tr ? "Ödeme için son tarih" : "Payment deadline",
-  statuses: tr
-    ? { pending: "Ödeme bekleniyor", confirmed: "Onaylandı", cancelled: "İptal edildi", rejected: "Reddedildi" }
-    : { pending: "Awaiting payment", confirmed: "Confirmed", cancelled: "Cancelled", rejected: "Declined" },
+  total: X.total,
+  prepayment: X.prepayment,
+  paid: X.paid,
+  balance: X.balance,
+  deposit: X.deposit,
+  status: X.status,
+  pay: X.pay,
+  statuses: X.statuses,
   nights: L.nights,
   missing: L.checkMissing,
   invalid: L.checkInvalid,
@@ -33,10 +50,18 @@ const labels = {
 ---
 
 <div class="container voucher-page">
-  <h1>{L.checkTitle}</h1>
-  <p class="muted no-print">{L.checkIntro}</p>
+  {justCreated ? (
+    <section class="panel voucher-banner" role="status">
+      <h1>{L.requestReceivedTitle}</h1>
+      <p>{L.requestReceivedText}</p>
+      <p class="muted small">{L.noPaymentNow}</p>
+    </section>
+  ) : (
+    <h1>{L.checkTitle}</h1>
+  )}
+  {!justCreated && <p class="muted no-print">{L.checkIntro}</p>}
   <p id="check-status" role="status" aria-live="polite">{L.checkLoading}</p>
-  <noscript><p class="notice">{tr ? "Bu sayfa için JavaScript gerekir." : "This page requires JavaScript."}</p></noscript>
+  <noscript><p class="notice">{X.noJs}</p></noscript>
   <section id="voucher" class="voucher panel" hidden data-labels={JSON.stringify(labels)} data-locale={localeTag(locale)}>
     <dl class="kv" id="voucher-fields"></dl>
     <p class="actions no-print">
@@ -49,8 +74,8 @@ const labels = {
 <script>
   type Voucher = {
     code: string; status: string; guestName: string; guests: number; villaTitle: string;
-    checkIn: string; checkOut: string; nights: number; totalMinor: number; prepaymentMinor: number;
-    paidMinor: number; balanceMinor: number; depositMinor: number | null; paymentLinkUrl: string | null; expiresAt: string | null;
+    checkIn: string; checkOut: string; nights: number; totalMinor: number; prepaymentMinor: number | null;
+    paidMinor: number; balanceMinor: number; depositMinor: number | null; paymentLinkUrl: string | null; showPayment: boolean;
   };
   const box = document.getElementById("voucher") as HTMLElement;
   const status = document.getElementById("check-status") as HTMLElement;
@@ -112,12 +137,13 @@ const labels = {
     row(dl, L["guest"] ?? "", v.guestName);
     row(dl, L["dates"] ?? "", `${day(v.checkIn)} – ${day(v.checkOut)} (${v.nights} ${L["nights"]})`);
     row(dl, L["guests"] ?? "", String(v.guests));
-    row(dl, L["total"] ?? "", money(v.totalMinor));
-    row(dl, L["prepayment"] ?? "", money(v.prepaymentMinor));
-    row(dl, L["paid"] ?? "", money(v.paidMinor));
-    row(dl, L["balance"] ?? "", money(v.balanceMinor));
+    if (v.showPayment) {
+      row(dl, L["total"] ?? "", money(v.totalMinor));
+      if (v.prepaymentMinor !== null) row(dl, L["prepayment"] ?? "", money(v.prepaymentMinor));
+      row(dl, L["paid"] ?? "", money(v.paidMinor));
+      row(dl, L["balance"] ?? "", money(v.balanceMinor));
+    }
     if (v.depositMinor) row(dl, L["deposit"] ?? "", money(v.depositMinor));
-    if (v.expiresAt) row(dl, L["expires"] ?? "", new Date(v.expiresAt).toLocaleString(tag, { timeZone: "Europe/Istanbul" }));
     const pay = document.getElementById("pay-link") as HTMLAnchorElement;
     if (v.paymentLinkUrl && /^https:\/\//.test(v.paymentLinkUrl)) {
       pay.href = v.paymentLinkUrl;

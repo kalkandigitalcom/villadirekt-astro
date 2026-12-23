@@ -495,6 +495,10 @@ export const offerRequests = pgTable(
       .notNull()
       .default(sql`'{}'`),
     note: text(),
+    /** Formun gönderildiği site dili (misafire giden mail bu dilde). Faz 8.5 öncesi kayıtlarda boş. */
+    locale: text().references(() => locales.code),
+    /** KVKK aydınlatma metninin okunduğu an (sunucu saati). Faz 8.5 öncesi kayıtlarda boş. */
+    privacyAcknowledgedAt: timestamp({ withTimezone: true }),
     status: offerRequestStatus().notNull().default("pending"),
     ...timestamps(),
   },
@@ -521,6 +525,10 @@ export const contactMessages = pgTable(
     phone: text(),
     message: text().notNull(),
     sourcePage: text(),
+    /** Formun gönderildiği site dili. Faz 8.5 öncesi kayıtlarda boş. */
+    locale: text().references(() => locales.code),
+    /** KVKK aydınlatma metninin okunduğu an. Faz 8.5 öncesi kayıtlarda boş. */
+    privacyAcknowledgedAt: timestamp({ withTimezone: true }),
     isRead: boolean().notNull().default(false),
     archivedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),

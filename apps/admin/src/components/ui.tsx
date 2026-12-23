@@ -9,6 +9,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import type { Tone } from "../lib/format.ts";
+import { Icon } from "./icon.tsx";
 
 /* Ortak arayüz bileşenleri: erişilebilir (etiket–alan bağlı, hata `aria-invalid` + `aria-describedby`). */
 
@@ -153,7 +154,7 @@ export function Checkbox({
   onChange,
   disabled,
 }: {
-  label: string;
+  label: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean | undefined;
@@ -186,14 +187,16 @@ export function Card({
   actions,
   children,
   className,
+  id,
 }: {
   title?: ReactNode | undefined;
   actions?: ReactNode | undefined;
   children: ReactNode;
   className?: string | undefined;
+  id?: string | undefined;
 }) {
   return (
-    <section className={`card ${className ?? ""}`}>
+    <section className={`card ${className ?? ""}`} id={id}>
       {title || actions ? (
         <header className="card-header">
           {title ? <h2>{title}</h2> : <span />}
@@ -212,7 +215,7 @@ export function Tabs<T extends string>({
 }: {
   value: T;
   onChange: (v: T) => void;
-  tabs: { value: T; label: string; hidden?: boolean }[];
+  tabs: { value: T; label: ReactNode; hidden?: boolean }[];
 }) {
   return (
     <div className="tabs" role="tablist">
@@ -253,14 +256,17 @@ export function Modal({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) {
+    if (!open || !d) return;
+    const opener = document.activeElement as HTMLElement | null;
+    if (!d.open) {
       if (typeof d.showModal === "function") d.showModal();
       else d.setAttribute("open", "");
-    } else if (!open && d.open) {
-      if (typeof d.close === "function") d.close();
-      else d.removeAttribute("open");
     }
+    // Kapanış/kaldırılışta odak açan öğeye döner (koşullu render'da da çalışır).
+    return () => {
+      if (d.open && typeof d.close === "function") d.close();
+      if (opener?.isConnected) opener.focus();
+    };
   }, [open]);
   if (!open) return null;
   return (
@@ -273,7 +279,7 @@ export function Modal({
       <header className="modal-header">
         <h2>{title}</h2>
         <button type="button" className="icon-btn" aria-label="Kapat" onClick={onClose}>
-          ×
+          <Icon name="x" />
         </button>
       </header>
       <div className="modal-body">{children}</div>
@@ -299,13 +305,13 @@ export function Pagination({
   return (
     <nav className="pagination" aria-label="Sayfalar">
       <Button size="sm" disabled={page <= 1} onClick={() => onChange(offset - limit)}>
-        ‹ Önceki
+        <Icon name="chevron-left" size={15} /> Önceki
       </Button>
       <span>
         {page} / {pages} · {total} kayıt
       </span>
       <Button size="sm" disabled={page >= pages} onClick={() => onChange(offset + limit)}>
-        Sonraki ›
+        Sonraki <Icon name="chevron-right" size={15} />
       </Button>
     </nav>
   );

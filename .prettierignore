@@ -6,3 +6,5 @@ packages/db/migrations/**
 docs/legacy/test-envanteri.md
 tools/legacy/db/code-inventory.json
 packages/domain/test/fixtures/**
+# Üretilmiş şehir listeleri (apps/admin/scripts/sehir-listesi.mjs)
+apps/admin/src/features/reservations/cities/**

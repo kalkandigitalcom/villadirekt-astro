@@ -94,6 +94,76 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
     ]);
   });
 
+  it("gerçek isim isteğe bağlı: boş/yok → null; sıralamada başlık kullanılır; sonradan eklenip silinebilir", async () => {
+    const reg = await createRegion(root, "Gerçek İsim Bölge");
+    const none = json<{ id: string }>(
+      await expectStatus(
+        await editor.client.post("/villas", {
+          regionId: reg,
+          translations: [{ locale: "tr", title: "Bademli Villa" }],
+        }),
+        201,
+      ),
+    );
+    const empty = json<{ id: string }>(
+      await expectStatus(
+        await editor.client.post("/villas", {
+          realTitle: "   ",
+          regionId: reg,
+          translations: [{ locale: "tr", title: "Zeytin Villa" }],
+        }),
+        201,
+      ),
+    );
+    const named = await createVilla(editor, "Kiraz Villa", reg);
+    expect((await detail((await none).id))["realTitle"]).toBeNull();
+    expect((await detail((await empty).id))["realTitle"]).toBeNull();
+    // Sıralama: gerçek isim yoksa başlık (Bademli, Kiraz, Zeytin).
+    const list = await json<{ items: { id: string }[] }>(
+      await editor.client.get(`/villas?regionId=${reg}&sort=title_asc`),
+    );
+    expect(list.items.map((x) => x.id)).toEqual([(await none).id, named.id, (await empty).id]);
+    // Kaydetme: gerçek isim eklenir, sonra null ile silinir.
+    const d = await detail(named.id);
+    await expectStatus(
+      await editor.client.put(`/villas/${named.id}`, saveBody(d, { realTitle: null })),
+      200,
+    );
+    expect((await detail(named.id))["realTitle"]).toBeNull();
+  });
+
+  it("giriş/çıkış saati: SS:DD kaydedilir, hatalı biçim 400, boş metin null", async () => {
+    const v = await createVilla(editor, "Saat Villa", region);
+    let d = await detail(v.id);
+    expect(d["checkInTime"]).toBeNull();
+    await expectStatus(
+      await editor.client.put(
+        `/villas/${v.id}`,
+        saveBody(d, { checkInTime: "16:00", checkOutTime: "10:30" }),
+      ),
+      200,
+    );
+    d = await detail(v.id);
+    expect([d["checkInTime"], d["checkOutTime"]]).toEqual(["16:00", "10:30"]);
+    for (const bad of ["24:00", "9:00", "16.00", "abc"])
+      expect(
+        (await editor.client.put(`/villas/${v.id}`, saveBody(d, { checkInTime: bad }))).status,
+      ).toBe(400);
+    await expectStatus(
+      await editor.client.put(
+        `/villas/${v.id}`,
+        saveBody(d, { checkInTime: "", checkOutTime: null }),
+      ),
+      200,
+    );
+    d = await detail(v.id);
+    expect([d["checkInTime"], d["checkOutTime"]]).toEqual([null, null]);
+    // Veritabanı da biçimi zorlar.
+    await expect(
+      env.database.db.update(villas).set({ checkInTime: "25:00" }).where(eq(villas.id, v.id)),
+    ).rejects.toThrow();
+  });
+
   it("tek belge kaydı: çeviriler, sınıflandırmalar, havuz, mesafe, video birlikte; geçersiz referans hiçbirini kaydetmez", async () => {
     const v = await createVilla(editor, "Belge Villa", region);
     const d = await detail(v.id);
@@ -105,6 +175,15 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
     );
     expect((await detail(v.id)).revision).toBe(1); // hiçbir şey değişmedi
 
+    // Mesafe yeri katalogdan seçilir; mesafe sayı + birim.
+    const place = await json<{ id: string }>(
+      await expectStatus(
+        await editor.client.post("/distance-places", {
+          translations: [{ locale: "tr", name: "Plaj" }],
+        }),
+        201,
+      ),
+    );
     const ok = await editor.client.put(
       `/villas/${v.id}`,
       saveBody(d, {
@@ -117,8 +196,11 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
         pools: [
           { kind: "main", widthM: 4, lengthM: 8, depthM: 1.5, sheltered: false, poolType: null },
         ],
-        distances: [{ title: "Plaj", distance: "800 m" }],
-        videos: ["https://youtu.be/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"],
+        distances: [
+          { placeId: place.id, value: 800, unit: "m" },
+          { placeId: place.id, value: 1.5, unit: "km" },
+        ],
+        videos: ["https://www.youtube.com/watch?v=dQw4w9WgXcQ"],
       }),
     );
     expect(ok.status).toBe(200);
@@ -132,11 +214,65 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
     ]);
     expect(saved.videos).toEqual(["dQw4w9WgXcQ"]);
     expect(saved.pools).toHaveLength(1);
+    expect(saved.distances).toEqual([
+      { placeId: place.id, value: 800, unit: "m" },
+      { placeId: place.id, value: 1.5, unit: "km" },
+    ]);
+    // Bilinmeyen yer, geçersiz birim, sıfır ve 3 ondalık reddedilir.
+    for (const distances of [
+      [{ placeId: "00000000-0000-4000-8000-000000000000", value: 1, unit: "km" }],
+      [{ placeId: place.id, value: 1, unit: "mil" }],
+      [{ placeId: place.id, value: 0, unit: "km" }],
+      [{ placeId: place.id, value: 1.234, unit: "km" }],
+      [{ title: "Plaj", distance: "800 m" }],
+    ])
+      expect(
+        (await editor.client.put(`/villas/${v.id}`, saveBody(saved, { distances }))).status,
+      ).toBe(400);
+    // Kullanımdaki mesafe yeri katalogdan silinemez.
+    expect((await root.client.delete(`/distance-places/${place.id}`)).status).toBe(409);
     expect(
       (
         await editor.client.put(
           `/villas/${v.id}`,
           saveBody(saved, { videos: ["https://evil.example/x"] }),
+        )
+      ).status,
+    ).toBe(400);
+    // Yatak odası ve banyo kartları (tip, adet); bilinmeyen tip reddedilir.
+    const withRooms = await editor.client.put(
+      `/villas/${v.id}`,
+      saveBody(saved, {
+        bedroomLayout: [
+          { bed: "double", count: 2 },
+          { bed: "single", count: 1 },
+        ],
+        bathroomLayout: [{ bath: "ensuite", count: 2 }],
+      }),
+    );
+    expect(withRooms.status).toBe(200);
+    const roomsSaved = await json<Detail & { bedroomLayout: unknown; bathroomLayout: unknown }>(
+      withRooms,
+    );
+    expect(roomsSaved.bedroomLayout).toEqual([
+      { bed: "double", count: 2 },
+      { bed: "single", count: 1 },
+    ]);
+    expect(roomsSaved.bathroomLayout).toEqual([{ bath: "ensuite", count: 2 }]);
+    for (const bad of [
+      { bedroomLayout: [{ bed: "king", count: 1 }] },
+      { bathroomLayout: [{ bath: "private", count: 1 }] },
+      { bedroomLayout: [{ bed: "double", count: 0 }] },
+    ])
+      expect((await editor.client.put(`/villas/${v.id}`, saveBody(roomsSaved, bad))).status).toBe(
+        400,
+      );
+    // Villada tek video tutulur.
+    expect(
+      (
+        await editor.client.put(
+          `/villas/${v.id}`,
+          saveBody(saved, { videos: ["dQw4w9WgXcQ", "https://youtu.be/9bZkp7q19f0"] }),
         )
       ).status,
     ).toBe(400);

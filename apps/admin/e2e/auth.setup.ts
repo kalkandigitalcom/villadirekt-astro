@@ -5,6 +5,6 @@ import { authFile, uiLogin } from "./helpers.ts";
 for (const who of ["superAdmin", "viewer"] as const)
   setup(`giriş: ${who}`, async ({ page }) => {
     await uiLogin(page, who);
-    await expect(page.getByRole("link", { name: "Villa Yönetim" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "KALKAN DIGITAL" })).toBeVisible();
     await page.context().storageState({ path: authFile(who) });
   });

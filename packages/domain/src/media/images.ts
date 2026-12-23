@@ -81,5 +81,15 @@ export const ASSET_RULES = {
   villa_type_cover: { minDimension: 600, widths: [1920, 1280, 800, 400] },
   /** Open Graph önerisi 1200×630; daha küçük paylaşım önizlemesinde bulanık görünür. */
   og_image: { minDimension: 600, widths: [1200] },
-} as const satisfies Record<string, { minDimension: number; widths: readonly number[] }>;
+  /**
+   * Simgeler kare üretilir (görsel ortalanır, kenarlar saydam): tarayıcı sekmesi 32/48, ana ekran ve Android
+   * 180/192/512. Kare, en az 512 px görsel önerilir.
+   */
+  favicon: { minDimension: 48, widths: [512, 192, 180, 48, 32], square: true },
+  admin_logo: { minDimension: 32, widths: [640, 320] },
+  admin_icon: { minDimension: 32, widths: [512, 192, 64, 32], square: true },
+} as const satisfies Record<
+  string,
+  { minDimension: number; widths: readonly number[]; square?: boolean }
+>;
 export type AssetPurposeKey = keyof typeof ASSET_RULES;

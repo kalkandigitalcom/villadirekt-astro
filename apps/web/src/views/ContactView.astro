@@ -1,0 +1,44 @@
+---
+import Icon from "../components/Icon.astro";
+import { sitePath } from "@villa/domain";
+import type { Site } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import ContactForm from "../islands/ContactForm.tsx";
+/**
+ * İletişim sayfası (Faz 8.5): site ayarlarındaki iletişim bilgileri + iletişim formu (ada). KVKK aydınlatma
+ * sayfası seçili ve yayında değilse form gösterilmez (onay alınamayan form kayıt oluşturmaz); yalnız iletişim
+ * bilgisi kalır.
+ */
+interface Props { site: Site; }
+const { site } = Astro.props;
+const locale = site.locale;
+const L = t(locale);
+const { phone, email, address } = site.contact;
+const hasDetails = !!(phone || email || address || site.businessHours);
+---
+
+<div class="container contact-page">
+  <h1>{L.contactTitle}</h1>
+  <p class="lead">{L.contactIntro}</p>
+  <div class="request-layout">
+    {hasDetails && (
+      <aside class="panel contact-details">
+        <h2>{L.contactDetails}</h2>
+        <address>
+          {phone && <p><a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a></p>}
+          {email && <p><a href={`mailto:${email}`}>{email}</a></p>}
+          {address && <p>{address}</p>}
+        </address>
+        {site.businessHours && <p><strong>{L.businessHours}:</strong> {site.businessHours}</p>}
+        <p><a href={sitePath(locale, "offer_request")}>{L.getOffer} <Icon name="arrow-right" size={15} /></a></p>
+      </aside>
+    )}
+    <div class="request-main">
+      {site.legal.privacy ? (
+        <ContactForm client:load locale={locale} privacy={site.legal.privacy} sourcePage={sitePath(locale, "contact")} />
+      ) : (
+        <p class="notice">{L.formUnavailable}</p>
+      )}
+    </div>
+  </div>
+</div>

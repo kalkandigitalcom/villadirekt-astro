@@ -62,8 +62,13 @@ const EnvSchema = z
     ADMIN_ORIGIN: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin),
     /** Uygulama seviyesinde şifreleme anahtarı: base64, 32 bayt (`openssl rand -base64 32`). */
     ...encryptionFields,
-    /** Görsel deposu: r2 (üretim) veya memory (yalnız geliştirme/test). */
-    STORAGE_DRIVER: z.enum(["r2", "memory"]).default("r2"),
+    /**
+     * Görsel deposu: r2 (üretim), local (yerel geliştirme; diskte kalıcı) veya memory (yalnız otomatik testler;
+     * tarayıcı yükleyemez).
+     */
+    STORAGE_DRIVER: z.enum(["r2", "local", "memory"]).default("r2"),
+    /** Yerel depo klasörü (STORAGE_DRIVER=local). Varsayılan: depo kökünde `var/storage` (git dışı). */
+    LOCAL_STORAGE_DIR: z.string().min(1).optional(),
     R2_ACCOUNT_ID: z.string().min(1).optional(),
     R2_ACCESS_KEY_ID: z.string().min(1).optional(),
     R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
@@ -79,12 +84,17 @@ const EnvSchema = z
       .transform((v) => v === "true"),
     /** 2FA uygulamasında görünen ad. */
     TOTP_ISSUER: z.string().min(1).max(40).default("Villa Yönetim"),
+    /**
+     * Paneldeki konum haritasının uydu görünümü için ArcGIS anahtarı (isteğe bağlı; ücretsiz ArcGIS hesabıyla
+     * alınır). Tarayıcıya gider; ArcGIS'te yalnız panel adresine ve basemap hizmetine kısıtlanmalı.
+     */
+    ARCGIS_API_KEY: z.string().trim().min(10).max(500).optional(),
     /** Public sitenin origin'i (misafire giden rezervasyon/voucher bağlantıları). */
     PUBLIC_SITE_ORIGIN: z
       .url({ protocol: /^https?$/ })
       .transform((v) => new URL(v).origin)
       .optional(),
-    /** API'nin internete açık origin'i (Kiraligim webhook adresi). */
+    /** API'nin internete açık origin'i (iCal dışa aktarma bağlantıları). */
     PUBLIC_API_ORIGIN: z
       .url({ protocol: /^https$/ })
       .transform((v) => new URL(v).origin)
@@ -119,9 +129,6 @@ const EnvSchema = z
       .enum(["true", "false"])
       .default("true")
       .transform((v) => v === "true"),
-    KIRALIGIM_API_BASE: z.url({ protocol: /^https$/ }).default("https://app.kiraligim.com"),
-    /** Kiraligim acente anahtarı (kg_live_…). Boşsa Kiraligim entegrasyonu kapalıdır. */
-    KIRALIGIM_API_KEY: z.string().min(8).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.STORAGE_DRIVER === "memory" && env.NODE_ENV === "production")
@@ -129,6 +136,19 @@ const EnvSchema = z
         code: "custom",
         path: ["STORAGE_DRIVER"],
         message: "Üretimde bellek deposu kullanılamaz",
+      });
+    if (env.STORAGE_DRIVER === "local" && env.NODE_ENV === "production")
+      ctx.addIssue({
+        code: "custom",
+        path: ["STORAGE_DRIVER"],
+        message: "Üretimde yerel dosya deposu kullanılamaz (yalnız R2)",
+      });
+    if (env.STORAGE_DRIVER === "local" && !env.MEDIA_PUBLIC_BASE_URL && !env.PUBLIC_SITE_ORIGIN)
+      ctx.addIssue({
+        code: "custom",
+        path: ["PUBLIC_SITE_ORIGIN"],
+        message:
+          "Yerel depo görsel adresi için PUBLIC_SITE_ORIGIN veya MEDIA_PUBLIC_BASE_URL gerekli",
       });
     if (env.STORAGE_DRIVER === "r2")
       for (const key of [

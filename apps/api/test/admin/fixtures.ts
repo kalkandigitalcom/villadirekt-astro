@@ -1,3 +1,5 @@
+import { pageTranslations, pages, siteSettings } from "@villa/db/schema";
+import { sql } from "drizzle-orm";
 import sharp from "sharp";
 import type { LoggedIn, TestEnv } from "./harness.ts";
 
@@ -69,7 +71,6 @@ export function saveBody(doc: Record<string, unknown>, changes: Record<string, u
     bathrooms: pick("bathrooms"),
     bedroomLayout: pick("bedroomLayout"),
     bathroomLayout: pick("bathroomLayout"),
-    pricingCurrency: pick("pricingCurrency"),
     cleaningFeeMinor: pick("cleaningFeeMinor"),
     cleaningCurrency: pick("cleaningCurrency"),
     cleaningWaivedFromNights: pick("cleaningWaivedFromNights"),
@@ -79,6 +80,8 @@ export function saveBody(doc: Record<string, unknown>, changes: Record<string, u
     poolHeatingCurrency: pick("poolHeatingCurrency"),
     poolHeatingMonths: pick("poolHeatingMonths"),
     minimumStayNights: pick("minimumStayNights"),
+    checkInTime: pick("checkInTime"),
+    checkOutTime: pick("checkOutTime"),
     prepaymentRateBp: pick("prepaymentRateBp"),
     commissionRateBp: pick("commissionRateBp"),
     latitude: doc["latitude"] === null ? null : Number(doc["latitude"]),
@@ -131,4 +134,41 @@ export async function uploadImage(
   env.storage.simulateUpload(upload.url, file, contentType);
   const done = await user.client.post(`/villas/${villaId}/images/${imageId}/complete`);
   return { imageId, response: done };
+}
+
+/**
+ * Public rezervasyon talebinin ön koşulu (Faz 8.4): KVKK aydınlatma ve kiralama koşulları sayfaları seçili ve
+ * yayında. Test kurulumu için doğrudan veritabanına yazılır.
+ */
+export async function enableLegalPages(env: TestEnv, locales: string[] = ["tr", "en"]) {
+  const db = env.database.db;
+  const make = async (slugBase: string, title: string) => {
+    const [page] = await db.insert(pages).values({ isActive: true }).returning({ id: pages.id });
+    await db.insert(pageTranslations).values(
+      locales.map((locale) => ({
+        pageId: page!.id,
+        locale,
+        title,
+        slug: `${slugBase}-${locale}`,
+      })),
+    );
+    return page!.id;
+  };
+  const privacyPageId = await make("kvkk-aydinlatma", "KVKK Aydınlatma Metni");
+  const termsPageId = await make("kiralama-kosullari", "Kiralama Koşulları");
+  await db.update(siteSettings).set({ privacyPageId, termsPageId });
+  return { privacyPageId, termsPageId };
+}
+
+/**
+ * Rezervasyonu veritabanında onaylar (ödeme kaydı + durum). Bekleyen talep takvimi kapatmaz (0020); dolu tarih
+ * senaryoları onaylı kayıt ister. Onay yan etkileri (e-posta) burada yoktur.
+ */
+export async function confirmInDb(env: TestEnv, reservationId: string) {
+  await env.database.db.execute(
+    sql`UPDATE reservations SET prepayment_paid_try_minor = 100 WHERE id = ${reservationId}`,
+  );
+  await env.database.db.execute(
+    sql`UPDATE reservations SET status = 'confirmed' WHERE id = ${reservationId}`,
+  );
 }

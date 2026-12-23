@@ -9,8 +9,10 @@ import {
   primaryKey,
   smallint,
   text,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { timestamps } from "./_shared.ts";
+import { pages } from "./content.ts";
 import { assetRef } from "./media.ts";
 import { locales } from "./system.ts";
 
@@ -38,6 +40,11 @@ export const siteSettings = pgTable(
     /** Görseller medya varlıklarıdır (ADR 0016). */
     siteLogoAssetId: assetRef(),
     footerLogoAssetId: assetRef(),
+    /** Sitenin sekme simgesi (favicon); boşsa varsayılan simge. */
+    faviconAssetId: assetRef(),
+    /** Yönetim paneli logosu (menü ve giriş ekranı) ve sekme simgesi; boşsa panelin varsayılan yazısı/simgesi. */
+    adminLogoAssetId: assetRef(),
+    adminIconAssetId: assetRef(),
     /** Paylaşımlarda (Open Graph) varsayılan görsel. */
     defaultOgImageAssetId: assetRef(),
     contactEmail: text(),
@@ -72,11 +79,28 @@ export const siteSettings = pgTable(
     watermarkOpacity: numeric({ precision: 3, scale: 2 }),
     watermarkPosition: watermarkPosition(),
     watermarkSizePercent: integer(),
+    // Villa sayfasındaki özellik ikonlarının görünümü (boşsa varsayılan: #5f5a54, 24 px).
+    featureIconColor: text(),
+    featureIconSize: integer(),
+
+    // Yasal metinler (Faz 8.4): public rezervasyon talebinde bağlantı verilen CMS sayfaları. İçerik yöneticinindir;
+    // ikisi seçili ve yayında değilse public talep alınmaz.
+    privacyPageId: uuid().references(() => pages.id, { onDelete: "set null" }),
+    termsPageId: uuid().references(() => pages.id, { onDelete: "set null" }),
+    // Çerez politikası sayfası (çerez bandındaki bağlantı); boşsa KVKK sayfası kullanılır.
+    cookiePageId: uuid().references(() => pages.id, { onDelete: "set null" }),
+    // Google Tag Manager kapsayıcı kimliği (GTM-XXXXXXX). Boşsa izleme ve çerez bandı yok; doluysa GTM yalnız
+    // ziyaretçi analiz veya pazarlama çerezine izin verince yüklenir (Consent Mode v2).
+    gtmContainerId: text(),
 
     ...timestamps(),
   },
   (t) => [
     check("site_settings_singleton", sql`${t.id} = 1`),
+    check(
+      "site_settings_gtm_container_id",
+      sql`${t.gtmContainerId} IS NULL OR ${t.gtmContainerId} ~ '^GTM-[A-Z0-9]{4,15}$'`,
+    ),
     check("site_settings_prepayment_rate", sql`${t.prepaymentRateBp} BETWEEN 1 AND 10000`),
     check("site_settings_max_stay_nights", sql`${t.maxStayNights} BETWEEN 1 AND 365`),
     check(
@@ -90,6 +114,14 @@ export const siteSettings = pgTable(
     check(
       "site_settings_watermark_size",
       sql`${t.watermarkSizePercent} IS NULL OR ${t.watermarkSizePercent} BETWEEN 1 AND 100`,
+    ),
+    check(
+      "site_settings_feature_icon_color",
+      sql`${t.featureIconColor} IS NULL OR ${t.featureIconColor} ~ '^#[0-9a-fA-F]{6}$'`,
+    ),
+    check(
+      "site_settings_feature_icon_size",
+      sql`${t.featureIconSize} IS NULL OR ${t.featureIconSize} BETWEEN 16 AND 48`,
     ),
   ],
 );
@@ -112,6 +144,11 @@ export const siteSettingsTranslations = pgTable(
     businessHours: text(),
     defaultMetaTitle: text(),
     defaultMetaDescription: text(),
+    /** "Kiralık villalar" (tüm villalar) sayfası: başlık, giriş metni ve SEO; boşsa sitenin varsayılanı. */
+    allVillasTitle: text(),
+    allVillasIntro: text(),
+    allVillasMetaTitle: text(),
+    allVillasMetaDescription: text(),
     ...timestamps(),
   },
   (t) => [primaryKey({ columns: [t.settingsId, t.locale] })],

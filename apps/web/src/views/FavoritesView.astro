@@ -1,0 +1,249 @@
+---
+import { sitePath } from "@villa/domain";
+import { t } from "../lib/i18n.ts";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+/**
+ * Favorilerim. Liste tarayıcıda saklanır (hesap yok); sayfa iskeleti sunucuda, kartlar tarayıcıda yüklenir
+ * (`/partials/favorites/<dil>`: aynı fotoğraflı kart bileşeni). Kalpten çıkarılan villa listeden düşer.
+ * "Listeyi paylaş" 30 gün geçerli bir bağlantı üretir (en çok 50 villa); "Listeyi temizle" onay ister.
+ */
+interface Props {
+  locale: string;
+}
+const { locale } = Astro.props;
+const L = t(locale);
+const heart =
+  "M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.9 3.6 4.5 7.1 4.5c2.1 0 3.6 1.2 4.9 2.9 1.3-1.7 2.8-2.9 4.9-2.9 3.5 0 5.6 3.4 4.4 6.6-1.8 4.8-9.3 9.4-9.3 9.4Z";
+const texts = {
+  sharing: L.favSharing,
+  share: L.favShare,
+  ready: L.favShareReady,
+  copied: L.favShareCopied,
+  copy: L.favCopy,
+  copyDone: L.favCopied,
+  error: L.favShareError,
+  loadError: L.favLoadError,
+  noStorage: L.favNoStorage,
+  confirm: L.favClearConfirm,
+  message: L.favShareMessage,
+};
+---
+
+<section class="lx-hero fav-hero">
+  <div class="container lx-inner">
+    <Breadcrumbs items={[{ name: L.home, path: sitePath(locale, "home") }, { name: L.favorites, path: sitePath(locale, "favorites") }]} label={L.location} />
+    <p class="sx-eyebrow">{L.favEyebrow}</p>
+    <h1>{L.favorites}</h1>
+    <p class="lx-intro">{L.favIntro}</p>
+    <ul class="sx-pills" data-fav-pills hidden>
+      <li><strong class="tnum" data-fav-total>0</strong> {L.sxVillaCount}</li>
+    </ul>
+  </div>
+</section>
+
+<div
+  class="container fav-page"
+  data-fav-page
+  data-locale={locale}
+  data-share-base={sitePath(locale, "shared_favorites", "__TOKEN__")}
+  data-t={JSON.stringify(texts)}
+>
+  <noscript><p class="alert">{L.favLoadError}</p></noscript>
+  <p class="alert" role="alert" data-fav-error hidden></p>
+
+  <div class="fav-toolbar" data-fav-toolbar hidden>
+    <p class="muted small">{L.favDeviceNote}</p>
+    <div class="fav-actions">
+      <button type="button" class="btn" data-fav-share>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" /></svg>
+        <span data-fav-share-label>{L.favShare}</span>
+      </button>
+      <button type="button" class="btn btn-light" data-fav-clear>{L.favClear}</button>
+    </div>
+  </div>
+
+  <div class="fav-share" data-fav-share-panel role="status" hidden>
+    <p class="fav-share-title">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+      <strong data-fav-share-title></strong>
+    </p>
+    <div class="fav-share-row">
+      <input type="text" readonly aria-label={L.favShare} data-fav-share-url />
+      <button type="button" class="btn btn-light" data-fav-copy>{L.favCopy}</button>
+      <a class="btn fav-wa" href="#" rel="noopener" target="_blank" data-fav-wa>{L.favShareWhatsapp}</a>
+    </div>
+    <p class="muted small">{L.favShareValid} <span data-fav-share-limit hidden>{L.favShareLimit}</span></p>
+  </div>
+
+  <div class="grid vgrid sx-grid fav-grid" data-fav-grid aria-busy="true" aria-label={L.favLoading}>
+    {[0, 1, 2].map(() => <div class="fav-skel" aria-hidden="true"></div>)}
+  </div>
+
+  <div class="sx-empty" data-fav-empty hidden>
+    <div class="sx-empty-icon fav-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={heart} /></svg></div>
+    <p class="sx-eyebrow">{L.favEmptyEyebrow}</p>
+    <h2>{L.favEmptyLead}<br /><span class="sx-accent">{L.favEmptyAccent}</span></h2>
+    <p class="muted">{L.favEmptyBody}</p>
+    <div class="sx-empty-actions">
+      <a class="btn" href={sitePath(locale, "all_villas")}>{L.favBrowse}</a>
+    </div>
+  </div>
+
+  <div class="sx-empty" data-fav-unavailable hidden>
+    <div class="sx-empty-icon fav-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={heart} /></svg></div>
+    <h2 class="fav-unavailable-title">{L.favUnavailableTitle}</h2>
+    <p class="muted">{L.favUnavailableBody}</p>
+    <div class="sx-empty-actions">
+      <a class="btn" href={sitePath(locale, "all_villas")}>{L.favBrowse}</a>
+      <button type="button" class="btn btn-light" data-fav-clear>{L.favClear}</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { FAVORITES_EVENT, FAVORITES_SHARE_MAX, onFavoritesChange, readFavorites, storageAvailable, writeFavorites } from "../lib/favorites.ts";
+  const root = document.querySelector<HTMLElement>("[data-fav-page]");
+  if (root) {
+    const T = JSON.parse(root.dataset["t"] ?? "{}") as Record<string, string>;
+    const locale = root.dataset["locale"] ?? "tr";
+    const q = <E extends Element>(s: string) => root.querySelector<E>(s);
+    const grid = q<HTMLElement>("[data-fav-grid]")!;
+    const empty = q<HTMLElement>("[data-fav-empty]")!;
+    const unavailable = q<HTMLElement>("[data-fav-unavailable]")!;
+    const toolbar = q<HTMLElement>("[data-fav-toolbar]")!;
+    const errorBox = q<HTMLElement>("[data-fav-error]")!;
+    const panel = q<HTMLElement>("[data-fav-share-panel]")!;
+    const shareBtn = q<HTMLButtonElement>("[data-fav-share]")!;
+    const shareLabel = q<HTMLElement>("[data-fav-share-label]")!;
+    const pills = document.querySelector<HTMLElement>("[data-fav-pills]");
+    const total = document.querySelector<HTMLElement>("[data-fav-total]");
+    /** Kimliği istenip API'nin döndürmediği (yayında olmayan) villalar: tekrar istenmez. */
+    let missing = new Set<string>();
+    let loaded = false;
+    let request = 0;
+
+    const cardIds = () =>
+      [...grid.querySelectorAll<HTMLButtonElement>("[data-fav-toggle]")].map((b) => b.dataset["favToggle"] ?? "");
+
+    const show = (state: "list" | "empty" | "unavailable" | "error") => {
+      const n = state === "list" ? cardIds().length : 0;
+      grid.hidden = state !== "list";
+      grid.removeAttribute("aria-busy");
+      toolbar.hidden = state !== "list";
+      empty.hidden = state !== "empty";
+      unavailable.hidden = state !== "unavailable";
+      if (state !== "list") panel.hidden = true;
+      if (pills && total) {
+        pills.hidden = state !== "list";
+        total.textContent = String(n);
+      }
+    };
+
+    const fail = (msg: string) => {
+      errorBox.textContent = msg;
+      errorBox.hidden = false;
+      show("error");
+    };
+
+    const load = async () => {
+      const list = readFavorites();
+      if (list.length === 0) {
+        loaded = true;
+        return show("empty");
+      }
+      const mine = ++request;
+      const ids = list.map((f) => f.id);
+      try {
+        const res = await fetch(`/partials/favorites/${encodeURIComponent(locale)}?ids=${ids.join(",")}`, { headers: { accept: "text/html" } });
+        if (!res.ok) throw new Error(String(res.status));
+        const html = await res.text();
+        if (mine !== request) return;
+        grid.innerHTML = html;
+        errorBox.hidden = true;
+        loaded = true;
+        const got = new Set(cardIds());
+        missing = new Set(ids.filter((id) => !got.has(id)));
+        show(got.size ? "list" : "unavailable");
+        // Yeni kartların kalp düğmeleri güncellensin (Layout'taki eşitleyici).
+        window.dispatchEvent(new CustomEvent(FAVORITES_EVENT));
+      } catch {
+        if (mine === request) fail(T["loadError"] ?? "");
+      }
+    };
+
+    // Kalpten çıkarılan kart düşer; başka sekmede eklenen villa için liste yeniden yüklenir.
+    const onChange = () => {
+      if (!loaded) return;
+      const list = readFavorites();
+      const want = new Set(list.map((f) => f.id));
+      for (const b of grid.querySelectorAll<HTMLButtonElement>("[data-fav-toggle]"))
+        if (!want.has(b.dataset["favToggle"] ?? "")) b.closest(".vcard")?.remove();
+      const have = new Set(cardIds());
+      if (list.some((f) => !have.has(f.id) && !missing.has(f.id))) return void load();
+      panel.hidden = true;
+      show(list.length === 0 ? "empty" : have.size ? "list" : "unavailable");
+    };
+
+    const shareUrl = (token: string) =>
+      `${location.origin}${(root.dataset["shareBase"] ?? "").replace("__TOKEN__", encodeURIComponent(token))}`;
+
+    shareBtn.addEventListener("click", async () => {
+      const ids = cardIds();
+      if (!ids.length || shareBtn.disabled) return;
+      shareBtn.disabled = true;
+      shareLabel.textContent = T["sharing"] ?? "";
+      try {
+        const res = await fetch("/api/public/v1/favorite-lists", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ villaIds: ids.slice(0, FAVORITES_SHARE_MAX) }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const { token } = (await res.json()) as { token: string };
+        const url = shareUrl(token);
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        } catch {
+          /* pano izni yok: bağlantı kutuda */
+        }
+        q<HTMLElement>("[data-fav-share-title]")!.textContent = (copied ? T["copied"] : T["ready"]) ?? "";
+        q<HTMLInputElement>("[data-fav-share-url]")!.value = url;
+        q<HTMLAnchorElement>("[data-fav-wa]")!.href = `https://wa.me/?text=${encodeURIComponent(`${T["message"] ?? ""} ${url}`)}`;
+        q<HTMLElement>("[data-fav-share-limit]")!.hidden = ids.length <= FAVORITES_SHARE_MAX;
+        errorBox.hidden = true;
+        panel.hidden = false;
+      } catch {
+        errorBox.textContent = T["error"] ?? "";
+        errorBox.hidden = false;
+      } finally {
+        shareBtn.disabled = false;
+        shareLabel.textContent = T["share"] ?? "";
+      }
+    });
+
+    q<HTMLButtonElement>("[data-fav-copy]")!.addEventListener("click", async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      const input = q<HTMLInputElement>("[data-fav-share-url]")!;
+      try {
+        await navigator.clipboard.writeText(input.value);
+        btn.textContent = T["copyDone"] ?? "";
+        setTimeout(() => (btn.textContent = T["copy"] ?? ""), 2000);
+      } catch {
+        input.select();
+      }
+    });
+
+    for (const b of root.querySelectorAll<HTMLButtonElement>("[data-fav-clear]"))
+      b.addEventListener("click", () => {
+        if (window.confirm(T["confirm"] ?? "")) writeFavorites([]);
+      });
+
+    if (!storageAvailable()) fail(T["noStorage"] ?? "");
+    else {
+      onFavoritesChange(onChange);
+      void load();
+    }
+  }
+</script>

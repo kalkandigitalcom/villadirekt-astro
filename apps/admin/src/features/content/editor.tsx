@@ -49,6 +49,8 @@ export interface EditorConfig<D extends EditorDetail, X> {
     ctx: { disabled: boolean; errors: Record<string, string> },
   ) => ReactNode;
   publicPath?: (locale: string, slug: string) => string;
+  /** Ek alanlar tamamlanmamışsa engelleme nedeni (ör. tarih var, saat yok); kayıt gönderilmez. */
+  blockSave?: (x: X) => string | null;
 }
 
 export function ContentEditor<D extends EditorDetail, X>({
@@ -139,7 +141,11 @@ function EditorForm<D extends EditorDetail, X>({
     save.error instanceof ApiError &&
     save.error.isConflict &&
     /değiştirildi/.test(save.error.message);
-  const submit = (e: FormEvent) => (e.preventDefault(), save.mutate(undefined));
+  const blocked = config.blockSave?.(extra) ?? null;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!blocked) save.mutate(undefined);
+  };
   const slugs = (detail?.translations ?? []).map((t) => ({
     locale: String(t["locale"]),
     slug: String(t["slug"] ?? ""),
@@ -183,7 +189,7 @@ function EditorForm<D extends EditorDetail, X>({
                 type="submit"
                 variant="primary"
                 busy={save.isPending}
-                disabled={!localesReady}
+                disabled={!localesReady || !!blocked}
               >
                 Kaydet
               </Button>
@@ -191,6 +197,10 @@ function EditorForm<D extends EditorDetail, X>({
           </>
         }
       />
+      {blocked ? (
+        // Alan hatası zaten role="alert" ile duyurulur; bu şerit görsel özet (çift duyuru olmasın).
+        <div className="alert alert-warning">{blocked}</div>
+      ) : null}
       {conflict ? (
         <div className="alert alert-warning row" role="alert">
           {save.error?.message}
@@ -199,78 +209,128 @@ function EditorForm<D extends EditorDetail, X>({
           </Button>
         </div>
       ) : null}
-      <div className="grid grid-3">
-        <Card title="Yayın">
-          <div className="card-body stack">
-            <Checkbox
-              label="Yayında"
-              checked={isActive}
-              disabled={!canPublish || !canEdit}
-              onChange={setActive}
-            />
-            {!canPublish ? (
-              <p className="muted">
-                Yayına alma/kaldırma yetkiniz yok; kayıt taslak olarak saklanır.
-              </p>
-            ) : null}
-            <Checkbox
-              label="Arama motorlarına kapalı (noindex)"
-              checked={noindex}
+      <div className="ce-layout">
+        <Card
+          title="İçerik"
+          className="ce-main"
+          actions={
+            <span className="ce-locales" aria-label="Çeviri durumu">
+              {locales.map((l) => (
+                <span
+                  key={l}
+                  className={`locale-chip ${values[l]?.[config.fields[0]?.key ?? "title"]?.trim() ? "is-done" : ""}`}
+                  title={
+                    values[l]?.[config.fields[0]?.key ?? "title"]?.trim()
+                      ? "Çeviri var"
+                      : "Çeviri yok"
+                  }
+                >
+                  {l.toUpperCase()}
+                </span>
+              ))}
+            </span>
+          }
+        >
+          <div>
+            <LocaleEditor
+              fields={config.fields}
+              value={values}
+              onChange={setValues}
+              errors={save.fieldErrors}
+              order={order}
               disabled={!canEdit}
-              onChange={setNoindex}
+              previewPath={config.publicPath}
             />
-            {save.fieldErrors["isActive"] ? (
-              <p className="field-msg">{save.fieldErrors["isActive"]}</p>
-            ) : null}
-            {config.publicPath && slugs.length > 0 ? (
-              <ul className="muted">
-                {slugs.map((s) => (
-                  <li key={s.locale}>
-                    <span className="code">{config.publicPath?.(s.locale, s.slug)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
           </div>
         </Card>
-        <Card title="Görsel">
-          <div className="card-body">
-            <AssetPicker
-              label="Kapak görseli"
-              purpose={config.coverPurpose}
-              value={cover}
-              disabled={!canEdit}
-              onChange={setCover}
-              hint="En az 600 px; WebP boyutları otomatik üretilir."
-            />
-            {save.fieldErrors["coverAssetId"] ? (
-              <p className="field-msg">{save.fieldErrors["coverAssetId"]}</p>
-            ) : null}
-          </div>
-        </Card>
-        {config.renderExtra ? (
-          <Card title="Ayrıntılar">
-            <div className="card-body stack">
-              {config.renderExtra(extra, (p) => setExtra((x) => ({ ...x, ...p })), {
-                disabled: !canEdit,
-                errors: save.fieldErrors,
-              })}
+        <aside className="ce-side" aria-label="Yayın ve ayarlar">
+          <Card title="Yayın">
+            <div className="stack">
+              <div className={`ce-state ${isActive ? "is-live" : ""}`}>
+                <span className="ce-dot" aria-hidden />
+                <span>
+                  <strong>{isActive ? "Yayında" : "Taslak"}</strong>
+                  <span className="muted">
+                    {isActive
+                      ? noindex
+                        ? "Sitede görünür; arama motorlarına kapalı."
+                        : "Sitede ve arama motorlarında görünür."
+                      : "Sitede görünmez."}
+                    {detail && isActive !== detail.isActive ? " Kaydedince uygulanır." : ""}
+                  </span>
+                </span>
+              </div>
+              <Checkbox
+                label="Yayında"
+                checked={isActive}
+                disabled={!canPublish || !canEdit}
+                onChange={setActive}
+              />
+              {!canPublish ? (
+                <p className="muted">
+                  Yayına alma/kaldırma yetkiniz yok; kayıt taslak olarak saklanır.
+                </p>
+              ) : null}
+              <Checkbox
+                label="Arama motorlarına kapalı (noindex)"
+                checked={noindex}
+                disabled={!canEdit}
+                onChange={setNoindex}
+              />
+              {save.fieldErrors["isActive"] ? (
+                <p className="field-msg">{save.fieldErrors["isActive"]}</p>
+              ) : null}
+              {config.publicPath && slugs.length > 0 ? (
+                <ul className="ce-paths" aria-label="Sitedeki adresler">
+                  {slugs.map((s) => (
+                    <li key={s.locale}>
+                      <span className="locale-chip">{s.locale.toUpperCase()}</span>
+                      <span className="code">{config.publicPath?.(s.locale, s.slug)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {canEdit ? (
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="btn-cta ce-save"
+                  busy={save.isPending}
+                  disabled={!localesReady || !!blocked}
+                  aria-label="Kaydet (yan panel)"
+                >
+                  Kaydet
+                </Button>
+              ) : null}
             </div>
           </Card>
-        ) : null}
+          <Card title="Görsel">
+            <div>
+              <AssetPicker
+                label="Kapak görseli"
+                purpose={config.coverPurpose}
+                value={cover}
+                disabled={!canEdit}
+                onChange={setCover}
+                hint="En az 600 px; WebP boyutları otomatik üretilir."
+              />
+              {save.fieldErrors["coverAssetId"] ? (
+                <p className="field-msg">{save.fieldErrors["coverAssetId"]}</p>
+              ) : null}
+            </div>
+          </Card>
+          {config.renderExtra ? (
+            <Card title="Ayrıntılar">
+              <div className="stack">
+                {config.renderExtra(extra, (p) => setExtra((x) => ({ ...x, ...p })), {
+                  disabled: !canEdit,
+                  errors: save.fieldErrors,
+                })}
+              </div>
+            </Card>
+          ) : null}
+        </aside>
       </div>
-      <Card title="İçerik">
-        <div className="card-body">
-          <LocaleEditor
-            fields={config.fields}
-            value={values}
-            onChange={setValues}
-            errors={save.fieldErrors}
-            order={order}
-            disabled={!canEdit}
-          />
-        </div>
-      </Card>
     </form>
   );
 }

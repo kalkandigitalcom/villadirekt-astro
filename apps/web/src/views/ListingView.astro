@@ -1,29 +1,118 @@
 ---
-import type { Listing } from "../lib/api.ts";
+import Icon from "../components/Icon.astro";
+import { sitePath } from "@villa/domain";
+import type { Listing, SearchApplied, SearchFilters as Filters } from "../lib/api.ts";
 import { t } from "../lib/i18n.ts";
+import { pageWindow } from "../lib/search.ts";
 import Img from "../components/Img.astro";
 import VillaCard from "../components/VillaCard.astro";
-import Pagination from "../components/Pagination.astro";
 import Breadcrumbs from "../components/Breadcrumbs.astro";
-/** Bölge ve villa tipi sayfası: başlık, açıklama, alt bölgeler, villa kartları, sayfalama. */
-interface Props { data: Listing; locale: string; basePath: string; }
-const { data, locale, basePath } = Astro.props;
+import SearchFilters from "../components/SearchFilters.astro";
+/**
+ * Bölge ve villa tipi sayfası — arama sayfasıyla aynı düzen: başlık (ad, villa sayısı, alt bölgeler), solda filtre
+ * paneli (bu bölge/tip seçili gelir; "Filtrele" arama sayfasına gider), sağda villa kartları ve numaralı sayfalama.
+ * Başlık alanı koyu: kapak görseli varsa arka planda koyu bir örtüyle, yoksa koyu degrade. Açıklama kartların altında.
+ */
+interface Props {
+  data: Listing;
+  locale: string;
+  basePath: string;
+  kind: "region" | "villa_type";
+  slug: string;
+  filters: Filters | null;
+  today: string;
+}
+const { data, locale, basePath, kind, slug, filters, today } = Astro.props;
 const L = t(locale);
+const pages = Math.max(1, Math.ceil(data.total / data.perPage));
+const href = (n: number) => (n <= 1 ? basePath : `${basePath}?page=${n}`);
+const current = { slug, name: data.name };
+// Panel bu sayfanın bölgesi/tipi seçili olarak açılır; diğer ölçütler boş.
+const applied: SearchApplied = {
+  checkIn: null,
+  checkOut: null,
+  guests: null,
+  children: 0,
+  flex: false,
+  bedrooms: null,
+  region: kind === "region" ? current : null,
+  regions: kind === "region" ? [current] : [],
+  type: kind === "villa_type" ? current : null,
+  types: kind === "villa_type" ? [current] : [],
+  features: [],
+  heatedPool: false,
+  childPool: false,
+  indoorPool: false,
+  shelteredPool: false,
+  priceMin: null,
+  priceMax: null,
+  sort: "recommended",
+  pageSize: 12,
+};
+const paras = data.description ? data.description.split(/\n{2,}/) : [];
 ---
 
-<div class="container">
-  {data.breadcrumb && data.breadcrumb.length > 1 && <Breadcrumbs items={data.breadcrumb} label={L.location} />}
-  <h1>{data.name}</h1>
-  {data.cover && <Img image={data.cover} priority sizes="(max-width: 1180px) 100vw, 1180px" />}
-  {data.description && <div class="prose">{data.description.split(/\n{2,}/).map((p) => <p>{p}</p>)}</div>}
-  {data.children && data.children.length > 0 && (
-    <nav aria-label={L.subRegions}>
-      <h2>{L.subRegions}</h2>
-      <ul class="chips">{data.children.map((ch) => <li><a href={ch.path}>{ch.name}</a></li>)}</ul>
-    </nav>
+<section class={data.cover ? "lx-hero has-cover" : "lx-hero"}>
+  {data.cover && <Img image={data.cover} priority sizes="100vw" class="lx-bg" alt="" />}
+  <div class="container lx-inner">
+    {data.breadcrumb && data.breadcrumb.length > 1 && <Breadcrumbs items={data.breadcrumb} label={L.location} />}
+    <p class="sx-eyebrow">{kind === "region" ? L.destination : L.villaType}</p>
+    <h1>{data.name}</h1>
+    <ul class="sx-pills">
+      <li><strong class="tnum">{data.total}</strong> {L.sxVillaCount}</li>
+    </ul>
+    {data.children && data.children.length > 0 && (
+      <nav class="sx-subnav" aria-label={L.subRegions}>
+        <span class="muted">{L.subRegions}:</span>
+        <ul class="chips">{data.children.map((ch) => <li><a href={ch.path}>{ch.name}</a></li>)}</ul>
+      </nav>
+    )}
+  </div>
+</section>
+
+<div class="container sx">
+  {filters && (
+    <>
+      <button type="button" class="sx-trigger" aria-controls="sx-panel" aria-expanded="false" data-sx-open>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+        <span><strong>{L.sxMobileTrigger}</strong><small>{L.sxMobileHint}</small></span>
+      </button>
+      <aside class="sx-side" id="sx-panel" data-sx-panel>
+        <SearchFilters locale={locale} filters={filters} applied={applied} action={sitePath(locale, "search")} today={today} />
+      </aside>
+    </>
   )}
-  <section class="section">
-    {data.villas.length === 0 ? <p class="empty">{L.noVillas}</p> : <div class="grid">{data.villas.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2 && !data.cover} />)}</div>}
-  </section>
-  <Pagination page={data.page} perPage={data.perPage} total={data.total} basePath={basePath} locale={locale} />
+
+  <div class="sx-main">
+    {data.villas.length === 0 ? (
+      <div class="sx-empty">
+        <div class="sx-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></div>
+        <p class="sx-eyebrow">{L.sxEmptyEyebrow}</p>
+        <h2>{L.sxEmptyLead}<br /><span class="sx-accent">{L.sxEmptyAccent}</span></h2>
+        <p class="muted">{L.noVillas}</p>
+        <div class="sx-empty-actions"><a class="btn" href={sitePath(locale, "all_villas")}>{L.sxShowAll}</a></div>
+      </div>
+    ) : (
+      <>
+        <div class="grid vgrid sx-grid">
+          {data.villas.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2} variant="photo" />)}
+        </div>
+        {pages > 1 && (
+          <nav class="sx-pages" aria-label={L.page}>
+            {data.page > 1 ? <a href={href(data.page - 1)} rel="prev"><Icon name="arrow-left" size={15} /> {L.previous}</a> : <span aria-disabled="true"><Icon name="arrow-left" size={15} /> {L.previous}</span>}
+            {pageWindow(data.page, pages).map((p) =>
+              p === "…" ? <span aria-hidden="true">…</span> : <a href={href(p)} aria-current={p === data.page ? "page" : undefined}>{p}</a>,
+            )}
+            {data.page < pages ? <a href={href(data.page + 1)} rel="next">{L.next} <Icon name="arrow-right" size={15} /></a> : <span aria-disabled="true">{L.next} <Icon name="arrow-right" size={15} /></span>}
+          </nav>
+        )}
+      </>
+    )}
+
+    {paras.length > 0 && (
+      <section class="sx-about" aria-label={data.name}>
+        <div class="prose">{paras.map((p) => <p>{p}</p>)}</div>
+      </section>
+    )}
+  </div>
 </div>

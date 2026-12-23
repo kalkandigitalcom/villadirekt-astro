@@ -5,14 +5,16 @@ import { z } from "zod";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
+import { DEFAULT_FEATURE_ICON_STYLE, FEATURE_ICONS } from "@villa/contracts";
 import {
   Badge,
   Button,
   Card,
   Checkbox,
+  Field,
   Modal,
   SelectField,
-  Tabs,
+  TextAreaField,
   TextField,
 } from "../components/ui.tsx";
 import { methodLabel, usePaymentMethods } from "../features/reservations/hooks.ts";
@@ -23,11 +25,12 @@ import { ApiError, del, get, patch, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime, PAYMENT_METHOD } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import { BRANDING_KEY } from "../components/brand-mark.tsx";
 
-type Tab = "genel" | "gorseller" | "diller" | "odeme" | "hesaplar" | "kurlar";
+type Tab = "genel" | "logo" | "gorseller" | "diller" | "odeme" | "hesaplar" | "kurlar";
 export const Route = createFileRoute("/_app/ayarlar")({
   validateSearch: z.object({
-    tab: z.enum(["genel", "gorseller", "diller", "odeme", "hesaplar", "kurlar"]).optional(),
+    tab: z.enum(["genel", "logo", "gorseller", "diller", "odeme", "hesaplar", "kurlar"]).optional(),
   }),
   component: guarded(["settings.view", "payments.view"], SettingsPage),
 });
@@ -39,52 +42,116 @@ function SettingsPage() {
   const { tab = fallback } = Route.useSearch();
   return (
     <RequirePermission perms={["settings.view", "payments.view"]}>
-      <PageHeader title="Ayarlar" />
-      <Tabs<Tab>
-        value={tab}
-        onChange={(t) => void navigate({ search: { tab: t } })}
-        tabs={[
-          { value: "genel", label: "Genel", hidden: !can("settings.view") },
-          { value: "gorseller", label: "Görseller", hidden: !can("settings.view") },
-          { value: "diller", label: "Diller", hidden: !can("settings.view") },
-          { value: "odeme", label: "Ödeme yöntemleri", hidden: !can("payments.view") },
-          { value: "hesaplar", label: "Banka / WU hesapları", hidden: !can("payments.view") },
-          {
-            value: "kurlar",
-            label: "Döviz kurları",
-            hidden: !can("settings.view", "reservations.view"),
-          },
-        ]}
+      <PageHeader
+        title="Ayarlar"
+        subtitle="Site, dil, ödeme ve kur ayarları. API anahtarları burada değil, sunucu ortam değişkenlerindedir."
       />
-      {tab === "gorseller" ? (
-        <RequirePermission perms={["settings.view"]}>
-          <SiteImagesTab />
-        </RequirePermission>
-      ) : null}
-      {tab === "genel" ? (
-        <RequirePermission perms={["settings.view"]}>
-          <GeneralSettings />
-        </RequirePermission>
-      ) : null}
-      {tab === "diller" ? (
-        <RequirePermission perms={["settings.view"]}>
-          <LocalesTab />
-        </RequirePermission>
-      ) : null}
-      {tab === "odeme" ? (
-        <RequirePermission perms={["payments.view"]}>
-          <MethodsTab />
-        </RequirePermission>
-      ) : null}
-      {tab === "hesaplar" ? (
-        <RequirePermission perms={["payments.view"]}>
-          <AccountsTab />
-        </RequirePermission>
-      ) : null}
-      {tab === "kurlar" ? <RatesTab /> : null}
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Ayar bölümleri">
+          <div className="tabs settings-tabs" role="tablist" aria-orientation="vertical">
+            {SECTIONS.filter((x) => x.visible(can)).map((x) => (
+              <button
+                key={x.value}
+                type="button"
+                role="tab"
+                aria-selected={tab === x.value}
+                className={tab === x.value ? "active" : ""}
+                onClick={() => void navigate({ search: { tab: x.value } })}
+              >
+                <span className="st-label">{x.label}</span>
+                <span className="st-desc">{x.desc}</span>
+              </button>
+            ))}
+          </div>
+        </nav>
+        <div className="settings-main">
+          {tab === "logo" ? (
+            <RequirePermission perms={["settings.view"]}>
+              <SiteImagesTab title="Site" slots={LOGO_SLOTS} />
+              <SiteImagesTab title="Yönetim paneli" slots={ADMIN_BRAND_SLOTS} />
+            </RequirePermission>
+          ) : null}
+          {tab === "gorseller" ? (
+            <RequirePermission perms={["settings.view"]}>
+              <SiteImagesTab title="Site görselleri" slots={IMAGE_SLOTS} />
+            </RequirePermission>
+          ) : null}
+          {tab === "genel" ? (
+            <RequirePermission perms={["settings.view"]}>
+              <GeneralSettings />
+            </RequirePermission>
+          ) : null}
+          {tab === "diller" ? (
+            <RequirePermission perms={["settings.view"]}>
+              <LocalesTab />
+            </RequirePermission>
+          ) : null}
+          {tab === "odeme" ? (
+            <RequirePermission perms={["payments.view"]}>
+              <MethodsTab />
+            </RequirePermission>
+          ) : null}
+          {tab === "hesaplar" ? (
+            <RequirePermission perms={["payments.view"]}>
+              <AccountsTab />
+            </RequirePermission>
+          ) : null}
+          {tab === "kurlar" ? <RatesTab /> : null}
+        </div>
+      </div>
     </RequirePermission>
   );
 }
+
+const SECTIONS: {
+  value: Tab;
+  label: string;
+  desc: string;
+  visible: (can: ReturnType<typeof useCan>) => boolean;
+}[] = [
+  {
+    value: "genel",
+    label: "Genel",
+    desc: "Site, iletişim, rezervasyon kuralları",
+    visible: (c) => c("settings.view"),
+  },
+  {
+    value: "logo",
+    label: "Logo ve simgeler",
+    desc: "Site ve panel logosu, sekme simgeleri",
+    visible: (c) => c("settings.view"),
+  },
+  {
+    value: "gorseller",
+    label: "Görseller",
+    desc: "Vitrin ve paylaşım görselleri",
+    visible: (c) => c("settings.view"),
+  },
+  {
+    value: "diller",
+    label: "Diller",
+    desc: "Sitede açık diller",
+    visible: (c) => c("settings.view"),
+  },
+  {
+    value: "odeme",
+    label: "Ödeme yöntemleri",
+    desc: "Misafire sunulan yöntemler",
+    visible: (c) => c("payments.view"),
+  },
+  {
+    value: "hesaplar",
+    label: "Banka / WU hesapları",
+    desc: "Havale ve Western Union bilgileri",
+    visible: (c) => c("payments.view"),
+  },
+  {
+    value: "kurlar",
+    label: "Döviz kurları",
+    desc: "TCMB ve elle girilen kurlar",
+    visible: (c) => c("settings.view", "reservations.view"),
+  },
+];
 
 interface Settings {
   updatedAt: string;
@@ -106,7 +173,13 @@ interface Settings {
   watermarkOpacity: number | null;
   watermarkPosition: string | null;
   watermarkSizePercent: number | null;
+  featureIconColor: string | null;
+  featureIconSize: number | null;
   translations: Record<string, string | null>[];
+  privacyPageId: string | null;
+  termsPageId: string | null;
+  cookiePageId: string | null;
+  gtmContainerId: string | null;
 }
 
 function GeneralSettings() {
@@ -154,6 +227,12 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
         watermarkOpacity: f.watermarkOpacity,
         watermarkPosition: f.watermarkPosition,
         watermarkSizePercent: f.watermarkSizePercent,
+        featureIconColor: f.featureIconColor || null,
+        featureIconSize: f.featureIconSize,
+        privacyPageId: f.privacyPageId || null,
+        termsPageId: f.termsPageId || null,
+        cookiePageId: f.cookiePageId || null,
+        gtmContainerId: f.gtmContainerId?.trim() || null,
         translations: f.translations
           .filter((t) => Object.entries(t).some(([k, v]) => k !== "locale" && v))
           .map(
@@ -168,6 +247,10 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
               businessHours,
               defaultMetaTitle,
               defaultMetaDescription,
+              allVillasTitle,
+              allVillasIntro,
+              allVillasMetaTitle,
+              allVillasMetaDescription,
             }) => ({
               locale,
               heroTitle,
@@ -179,6 +262,10 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
               businessHours,
               defaultMetaTitle,
               defaultMetaDescription,
+              allVillasTitle,
+              allVillasIntro,
+              allVillasMetaTitle,
+              allVillasMetaDescription,
             }),
           ),
       }),
@@ -288,6 +375,24 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
           />
         </div>
       </Card>
+      <Card title="Yasal metinler">
+        <LegalPageFields
+          privacyPageId={f.privacyPageId}
+          termsPageId={f.termsPageId}
+          disabled={ro}
+          errors={{ privacy: err("privacyPageId"), terms: err("termsPageId") }}
+          onChange={up}
+        />
+      </Card>
+      <Card title="Çerezler ve analiz (Google Tag Manager)">
+        <CookieAnalyticsFields
+          gtmContainerId={f.gtmContainerId}
+          cookiePageId={f.cookiePageId}
+          disabled={ro}
+          errors={{ gtm: err("gtmContainerId"), cookie: err("cookiePageId") }}
+          onChange={up}
+        />
+      </Card>
       <Card title="Anasayfa ve filigran">
         <div className="grid grid-3">
           <TextField
@@ -357,18 +462,21 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
           Logo ve vitrin görseli yükleme public site (Faz 8) ile birlikte eklenecek.
         </p>
       </Card>
+      <Card title="Villa sayfası ikonları (özellikler, fiyata dahil, kurallar, mesafeler)">
+        <FeatureIconStyleFields
+          color={f.featureIconColor}
+          size={f.featureIconSize}
+          disabled={ro}
+          errors={{ color: err("featureIconColor"), size: err("featureIconSize") }}
+          onChange={up}
+        />
+      </Card>
       <Card title="Dil bazlı metinler">
         {enabled.map((l) => (
-          <fieldset
-            key={l.code}
-            style={{
-              border: "1px solid var(--border)",
-              borderRadius: 6,
-              padding: 12,
-              marginBottom: 12,
-            }}
-          >
-            <legend>{l.code.toUpperCase()}</legend>
+          <fieldset key={l.code} className="locale-fieldset">
+            <legend>
+              <span className="locale-chip">{l.code.toUpperCase()}</span>
+            </legend>
             <div className="grid grid-2">
               {[
                 ["heroTitle", "Vitrin başlığı"],
@@ -388,20 +496,47 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
                 />
               ))}
             </div>
+            <h3 className="rd-subhead">Kiralık villalar sayfası (tüm villalar listesi)</h3>
+            <p className="muted">
+              Boş bırakılırsa sitenin varsayılan başlığı kullanılır. Giriş metni villa listesinin
+              altında gösterilir (paragraflar boş satırla ayrılır).
+            </p>
+            <div className="grid grid-2">
+              {[
+                ["allVillasTitle", "Sayfa başlığı"],
+                ["allVillasMetaTitle", "SEO başlığı"],
+                ["allVillasMetaDescription", "SEO açıklaması"],
+              ].map(([k, label]) => (
+                <TextField
+                  key={k}
+                  label={label as string}
+                  value={(trOf(l.code)[k as string] as string | null) ?? ""}
+                  disabled={ro}
+                  onChange={(e) => setTr(l.code, k as string, e.target.value)}
+                />
+              ))}
+            </div>
+            <TextAreaField
+              label="Sayfa metni"
+              rows={5}
+              value={(trOf(l.code)["allVillasIntro"] as string | null) ?? ""}
+              disabled={ro}
+              onChange={(e) => setTr(l.code, "allVillasIntro", e.target.value)}
+            />
           </fieldset>
         ))}
       </Card>
-      <p className="muted">
-        Son kayıt: {formatDateTime(s.updatedAt)}. API anahtarları burada değil, sunucu ortam
-        değişkenlerindedir.
-      </p>
-      {!ro ? (
-        <div className="form-actions">
-          <Button type="submit" variant="primary" busy={save.isPending}>
+      <div className="save-bar">
+        <p className="muted">
+          Son kayıt: {formatDateTime(s.updatedAt)}. API anahtarları burada değil, sunucu ortam
+          değişkenlerindedir.
+        </p>
+        {!ro ? (
+          <Button type="submit" variant="primary" className="btn-cta" busy={save.isPending}>
             Kaydet
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </form>
   );
 }
@@ -1065,8 +1200,12 @@ type ImageKey =
   | "defaultOgImage"
   | "heroBackground"
   | "pageHeroBackground"
-  | "watermarkLogo";
-const IMAGE_SLOTS: { key: ImageKey; label: string; purpose: string; hint: string }[] = [
+  | "watermarkLogo"
+  | "favicon"
+  | "adminLogo"
+  | "adminIcon";
+type ImageSlot = { key: ImageKey; label: string; purpose: string; hint: string };
+const LOGO_SLOTS: ImageSlot[] = [
   {
     key: "siteLogo",
     label: "Site logosu",
@@ -1079,6 +1218,34 @@ const IMAGE_SLOTS: { key: ImageKey; label: string; purpose: string; hint: string
     purpose: "footer_logo",
     hint: "Koyu zemin için açık renkli logo.",
   },
+  {
+    key: "favicon",
+    label: "Sitenin sekme simgesi (favicon)",
+    purpose: "favicon",
+    hint: "Kare görsel, en az 48 px (512 px önerilir). Telefon ana ekranı simgesi de bundan üretilir.",
+  },
+  {
+    key: "watermarkLogo",
+    label: "Filigran logosu",
+    purpose: "watermark_logo",
+    hint: "Villa görsellerine eklenir (Genel sekmesinde açılır).",
+  },
+];
+const ADMIN_BRAND_SLOTS: ImageSlot[] = [
+  {
+    key: "adminLogo",
+    label: "Yönetim paneli logosu",
+    purpose: "admin_logo",
+    hint: "Menüde ve giriş ekranında yazı yerine gösterilir. Saydam PNG/SVG önerilir.",
+  },
+  {
+    key: "adminIcon",
+    label: "Panel sekme simgesi",
+    purpose: "admin_icon",
+    hint: "Kare görsel, en az 32 px. Panelin tarayıcı sekmesinde görünür.",
+  },
+];
+const IMAGE_SLOTS: ImageSlot[] = [
   {
     key: "defaultOgImage",
     label: "Varsayılan paylaşım görseli",
@@ -1097,16 +1264,10 @@ const IMAGE_SLOTS: { key: ImageKey; label: string; purpose: string; hint: string
     purpose: "page_hero_background",
     hint: "İç sayfaların üst bölümü.",
   },
-  {
-    key: "watermarkLogo",
-    label: "Filigran logosu",
-    purpose: "watermark_logo",
-    hint: "Villa görsellerine eklenir (Genel sekmesinde açılır).",
-  },
 ];
 
 /** Site görselleri: her biri medya varlığı (ADR 0016). Kaydedince eski görsel silinir; site önbelleği yenilenir. */
-function SiteImagesTab() {
+function SiteImagesTab({ title, slots }: { title: string; slots: ImageSlot[] }) {
   const can = useCan();
   const qc = useQueryClient();
   const q = useQuery({
@@ -1118,15 +1279,18 @@ function SiteImagesTab() {
       put<Record<ImageKey, AssetView | null>>("/settings/images", body),
     {
       success: "Görsel kaydedildi.",
-      onSuccess: (r) => qc.setQueryData(["settings", "images"], r),
+      onSuccess: (r) => {
+        qc.setQueryData(["settings", "images"], r);
+        void qc.invalidateQueries({ queryKey: BRANDING_KEY });
+      },
     },
   );
   return (
     <QueryView query={q}>
       {(d) => (
-        <Card title="Site görselleri">
+        <Card title={title}>
           <div className="card-body grid grid-2">
-            {IMAGE_SLOTS.map((slot) => (
+            {slots.map((slot) => (
               <AssetPicker
                 key={slot.key}
                 label={slot.label}
@@ -1141,5 +1305,203 @@ function SiteImagesTab() {
         </Card>
       )}
     </QueryView>
+  );
+}
+
+/**
+ * KVKK aydınlatma metni ve kiralama koşulları sayfası (Faz 8.4). Metinler CMS sayfasıdır; ikisi seçili ve yayında
+ * değilse public rezervasyon talebi alınmaz (sitede form kapalı, API reddeder).
+ */
+function LegalPageFields(props: {
+  privacyPageId: string | null;
+  termsPageId: string | null;
+  disabled: boolean;
+  errors: { privacy: string | undefined; terms: string | undefined };
+  onChange: (p: { privacyPageId?: string | null; termsPageId?: string | null }) => void;
+}) {
+  const can = useCan();
+  const pages = useQuery({
+    queryKey: ["pages", "legal-options"],
+    queryFn: () =>
+      get<{ items: { id: string; title: string | null; isActive: boolean }[] }>(
+        "/pages?limit=100&sort=title_asc",
+      ),
+    enabled: can("content.view"),
+  });
+  if (!can("content.view"))
+    return <p className="muted">Sayfa seçimi için içerik görüntüleme izni gerekir.</p>;
+  const options = [
+    { value: "", label: "— Seçilmedi (public talep alınmaz) —" },
+    ...(pages.data?.items ?? []).map((p) => ({
+      value: p.id,
+      label: `${p.title ?? "(başlıksız)"}${p.isActive ? "" : " (taslak — yayında değil)"}`,
+    })),
+  ];
+  return (
+    <div className="stack">
+      <div className="grid grid-2">
+        <SelectField
+          label="KVKK aydınlatma metni sayfası"
+          value={props.privacyPageId ?? ""}
+          disabled={props.disabled || pages.isPending}
+          error={props.errors.privacy}
+          onChange={(e) => props.onChange({ privacyPageId: e.target.value || null })}
+          options={options}
+        />
+        <SelectField
+          label="Kiralama koşulları sayfası"
+          value={props.termsPageId ?? ""}
+          disabled={props.disabled || pages.isPending}
+          error={props.errors.terms}
+          onChange={(e) => props.onChange({ termsPageId: e.target.value || null })}
+          options={options}
+        />
+      </div>
+      <p className="muted">
+        Rezervasyon talep formu bu sayfalara bağlantı verir ve misafirden onay alır. Metin içeriği
+        hukuki sorumluluk gerektirir; sayfaları İçerik &gt; Sayfalar bölümünden yazıp yayınlayın.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Google Tag Manager ve çerez bandı. GTM kimliği girilince sitede çerez bandı çıkar; GTM yalnız ziyaretçi analiz
+ * veya pazarlama çerezine izin verince yüklenir (Google Consent Mode v2: izin durumu GTM'ye iletilir). Kimlik
+ * boşsa izleme kodu ve bant yoktur (site izin gerektiren çerez kullanmaz).
+ */
+function CookieAnalyticsFields(props: {
+  gtmContainerId: string | null;
+  cookiePageId: string | null;
+  disabled: boolean;
+  errors: { gtm: string | undefined; cookie: string | undefined };
+  onChange: (p: { gtmContainerId?: string | null; cookiePageId?: string | null }) => void;
+}) {
+  const can = useCan();
+  const pages = useQuery({
+    queryKey: ["pages", "legal-options"],
+    queryFn: () =>
+      get<{ items: { id: string; title: string | null; isActive: boolean }[] }>(
+        "/pages?limit=100&sort=title_asc",
+      ),
+    enabled: can("content.view"),
+  });
+  const gtm = props.gtmContainerId ?? "";
+  return (
+    <div className="stack">
+      <div className="grid grid-2">
+        <TextField
+          label="GTM kapsayıcı kimliği"
+          placeholder="GTM-XXXXXXX"
+          value={gtm}
+          maxLength={20}
+          spellCheck={false}
+          autoComplete="off"
+          disabled={props.disabled}
+          error={props.errors.gtm}
+          hint="Tag Manager > Yönetici > Kapsayıcı kimliği. Boş bırakırsanız izleme kapalı olur."
+          onChange={(e) => props.onChange({ gtmContainerId: e.target.value.toUpperCase() })}
+        />
+        {can("content.view") ? (
+          <SelectField
+            label="Çerez politikası sayfası"
+            value={props.cookiePageId ?? ""}
+            disabled={props.disabled || pages.isPending}
+            error={props.errors.cookie}
+            onChange={(e) => props.onChange({ cookiePageId: e.target.value || null })}
+            hint="Çerez bandındaki bağlantı. Seçilmezse KVKK aydınlatma metni kullanılır."
+            options={[
+              { value: "", label: "— KVKK aydınlatma metni kullanılsın —" },
+              ...(pages.data?.items ?? []).map((p) => ({
+                value: p.id,
+                label: `${p.title ?? "(başlıksız)"}${p.isActive ? "" : " (taslak — yayında değil)"}`,
+              })),
+            ]}
+          />
+        ) : null}
+      </div>
+      <p className="muted">
+        {gtm
+          ? "Sitede çerez bandı gösterilir: ziyaretçi Kabul et, Reddet veya Tercihler (analiz / pazarlama) seçer. GTM yalnız izin verildiğinde yüklenir ve izin durumu Consent Mode v2 ile GTM'ye iletilir; etiketlerinizi (GA4, Google Ads, Meta Pixel) GTM içinden yönetin."
+          : "GTM kimliği girilmediği sürece sitede izleme kodu ve çerez bandı yoktur (site yalnız zorunlu tercih kayıtlarını kullanır)."}
+      </p>
+    </div>
+  );
+}
+
+/** Villa sayfasındaki özellik ikonlarının rengi ve boyutu; önizleme sitedeki görünümle aynı. */
+function FeatureIconStyleFields({
+  color,
+  size,
+  disabled,
+  errors,
+  onChange,
+}: {
+  color: string | null;
+  size: number | null;
+  disabled: boolean;
+  errors: { color?: string | undefined; size?: string | undefined };
+  onChange: (p: { featureIconColor?: string | null; featureIconSize?: number | null }) => void;
+}) {
+  const c = color ?? DEFAULT_FEATURE_ICON_STYLE.color;
+  const px = size ?? DEFAULT_FEATURE_ICON_STYLE.size;
+  return (
+    <div className="icon-style">
+      <div className="grid grid-3">
+        <Field label="İkon rengi" error={errors.color} hint="Boş bırakılırsa varsayılan gri.">
+          {(p) => (
+            <span className="color-input">
+              <input
+                type="color"
+                aria-label="Renk seç"
+                value={c}
+                disabled={disabled}
+                onChange={(e) => onChange({ featureIconColor: e.target.value })}
+              />
+              <input
+                {...p}
+                value={color ?? ""}
+                placeholder={DEFAULT_FEATURE_ICON_STYLE.color}
+                maxLength={7}
+                disabled={disabled}
+                onChange={(e) => onChange({ featureIconColor: e.target.value.trim() || null })}
+              />
+            </span>
+          )}
+        </Field>
+        <TextField
+          label="İkon boyutu (px, 16–48)"
+          type="number"
+          min={16}
+          max={48}
+          value={size ?? ""}
+          placeholder={String(DEFAULT_FEATURE_ICON_STYLE.size)}
+          error={errors.size}
+          disabled={disabled}
+          onChange={(e) =>
+            onChange({ featureIconSize: e.target.value === "" ? null : Number(e.target.value) })
+          }
+        />
+      </div>
+      <div className="icon-style-preview" aria-label="Önizleme" role="img">
+        {(["waves-ladder", "waves-horizontal", "flame", "wifi", "air-vent"] as const).map((k) => (
+          <span key={k}>
+            <svg
+              width={px}
+              height={px}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={/^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_FEATURE_ICON_STYLE.color}
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+              dangerouslySetInnerHTML={{ __html: FEATURE_ICONS[k].svg }}
+            />
+            {FEATURE_ICONS[k].label}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

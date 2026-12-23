@@ -9,8 +9,6 @@ import {
   safeLookup,
 } from "../src/integrations/http.ts";
 import { icalDate, parseIcal } from "../src/integrations/ical.ts";
-import { applyChange, normalizeRanges } from "../src/integrations/kiraligim/ranges.ts";
-import { signWebhook, verifyWebhook } from "../src/integrations/kiraligim/webhook.ts";
 import { parseKtbPage } from "../src/integrations/ktb.ts";
 import { deviates, parseTcmb } from "../src/integrations/tcmb.ts";
 import { backoffMs } from "../src/mail/outbox.ts";
@@ -144,6 +142,35 @@ describe("iCal ayrıştırıcı", () => {
     expect(r.total).toBe(8);
   });
 
+  it("DTEND hariçtir (çıkış günü): ardışık kanal rezervasyonları uç uca kalır, gece eklenmez", () => {
+    const r = parseIcal(
+      [
+        "BEGIN:VCALENDAR",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART;VALUE=DATE:20270810",
+        "DTEND;VALUE=DATE:20270815",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:b",
+        "DTSTART;VALUE=DATE:20270815",
+        "DTEND;VALUE=DATE:20270820",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:zero",
+        "DTSTART;VALUE=DATE:20270825",
+        "DTEND;VALUE=DATE:20270825",
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ].join("\r\n"),
+    );
+    expect(r.events.map((e) => [e.uid, e.start, e.end])).toEqual([
+      ["a", "2027-08-10", "2027-08-15"],
+      ["b", "2027-08-15", "2027-08-20"],
+    ]);
+    expect(r.skipped).toBe(1); // sıfır gece olay alınmaz
+  });
+
   it("VCALENDAR olmayan yanıt (hata sayfası) boş takvim sayılmaz", () => {
     expect(() => parseIcal("<html>Bakım</html>")).toThrow(/not_icalendar/);
   });
@@ -201,55 +228,6 @@ describe("TCMB ayrıştırıcı", () => {
   });
 });
 
-describe("Kiraligim aralıkları ve webhook imzası", () => {
-  it("değişiklik aralığı içi değiştirilir, dışı korunur (kırpılarak); iki kez uygulamak aynı sonucu verir", () => {
-    const current = [
-      { start_date: "2027-06-01", end_date: "2027-06-10" },
-      { start_date: "2027-06-20", end_date: "2027-06-25" },
-    ];
-    const change = {
-      start_date: "2027-06-05",
-      end_date: "2027-06-22",
-      busy_dates: [{ start_date: "2027-06-12", end_date: "2027-06-15" }],
-    };
-    const once = applyChange(current, change);
-    expect(once).toEqual([
-      { start_date: "2027-06-01", end_date: "2027-06-05" },
-      { start_date: "2027-06-12", end_date: "2027-06-15" },
-      { start_date: "2027-06-22", end_date: "2027-06-25" },
-    ]);
-    expect(applyChange(once, change)).toEqual(once);
-    expect(() => applyChange(current, { ...change, end_date: "2027-06-05" })).toThrow();
-  });
-  it("normalize: uç uca ve çakışan birleşir, geçersiz atılır", () => {
-    expect(
-      normalizeRanges([
-        { start_date: "2027-06-05", end_date: "2027-06-08" },
-        { start_date: "2027-06-01", end_date: "2027-06-05" },
-        { start_date: "2027-02-30", end_date: "2027-03-02" },
-        { start_date: "2027-07-01", end_date: "2027-07-01" },
-      ]),
-    ).toEqual([{ start_date: "2027-06-01", end_date: "2027-06-08" }]);
-  });
-  it("imza: doğru, yanlış sır, değişmiş gövde, eski zaman damgası", () => {
-    const now = 1_800_000_000;
-    const body = '{"id":"x"}';
-    const sig = signWebhook("sir", now, body);
-    const base = {
-      secret: "sir",
-      signature: sig,
-      timestamp: String(now),
-      rawBody: body,
-      nowSeconds: now,
-    };
-    expect(verifyWebhook(base)).toBe(true);
-    expect(verifyWebhook({ ...base, secret: "baska" })).toBe(false);
-    expect(verifyWebhook({ ...base, rawBody: '{"id":"y"}' })).toBe(false);
-    expect(verifyWebhook({ ...base, nowSeconds: now + 301 })).toBe(false);
-    expect(verifyWebhook({ ...base, signature: null })).toBe(false);
-  });
-});
-
 describe("KTB sayfa ayrıştırıcısı (sentetik örnekler; gerçek kişisel veri yok)", () => {
   const page = (no: string, data: string) =>
     `<html><form method="post" action="/genel/bakanlikbelgelikonutlar.aspx?belgeno=${no}" id="form2"></form><script>var jsondata = ${data};filtrele();</script></html>`;
@@ -289,7 +267,7 @@ describe("mail şablonları", () => {
     depositMinor: 500_000,
     paymentMethod: "bank_transfer",
     paymentLinkUrl: null,
-    expiresAt: new Date("2027-01-03T10:00:00Z"),
+    paymentPreference: "prepayment",
     bankAccounts: [
       { bankName: "Banka", accountHolder: "Şirket", iban: "TR00 0000", currency: "TRY" },
     ],
@@ -306,10 +284,57 @@ describe("mail şablonları", () => {
     expect(r.html).toContain("12.345,67 TL");
     expect(r.html).toContain("01.06.2027");
     expect(r.html).toContain("TR00 0000");
-    expect(r.text).toContain("otomatik olarak iptal");
+    expect(r.text).not.toContain("otomatik olarak iptal"); // 48 saatlik otomatik ret yok
+    expect(r.text).toContain("Şimdi ödenecek: 2.470,00 TL");
     expect(formatTry(-5, "en")).toBe("-TRY 0.05");
     expect(formatDate("2027-06-01", "en")).toBe("1 Jun 2027");
     expect(esc(`"'<>&`)).toBe("&quot;&#39;&lt;&gt;&amp;");
+  });
+
+  it("Almanca misafir e-postaları: konu, metin, tutar ve tarih biçimi", () => {
+    const r = renderReservation("reservation.received", view, "de", brand);
+    expect(r.subject).toBe("Ihre Buchungsanfrage ist eingegangen (REZ-2027-0001)");
+    expect(r.html).toContain('lang="de"');
+    expect(r.text).toContain("Jetzt fällig: 2.470,00 TRY");
+    expect(r.text).toContain("Anreise: 01.06.2027");
+    expect(r.text).toContain("Verwendungszweck");
+    const c = renderReservation("reservation.cancelled", view, "de", brand);
+    expect(c.subject).toBe("Ihre Buchung wurde storniert (REZ-2027-0001)");
+    expect(formatTry(123456, "de")).toBe("1.234,56 TRY");
+  });
+
+  it("ödeme e-postaları (eski sistemle aynı): ödeme alındı, havale ve Western Union bilgileri; tam ödemede şimdi ödenecek = toplam", () => {
+    const paid = renderReservation(
+      "reservation.payment_received",
+      { ...view, paidMinor: 247_000 },
+      "tr",
+      brand,
+    );
+    expect(paid.subject).toBe("Ödemeniz alındı (REZ-2027-0001)");
+    expect(paid.text).toContain("Alınan: 2.470,00 TL");
+    expect(paid.text).toContain("Kalan (girişte): 9.875,67 TL");
+    const bank = renderReservation("reservation.bank_details", view, "tr", brand);
+    expect(bank.subject).toContain("Havale / EFT");
+    expect(bank.text).toContain("TR00 0000");
+    const wu = renderReservation(
+      "reservation.western_union_details",
+      {
+        ...view,
+        paymentMethod: "western_union",
+        westernUnion: [{ recipientName: "Ali Alıcı", country: "Türkiye", city: "Kaş" }],
+      },
+      "en",
+      brand,
+    );
+    expect(wu.subject).toContain("Western Union");
+    expect(wu.text).toContain("Ali Alıcı, Kaş, Türkiye");
+    const full = renderReservation(
+      "reservation.received",
+      { ...view, paymentPreference: "full_payment" },
+      "tr",
+      brand,
+    );
+    expect(full.text).toContain("Şimdi ödenecek: 12.345,67 TL");
   });
 
   it("javascript: bağlantı butona girmez", () => {

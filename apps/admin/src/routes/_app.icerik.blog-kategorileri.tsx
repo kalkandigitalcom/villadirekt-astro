@@ -4,7 +4,6 @@ import { sitePath } from "@villa/domain";
 import { useState } from "react";
 import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
 import { Badge, Button, Checkbox, Modal, TextField } from "../components/ui.tsx";
 import { useBlogCategories, type CategoryRow } from "../features/content/hooks.ts";
 import {
@@ -49,6 +48,7 @@ function CategoriesPage() {
     <>
       <PageHeader
         title="Blog kategorileri"
+        subtitle="Blog yazılarının gruplandığı kategoriler; her biri sitede ayrı sayfadır."
         actions={
           can("content.create") ? (
             <Button variant="primary" onClick={() => setEdit("new")}>
@@ -60,60 +60,67 @@ function CategoriesPage() {
       <QueryView
         query={q}
         isEmpty={(d) => d.length === 0}
-        empty={<EmptyState title="Kategori yok" />}
+        empty={
+          <EmptyState title="Kategori yok">
+            Yazıları gruplamak için ilk kategoriyi ekleyin.
+          </EmptyState>
+        }
       >
         {(rows) => (
-          <DataTable
-            rows={rows}
-            rowKey={(r) => r.id}
-            columns={[
-              { key: "n", header: "Ad", render: (r) => r.name ?? "—" },
-              {
-                key: "p",
-                header: "Adres",
-                render: (r) =>
-                  r.slug ? (
-                    <span className="code">{sitePath("tr", "blog_category", r.slug)}</span>
-                  ) : (
-                    "—"
-                  ),
-                hideOnMobile: true,
-              },
-              { key: "c", header: "Yazı", align: "right", render: (r) => r.postCount },
-              {
-                key: "s",
-                header: "Durum",
-                render: (r) =>
-                  r.isActive ? <Badge tone="success">Yayında</Badge> : <Badge>Pasif</Badge>,
-              },
-              {
-                key: "a",
-                header: "",
-                render: (r) => (
-                  <span className="row">
-                    {can("content.update") ? (
-                      <Button size="sm" variant="ghost" onClick={() => setEdit(r)}>
-                        Düzenle
-                      </Button>
-                    ) : null}
-                    {can("content.delete") ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          confirm(
-                            `"${r.name ?? ""}" silinsin mi? ${r.postCount} yazı kategorisiz kalır.`,
-                          ) && remove.mutate(r.id)
-                        }
-                      >
-                        Sil
-                      </Button>
-                    ) : null}
+          <div className="stack">
+            <dl className="mini-stats">
+              <div>
+                <dt>Kategori</dt>
+                <dd>{rows.length}</dd>
+              </div>
+              <div>
+                <dt>Yayında</dt>
+                <dd>{rows.filter((r) => r.isActive).length}</dd>
+              </div>
+              <div>
+                <dt>Toplam yazı</dt>
+                <dd>{rows.reduce((n, r) => n + r.postCount, 0)}</dd>
+              </div>
+            </dl>
+            <ul className="owner-grid bcat-grid">
+              {rows.map((r) => (
+                <li key={r.id} className={`owner-card bcat-card ${r.isActive ? "" : "is-off"}`}>
+                  <div className="share-head">
+                    <strong>{r.name ?? "—"}</strong>
+                    {r.isActive ? <Badge tone="success">Yayında</Badge> : <Badge>Pasif</Badge>}
+                  </div>
+                  <span className="code bcat-path">
+                    {r.slug ? sitePath("tr", "blog_category", r.slug) : "Adres yok"}
                   </span>
-                ),
-              },
-            ]}
-          />
+                  <div className="bcat-count">
+                    <b>{r.postCount}</b> yazı
+                  </div>
+                  {can("content.update") || can("content.delete") ? (
+                    <div className="owner-actions">
+                      {can("content.update") ? (
+                        <Button size="sm" variant="ghost" onClick={() => setEdit(r)}>
+                          Düzenle
+                        </Button>
+                      ) : null}
+                      {can("content.delete") ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            confirm(
+                              `"${r.name ?? ""}" silinsin mi? ${r.postCount} yazı kategorisiz kalır.`,
+                            ) && remove.mutate(r.id)
+                          }
+                        >
+                          Sil
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </QueryView>
       {edit ? (

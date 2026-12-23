@@ -61,6 +61,28 @@ describe("loadEnv", () => {
     expect(dev.STORAGE_DRIVER).toBe("memory");
   });
 
+  it("yerel dosya deposu: geliştirmede R2 değişkeni istemez; üretimde yasak; görsel adresi tabanı gerekir", () => {
+    const base = {
+      DATABASE_URL: valid.DATABASE_URL,
+      REDIS_URL: valid.REDIS_URL,
+      ADMIN_ORIGIN: valid.ADMIN_ORIGIN,
+      DATA_ENCRYPTION_KEY: valid.DATA_ENCRYPTION_KEY,
+      STORAGE_DRIVER: "local",
+      MAIL_DRIVER: "memory",
+    };
+    const dev = loadEnv({ ...base, PUBLIC_SITE_ORIGIN: "http://127.0.0.1:4321" });
+    expect(dev.STORAGE_DRIVER).toBe("local");
+    expect(() => loadEnv(base)).toThrow(/PUBLIC_SITE_ORIGIN/);
+    expect(() =>
+      loadEnv({
+        ...valid,
+        NODE_ENV: "production",
+        STORAGE_DRIVER: "local",
+        PUBLIC_SITE_ORIGIN: "https://x.com",
+      }),
+    ).toThrow(/STORAGE_DRIVER/);
+  });
+
   it("önceki şifreleme anahtarları: biçim ve kimlik çakışması", () => {
     const k = Buffer.alloc(32, 3).toString("base64");
     expect(

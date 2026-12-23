@@ -1,0 +1,1121 @@
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { ALL, me, mockApi, renderAt } from "./harness.tsx";
+import { villaSaveBody } from "../src/features/villas/general-form.tsx";
+import type { VillaDetail } from "../src/features/villas/types.ts";
+
+/* T6 — Villa ve portföy ekranları: yeni düzen, korunan akışlar ve izinler (yalnız taklit API). */
+
+afterEach(() => cleanup());
+
+const P6 = [
+  ...ALL,
+  "villas.create",
+  "villas.publish",
+  "villas.delete",
+  "media.delete",
+  "prices.view",
+  "prices.create",
+  "prices.update",
+  "prices.delete",
+  "regions.view",
+  "catalog.view",
+  "owners.view",
+];
+const villaRow = (i: number, o = {}) => ({
+  id: `v${i}`,
+  realTitle: `Villa ${i}`,
+  title: `Site Villa ${i}`,
+  isActive: true,
+  deletedAt: null,
+  updatedAt: "2026-11-20T10:00:00Z",
+  regionName: "Kalkan",
+  maxGuests: 6,
+  imageCount: 3,
+  coverUrl: null,
+  ...o,
+});
+
+describe("villa listesi", () => {
+  it("durum sekmeleri sayılarla; kart görünümü detaya bağlanır; tablo görünümü korunur", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me(P6) },
+      "GET /villas": { body: { items: [villaRow(1), villaRow(2, { isActive: false })], total: 2 } },
+      "GET /regions": { body: [] },
+    });
+    renderAt("/villalar");
+    const tabs = await screen.findByRole("tablist", { name: "Durum" });
+    for (const t of ["Tümü", "Yayında", "Taslak", "Silinmiş"])
+      expect(within(tabs).getByRole("tab", { name: new RegExp(`^${t}`) })).toBeTruthy();
+    expect(await screen.findByText("2 villa")).toBeTruthy();
+    const card = screen.getByRole("link", { name: /Villa 1/ });
+    expect(card.getAttribute("href")).toBe("/villalar/v1");
+    expect(within(card).getByText("Sitede: Site Villa 1")).toBeTruthy();
+    expect(within(card).getByText("6 kişi")).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path.startsWith("/villas?") && c.path.includes("limit=1")),
+      ).toHaveLength(4),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Tablo" }));
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.getByRole("cell", { name: /Villa 2/ })).toBeTruthy();
+    fireEvent.click(within(tabs).getByRole("tab", { name: /^Taslak/ }));
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.path.includes("status=draft") && c.path.includes("limit=50")),
+      ).toBe(true),
+    );
+  });
+});
+
+const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const detail = (o = {}) => ({
+  id: ID,
+  realTitle: "Villa Defne İç",
+  regionId: null,
+  ownerId: null,
+  owner: null,
+  isActive: false,
+  deletedAt: null,
+  revision: 3,
+  maxGuests: 6,
+  bedrooms: 3,
+  bathrooms: 2,
+  bedroomLayout: [],
+  bathroomLayout: [],
+  cleaningFeeMinor: null,
+  cleaningCurrency: "TRY",
+  cleaningWaivedFromNights: null,
+  depositMinor: null,
+  depositCurrency: "TRY",
+  poolHeatingFeeMinor: null,
+  poolHeatingCurrency: "TRY",
+  poolHeatingMonths: null,
+  minimumStayNights: null,
+  checkInTime: null,
+  checkOutTime: null,
+  prepaymentRateBp: null,
+  commissionRateBp: 1500,
+  latitude: null,
+  longitude: null,
+  tourismDocumentNumber: null,
+  noindex: false,
+  sortOrder: 0,
+  hasPrivateLink: false,
+  publishedAt: null,
+  translations: [
+    {
+      locale: "tr",
+      title: "Villa Defne",
+      slug: "villa-defne",
+      description: null,
+      badge: null,
+      seoTitle: null,
+      seoDescription: null,
+    },
+  ],
+  typeIds: [],
+  featureIds: [],
+  ruleIds: [],
+  inclusionIds: [],
+  pools: [],
+  distances: [],
+  videos: [],
+  images: [],
+  readiness: { blocking: [{ code: "NO_IMAGES" }], warnings: [] },
+  ...o,
+});
+const base = (o = {}) => ({
+  "GET /me": { body: me(P6) },
+  [`GET /villas/${ID}`]: { body: detail(o) },
+  "GET /regions": { body: [] },
+  "GET /owners": { body: [] },
+  "GET /settings/locales": {
+    body: { defaultLocale: "tr", items: [{ code: "tr", isEnabled: true, sortOrder: 0 }] },
+  },
+  "GET /villa-types": { body: [] },
+  "GET /features": { body: [] },
+  "GET /house-rules": { body: [] },
+  "GET /price-inclusions": { body: [] },
+  "GET /distance-places": {
+    body: [
+      { id: "p1", sortOrder: 0, usage: 1, translations: [{ locale: "tr", name: "Plaj" }] },
+      { id: "p2", sortOrder: 1, usage: 0, translations: [{ locale: "tr", name: "Market" }] },
+    ],
+  },
+});
+
+describe("villa detayı", () => {
+  it("başlıkta ad, durum, özet bilgiler ve yayın hazırlığı; bölüm gezintisi ve kaydet", async () => {
+    mockApi(base());
+    renderAt(`/villalar/${ID}`);
+    expect(await screen.findByRole("heading", { level: 1, name: "Villa Defne İç" })).toBeTruthy();
+    expect(screen.getByText(/Sitede: Villa Defne/)).toBeTruthy();
+    expect(screen.getByText("6 kişi")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Yayın için 1 eksik/ })).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "Form adımları" });
+    expect(
+      within(nav)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual([
+      "1. Temel bilgiler",
+      "2. SEO & Bağlantı",
+      "3. Odalar & Havuz",
+      "4. Kurallar",
+      "5. Rezervasyon",
+      "6. Mesafeler",
+      "7. Diğer bilgiler",
+    ]);
+    expect(
+      within(nav)
+        .getByRole("button", { name: /Temel bilgiler/ })
+        .getAttribute("aria-current"),
+    ).toBe("step");
+    expect(screen.getByRole("button", { name: "Kaydet" })).toBeTruthy();
+  });
+
+  it("1. adım Temel bilgiler: iç ad, bölge, mülk sahibi, kapasite, yatak odası, banyo, açıklama, villa tipleri", async () => {
+    const calls = mockApi({
+      ...base(),
+      "GET /villa-types": {
+        body: [{ id: "t1", translations: [{ locale: "tr", name: "Muhafazakar" }] }],
+      },
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    const router = renderAt(`/villalar/${ID}`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    for (const l of [
+      "Villanın gerçek ismi",
+      "Başlık",
+      "Bölge",
+      "Mülk sahibi",
+      "Kapasite (kişi)",
+      "Yatak odası",
+      "Banyo",
+    ])
+      expect(
+        within(form).getByLabelText(new RegExp(`^${l.replace(/[()]/g, "\\$&")}`), {
+          selector: "input, select",
+        }),
+      ).toBeTruthy();
+    for (const g of ["Villa tipleri", "Özellikler"])
+      expect(within(form).getByRole("group", { name: g })).toBeTruthy();
+    for (const g of ["Ev kuralları", "Fiyata dahil"])
+      expect(within(form).queryByRole("group", { name: g })).toBeNull();
+    // Diğer adımların alanları bu adımda yok.
+    expect(within(form).queryByLabelText("KTB belge no")).toBeNull();
+    expect(within(form).queryByLabelText("Minimum gece")).toBeNull();
+    // Açıklama görsel editörde: araç çubuğu ve metin kutusu var; içerik editör komutuyla yazılır.
+    const desc = await within(form).findByRole("textbox", { name: "Açıklama" });
+    expect(within(form).getByRole("toolbar", { name: "Açıklama biçimlendirme" })).toBeTruthy();
+    expect(within(form).getByRole("button", { name: "Kalın" })).toBeTruthy();
+    expect(within(form).getByRole("button", { name: "Tablo ekle" })).toBeTruthy();
+    (
+      desc as HTMLElement & { editor: { commands: { setContent: (h: string, o: object) => void } } }
+    ).editor.commands.setContent("<p>Deniz <strong>manzaralı</strong></p>", { emitUpdate: true });
+    fireEvent.click(await within(form).findByRole("checkbox", { name: "Muhafazakar" }));
+    // İleri → 2. adım (SEO & Bağlantı) → 3. adım (Odalar & Havuz) → 4. adım (Kurallar); adres ?adim= ile izlenir.
+    fireEvent.click(within(form).getByRole("button", { name: "İleri" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ adim: "icerik" }));
+    fireEvent.click(within(form).getByRole("button", { name: "İleri" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ adim: "odalar" }));
+    expect(await within(form).findByRole("button", { name: "Yatak odası ekle" })).toBeTruthy();
+    fireEvent.click(within(form).getByRole("button", { name: "İleri" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ adim: "kurallar" }));
+    expect(await within(form).findByRole("combobox", { name: "Giriş saati" })).toBeTruthy();
+    // Kaydet tüm adımları birlikte gönderir (1. adımdaki değişiklikler dahil).
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = calls.find((c) => c.method === "PUT")!.body as {
+      typeIds: string[];
+      translations: { locale: string; description: string | null }[];
+    };
+    expect(body.typeIds).toEqual(["t1"]);
+    expect(body.translations.find((t) => t.locale === "tr")?.description).toBe(
+      "<p>Deniz <strong>manzaralı</strong></p>",
+    );
+  });
+
+  it("yayın kontrolü: eksik, uyarı ve karşılanan koşullar listelenir; eksikken yayına alınamaz", async () => {
+    mockApi(
+      base({
+        readiness: { blocking: [{ code: "NO_IMAGES" }], warnings: [{ code: "MISSING_OWNER" }] },
+      }),
+    );
+    renderAt(`/villalar/${ID}?tab=yayin`);
+    expect(await screen.findByText("Hazır görsel yok")).toBeTruthy();
+    expect(screen.getByText("Mülk sahibi seçilmedi")).toBeTruthy();
+    expect(screen.getByText("Bölge seçili")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Yayına al" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it("fiyatlar: 12 aylık kapsama özeti (dönem sayısı, en düşük/en yüksek, fiyatsız gece)", async () => {
+    mockApi({
+      ...base(),
+      [`GET /villas/${ID}/prices`]: {
+        body: {
+          prices: [
+            {
+              id: "p1",
+              firstNight: "2027-01-01",
+              lastNight: "2027-01-31",
+              checkOut: "2027-02-01",
+              nights: 31,
+              nightlyMinor: 500000,
+              currency: "TRY",
+            },
+            {
+              id: "p2",
+              firstNight: "2027-02-01",
+              lastNight: "2027-02-28",
+              checkOut: "2027-03-01",
+              nights: 28,
+              nightlyMinor: 900000,
+              currency: "TRY",
+            },
+          ],
+          discounts: [],
+          coverage: {
+            from: "2027-01-01",
+            to: "2027-12-31",
+            unpriced: [{ firstNight: "2027-03-01", lastNight: "2027-12-31", nights: 306 }],
+          },
+        },
+      },
+    });
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    expect(await screen.findByText("Önümüzdeki 12 ay")).toBeTruthy();
+    expect(screen.getByText("₺5.000,00 / ₺9.000,00")).toBeTruthy();
+    expect(screen.getByText("306")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Dönem ekle" })).toBeTruthy();
+  });
+
+  it("fiyatlar: ek ücretler ve depozito kartı villa kaydını günceller (diğer alanlar aynen gider)", async () => {
+    const calls = mockApi({
+      ...base({
+        cleaningFeeMinor: 150000,
+        cleaningCurrency: "TRY",
+        poolHeatingMonths: [6, 7],
+        minimumStayNights: 3,
+      }),
+      [`GET /villas/${ID}/prices`]: {
+        body: {
+          prices: [],
+          discounts: [],
+          coverage: { from: "2027-01-01", to: "2027-12-31", unpriced: [] },
+        },
+      },
+      [`PUT /villas/${ID}`]: async () => ({ body: detail({ revision: 4 }) }),
+    });
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    const card = (await screen.findByRole("heading", { name: "Ek ücretler ve depozito" })).closest(
+      "section",
+    ) as HTMLElement;
+    for (const l of [
+      "Temizlik Ücreti",
+      "Temizlik para birimi",
+      "Şu geceden itibaren temizlik ücretsiz",
+      "Hasar depozitosu",
+      "Depozito para birimi",
+      "Havuz Isıtma Ücreti (gecelik)",
+      "Havuz ısıtma para birimi",
+    ])
+      expect(within(card).getByLabelText(l, { selector: "input, select" })).toBeTruthy();
+    expect((within(card).getByLabelText("Temizlik Ücreti") as HTMLInputElement).value).toBe(
+      "1500.00",
+    );
+    expect((within(card).getByRole("checkbox", { name: "Haz" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    fireEvent.change(within(card).getByLabelText("Temizlik Ücreti"), { target: { value: "2000" } });
+    fireEvent.click(within(card).getByRole("checkbox", { name: "Ağu" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = calls.find((c) => c.method === "PUT")!.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      expectedRevision: 3,
+      cleaningFeeMinor: 200000,
+      poolHeatingMonths: [6, 7, 8],
+      minimumStayNights: 3,
+      realTitle: "Villa Defne İç",
+    });
+  });
+
+  it("1. adımdaki Başlık, İçerik ve SEO adımındaki başlıkla aynı; gerçek isim boşsa null gider", async () => {
+    const calls = mockApi({
+      ...base(),
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    const router = renderAt(`/villalar/${ID}`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    const title = within(form).getByLabelText(/^Başlık/, { selector: "input" }) as HTMLInputElement;
+    expect(title.value).toBe("Villa Defne");
+    fireEvent.change(title, { target: { value: "Villa Mavi Deniz" } });
+    fireEvent.change(within(form).getByLabelText("Villanın gerçek ismi", { selector: "input" }), {
+      target: { value: "  " },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: /SEO & Bağlantı/ }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ adim: "icerik" }));
+    const contentTitle = (
+      await within(form).findAllByLabelText("Başlık", {
+        selector: "input",
+      })
+    )[0] as HTMLInputElement;
+    expect(contentTitle.value).toBe("Villa Mavi Deniz");
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = calls.find((c) => c.method === "PUT")!.body as {
+      realTitle: string | null;
+      translations: { locale: string; title: string }[];
+    };
+    expect(body.realTitle).toBeNull();
+    expect(body.translations.find((t) => t.locale === "tr")?.title).toBe("Villa Mavi Deniz");
+  });
+
+  it("2. adım Kurallar: giriş/çıkış saati, ev kuralları ve fiyata dahil; kaydette gider", async () => {
+    const calls = mockApi({
+      ...base({ checkInTime: "16:00", ruleIds: [] }),
+      "GET /house-rules": {
+        body: [{ id: "r1", translations: [{ locale: "tr", name: "Sigara İçilmez" }] }],
+      },
+      "GET /price-inclusions": {
+        body: [{ id: "i1", translations: [{ locale: "tr", name: "Elektrik" }] }],
+      },
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}?adim=kurallar`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    const giris = (await within(form).findByRole("combobox", {
+      name: "Giriş saati",
+    })) as HTMLInputElement;
+    expect(giris.value).toBe("16:00");
+    // Çıkış saati: tıklayınca 24 saatlik liste açılır, seçilir.
+    fireEvent.click(within(form).getByRole("combobox", { name: "Çıkış saati" }));
+    fireEvent.click(within(form).getByRole("option", { name: "10:00" }));
+    fireEvent.click(await within(form).findByRole("checkbox", { name: "Sigara İçilmez" }));
+    fireEvent.click(await within(form).findByRole("checkbox", { name: "Elektrik" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
+      checkInTime: "16:00",
+      checkOutTime: "10:00",
+      ruleIds: ["r1"],
+      inclusionIds: ["i1"],
+    });
+  });
+
+  it("1. adımda Konum: harita + 'enlem, boylam' kutusu; yapıştırılan değer kaydedilir; Diğer adımında enlem yok", async () => {
+    const calls = mockApi({
+      ...base({ latitude: "36.264600", longitude: "29.413400" }),
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    const box = within(form).getByLabelText("Konum (Enlem, Boylam)", {
+      selector: "input",
+    }) as HTMLInputElement;
+    expect(box.value).toBe("36.264600, 29.413400");
+    expect(await within(form).findByLabelText("Konum haritası")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "36.2, 29.4, x" } });
+    fireEvent.blur(box);
+    expect(within(form).getByText(/Enlem ve boylamı virgülle yazın/)).toBeTruthy();
+    fireEvent.change(box, { target: { value: "36.26746019195374, 29.40091181273647" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    // API sözleşmesi sayı bekler (metin gönderilirse "expected number, received string").
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
+      latitude: 36.26746,
+      longitude: 29.400912,
+    });
+    fireEvent.click(within(form).getByRole("button", { name: /Diğer bilgiler/ }));
+    expect(await within(form).findByLabelText("Sıra")).toBeTruthy();
+    expect(within(form).queryByLabelText("Enlem")).toBeNull();
+    expect(within(form).queryByLabelText("KTB belge no")).toBeNull();
+  });
+
+  it("1. adımda tek YouTube videosu: konumun altında; kaydedince tek bağlantı gider; 5. adımda video yok", async () => {
+    const calls = mockApi({
+      ...base({ videos: ["dQw4w9WgXcQ", "9bZkp7q19f0"] }),
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    const video = within(form).getByLabelText("YouTube video bağlantısı") as HTMLInputElement;
+    expect(video.value).toBe("dQw4w9WgXcQ");
+    expect(within(form).getByText(/2 video kayıtlı/)).toBeTruthy();
+    // Konum bölümünden sonra gelir.
+    const konum = within(form).getByLabelText("Konum (Enlem, Boylam)", { selector: "input" });
+    expect(konum.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(video, { target: { value: " https://youtu.be/9bZkp7q19f0 " } });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
+      videos: ["https://youtu.be/9bZkp7q19f0"],
+    });
+    fireEvent.click(within(form).getByRole("button", { name: /Mesafeler/ }));
+    expect(await within(form).findByRole("button", { name: "Mesafe ekle" })).toBeTruthy();
+    expect(within(form).queryByLabelText(/YouTube/)).toBeNull();
+  });
+
+  it("Mesafeler: yer katalogdan seçilir, yalnız sayı girilir, birim km/m; kaydette gider", async () => {
+    const calls = mockApi({
+      ...base({ distances: [{ placeId: "p1", value: 1.5, unit: "km" }] }),
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}?adim=ek`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    const first = await within(form).findByRole("group", { name: "1. Mesafe" });
+    const place = within(first).getByLabelText("Yer") as HTMLSelectElement;
+    expect(place.value).toBe("p1");
+    expect([...place.options].map((o) => o.text)).toEqual(["Yer seçin", "Plaj", "Market"]);
+    expect((within(first).getByLabelText("Mesafe") as HTMLInputElement).value).toBe("1,5");
+    const unit = within(first).getByLabelText("Birim") as HTMLSelectElement;
+    expect([...unit.options].map((o) => o.value)).toEqual(["km", "m"]);
+    fireEvent.click(within(form).getByRole("button", { name: "Mesafe ekle" }));
+    const second = within(form).getByRole("group", { name: "2. Mesafe" });
+    // Yer seçilmeden ve sayı yerine metin girilince kaydetmez.
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    expect(await within(form).findByText("Her mesafe için bir yer seçin.")).toBeTruthy();
+    fireEvent.change(within(second).getByLabelText("Yer"), { target: { value: "p2" } });
+    fireEvent.change(within(second).getByLabelText("Mesafe"), { target: { value: "500 m" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    expect(await within(form).findByText(/Mesafe sıfırdan büyük bir sayı olmalı/)).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    fireEvent.change(within(second).getByLabelText("Mesafe"), { target: { value: "500" } });
+    fireEvent.change(within(second).getByLabelText("Birim"), { target: { value: "m" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
+      distances: [
+        { placeId: "p1", value: 1.5, unit: "km" },
+        { placeId: "p2", value: 500, unit: "m" },
+      ],
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "1. mesafeyi sil" }));
+    expect(within(form).queryByRole("group", { name: "2. Mesafe" })).toBeNull();
+  });
+
+  it("2. adım Odalar ve havuz: yatak odası ve banyo kartları (tip, adet) ve havuzlar; kaydette gider", async () => {
+    const calls = mockApi({
+      ...base({
+        bedroomLayout: [{ bed: "double", count: 2 }],
+        bathroomLayout: [{ bath: "ensuite", count: 1 }],
+        pools: [
+          // API numeric alanları metin döndürür; kayıtta sayı gitmeli.
+          {
+            kind: "main",
+            poolType: null,
+            widthM: "4.00",
+            lengthM: "8.00",
+            depthM: null,
+            sheltered: false,
+          },
+          {
+            kind: "child",
+            poolType: null,
+            widthM: "2.00",
+            lengthM: "3.50",
+            depthM: "0.60",
+            sheltered: true,
+          },
+        ],
+      }),
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}?adim=odalar`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    const first = await within(form).findByRole("group", { name: "1. Yatak odası" });
+    const bed = within(first).getByLabelText("Başlık") as HTMLSelectElement;
+    expect(bed.value).toBe("double");
+    // Kral / kraliçe yatak seçeneği yok.
+    expect([...bed.options].map((o) => o.text)).toEqual([
+      "Tek Kişilik",
+      "Çift Kişilik",
+      "Çift Kişilik + Tek Kişilik",
+    ]);
+    expect((within(first).getByLabelText("Adet") as HTMLInputElement).value).toBe("2");
+    // Oda kartlarında video alanı yok.
+    expect(within(first).queryByLabelText("Video")).toBeNull();
+    // Havuzlar da aynı kart tasarımında.
+    const pool = within(form).getByRole("group", { name: "1. Havuz" });
+    expect((within(pool).getByLabelText("Başlık") as HTMLSelectElement).value).toBe("main");
+    expect((within(pool).getByLabelText("En (m)") as HTMLInputElement).value).toBe("4");
+    fireEvent.change(within(pool).getByLabelText("Boy (m)"), { target: { value: "9" } });
+    // Derinlik: ondalık virgülle yazılır; "1," iken metin korunur.
+    const depth = within(pool).getByLabelText("Derinlik (m)") as HTMLInputElement;
+    expect(depth.value).toBe("");
+    fireEvent.change(depth, { target: { value: "1," } });
+    expect(depth.value).toBe("1,");
+    fireEvent.change(depth, { target: { value: "1,8" } });
+    expect(depth.value).toBe("1,8");
+    // Banyolar: Ebeveyn / Ortak kullanım.
+    const bath = within(within(form).getByRole("group", { name: "1. Banyo" })).getByLabelText(
+      "Başlık",
+    ) as HTMLSelectElement;
+    expect(bath.value).toBe("ensuite");
+    expect([...bath.options].map((o) => o.text)).toEqual(["Ebeveyn", "Ortak kullanım"]);
+    fireEvent.click(within(form).getByRole("button", { name: "Banyo ekle" }));
+    expect(
+      (
+        within(within(form).getByRole("group", { name: "2. Banyo" })).getByLabelText(
+          "Başlık",
+        ) as HTMLSelectElement
+      ).value,
+    ).toBe("shared");
+    fireEvent.click(within(form).getByRole("button", { name: "Yatak odası ekle" }));
+    const second = within(form).getByRole("group", { name: "2. Yatak odası" });
+    fireEvent.change(within(second).getByLabelText("Başlık"), {
+      target: { value: "double_single" },
+    });
+    fireEvent.change(within(second).getByLabelText("Adet"), { target: { value: "0" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    expect(await within(form).findByText(/adedi 1 veya daha büyük/)).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    fireEvent.change(within(second).getByLabelText("Adet"), { target: { value: "1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
+      bedroomLayout: [
+        { bed: "double", count: 2 },
+        { bed: "double_single", count: 1 },
+      ],
+      bathroomLayout: [
+        { bath: "ensuite", count: 1 },
+        { bath: "shared", count: 1 },
+      ],
+      pools: [
+        expect.objectContaining({ kind: "main", widthM: 4, lengthM: 9, depthM: 1.8 }),
+        expect.objectContaining({ kind: "child", widthM: 2, lengthM: 3.5, depthM: 0.6 }),
+      ],
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "1. yatak odası sil" }));
+    expect(within(form).queryByRole("group", { name: "2. Yatak odası" })).toBeNull();
+  });
+
+  it("Rezervasyon adımı: minimum gece, ön ödeme, komisyon, KTB belge no; ek ücret alanları yok", async () => {
+    const calls = mockApi({
+      ...base(),
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}?adim=rezervasyon`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    expect(await within(form).findByLabelText("Minimum gece")).toBeTruthy();
+    expect(within(form).getByLabelText("Ön ödeme % (boş = site ayarı)")).toBeTruthy();
+    expect(within(form).getByLabelText("Komisyon %")).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText("KTB belge no"), { target: { value: "07-9999" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
+      tourismDocumentNumber: "07-9999",
+    });
+    expect(within(form).queryByLabelText("Temizlik Ücreti")).toBeNull();
+    expect(within(form).queryByLabelText("Hasar depozitosu")).toBeNull();
+    expect(within(form).queryByRole("checkbox", { name: "Haz" })).toBeNull();
+  });
+
+  it("fiyat dönemi ve indirim tarihleri: girişe odaklanınca takvim açılır, odak girişte kalır", async () => {
+    mockApi({
+      ...base(),
+      [`GET /villas/${ID}/prices`]: {
+        body: {
+          prices: [],
+          discounts: [],
+          coverage: { from: "2027-01-01", to: "2027-12-31", unpriced: [] },
+        },
+      },
+    });
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    for (const btn of ["Dönem ekle", "İndirim ekle"]) {
+      fireEvent.click(await screen.findByRole("button", { name: btn }));
+      const dlg = await screen.findByRole("dialog");
+      const input = within(dlg).getAllByRole("combobox")[0]!;
+      input.focus();
+      await waitFor(() => expect(input.getAttribute("aria-expanded")).toBe("true"));
+      expect(document.activeElement).toBe(input);
+      expect(document.getElementById(input.getAttribute("aria-controls")!)).toBeTruthy();
+      fireEvent.keyDown(input, { key: "Escape" }); // yalnız takvim kapanır, modal açık kalır
+      expect(input.getAttribute("aria-expanded")).toBe("false");
+      await waitFor(() => expect(screen.getAllByRole("dialog")).toEqual([dlg]));
+      fireEvent.click(within(dlg).getByRole("button", { name: "Vazgeç" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+  });
+
+  it("görseller: durum özeti ve sürükle-bırak alanı (yükleme izniyle)", async () => {
+    mockApi(
+      base({
+        images: [
+          {
+            id: "i1",
+            status: "ready",
+            fileBase: "x",
+            width: 10,
+            height: 10,
+            isCover: true,
+            sortOrder: 0,
+            errorMessage: null,
+            alts: {},
+            variants: [{ width: 640, height: 480, url: "data:," }],
+          },
+        ],
+      }),
+    );
+    renderAt(`/villalar/${ID}?tab=gorseller`);
+    expect(await screen.findByText("Görselleri buraya sürükleyip bırakın")).toBeTruthy();
+    const stats = screen.getByLabelText("Görsel durumu");
+    expect(within(stats).getByText("hazır", { exact: false })).toBeTruthy();
+    expect(screen.getByText("Alt metin yok")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Görsel yükle" })).toBeTruthy();
+  });
+});
+
+const P63 = [
+  ...P6,
+  "regions.create",
+  "regions.update",
+  "regions.delete",
+  "catalog.create",
+  "catalog.update",
+  "catalog.delete",
+  "owners.create",
+  "owners.update",
+  "owners.delete",
+];
+const region = (id: string, name: string, o: Record<string, unknown> = {}) => ({
+  id,
+  parentId: null,
+  sortOrder: 0,
+  isActive: true,
+  showInFilter: true,
+  depth: 0,
+  latitude: null,
+  longitude: null,
+  villaCount: 0,
+  translations: [{ locale: "tr", name, slug: name.toLowerCase(), description: null }],
+  children: [],
+  ...o,
+});
+
+describe("villaSaveBody (fiyat adımı gibi tam kayıtlar)", () => {
+  it("API'nin metin döndürdüğü koordinat ve havuz ölçülerini sayıya çevirir", () => {
+    const v = detail({
+      latitude: "36.264600",
+      longitude: "29.413400",
+      pools: [
+        {
+          kind: "main",
+          poolType: null,
+          widthM: "4.00",
+          lengthM: "8.00",
+          depthM: null,
+          sheltered: false,
+        },
+      ],
+    }) as unknown as VillaDetail;
+    expect(villaSaveBody(v)).toMatchObject({
+      latitude: 36.2646,
+      longitude: 29.4134,
+      pools: [{ kind: "main", widthM: 4, lengthM: 8, depthM: null }],
+    });
+    expect(villaSaveBody(detail() as unknown as VillaDetail)).toMatchObject({
+      latitude: null,
+      longitude: null,
+    });
+  });
+});
+
+describe("bölgeler", () => {
+  it("özet, aç/kapa ve arama; tüm işlem düğmeleri korunur", async () => {
+    mockApi({
+      "GET /me": { body: me(P63) },
+      "GET /regions": {
+        body: [
+          region("r1", "Kaş", {
+            villaCount: 7,
+            children: [
+              region("r2", "Kalkan", { parentId: "r1", depth: 1, villaCount: 5 }),
+              region("r3", "Patara", { parentId: "r1", depth: 1, isActive: false }),
+            ],
+          }),
+          region("r4", "Fethiye", { villaCount: 2 }),
+        ],
+      },
+    });
+    renderAt("/bolgeler");
+    expect(await screen.findByRole("heading", { name: "Bölgeler" })).toBeTruthy();
+    const stats = (await screen.findByText("Toplam bölge")).closest("dl") as HTMLElement;
+    expect(within(stats).getByText("4")).toBeTruthy();
+    expect(within(stats).getByText("9")).toBeTruthy();
+    expect(screen.getByText("Kalkan")).toBeTruthy();
+    expect(screen.getByText("Pasif")).toBeTruthy();
+    for (const name of ["Düzenle", "Taşı", "Alt bölge", "Sil"])
+      expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Ana bölge ekle" })).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "Kaş alt bölgeleri" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(toggle);
+    expect(screen.queryByText("Kalkan")).toBeNull();
+    fireEvent.click(toggle);
+    const search = screen.getByLabelText("Bölge ara");
+    fireEvent.change(search, { target: { value: "patara" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByText("Fethiye")).toBeNull());
+    expect(screen.getByText("Patara")).toBeTruthy();
+    expect(screen.getByText("Kaş")).toBeTruthy();
+  });
+});
+
+describe("katalog", () => {
+  it("sekmeler, özet, sıra ve kullanım; kullanımda kayıt silinemez", async () => {
+    mockApi({
+      "GET /me": { body: me(P63) },
+      "GET /villa-types": {
+        body: [
+          {
+            id: "c1",
+            sortOrder: 0,
+            usage: 4,
+            showOnHomepage: true,
+            translations: [
+              { locale: "tr", name: "Muhafazakar" },
+              { locale: "en", name: "Secluded" },
+            ],
+          },
+          {
+            id: "c2",
+            sortOrder: 1,
+            usage: 0,
+            showOnHomepage: false,
+            translations: [{ locale: "tr", name: "Balayı" }],
+          },
+        ],
+      },
+    });
+    renderAt("/katalog");
+    expect(await screen.findByText("Muhafazakar")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Villa tipleri" })).toBeTruthy();
+    expect(screen.getByText("Anasayfada")).toBeTruthy();
+    expect(screen.getByText("EN")).toBeTruthy();
+    const del = screen.getAllByRole("button", { name: "Sil" }) as HTMLButtonElement[];
+    expect(del[0]?.disabled).toBe(true);
+    expect(del[1]?.disabled).toBe(false);
+    expect(
+      (screen.getAllByRole("button", { name: "Yukarı" })[0] as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(screen.getByRole("button", { name: "Yeni kayıt" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Mesafe yerleri" })).toBeTruthy();
+  });
+});
+
+describe("mülk sahipleri", () => {
+  it("kartlar maskeli IBAN ve villa sayısıyla; arama süzer; düzenle/sil korunur", async () => {
+    mockApi({
+      "GET /me": { body: me(P63) },
+      "GET /owners": {
+        body: [
+          {
+            id: "o1",
+            firstName: "Ayşe",
+            lastName: "Kaya",
+            phone: "+905551112233",
+            email: "ayse@example.com",
+            iban: "TR** **** 1234",
+            villaCount: 2,
+          },
+          {
+            id: "o2",
+            firstName: "Mehmet",
+            lastName: "Demir",
+            phone: null,
+            email: null,
+            iban: null,
+            villaCount: 0,
+          },
+        ],
+      },
+    });
+    renderAt("/sahipler");
+    expect(await screen.findByText("Ayşe Kaya")).toBeTruthy();
+    expect(screen.getByText("TR** **** 1234")).toBeTruthy();
+    expect(screen.getByText("AK")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Düzenle" })).toHaveLength(2);
+    const search = screen.getByLabelText("Ara");
+    fireEvent.change(search, { target: { value: "mehmet" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByText("Ayşe Kaya")).toBeNull());
+    expect(screen.getByText("Mehmet Demir")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yeni mülk sahibi" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+});
+
+describe("paylaşım listeleri", () => {
+  it("durum sekmeleri sayılarla, villa adları kartta; iptal yalnız etkin listede", async () => {
+    mockApi({
+      "GET /me": { body: me(P63) },
+      "GET /villas/options": {
+        body: { items: [{ id: "v1", realTitle: "Deniz Villa", title: null, isActive: true }] },
+      },
+      "GET /shared-lists": {
+        body: {
+          items: [
+            {
+              id: "l1",
+              title: "Ahmet Bey",
+              note: "Temmuz",
+              villaIds: ["v1"],
+              expiresAt: null,
+              revokedAt: null,
+              createdAt: "2026-11-01T10:00:00Z",
+            },
+            {
+              id: "l2",
+              title: null,
+              note: null,
+              villaIds: ["v1"],
+              expiresAt: null,
+              revokedAt: "2026-11-02T10:00:00Z",
+              createdAt: "2026-11-01T10:00:00Z",
+            },
+          ],
+        },
+      },
+    });
+    renderAt("/paylasim-listeleri");
+    expect(await screen.findByText("Ahmet Bey")).toBeTruthy();
+    const tabs = screen.getByRole("tablist", { name: "Liste durumu" });
+    expect(within(tabs).getByRole("tab", { name: /^Etkin/ })).toBeTruthy();
+    expect(await screen.findAllByText("Deniz Villa")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "İptal et" })).toHaveLength(1);
+    fireEvent.click(within(tabs).getByRole("tab", { name: /^İptal/ }));
+    await waitFor(() => expect(screen.queryByText("Ahmet Bey")).toBeNull());
+    expect(screen.getByText("(başlıksız)")).toBeTruthy();
+  });
+});
+
+/* ───────────── Fiyat dönemleri takvim katmanı (yalnız görsel bilgi) ───────────── */
+describe("fiyat dönemi takviminde kayıtlı dönemler", () => {
+  const PR = (id: string, a: string, b: string, nights: number, minor: number) => ({
+    id,
+    firstNight: a,
+    lastNight: b,
+    checkOut: b,
+    nights,
+    nightlyMinor: minor,
+    currency: "TRY",
+  });
+  const overview = {
+    prices: [
+      PR("p1", "2027-01-01", "2027-01-10", 10, 900000),
+      PR("p2", "2027-01-11", "2027-01-31", 21, 1200000),
+    ],
+    discounts: [
+      {
+        id: "d1",
+        firstNight: "2027-01-20",
+        lastNight: "2027-01-25",
+        checkOut: "2027-01-26",
+        nights: 6,
+        kind: "percent",
+        percentBp: 1000,
+        fixedMinor: null,
+        fixedCurrency: null,
+      },
+    ],
+    coverage: { from: "2027-01-01", to: "2027-12-31", unpriced: [] },
+  };
+  const setup = () =>
+    mockApi({
+      ...base(),
+      [`GET /villas/${ID}/prices`]: { body: overview },
+      [`PUT /villas/${ID}/prices/p2`]: { body: overview },
+      [`POST /villas/${ID}/prices`]: { status: 201, body: overview },
+      [`POST /villas/${ID}/discounts`]: { status: 201, body: overview },
+    });
+  const dayBtn = (iso: string) =>
+    document.querySelector<HTMLButtonElement>(`button[data-day="${iso}"]`)!;
+  const cell = (iso: string) => dayBtn(iso).closest(".dp-cell")!;
+
+  it("kartlar: her dönemin takvimdeki tonuyla aynı renk örneği (bitişik dönemler farklı ton)", async () => {
+    setup();
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    await screen.findByText("Fiyat dönemleri");
+    const sw = [...document.querySelectorAll('[aria-label$=". Dönem"] .pc-sw')].map(
+      (e) => e.className,
+    );
+    expect(sw).toEqual(["pc-sw pc-t0", "pc-sw pc-t1"]);
+    // İndirimler ve ek ücret grupları da aynı kart tasarımında.
+    const disc = screen.getByRole("group", { name: "1. İndirim" });
+    expect(within(disc).getByRole("button", { name: "1. indirimi sil" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Temizlik" }).className).toContain("room-card");
+    expect(screen.getByRole("group", { name: "Havuz ısıtma" })).toBeTruthy();
+  });
+
+  it("düzenleme: kayıtlı dönemler, indirim ve düzenlenen dönemin eski tarihleri ayrı işaretli; yeni seçim karışmaz; kayıt isteği aynı", async () => {
+    const calls = setup();
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    fireEvent.click(await screen.findByRole("button", { name: "2. dönemi düzenle" }));
+    const dlg = await screen.findByRole("dialog", { name: "Fiyat dönemini düzenle" });
+    const from = within(dlg).getByLabelText("İlk gece");
+    from.focus();
+    await waitFor(() => expect(from.getAttribute("aria-expanded")).toBe("true"));
+    // renk açıklaması
+    const legend = screen.getByRole("list", { name: "Renklerin anlamı" });
+    for (const t of [
+      "Fiyat dönemi",
+      "İndirim / özel fiyat",
+      "Düzenlenen dönem (kayıtlı tarihler)",
+      "Yeni seçim",
+      "Fiyatsız gün",
+    ])
+      expect(within(legend).getByText(t)).toBeTruthy();
+    // düzenlenen dönem: turuncu (pc-edit), diğer dönem kendi tonunda, indirim ayrı çizgi, boş gün işaretsiz
+    expect(dayBtn("2027-01-15").getAttribute("aria-label")).toContain(
+      "düzenlenen dönem (kayıtlı tarihler) 11 Oca – 31 Oca 2027",
+    );
+    expect(cell("2027-01-15").querySelector(".pc-bar")!.className).toContain("pc-edit");
+    expect(cell("2027-01-11").querySelector(".pc-bar")!.className).toContain("pc-s");
+    expect(dayBtn("2027-01-05").getAttribute("aria-label")).toContain(
+      "fiyat dönemi 1 Oca – 10 Oca 2027, ₺9.000,00 gecelik",
+    );
+    expect(cell("2027-01-05").querySelector(".pc-bar")!.className).toContain("pc-t0");
+    expect(cell("2027-01-10").querySelector(".pc-bar")!.className).toContain("pc-e");
+    expect(dayBtn("2027-01-22").getAttribute("aria-label")).toContain("%10 indirim");
+    expect(cell("2027-01-22").querySelector(".pc-dbar")).toBeTruthy();
+    expect(cell("2027-01-05").querySelector(".pc-dbar")).toBeNull();
+    expect(dayBtn("2027-02-05").getAttribute("aria-label")).toContain("fiyat tanımlı değil");
+    expect(cell("2027-02-05").querySelector(".dp-decor")).toBeNull();
+    // üzerine gelince bilgi satırı
+    fireEvent.mouseEnter(dayBtn("2027-01-22"));
+    const info = document.querySelector(".dp-info")!.textContent!;
+    expect(info).toContain("Düzenlenen dönem (kayıtlı): 11 Oca – 31 Oca 2027 (21 gece)");
+    expect(info).toContain("₺12.000,00/gece");
+    expect(info).toContain("İndirim %10 (20 Oca – 25 Oca 2027)");
+    // yeni tarih: seçim bandı yeni aralıkta, eski tarihler hâlâ turuncu işaretli
+    fireEvent.change(from, { target: { value: "15.01.2027" } });
+    expect(dayBtn("2027-01-15").getAttribute("aria-pressed")).toBe("true");
+    expect(cell("2027-01-12").className).not.toContain("in-band");
+    expect(cell("2027-01-12").querySelector(".pc-bar")!.className).toContain("pc-edit");
+    expect(within(dlg).getByText(/Kayıtlı: 11\.01\.2027 – 31\.01\.2027/)).toBeTruthy();
+    expect(within(dlg).getByText(/Yeni: 15\.01\.2027/)).toBeTruthy();
+    expect(within(dlg).queryByRole("status")).toBeNull(); // kendi dönemiyle çakışma sayılmaz
+    // başka dönemle kesişince bilgilendirme (karar sunucuda; düzenlemede reddedilir)
+    fireEvent.change(from, { target: { value: "05.01.2027" } });
+    expect(within(dlg).getByRole("status").textContent).toMatch(
+      /kayıtlı 1 fiyat dönemiyle çakışıyor; kayıt reddedilir, diğer dönemler değişmez: 01\.01\.2027 – 10\.01\.2027/,
+    );
+    fireEvent.change(from, { target: { value: "15.01.2027" } });
+    fireEvent.keyDown(from, { key: "Escape" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const put = calls.find((c) => c.method === "PUT")!;
+    expect(put.path).toBe(`/villas/${ID}/prices/p2`);
+    expect(put.body).toEqual({
+      firstNight: "2027-01-15",
+      lastNight: "2027-01-31",
+      nightlyAmount: expect.anything(),
+      currency: "TRY",
+    });
+  });
+
+  it("yeni dönem: çakışma bilgisi seçili moda göre (Reddet / Üzerine yaz); istek gövdesi değişmez", async () => {
+    const calls = setup();
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    fireEvent.click(await screen.findByRole("button", { name: "Dönem ekle" }));
+    const dlg = await screen.findByRole("dialog", { name: "Fiyat dönemi ekle" });
+    fireEvent.change(within(dlg).getByLabelText("İlk gece"), { target: { value: "08.01.2027" } });
+    fireEvent.change(within(dlg).getByLabelText("Son gece"), { target: { value: "12.01.2027" } });
+    expect(within(dlg).getByRole("status").textContent).toContain(
+      "kayıtlı 2 fiyat dönemiyle çakışıyor; kayıt reddedilir, diğer dönemler değişmez: 01.01.2027 – 10.01.2027, 11.01.2027 – 31.01.2027",
+    );
+    fireEvent.change(within(dlg).getByLabelText("Mevcut dönemlerle çakışırsa"), {
+      target: { value: "overwrite" },
+    });
+    expect(within(dlg).getByRole("status").textContent).toContain(
+      "“Üzerine yaz” seçili: kayıtlı 2 fiyat döneminin çakışan geceleri kırpılır veya bölünür",
+    );
+    // yeni dönemde "düzenlenen" işareti yok
+    within(dlg).getByLabelText("İlk gece").focus();
+    await waitFor(() =>
+      expect(screen.getByRole("list", { name: "Renklerin anlamı" })).toBeTruthy(),
+    );
+    expect(
+      within(screen.getByRole("list", { name: "Renklerin anlamı" })).queryByText(/Düzenlenen/),
+    ).toBeNull();
+    expect(document.querySelector(".pc-bar.pc-edit")).toBeNull();
+    fireEvent.keyDown(within(dlg).getByLabelText("İlk gece"), { key: "Escape" });
+    fireEvent.change(within(dlg).getByLabelText("Gecelik tutar"), { target: { value: "5000" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({
+      firstNight: "2027-01-08",
+      lastNight: "2027-01-12",
+      nightlyAmount: expect.anything(),
+      currency: "TRY",
+      mode: "overwrite",
+    });
+  });
+
+  it("indirim: takvimde dönemler ve indirimler görünür; kayıtlı indirimle çakışma bilgisi", async () => {
+    setup();
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    fireEvent.click(await screen.findByRole("button", { name: "İndirim ekle" }));
+    const dlg = await screen.findByRole("dialog", { name: "İndirim / özel fiyat" });
+    const from = within(dlg).getByLabelText("İlk gece");
+    fireEvent.change(from, { target: { value: "24.01.2027" } });
+    fireEvent.change(within(dlg).getByLabelText("Son gece"), { target: { value: "28.01.2027" } });
+    expect(within(dlg).getByRole("status").textContent).toContain(
+      "kayıtlı 1 indirimle çakışıyor; kayıt reddedilir, mevcut indirimler değişmez: 20.01.2027 – 25.01.2027",
+    );
+    from.focus();
+    await waitFor(() => expect(from.getAttribute("aria-expanded")).toBe("true"));
+    expect(cell("2027-01-22").querySelector(".pc-dbar")).toBeTruthy();
+    expect(cell("2027-01-22").querySelector(".pc-bar")!.className).toContain("pc-t1");
+  });
+
+  it("özel gecelik fiyat: para birimi seçilmez, tarihlerdeki fiyat döneminden gelir; para birimi gönderilmez", async () => {
+    const gbp = {
+      ...overview,
+      prices: [
+        PR("p1", "2027-01-01", "2027-01-10", 10, 900000),
+        { ...PR("p2", "2027-01-11", "2027-01-31", 21, 1000000), currency: "GBP" },
+      ],
+      discounts: [],
+    };
+    const calls = mockApi({
+      ...base(),
+      [`GET /villas/${ID}/prices`]: { body: gbp },
+      [`POST /villas/${ID}/discounts`]: { status: 201, body: gbp },
+    });
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    fireEvent.click(await screen.findByRole("button", { name: "İndirim ekle" }));
+    const dlg = await screen.findByRole("dialog", { name: "İndirim / özel fiyat" });
+    fireEvent.change(within(dlg).getByLabelText(/^Tür/), { target: { value: "fixed" } });
+    expect(within(dlg).queryByLabelText(/^Para birimi/)).toBeNull();
+    // TRY ve GBP dönemlerine yayılan aralık: uyarı
+    fireEvent.change(within(dlg).getByLabelText("İlk gece"), { target: { value: "09.01.2027" } });
+    fireEvent.change(within(dlg).getByLabelText("Son gece"), { target: { value: "12.01.2027" } });
+    expect(within(dlg).getByText(/TRY ve GBP fiyatlı dönemleri kapsıyor/)).toBeTruthy();
+    // Yalnız GBP dönemi: tutar GBP
+    fireEvent.change(within(dlg).getByLabelText("İlk gece"), { target: { value: "15.01.2027" } });
+    fireEvent.change(within(dlg).getByLabelText("Son gece"), { target: { value: "18.01.2027" } });
+    expect(within(dlg).getByLabelText(/^Gecelik tutar \(GBP\)/)).toBeTruthy();
+    expect(
+      within(dlg).getByText("Fiyat dönemi GBP olduğu için tutar GBP olarak kaydedilir."),
+    ).toBeTruthy();
+    fireEvent.change(within(dlg).getByLabelText(/^Gecelik tutar/), { target: { value: "8.500" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({
+      firstNight: "2027-01-15",
+      lastNight: "2027-01-18",
+      kind: "fixed",
+      fixedAmount: "8500",
+    });
+  });
+});

@@ -18,6 +18,12 @@
     "@villa/domain": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "@tiptap/core": "catalog:",
+    "@tiptap/extension-table": "catalog:",
+    "@tiptap/pm": "catalog:",
+    "@tiptap/react": "catalog:",
+    "@tiptap/starter-kit": "catalog:",
+    "leaflet": "catalog:",
     "qrcode": "catalog:",
     "zod": "catalog:"
   },
@@ -31,6 +37,7 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
+    "@types/leaflet": "catalog:",
     "@types/qrcode": "catalog:",
     "@playwright/test": "catalog:"
   }

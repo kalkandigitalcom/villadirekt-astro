@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export interface Column<T> {
   key: string;
@@ -20,15 +20,36 @@ export function DataTable<T>({
   rowKey,
   onRowClick,
   caption,
+  rowClassName,
 }: {
   rows: T[];
   columns: Column<T>[];
   rowKey: (row: T) => string;
   onRowClick?: (row: T) => void;
   caption?: string;
+  /** Satıra ek sınıf (ör. duruma göre renk). Renk tek başına bilgi taşımamalı (WCAG 1.4.1). */
+  rowClassName?: (row: T) => string;
 }) {
+  // Yatay kaydırma gerekirse alan klavyeyle odaklanabilir olur (WCAG 2.1.1, axe scrollable-region-focusable).
+  const wrap = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const check = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div className="table-wrap">
+    <div
+      className="table-wrap"
+      ref={wrap}
+      {...(scrolls
+        ? { tabIndex: 0, role: "region", "aria-label": caption ?? "Tablo (yatay kaydırılabilir)" }
+        : {})}
+    >
       <table className="table" role="table">
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         <thead role="rowgroup">
@@ -40,7 +61,7 @@ export function DataTable<T>({
                 scope="col"
                 role="columnheader"
               >
-                {c.header}
+                {c.header || <span className="sr-only">İşlem</span>}
               </th>
             ))}
           </tr>
@@ -50,10 +71,26 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               role="row"
-              className={onRowClick ? "clickable" : ""}
+              className={`${onRowClick ? "clickable" : ""} ${rowClassName?.(row) ?? ""}`.trim()}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
+              // Enter tuş BIRAKILINCA açar: basılıyken açılırsa, açılan panelde odaklanan düğme aynı
+              // tuş vuruşuyla tetiklenip paneli hemen kapatıyordu (T9 klavye denetimi).
+              // Yalnız satırın kendisi odaktayken; içteki bağlantı/düğmenin Enter'ı satırı açmaz.
               onKeyDown={
-                onRowClick ? (e) => (e.key === "Enter" ? onRowClick(row) : undefined) : undefined
+                onRowClick
+                  ? (e) =>
+                      e.key === "Enter" && e.target === e.currentTarget
+                        ? e.preventDefault()
+                        : undefined
+                  : undefined
+              }
+              onKeyUp={
+                onRowClick
+                  ? (e) =>
+                      e.key === "Enter" && e.target === e.currentTarget
+                        ? onRowClick(row)
+                        : undefined
+                  : undefined
               }
               tabIndex={onRowClick ? 0 : undefined}
             >

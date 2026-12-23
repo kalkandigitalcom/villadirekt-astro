@@ -43,13 +43,31 @@ describe.skipIf(!TEST_DATABASE_URL)("doluluk: veritabanı seviyesinde çakışma
     return e!.id;
   };
 
-  it("pending rezervasyon takvimi kapatır (blok otomatik oluşur)", async () => {
-    await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)");
+  /** Rezervasyonu onaylar (ödeme kaydı + durum). */
+  const confirm = async (id: string, sql: typeof db.sql = db.sql) => {
+    await recordPayment(sql, id, 1000);
+    await sql`UPDATE reservations SET status = 'confirmed' WHERE id = ${id}`;
+  };
+
+  it("bekleyen talep takvimi KAPATMAZ; onaylanınca blok otomatik oluşur (0020)", async () => {
+    const id = await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)");
+    expect(await blocks()).toEqual([]);
+    await confirm(id);
     expect(await blocks()).toEqual([{ kind: "reservation", period: "[2026-10-01,2026-10-05)" }]);
   });
 
-  it("çakışan ikinci rezervasyon VERİTABANI tarafından reddedilir", async () => {
-    await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)");
+  it("aynı tarihlere birden çok bekleyen talep olabilir; ikinci ONAY veritabanında reddedilir", async () => {
+    const a = await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)");
+    const b = await insertReservation(db.sql, villaId, "[2026-10-04,2026-10-08)");
+    await confirm(a);
+    await recordPayment(db.sql, b, 1000);
+    expect(
+      await pgErrorCode(db.sql`UPDATE reservations SET status = 'confirmed' WHERE id = ${b}`),
+    ).toBe("23P01");
+  });
+
+  it("onaylı rezervasyonla çakışan YENİ bekleyen talep veritabanında reddedilir", async () => {
+    await confirm(await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)"));
     expect(await pgErrorCode(insertReservation(db.sql, villaId, "[2026-10-04,2026-10-08)"))).toBe(
       "23P01",
     );
@@ -60,32 +78,47 @@ describe.skipIf(!TEST_DATABASE_URL)("doluluk: veritabanı seviyesinde çakışma
   });
 
   it("uç uca rezervasyon kabul edilir (çıkış günü = giriş günü)", async () => {
-    await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)");
-    await insertReservation(db.sql, villaId, "[2026-10-05,2026-10-08)");
+    await confirm(await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)"));
+    await confirm(await insertReservation(db.sql, villaId, "[2026-10-05,2026-10-08)"));
     expect(await blocks()).toHaveLength(2);
   });
 
-  it("reddedilen/iptal edilen rezervasyon takvimi açar", async () => {
+  it("iptal edilen onaylı rezervasyon takvimi açar", async () => {
     const id = await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)");
-    await db.sql`UPDATE reservations SET status = 'rejected' WHERE id = ${id}`;
+    await confirm(id);
+    await db.sql`UPDATE reservations SET status = 'cancelled' WHERE id = ${id}`;
     expect(await blocks()).toEqual([]);
     await insertReservation(db.sql, villaId, "[2026-10-02,2026-10-04)");
   });
 
-  it("yeniden açma takvim doluysa reddedilir, boşsa takvimi tekrar kapatır", async () => {
+  it("yeniden açma: onaylıyla çakışıyorsa reddedilir, bekleyenle çakışması serbest; takvimi kapatmaz", async () => {
     const first = await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)");
     await db.sql`UPDATE reservations SET status = 'cancelled' WHERE id = ${first}`;
     const second = await insertReservation(db.sql, villaId, "[2026-10-03,2026-10-06)");
+    await confirm(second);
     expect(
       await pgErrorCode(db.sql`UPDATE reservations SET status = 'pending' WHERE id = ${first}`),
     ).toBe("23P01");
-    await db.sql`UPDATE reservations SET status = 'rejected' WHERE id = ${second}`;
+    await db.sql`UPDATE reservations SET status = 'cancelled' WHERE id = ${second}`;
+    await insertReservation(db.sql, villaId, "[2026-10-02,2026-10-04)");
     await db.sql`UPDATE reservations SET status = 'pending' WHERE id = ${first}`;
-    expect(await blocks()).toEqual([{ kind: "reservation", period: "[2026-10-01,2026-10-05)" }]);
+    expect(await blocks()).toEqual([]);
+  });
+
+  it("bekleyen talebin tarihi onaylı döneme taşınamaz", async () => {
+    await confirm(await insertReservation(db.sql, villaId, "[2026-10-10,2026-10-12)"));
+    const p = await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)");
+    expect(
+      await pgErrorCode(
+        db.sql`UPDATE reservations SET stay = '[2026-10-08,2026-10-11)' WHERE id = ${p}`,
+      ),
+    ).toBe("23P01");
+    await db.sql`UPDATE reservations SET guest_name = 'Yeni' WHERE id = ${p}`;
   });
 
   it("tarih değişikliği bloğu taşır; kendi eski tarihiyle çakışma sayılmaz", async () => {
     const id = await insertReservation(db.sql, villaId, "[2026-10-01,2026-10-05)");
+    await confirm(id);
     await db.sql`UPDATE reservations SET stay = '[2026-10-03,2026-10-09)' WHERE id = ${id}`;
     expect(await blocks()).toEqual([{ kind: "reservation", period: "[2026-10-03,2026-10-09)" }]);
   });
@@ -113,7 +146,7 @@ describe.skipIf(!TEST_DATABASE_URL)("doluluk: veritabanı seviyesinde çakışma
   });
 
   it("harici olaylar birbiriyle ve mevcut rezervasyonla çakışabilir (kanal gerçekliği; raporlanır)", async () => {
-    await insertReservation(db.sql, villaId, "[2026-12-01,2026-12-05)");
+    await confirm(await insertReservation(db.sql, villaId, "[2026-12-01,2026-12-05)"));
     const src = await addSource();
     await addExternal(src, "[2026-12-02,2026-12-06)", "a");
     await addExternal(src, "[2026-12-03,2026-12-07)", "b");
@@ -121,29 +154,21 @@ describe.skipIf(!TEST_DATABASE_URL)("doluluk: veritabanı seviyesinde çakışma
     expect(kinds).toEqual(["reservation", "external", "external"]);
   });
 
-  it("sonradan gelen harici olay, mevcut rezervasyonun onayını ve tarihsiz düzenlemesini engellemez; tarih değişikliği ise kontrol edilir", async () => {
+  it("sonradan gelen harici olay onaylı rezervasyonun tarihsiz düzenlemesini engellemez; tarih değişikliği ve bekleyenin onayı kontrol edilir", async () => {
     const r = await insertReservation(db.sql, villaId, "[2027-01-10,2027-01-15)");
+    const p = await insertReservation(db.sql, villaId, "[2027-01-20,2027-01-24)");
+    await confirm(r);
     const src = await addSource();
     await addExternal(src, "[2027-01-12,2027-01-18)", "late");
-    await recordPayment(db.sql, r, 1000);
-    await db.sql`UPDATE reservations SET status = 'confirmed' WHERE id = ${r}`;
+    await addExternal(src, "[2027-01-22,2027-01-23)", "late2");
+    await recordPayment(db.sql, p, 1000);
+    expect(
+      await pgErrorCode(db.sql`UPDATE reservations SET status = 'confirmed' WHERE id = ${p}`),
+    ).toBe("23P01");
     await db.sql`UPDATE reservations SET guest_name = 'Yeni Ad', stay = stay WHERE id = ${r}`;
     await expect(
       db.sql`UPDATE reservations SET stay = '[2027-01-10,2027-01-16)' WHERE id = ${r}`,
     ).rejects.toMatchObject({ code: "23P01" });
-  });
-
-  it("KRR-22: otomatik ret süresi yalnız public talepte tanımlanabilir", async () => {
-    await expect(
-      insertReservation(db.sql, villaId, "[2027-02-01,2027-02-03)", {
-        expiresAt: "2027-01-01T00:00:00Z",
-      }),
-    ).rejects.toMatchObject({ code: "23514" });
-    const id = await insertReservation(db.sql, villaId, "[2027-02-05,2027-02-07)", {
-      source: "public",
-      expiresAt: "2027-01-01T00:00:00Z",
-    });
-    expect(id).toBeTruthy();
   });
 
   it("pasif harici olay takvimi kapatmaz", async () => {
@@ -154,6 +179,13 @@ describe.skipIf(!TEST_DATABASE_URL)("doluluk: veritabanı seviyesinde çakışma
 
   it("uygulama sahte rezervasyon/harici bloğu doğrudan yazamaz", async () => {
     const id = await insertReservation(db.sql, villaId, "[2027-01-01,2027-01-05)");
+    // Bekleyen talep için blok yazılamaz.
+    expect(
+      await pgErrorCode(
+        db.sql`INSERT INTO villa_blocks (villa_id, period, kind, reservation_id) VALUES (${villaId}, '[2027-01-01,2027-01-05)', 'reservation', ${id})`,
+      ),
+    ).toBe("23514");
+    await confirm(id);
     expect(
       await pgErrorCode(
         db.sql`UPDATE villa_blocks SET period = '[2027-01-01,2027-01-10)' WHERE reservation_id = ${id}`,
@@ -171,11 +203,16 @@ describe.skipIf(!TEST_DATABASE_URL)("doluluk: veritabanı seviyesinde çakışma
     expect(await pgErrorCode(db.sql`DELETE FROM villas WHERE id = ${villaId}`)).toBe("23503");
   });
 
-  it("EŞZAMANLI iki çakışan rezervasyondan yalnız biri kaydedilir", async () => {
-    const attempts = Array.from({ length: 6 }, (_, i) =>
+  it("EŞZAMANLI çakışan onaylardan yalnız biri kaydedilir", async () => {
+    const ids = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        insertReservation(db.sql, villaId, `[2027-04-0${1 + (i % 2)},2027-04-08)`),
+      ),
+    );
+    const attempts = ids.map((id) =>
       db.sql.begin(async (tx) => {
         await tx`SELECT pg_sleep(0.05)`;
-        return insertReservation(tx as never, villaId, `[2027-04-0${1 + (i % 2)},2027-04-08)`);
+        await confirm(id, tx as never);
       }),
     );
     const results = await Promise.allSettled(attempts);

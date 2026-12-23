@@ -1,0 +1,1 @@
+ALTER TABLE "villas" DROP COLUMN "pricing_currency";

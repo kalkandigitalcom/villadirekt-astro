@@ -1,0 +1,150 @@
+---
+import { t } from "../lib/i18n.ts";
+/**
+ * Çerez bandı ve tercih penceresi (yalnız GTM kimliği tanımlıyken çizilir; Layout karar verir). İlk ziyarette
+ * altta bant: Reddet / Tercihler / Kabul et (eşit ağırlıkta). Seçim kaydedilir; altbilgideki "Çerez tercihleri"
+ * ile her zaman değiştirilebilir. GTM yalnız analiz veya pazarlamaya izin verilince yüklenir (lib/consent.ts).
+ */
+interface Props {
+  locale: string;
+  gtmId: string;
+  policy: { title: string; path: string } | null;
+}
+const { locale, gtmId, policy } = Astro.props;
+const L = t(locale);
+---
+
+<div class="cc" data-consent data-gtm={gtmId}>
+  <section class="cc-bar" role="region" aria-label={L.ccTitle} data-cc-bar hidden>
+    <div class="cc-text">
+      <strong>{L.ccTitle}</strong>
+      <p>
+        {L.ccText}
+        {policy && <> <a href={policy.path}>{L.ccPolicy}</a></>}
+      </p>
+    </div>
+    <div class="cc-actions">
+      <button type="button" class="btn btn-light" data-cc-reject>{L.ccReject}</button>
+      <button type="button" class="btn btn-light" data-cc-open>{L.ccPreferences}</button>
+      <button type="button" class="btn" data-cc-accept>{L.ccAccept}</button>
+    </div>
+  </section>
+
+  <dialog class="cc-dialog" aria-labelledby="cc-title" data-cc-dialog>
+    <form method="dialog" class="cc-form" data-cc-form>
+      <header>
+        <h2 id="cc-title">{L.ccPrefsTitle}</h2>
+        <button type="button" class="cc-close" aria-label={L.close} data-cc-close>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </header>
+      <p class="muted">
+        {L.ccPrefsText}
+        {policy && <> <a href={policy.path}>{L.ccPolicy}</a></>}
+      </p>
+      <ul class="cc-cats">
+        <li>
+          <div>
+            <strong id="cc-nec">{L.ccNecessary}</strong>
+            <p class="muted">{L.ccNecessaryText}</p>
+          </div>
+          <span class="cc-always">{L.ccAlwaysOn}</span>
+        </li>
+        <li>
+          <div>
+            <strong id="cc-ana">{L.ccAnalytics}</strong>
+            <p class="muted">{L.ccAnalyticsText}</p>
+          </div>
+          <label class="cc-switch">
+            <input type="checkbox" role="switch" name="analytics" aria-labelledby="cc-ana" />
+            <span aria-hidden="true"></span>
+          </label>
+        </li>
+        <li>
+          <div>
+            <strong id="cc-mkt">{L.ccMarketing}</strong>
+            <p class="muted">{L.ccMarketingText}</p>
+          </div>
+          <label class="cc-switch">
+            <input type="checkbox" role="switch" name="marketing" aria-labelledby="cc-mkt" />
+            <span aria-hidden="true"></span>
+          </label>
+        </li>
+      </ul>
+      <footer class="cc-actions">
+        <button type="button" class="btn btn-light" data-cc-reject>{L.ccRejectAll}</button>
+        <button type="button" class="btn btn-light" data-cc-save>{L.ccSave}</button>
+        <button type="button" class="btn" data-cc-accept>{L.ccAcceptAll}</button>
+      </footer>
+    </form>
+  </dialog>
+</div>
+
+<script>
+  import { clearTrackingCookies, consentSignals, DEFAULT_SIGNALS, GTM_ID, readConsent, writeConsent, type Consent } from "../lib/consent.ts";
+  const root = document.querySelector<HTMLElement>("[data-consent]");
+  const id = root?.dataset["gtm"] ?? "";
+  if (root && GTM_ID.test(id)) {
+    const w = window as unknown as { dataLayer: unknown[] };
+    w.dataLayer = w.dataLayer || [];
+    // Consent Mode, gtag komutlarını `arguments` nesnesi olarak bekler.
+    function gtag(..._args: unknown[]) {
+      // eslint-disable-next-line prefer-rest-params
+      w.dataLayer.push(arguments);
+    }
+    gtag("consent", "default", { ...DEFAULT_SIGNALS, wait_for_update: 500 });
+
+    let loaded = false;
+    const loadGtm = () => {
+      if (loaded) return;
+      loaded = true;
+      w.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+      const s = document.createElement("script");
+      s.async = true;
+      s.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id)}`;
+      document.head.appendChild(s);
+    };
+    const apply = (c: Consent) => {
+      gtag("consent", "update", consentSignals(c));
+      w.dataLayer.push({ event: "consent_update", consent_analytics: c.analytics, consent_marketing: c.marketing });
+      if (c.analytics || c.marketing) loadGtm();
+      clearTrackingCookies(c);
+    };
+
+    const bar = root.querySelector<HTMLElement>("[data-cc-bar]")!;
+    const dialog = root.querySelector<HTMLDialogElement>("[data-cc-dialog]")!;
+    const form = root.querySelector<HTMLFormElement>("[data-cc-form]")!;
+    const box = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    const choose = (c: Consent) => {
+      writeConsent(c);
+      apply(c);
+      bar.hidden = true;
+      if (dialog.open) dialog.close();
+    };
+    const openPrefs = () => {
+      const c = readConsent();
+      box("analytics").checked = c?.analytics ?? false;
+      box("marketing").checked = c?.marketing ?? false;
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+    };
+
+    const stored = readConsent();
+    if (stored) apply(stored);
+    else bar.hidden = false;
+
+    for (const b of root.querySelectorAll("[data-cc-accept]")) b.addEventListener("click", () => choose({ analytics: true, marketing: true }));
+    for (const b of root.querySelectorAll("[data-cc-reject]")) b.addEventListener("click", () => choose({ analytics: false, marketing: false }));
+    root.querySelector("[data-cc-save]")!.addEventListener("click", () => choose({ analytics: box("analytics").checked, marketing: box("marketing").checked }));
+    root.querySelector("[data-cc-close]")!.addEventListener("click", () => dialog.close());
+    for (const b of root.querySelectorAll("[data-cc-open]")) b.addEventListener("click", openPrefs);
+    // Altbilgideki "Çerez tercihleri" bağlantısı
+    for (const b of document.querySelectorAll<HTMLElement>("[data-cookie-settings]")) {
+      b.hidden = false;
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        openPrefs();
+      });
+    }
+  }
+</script>

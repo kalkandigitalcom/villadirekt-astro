@@ -32,8 +32,16 @@ export async function voucherData(db: Database, reservationId: string, now: Date
     checkOut: view.checkOut,
     nights: view.nights,
     currency: "TRY" as const,
+    // Eski sistemle aynı görünürlük: iptal/ret edilmiş rezervasyonda ödeme bilgileri gösterilmez;
+    // onaylıda "şimdi ödenecek" gösterilmez. Şimdi ödenecek = tam ödemede toplam, aksi halde ön ödeme.
+    showPayment: r.status !== "cancelled" && r.status !== "rejected",
     totalMinor: view.totalMinor,
-    prepaymentMinor: view.prepaymentMinor,
+    prepaymentMinor:
+      r.status === "pending"
+        ? view.paymentPreference === "full_payment"
+          ? view.totalMinor
+          : view.prepaymentMinor
+        : null,
     paidMinor: view.paidMinor,
     balanceMinor: Math.max(view.totalMinor - view.paidMinor, 0),
     depositMinor: view.depositMinor,
@@ -41,6 +49,5 @@ export async function voucherData(db: Database, reservationId: string, now: Date
     paymentMethod: view.paymentMethod,
     paymentLinkUrl:
       r.status === "pending" && r.paymentLinkStatus === "sent" ? r.paymentLinkUrl : null,
-    expiresAt: r.status === "pending" ? (r.expiresAt?.toISOString() ?? null) : null,
   };
 }

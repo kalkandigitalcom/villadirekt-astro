@@ -16,7 +16,14 @@ export const SiteSettingsTranslationSchema = z.object({
   businessHours: text(200),
   defaultMetaTitle: text(70),
   defaultMetaDescription: text(170),
+  allVillasTitle: text(120),
+  allVillasIntro: text(4000),
+  allVillasMetaTitle: text(70),
+  allVillasMetaDescription: text(170),
 });
+
+/** Google Tag Manager kapsayıcı kimliği: yalnız harf/rakam (betiğe güvenle yerleşir). */
+export const GTM_ID = /^GTM-[A-Z0-9]{4,15}$/;
 
 export const SiteSettingsSchema = z.object({
   /** İyimser eşzamanlılık: okunan `updatedAt` aynen geri gönderilir. */
@@ -43,7 +50,34 @@ export const SiteSettingsSchema = z.object({
     .nullable()
     .default(null),
   watermarkSizePercent: z.number().int().min(5).max(50).nullable().default(null),
+  /** Villa sayfası özellik ikonları: renk (#rrggbb) ve boyut (px). Boş = varsayılan. */
+  featureIconColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .nullable()
+    .default(null),
+  featureIconSize: z.number().int().min(16).max(48).nullable().default(null),
   translations: z.array(SiteSettingsTranslationSchema).max(20).default([]),
+  /**
+   * Yasal metin sayfaları (Faz 8.4): KVKK aydınlatma metni ve kiralama koşulları (CMS sayfası). Gönderilmezse
+   * değişmez; ikisi seçili ve yayında değilse public rezervasyon talebi alınmaz.
+   */
+  privacyPageId: z.uuid().nullable().optional(),
+  termsPageId: z.uuid().nullable().optional(),
+  /** Çerez bandındaki "Çerez politikası" bağlantısı (CMS sayfası); boşsa KVKK sayfası. Gönderilmezse değişmez. */
+  cookiePageId: z.uuid().nullable().optional(),
+  /**
+   * Google Tag Manager kapsayıcı kimliği (GTM-XXXXXXX). Boş = izleme yok (çerez bandı da gösterilmez).
+   * Gönderilmezse değişmez.
+   */
+  gtmContainerId: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .transform((v) => v || null)
+    .pipe(z.string().regex(GTM_ID, "Geçerli bir GTM kimliği girin (ör. GTM-ABC1234)").nullable())
+    .nullable()
+    .optional(),
 });
 
 export const LocaleUpdateSchema = z.object({ isEnabled: z.boolean() });
@@ -81,8 +115,7 @@ export const WesternUnionAccountSchema = z.object({
 });
 export const WesternUnionAccountUpdateSchema = WesternUnionAccountSchema.partial();
 
+/** Finans göstergeleri: oluşturulma tarihine göre hazır aralık (eski sistemle aynı). */
 export const FinanceReportQuerySchema = z.object({
-  from: z.iso.date(),
-  to: z.iso.date(),
-  villaId: z.uuid().optional(),
+  range: z.enum(["7d", "30d", "1y", "all"]).default("30d"),
 });

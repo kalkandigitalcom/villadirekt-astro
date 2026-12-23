@@ -1,0 +1,88 @@
+---
+import { sitePath } from "@villa/domain";
+import type { SearchApplied, SearchFilters } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import { DateRangePicker, GuestsPicker, RegionPicker, TypePicker } from "../islands/search/pickers.tsx";
+/**
+ * Villa arama formu (GET formu; tarih ve çoklu bölge küçük React adaları). Değerler API'nin
+ * UYGULADIĞI ölçütlerden doldurulur (geçersiz parametre formda görünmez).
+ * - compact: anasayfa (tarih, kişi, bölge)
+ * - full: arama sayfası (tüm filtreler; ek filtreler <details> içinde)
+ */
+interface Props {
+  locale: string;
+  filters: SearchFilters;
+  applied?: SearchApplied | null;
+  variant?: "compact" | "full";
+  today: string;
+}
+const { locale, filters, applied = null, variant = "full", today } = Astro.props;
+const L = t(locale);
+const a = applied;
+const action = sitePath(locale, "search");
+const extraActive = !!a && (a.features.length > 0 || a.heatedPool || a.childPool || a.indoorPool || a.shelteredPool || a.bedrooms !== null || a.priceMin !== null || a.priceMax !== null || !!a.flex);
+---
+
+<form class={`search-form ${variant}`} method="get" action={action} role="search" aria-label={L.search}>
+  <div class="search-row">
+    <DateRangePicker client:load variant="form" locale={locale} today={today} checkIn={a?.checkIn ?? null} checkOut={a?.checkOut ?? null} />
+    <GuestsPicker client:load variant="form" locale={locale} guests={a?.guests ?? null} kids={a?.children ?? 0} />
+    <RegionPicker client:load variant="form" locale={locale} regions={filters.regions} selected={a?.regions?.map((r) => r.slug) ?? []} />
+    <TypePicker client:load variant="form" locale={locale} types={filters.types} selected={a?.types?.map((x) => x.slug) ?? []} />
+    {variant === "full" && (
+      <label>
+        <span>{L.sort}</span>
+        <select name="sort">
+          <option value="recommended" selected={!a || a.sort === "recommended"}>{L.sortRecommended}</option>
+          <option value="price_asc" selected={a?.sort === "price_asc"}>{L.sortPriceAsc}</option>
+          <option value="price_desc" selected={a?.sort === "price_desc"}>{L.sortPriceDesc}</option>
+          <option value="capacity_desc" selected={a?.sort === "capacity_desc"}>{L.sortCapacity}</option>
+        </select>
+      </label>
+    )}
+    <button class="btn" type="submit">{L.applyFilters}</button>
+  </div>
+  {variant === "full" && (
+    <details class="more-filters" open={extraActive}>
+      <summary>{L.moreFilters}</summary>
+      <div class="search-row">
+        <label>
+          <span>{L.minBedrooms}</span>
+          <select name="bedrooms">
+            <option value="">{L.any}</option>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option value={n} selected={a?.bedrooms === n}>{n}+</option>)}
+          </select>
+        </label>
+        <fieldset class="price-range">
+          <legend>{L.nightlyPrice}</legend>
+          <label><span class="sr-only">{L.priceMin}</span><input type="number" name="priceMin" min="0" step="100" inputmode="numeric" placeholder={L.priceMin} value={a?.priceMin ?? ""} /></label>
+          <label><span class="sr-only">{L.priceMax}</span><input type="number" name="priceMax" min="0" step="100" inputmode="numeric" placeholder={L.priceMax} value={a?.priceMax ?? ""} /></label>
+        </fieldset>
+      </div>
+      <fieldset class="checks">
+        <legend>{L.poolOptions}</legend>
+        <label><input type="checkbox" name="heatedPool" value="1" checked={a?.heatedPool} /> {L.heatedPool}</label>
+        <label><input type="checkbox" name="shelteredPool" value="1" checked={a?.shelteredPool} /> {L.shelteredPool}</label>
+        <label><input type="checkbox" name="childPool" value="1" checked={a?.childPool} /> {L.childPool}</label>
+        <label><input type="checkbox" name="indoorPool" value="1" checked={a?.indoorPool} /> {L.indoorPool}</label>
+      </fieldset>
+      <fieldset class="checks">
+        <legend>{L.flexDatesLegend}</legend>
+        <label><input type="checkbox" name="flex" value="1" checked={a?.flex} /> {L.flexDates}</label>
+      </fieldset>
+      {filters.features.length > 0 && (
+        <fieldset class="checks">
+          <legend>{L.features}</legend>
+          {/* Birden çok özellik tek "features" parametresinde virgülle gider; JS'siz form aynı adı tekrarlar,
+              site sunucusu bunları birleştirir (load.ts). */}
+          {filters.features.map((f) => <label><input type="checkbox" name="features" value={f.id} checked={a?.features.includes(f.id)} /> {f.name}</label>)}
+        </fieldset>
+      )}
+      <div class="actions">
+        <button class="btn" type="submit">{L.applyFilters}</button>
+        <a class="btn btn-light" href={action}>{L.clearFilters}</a>
+      </div>
+    </details>
+  )}
+  {variant === "compact" && <p class="hint">{L.searchHint}</p>}
+</form>

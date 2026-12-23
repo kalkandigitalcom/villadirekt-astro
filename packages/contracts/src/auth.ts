@@ -44,6 +44,10 @@ export const MeSchema = z.object({
   /** Etkin izinler; arayüz menü ve butonları buna göre gösterir (güvenlik API'dedir). */
   permissions: z.array(z.string()),
   authzVersion: z.number().int(),
+  /** Public sitenin adresi (üst çubuktaki "Siteyi görüntüle"); ayarlı değilse null. Yalnız GET /me'de. */
+  siteUrl: z.string().nullable().optional(),
+  /** Paneldeki konum haritasının uydu katmanı anahtarı (ArcGIS); yoksa uydu görünümü kapalı. */
+  mapSatelliteKey: z.string().nullable().optional(),
 });
 export type Me = z.infer<typeof MeSchema>;
 

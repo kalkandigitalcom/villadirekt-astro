@@ -1,24 +1,134 @@
 ---
-import type { VillaCard } from "../lib/api.ts";
-import { t } from "../lib/i18n.ts";
+import Icon from "./Icon.astro";
+import type { SearchItem, VillaCard } from "../lib/api.ts";
+import { formatTry, localeTag, t } from "../lib/i18n.ts";
 import Img from "./Img.astro";
-interface Props { villa: VillaCard; locale: string; priority?: boolean; }
-const { villa, locale, priority = false } = Astro.props;
+/**
+ * Villa kartı. Fiyat: tarihli aramada konaklama toplamı (seçilen tarihler üstte; temizlik varsa "Temizlik dahil",
+ * indirim varsa indirimsiz toplam üstü çizili ve indirim tutarı), değilse "…'den başlayan" gecelik fiyat.
+ * Esnek tarih sonucunda fiyat yok: "±3 gün içinde müsait". `query` (tarih/kişi) villa bağlantısına eklenir.
+ */
+interface Props {
+  villa: VillaCard | SearchItem;
+  locale: string;
+  priority?: boolean;
+  query?: string;
+  /** "photo": tam görselli kart (anasayfa) — bilgiler görselin üstünde, altta koyu geçiş. */
+  variant?: "default" | "photo";
+  /** Aranan tarihler (tarihli aramada fiyatın üstünde gösterilir). */
+  dates?: { checkIn: string; checkOut: string } | null;
+  /** Esnek tarih (±3 gün) sonucu: fiyat yerine "±3 gün içinde müsait". */
+  flexible?: boolean;
+}
+const { villa, locale, priority = false, query = "", variant = "default", dates = null, flexible = false } = Astro.props;
 const L = t(locale);
+const href = query ? `${villa.path}?${query}` : villa.path;
+const stay = !flexible && "stay" in villa ? villa.stay : null;
+// Kartta kısa tarih (gün ay): "10 Ara – 14 Ara".
+const dayMonth = (iso: string) => new Intl.DateTimeFormat(localeTag(locale), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const datesLabel = stay && dates ? `${dayMonth(dates.checkIn)} – ${dayMonth(dates.checkOut)}` : null;
+const before = stay?.totalBeforeDiscountMinor && stay.totalBeforeDiscountMinor > stay.totalMinor ? stay.totalBeforeDiscountMinor : null;
+// "{amount} indirimli": tutar ayrı öğede (para birimi çevirisi için işaretli).
+const savingsMinor = before && stay ? before - stay.totalMinor : null;
+const [savePre = "", savePost = ""] = L.cardSavings.split("{amount}");
+const ratingText = villa.rating ? new Intl.NumberFormat(localeTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(villa.rating.average) : "";
+const stayNote = stay ? `${L.stayTotal} · ${stay.nights} ${L.nights}${stay.cleaningMinor ? L.cardCleaningIncluded : ""}` : "";
 ---
 
+{variant === "photo" ? (
+  <article class="vcard">
+    {villa.image && <Img image={villa.image} sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 380px" priority={priority} alt="" />}
+    {villa.badge && <span class="vcard-badge">{villa.badge}</span>}
+    <button type="button" class="vcard-fav" data-fav-toggle={villa.id} data-fav-path={villa.path} data-fav-title={villa.title} data-label-add={`${L.favoriteAdd}: ${villa.title}`} data-label-on={`${L.favoriteRemove}: ${villa.title}`} aria-label={`${L.favoriteAdd}: ${villa.title}`} aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.9 3.6 4.5 7.1 4.5c2.1 0 3.6 1.2 4.9 2.9 1.3-1.7 2.8-2.9 4.9-2.9 3.5 0 5.6 3.4 4.4 6.6-1.8 4.8-9.3 9.4-9.3 9.4Z" /></svg>
+    </button>
+    <div class="vcard-body">
+      {(villa.regionName || villa.rating) && (
+        <div class="vcard-top">
+          {villa.regionName && (
+            <span class="vcard-region">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z" /><circle cx="12" cy="10" r="2.5" /></svg>
+              {villa.regionName}
+            </span>
+          )}
+          {villa.rating && (
+            <span class="vcard-rating" title={L.cardReviews.replace("{n}", String(villa.rating.count))}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z" /></svg>
+              <strong>{ratingText}</strong>
+              <span>({villa.rating.count})</span>
+              <span class="sr-only">{L.reviewStarsAria.replace("{n}", ratingText)}, {L.cardReviews.replace("{n}", String(villa.rating.count))}</span>
+            </span>
+          )}
+        </div>
+      )}
+      <h3><a href={href}>{villa.title}</a></h3>
+      <div class={stay || flexible ? "vcard-foot vcard-foot--stay" : "vcard-foot"}>
+        <ul class="vcard-facts">
+          {villa.bedrooms && (
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 18V6M2.5 14h19v4M21.5 14v-3a2.5 2.5 0 0 0-2.5-2.5h-8V14M6.5 11.5a1.5 1.5 0 1 0 0-.01" /></svg>
+              {villa.bedrooms}<span class="sr-only"> {L.bedrooms}</span>
+            </li>
+          )}
+          {villa.maxGuests && (
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.2a6.5 6.5 0 0 1 3 5.8" /></svg>
+              {villa.maxGuests}<span class="sr-only"> {L.guests}</span>
+            </li>
+          )}
+          {villa.bathrooms && (
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h17v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM6 12V5.5A2.5 2.5 0 0 1 10.5 4M7 19l-1 2M18 19l1 2" /></svg>
+              {villa.bathrooms}<span class="sr-only"> {L.bathrooms}</span>
+            </li>
+          )}
+        </ul>
+        <p class="vcard-price">
+          {flexible ? (
+            <><span class="flex-badge"><Icon name="sparkle" size={12} /> {L.cardFlexTitle}</span><span>{L.cardFlexSub}</span></>
+          ) : stay ? (
+            <>
+              {datesLabel && <span class="vcard-dates">{datesLabel}</span>}
+              {before && <s class="vcard-before" data-try={before}>{formatTry(before, locale)}</s>}
+              <strong data-try={stay.totalMinor}>{formatTry(stay.totalMinor, locale)}</strong>
+              <span>{stayNote}</span>
+              {savingsMinor !== null && <span class="vcard-save">{savePre}<span data-try={savingsMinor}>{formatTry(savingsMinor, locale)}</span>{savePost}</span>}
+            </>
+          ) : villa.fromNightlyMinor !== null ? (
+            <><strong data-try={villa.fromNightlyMinor}>{formatTry(villa.fromNightlyMinor, locale)}</strong><span>{L.nightlyFrom}</span></>
+          ) : (
+            <span>{L.priceOnRequest}</span>
+          )}
+        </p>
+      </div>
+    </div>
+  </article>
+) : (
 <article class="card">
-  <a class="cover" href={villa.path} tabindex="-1" aria-hidden="true">
+  <a class="cover" href={href} tabindex="-1" aria-hidden="true">
     {villa.image && <Img image={villa.image} sizes="(max-width: 600px) 100vw, 380px" priority={priority} alt="" />}
   </a>
   <div class="body">
     {villa.badge && <span class="badge">{villa.badge}</span>}
-    <h3><a href={villa.path}>{villa.title}</a></h3>
+    <h3><a href={href}>{villa.title}</a></h3>
     {villa.regionName && <span class="muted">{villa.regionName}</span>}
     <ul class="facts">
       {villa.maxGuests && <li>{villa.maxGuests} {L.guests}</li>}
       {villa.bedrooms && <li>{villa.bedrooms} {L.bedrooms}</li>}
       {villa.bathrooms && <li>{villa.bathrooms} {L.bathrooms}</li>}
     </ul>
+    {datesLabel && <p class="muted small">{datesLabel}</p>}
+    <p class="price">
+      {flexible ? (
+        <><span class="flex-badge"><Icon name="sparkle" size={12} /> {L.cardFlexTitle}</span> <span class="muted">{L.cardFlexSub}</span></>
+      ) : stay ? (
+        <>{before && <s class="muted" data-try={before}>{formatTry(before, locale)}</s>} <strong data-try={stay.totalMinor}>{formatTry(stay.totalMinor, locale)}</strong> <span class="muted">{stayNote}</span>{savingsMinor !== null && <span class="vcard-save"> {savePre}<span data-try={savingsMinor}>{formatTry(savingsMinor, locale)}</span>{savePost}</span>}</>
+      ) : villa.fromNightlyMinor !== null ? (
+        <><span class="muted">{L.fromPrice}</span> <strong data-try={villa.fromNightlyMinor}>{formatTry(villa.fromNightlyMinor, locale)}</strong>{L.fromSuffix && <span class="muted"> {L.fromSuffix}</span>}</>
+      ) : (
+        <span class="muted">{L.priceOnRequest}</span>
+      )}
+    </p>
   </div>
 </article>
+)}

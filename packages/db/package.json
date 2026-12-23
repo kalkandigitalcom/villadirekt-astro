@@ -14,7 +14,8 @@
     "generate": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",
     "studio": "drizzle-kit studio",
-    "generate:reference-data": "tsx scripts/generate-reference-data.ts > migrations/0002_reference_data.sql"
+    "generate:reference-data": "tsx scripts/generate-reference-data.ts > migrations/0002_reference_data.sql",
+    "import:villadirekt": "tsx scripts/import-villadirekt.ts"
   },
   "dependencies": {
     "drizzle-orm": "catalog:",

@@ -1,0 +1,81 @@
+# Coolify (Docker Compose) kurulumu — ayrıntı: docs/deploy-coolify.md
+#   web   → site (ör. https://yeni.villadirekt.com), port 4321
+#   admin → yönetim paneli + /api (ör. https://panel.villadirekt.com), port 80
+#   api   → yalnız iç ağ (panel /api üzerinden ve site sunucu tarafından erişir)
+#   redis → yalnız iç ağ
+# PostgreSQL ayrı bir Coolify veritabanı kaynağıdır (yedekleme arayüzü için); DATABASE_URL iç adresini kullanır ve
+# bu uygulamada "Connect To Predefined Network" açık olmalıdır.
+# Sırlar burada YAZILMAZ; Coolify ortam değişkenleri ekranından girilir.
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      APP_VERSION: ${APP_VERSION:-1}
+      DATABASE_URL: ${DATABASE_URL:?}
+      REDIS_URL: redis://redis:6379/0
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:?}
+      PUBLIC_SITE_ORIGIN: ${PUBLIC_SITE_ORIGIN:?}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?}
+      TRUST_PROXY: "true"
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?}
+      DATA_ENCRYPTION_KEY_ID: ${DATA_ENCRYPTION_KEY_ID:-1}
+      STORAGE_DRIVER: r2
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:?}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?}
+      R2_PUBLIC_BUCKET: ${R2_PUBLIC_BUCKET:?}
+      R2_PRIVATE_BUCKET: ${R2_PRIVATE_BUCKET:?}
+      MEDIA_PUBLIC_BASE_URL: ${MEDIA_PUBLIC_BASE_URL:?}
+      MAIL_DRIVER: resend
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
+      MAIL_FROM: ${MAIL_FROM:?}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Villa Direkt}
+      MAIL_ADMIN_NOTIFY_TO: ${MAIL_ADMIN_NOTIFY_TO:-}
+      MAIL_WORKER_ENABLED: "true"
+      TOTP_ISSUER: ${TOTP_ISSUER:-Villa Direkt Panel}
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+      args:
+        SITE_HOSTNAMES: ${SITE_HOSTNAMES:?}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:4000
+      SITE_ORIGIN: ${PUBLIC_SITE_ORIGIN:?}
+    depends_on:
+      - api
+
+  admin:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: admin
+    restart: unless-stopped
+    depends_on:
+      - api
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 10
+
+volumes:
+  redis-data:

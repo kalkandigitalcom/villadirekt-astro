@@ -2,7 +2,7 @@
 export interface IntegrationConfig {
   /** Public sitenin origin'i (paylaşım/voucher bağlantıları). Yoksa bağlantı üretilmez. */
   publicSiteOrigin: string | null;
-  /** API'nin internete açık origin'i (Kiraligim webhook adresi). */
+  /** API'nin internete açık origin'i (iCal dışa aktarma bağlantıları). */
   publicApiOrigin: string | null;
   mail: {
     /** Gönderen adres (site ayarı yoksa). */
@@ -11,12 +11,15 @@ export interface IntegrationConfig {
     /** Yeni talep/mesaj bildirimlerinin gideceği adresler (yoksa site iletişim e-postası). */
     adminNotifyTo: string[];
   };
-  kiraligim: { base: string; apiKey: string } | null;
+  /**
+   * Paneldeki konum haritasının uydu katmanı (Esri World Imagery) için ArcGIS anahtarı. Tarayıcıya verilir
+   * (anahtar ArcGIS'te panel adresine kısıtlanmalı). Yoksa harita yalnız OpenStreetMap ile çalışır.
+   */
+  mapSatelliteKey?: string | null;
 }
 
 export const emptyIntegrations = (): IntegrationConfig => ({
   publicSiteOrigin: null,
   publicApiOrigin: null,
   mail: { from: null, fromName: null, adminNotifyTo: [] },
-  kiraligim: null,
 });

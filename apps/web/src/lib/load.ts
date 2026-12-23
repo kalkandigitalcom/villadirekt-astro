@@ -1,16 +1,25 @@
+import { sitePath } from "@villa/domain";
 import {
   ApiUnavailable,
   apiGet,
+  apiPost,
   type BlogList,
   type Home,
   type Listing,
   type Page,
   type Post,
+  type Quote,
+  type BookingRequestData,
+  type SearchData,
+  type SearchFilters,
+  type SearchResult,
+  type SharedFavorites,
   type SharedList,
   type Site,
   type Villa,
 } from "./api.ts";
 import { redirectKindOf, resolveView, type View } from "./router.ts";
+import { apiSearchParams, searchQuery } from "./search.ts";
 
 /**
  * Sayfa verisi yükleyici (SSR). Görünüm → API → sonuç. İş mantığı yok: tüm kurallar API/domain'de.
@@ -116,6 +125,129 @@ export async function loadPage(
       case "page":
         data = await apiGet<Page>(`/pages/${locale}/${view.slug}`);
         break;
+      case "search": {
+        // Sorgu dizesi olduğu gibi API'ye gider (API geçersiz filtreyi yok sayar, uygulananı döner).
+        const qs = apiSearchParams(url.searchParams);
+        qs.delete("page");
+        if (page !== null) qs.set("page", String(page));
+        const [result, filters] = await Promise.all([
+          apiGet<SearchResult>(`/search/${locale}?${qs.toString()}`, { ip }),
+          apiGet<SearchFilters>(`/search/${locale}/filters`),
+        ]);
+        if (!result || !filters || page === null) return notFound(site);
+        // Kanonik adres (boş/geçersiz alanlar atılmış). Tarih hatası varsa yönlendirilmez: kullanıcı mesajı görür.
+        if (!result.dateError) {
+          const canonical = searchQuery(result.applied, page);
+          // Hiç süzgeç yoksa (yalnız sıralama/sayfa) bu liste "Kiralık villalar" sayfasıdır: oraya gider.
+          if (searchQuery({ ...result.applied, sort: "recommended", pageSize: 12 }, 1) === "")
+            return {
+              kind: "redirect",
+              location: sitePath(locale, "all_villas") + (canonical ? `?${canonical}` : ""),
+              status: 301,
+            };
+          if (canonical !== url.search.replace(/^\?/, ""))
+            return {
+              kind: "redirect",
+              location: url.pathname + (canonical ? `?${canonical}` : ""),
+              status: 302,
+            };
+        }
+        if (page > 1 && (page - 1) * result.perPage >= result.total) return notFound(site);
+        // Tarihli arama anlık dolulukla değişir: önbelleğe alınmaz. Tarihsiz arama 60 sn CDN önbelleğinde.
+        const dated = result.applied.checkIn !== null;
+        return {
+          kind: "render",
+          status: 200,
+          cache: dated ? "none" : "public",
+          site,
+          view,
+          data: { result, filters } satisfies SearchData,
+          page,
+        };
+      }
+      case "all_villas": {
+        // Tüm villalar: yalnız sıralama ve sayfa boyutu/sayfa. Süzgeçli adres arama sayfasına aittir.
+        const KEEP = ["sort", "pageSize", "page"];
+        if ([...url.searchParams.keys()].some((k) => !KEEP.includes(k)))
+          return {
+            kind: "redirect",
+            location: sitePath(locale, "search") + url.search,
+            status: 302,
+          };
+        const qs = new URLSearchParams();
+        for (const k of ["sort", "pageSize"]) {
+          const v = url.searchParams.get(k);
+          if (v) qs.set(k, v);
+        }
+        if (page !== null) qs.set("page", String(page));
+        const [result, filters] = await Promise.all([
+          apiGet<SearchResult>(`/search/${locale}?${qs.toString()}`, { ip }),
+          apiGet<SearchFilters>(`/search/${locale}/filters`),
+        ]);
+        if (!result || !filters || page === null) return notFound(site);
+        const canonical = searchQuery(result.applied, page);
+        if (canonical !== url.search.replace(/^\?/, ""))
+          return {
+            kind: "redirect",
+            location: url.pathname + (canonical ? `?${canonical}` : ""),
+            status: 302,
+          };
+        if (page > 1 && (page - 1) * result.perPage >= result.total) return notFound(site);
+        return {
+          kind: "render",
+          status: 200,
+          cache: "public",
+          site,
+          view,
+          data: { result, filters } satisfies SearchData,
+          page,
+        };
+      }
+      case "booking_request": {
+        // 8.3: seçilen villa, tarih ve SUNUCU teklifi (form 8.4'te). Kişiye özel; önbelleğe alınmaz, dizinlenmez.
+        const slug = url.searchParams.get("villa") ?? "";
+        if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return notFound(site);
+        const villa = await apiGet<Villa>(`/villas/${locale}/${slug}`);
+        if (!villa || !villa.bookable) return notFound(site);
+        const sel = initialStay(url);
+        let quote: Quote | null = null;
+        if (sel.checkIn && sel.checkOut) {
+          const r = await apiPost<Quote>(
+            "/quote",
+            {
+              villaId: villa.id,
+              checkIn: sel.checkIn,
+              checkOut: sel.checkOut,
+              poolHeating: sel.poolHeating,
+              ...(sel.guests ? { guests: sel.guests } : {}),
+            },
+            { ip },
+          );
+          quote = r.data;
+        }
+        const data: BookingRequestData = {
+          villa,
+          stay:
+            sel.checkIn && sel.checkOut
+              ? {
+                  checkIn: sel.checkIn,
+                  checkOut: sel.checkOut,
+                  guests: sel.guests,
+                  poolHeating: sel.poolHeating,
+                }
+              : null,
+          quote,
+        };
+        return { kind: "render", status: 200, cache: "private", site, view, data };
+      }
+      case "contact":
+        // Faz 8.5: içerik site ayarlarından (iletişim bilgisi + KVKK sayfası); form adada. Önbelleklenebilir.
+        return ok(null, "public");
+      case "offer_request": {
+        // Faz 8.5: tercih seçenekleri sitedeki arama süzgeçlerinden (aynı önbellekli uç).
+        const filters = await apiGet<SearchFilters>(`/search/${locale}/filters`);
+        return ok({ filters: filters ?? { regions: [], types: [], features: [] } }, "public");
+      }
       case "reservation_check":
         // Token URL fragment'ında: sunucu görmez; sayfa tarayıcıda API'ye sorar. Önbelleğe alınmaz.
         return ok(null, "private");
@@ -126,6 +258,13 @@ export async function loadPage(
       case "shared_list": {
         const l = await apiGet<SharedList>(`/shared-lists/${locale}/${view.token}`, { ip });
         return l ? ok(l, "private") : notFound(site, "private");
+      }
+      case "favorites":
+        // Liste tarayıcıda: sayfa iskeleti herkese aynı; kartları tarayıcı yükler. Dizine girmez.
+        return ok(null, "private");
+      case "shared_favorites": {
+        const f = await apiGet<SharedFavorites>(`/favorite-lists/${locale}/${view.token}`, { ip });
+        return f ? ok(f, "private") : notFound(site, "private");
       }
       case "not_found":
         return notFound(site);
@@ -168,4 +307,24 @@ export function cacheHeader(policy: CachePolicy): string {
   // CDN 60 sn tutar, 5 dk eskiyi sunarken yeniler (iletişim modeli). Token'lı sayfalar hiç tutulmaz.
   if (policy === "public") return "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
   return "private, no-store";
+}
+
+/** Adresteki seçim (villa sayfası ve talep sayfası): biçimsiz değer yok sayılır; kurallar sunucuda. */
+export function initialStay(url: URL): {
+  checkIn: string | null;
+  checkOut: string | null;
+  guests: number | null;
+  poolHeating: boolean;
+} {
+  const date = (k: string) => {
+    const v = url.searchParams.get(k);
+    return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+  };
+  const g = Number(url.searchParams.get("guests"));
+  return {
+    checkIn: date("checkIn"),
+    checkOut: date("checkOut"),
+    guests: Number.isInteger(g) && g >= 1 && g <= 100 ? g : null,
+    poolHeating: url.searchParams.get("poolHeating") === "1",
+  };
 }

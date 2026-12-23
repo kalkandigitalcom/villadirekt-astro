@@ -7,8 +7,14 @@ export function isReservationStatus(value: unknown): value is ReservationStatus 
   return typeof value === "string" && (RESERVATION_STATUSES as readonly string[]).includes(value);
 }
 
-/** Takvimi kapatan durumlar. `rejected` ve `cancelled` takvimi açar. */
-export const CALENDAR_BLOCKING_STATUSES: readonly ReservationStatus[] = ["pending", "confirmed"];
+/**
+ * Takvimi kapatan durumlar: yalnız onaylı. Bekleyen talep takvimi kapatmaz (aynı tarihlere başka talep gelebilir)
+ * ama dolu tarihe giremez; onaylanınca çakışan bekleyenler reddedilir.
+ */
+export const CALENDAR_BLOCKING_STATUSES: readonly ReservationStatus[] = ["confirmed"];
+
+/** Aktif (takvimde görünen) durumlar: bekleyen + onaylı. */
+export const ACTIVE_RESERVATION_STATUSES: readonly ReservationStatus[] = ["pending", "confirmed"];
 
 export function blocksCalendar(status: ReservationStatus): boolean {
   return CALENDAR_BLOCKING_STATUSES.includes(status);
@@ -43,7 +49,10 @@ export type StatusChangePlan =
       readonly to: ReservationStatus;
       /** Geçişten sonra rezervasyonun takvim bloğu olmalı mı? */
       readonly blocksCalendar: boolean;
-      /** Takvim yeniden kapanıyor: servis aynı transaction'da çakışma kontrolü yapmalı. */
+      /**
+       * Servis aynı transaction'da müsaitlik kontrolü yapmalı: onay (takvim kapanır) veya yeniden açma (bekleyen
+       * talep dolu tarihe giremez).
+       */
       readonly requiresAvailabilityCheck: boolean;
       /** Onay geçişi (onay maili / voucher tetikler). */
       readonly isConfirmation: boolean;
@@ -65,7 +74,9 @@ export function planStatusChange(
     from,
     to,
     blocksCalendar: blocksCalendar(to),
-    requiresAvailabilityCheck: !blocksCalendar(from) && blocksCalendar(to),
+    requiresAvailabilityCheck:
+      (!blocksCalendar(from) && blocksCalendar(to)) ||
+      (!ACTIVE_RESERVATION_STATUSES.includes(from) && ACTIVE_RESERVATION_STATUSES.includes(to)),
     isConfirmation: to === "confirmed",
   };
 }

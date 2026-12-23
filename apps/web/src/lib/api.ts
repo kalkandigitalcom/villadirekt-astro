@@ -32,6 +32,31 @@ export async function apiGet<T>(
   return (await res.json()) as T;
 }
 
+/** Sunucu tarafı POST (yalnız teklif gibi okuma amaçlı uçlar; site sunucusu ziyaretçi IP'sini iletir). */
+export async function apiPost<T>(
+  path: string,
+  body: unknown,
+  opts: { ip?: string | undefined } = {},
+): Promise<{ status: number; data: T | null }> {
+  let res: Response;
+  try {
+    res = await fetch(`${env.apiUrl}/public/v1${path}`, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        ...(opts.ip ? { "x-real-ip": opts.ip } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    throw new ApiUnavailable(0, path);
+  }
+  if (res.status >= 500 || res.status === 429) throw new ApiUnavailable(res.status, path);
+  return { status: res.status, data: res.ok ? ((await res.json()) as T) : null };
+}
+
 /* ───────────── API yanıt tipleri (public/content.ts ile eşleşir) ───────────── */
 
 export interface Img {
@@ -52,6 +77,15 @@ export interface MenuItem {
   children: { name: string; href: string; external: boolean }[];
 }
 export interface Site {
+  /** "Kiralık villalar" sayfası metinleri (adminden); eski API'de yok. */
+  allVillas?: {
+    title: string | null;
+    intro: string | null;
+    metaTitle: string | null;
+    metaDescription: string | null;
+  };
+  /** Görüntüleme para birimi kurları (1 birim = kaç TL); eski API'de yok. */
+  rates?: Partial<Record<"EUR" | "USD" | "GBP", number>>;
   defaultLocale: string;
   locales: string[];
   locale: string;
@@ -74,6 +108,17 @@ export interface Site {
   };
   pageHeroBackground: Img | null;
   menu: MenuItem[];
+  /** KVKK aydınlatma ve kiralama koşulları sayfaları (seçili ve yayında değilse null). */
+  legal: {
+    privacy: { title: string; path: string } | null;
+    terms: { title: string; path: string } | null;
+    /** Çerez politikası (seçili sayfa; yoksa KVKK metni). Eski API'de yok. */
+    cookies?: { title: string; path: string } | null;
+  };
+  /** Sekme simgesi boyutları (kare, WebP); yüklenmemişse null. Eski API'de yok. */
+  favicon?: { size: number; url: string }[] | null;
+  /** Google Tag Manager kimliği (yoksa izleme ve çerez bandı yok). Eski API'de yok. */
+  analytics?: { gtmId: string | null };
 }
 export interface VillaCard {
   id: string;
@@ -86,6 +131,24 @@ export interface VillaCard {
   bedrooms: number | null;
   bathrooms: number | null;
   image: Img | null;
+  /** "…'den başlayan" gecelik fiyat, TRY kuruş; fiyat yoksa null. */
+  fromNightlyMinor: number | null;
+  /** Onaylı misafir yorumlarının ortalaması ve sayısı; yorum yoksa null. */
+  rating?: { average: number; count: number } | null;
+}
+/** Villa sayfasındaki onaylı misafir yorumları (öne çıkan önce, sonra en yeni). */
+export interface VillaReviews {
+  count: number;
+  average: number | null;
+  items: {
+    id: string;
+    guestName: string;
+    rating: number;
+    comment: string;
+    stayDate: string | null;
+    featured: boolean;
+    createdAt: string;
+  }[];
 }
 export interface PostCard {
   title: string;
@@ -97,8 +160,20 @@ export interface PostCard {
   category: { name: string; path: string } | null;
 }
 export interface Home {
-  villaTypes: { name: string; path: string; image: Img | null }[];
+  /** Anasayfada gösterilen villa tipleri; `villaCount`: tipte sitede görünen villa sayısı. */
+  villaTypes: { name: string; path: string; image: Img | null; villaCount: number }[];
+  /** Öne çıkan bölgeler (kapaklı, villası olan; en çok villalı 6). */
+  regions?: {
+    name: string;
+    path: string;
+    about: string | null;
+    image: Img | null;
+    villaCount: number;
+    fromNightlyMinor: number | null;
+  }[];
   villas: VillaCard[];
+  /** Sık sorulan sorular (yayındaki, bu dilde çevirisi olan; admin sırasıyla). Düz metin. */
+  faqs?: { question: string; answer: string }[];
   posts: PostCard[];
 }
 export interface Page {
@@ -147,7 +222,12 @@ export interface Villa {
   locale: string;
   title: string;
   slug: string;
+  /** Onaylı misafir yorumları (eski önbellekte olmayabilir). */
+  reviews?: VillaReviews;
+  /** Düz metin (JSON-LD). */
   description: string | null;
+  /** API'de temizlenmiş biçimli açıklama. */
+  descriptionHtml: string | null;
   badge: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
@@ -156,9 +236,37 @@ export interface Villa {
   maxGuests: number | null;
   bedrooms: number | null;
   bathrooms: number | null;
-  bedroomLayout: string | null;
-  bathroomLayout: string | null;
+  /** Yatak odası kartları. */
+  bedroomLayout: { bed: "single" | "double" | "double_single"; count: number }[] | null;
+  /** Banyo kartları. */
+  bathroomLayout: { bath: "ensuite" | "shared"; count: number }[] | null;
   minimumStayNights: number | null;
+  checkInTime: string | null;
+  checkOutTime: string | null;
+  /** "…'den başlayan" gecelik fiyat, TRY kuruş. */
+  fromNightlyMinor: number | null;
+  /** Dönem fiyatları (TRY kuruş/gece, indirim dahil; bugünden itibaren). Eski API'de olmayabilir. */
+  pricePeriods?: { firstNight: string; lastNight: string; nightlyMinor: number }[];
+  /** Güncel kurlar (1 birim = kaç TL); yalnız tanımlı olanlar. Eski API'de olmayabilir. */
+  rates?: Partial<Record<"GBP" | "EUR" | "USD", number>>;
+  /** Benzer villalar (en çok 3). Eski API'de olmayabilir. */
+  similar?: VillaCard[];
+  /** Ek ücretler (TL kuruş). Eski API'de olmayabilir. */
+  fees?: {
+    cleaningMinor: number | null;
+    cleaningFreeFromNights: number | null;
+    depositMinor: number | null;
+    poolHeatingNightlyMinor: number | null;
+    poolHeatingMonths: number[] | null;
+  } | null;
+  /** Özellikler ikonlarıyla (ikon anahtarı @villa/contracts FEATURE_ICONS). Eski API'de olmayabilir. */
+  featureItems?: { name: string; icon: string }[];
+  ruleItems?: { name: string; icon: string }[];
+  inclusionItems?: { name: string; icon: string }[];
+  /** Özellik ikonlarının rengi ve boyutu (site ayarı). */
+  featureIconStyle?: { color: string; size: number };
+  /** Yayında mı (takvim ve teklif yalnız yayındaki villada). */
+  bookable: boolean;
   location: { lat: number; lng: number } | null;
   tourismDocumentNumber: string | null;
   region: { name: string; path: string }[];
@@ -174,10 +282,70 @@ export interface Villa {
     depthM: string | null;
     sheltered: boolean | null;
   }[];
-  distances: { title: string; distance: string }[];
+  /** `icon`: FEATURE_ICONS anahtarı (eski API'de olmayabilir). */
+  distances: { title: string; value: number; unit: "km" | "m"; icon?: string }[];
   videos: string[];
   images: Img[];
   alternates: Alternate[];
+}
+export interface SearchItem extends VillaCard {
+  stay: {
+    nights: number;
+    accommodationMinor: number;
+    /** Temizlik (eşiği geçen konaklamada 0). Eski API'de yok. */
+    cleaningMinor?: number;
+    /** Konaklama + temizlik. */
+    totalMinor: number;
+    /** İndirimsiz toplam (indirim varsa üstü çizili). */
+    totalBeforeDiscountMinor?: number;
+    nightlyAverageMinor: number;
+  } | null;
+}
+export interface SearchApplied {
+  checkIn: string | null;
+  checkOut: string | null;
+  guests: number | null;
+  /** Toplam kişinin kaçı çocuk. */
+  children?: number;
+  /** Esnek tarih (±3 gün). */
+  flex?: boolean;
+  bedrooms: number | null;
+  /** Tek bölge seçiliyse o; çoklu seçimde null (liste `regions`). */
+  region: { slug: string; name: string } | null;
+  regions: { slug: string; name: string }[];
+  type: { slug: string; name: string } | null;
+  types: { slug: string; name: string }[];
+  features: string[];
+  heatedPool: boolean;
+  childPool: boolean;
+  indoorPool: boolean;
+  shelteredPool: boolean;
+  priceMin: number | null;
+  priceMax: number | null;
+  sort: "recommended" | "price_asc" | "price_desc" | "capacity_asc" | "capacity_desc";
+  /** Sayfa başına (12/30/50/100). */
+  pageSize?: number;
+}
+export interface SearchResult {
+  items: SearchItem[];
+  total: number;
+  page: number;
+  perPage: number;
+  dateError: string | null;
+  applied: SearchApplied;
+  /** Esnek tarih (±3 gün) ek sonuçları: yalnız son sayfada dolu; fiyatsız. */
+  flexible?: SearchItem[];
+  flexibleCount?: number;
+}
+export interface SearchFilters {
+  /** `villaCount`: alt bölgeler dahil yayındaki villa sayısı (eski API'de yok). */
+  regions: { slug: string; name: string; depth: number; villaCount?: number }[];
+  types: { slug: string; name: string }[];
+  features: { id: string; name: string }[];
+}
+export interface SearchData {
+  result: SearchResult;
+  filters: SearchFilters;
 }
 export interface Listing {
   name: string;
@@ -198,4 +366,64 @@ export interface SharedList {
   note: string | null;
   expiresAt: string | null;
   villas: VillaCard[];
+}
+
+/** Misafirin paylaştığı favori listesi (o anda yayında olan villalar, paylaşım sırasıyla). */
+export interface SharedFavorites {
+  createdAt: string;
+  expiresAt: string;
+  /** Paylaşıldığı andaki villa sayısı (sonradan yayından kalkanlar dahil). */
+  total: number;
+  villas: VillaCard[];
+}
+
+/* ───────────── Takvim ve teklif (Faz 8.3) ───────────── */
+export interface Availability {
+  villaId: string;
+  from: string;
+  to: string;
+  today: string;
+  busy: { checkIn: string; checkOut: string }[];
+  /** Onay bekleyen talepler (takvimi kapatmaz; sarı gösterilir). Eski API'de olmayabilir. */
+  pending?: { checkIn: string; checkOut: string }[];
+  unpriced: { checkIn: string; checkOut: string }[];
+  rules: { minNights: number | null; orphanRuleEnabled: boolean; maxNights: number };
+  /** Gecelik fiyat aralıkları (TRY kuruş, indirim dahil); eski API'de olmayabilir. */
+  nightly?: { checkIn: string; checkOut: string; nightlyMinor: number }[];
+}
+export interface QuoteView {
+  currency: "TRY";
+  accommodationMinor: number;
+  discountMinor: number;
+  cleaningMinor: number;
+  poolHeatingMinor: number;
+  totalMinor: number;
+  prepaymentMinor: number;
+  remainingMinor: number;
+  depositMinor: number | null;
+}
+export interface QuoteSegment {
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  currency: string;
+  nightlyMinor: number;
+  baseNightlyMinor: number | null;
+}
+export interface Quote {
+  bookable: boolean;
+  nights: number;
+  reasons: { code: string; message: string; minNights?: number }[];
+  poolHeatingOffered: boolean;
+  breakdown: {
+    segments: QuoteSegment[];
+    exchangeRates: { currency: string; rate: string | null }[];
+  } | null;
+  prepayment: QuoteView | null;
+  fullPayment: QuoteView | null;
+}
+export interface BookingRequestData {
+  villa: Villa;
+  stay: { checkIn: string; checkOut: string; guests: number | null; poolHeating: boolean } | null;
+  quote: Quote | null;
 }

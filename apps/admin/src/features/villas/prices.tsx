@@ -1,30 +1,31 @@
+import { DateRangeField } from "../../components/date-picker.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { EmptyState, QueryView } from "../../components/states.tsx";
-import { DataTable } from "../../components/table.tsx";
-import { Badge, Button, Card, Modal, SelectField, TextField } from "../../components/ui.tsx";
+import { Button, Card, Checkbox, Modal, SelectField, TextField } from "../../components/ui.tsx";
 import { del, get, post, put } from "../../lib/api.ts";
 import { useCan } from "../../lib/auth.ts";
-import { formatDate, formatMoney, minorToAmount, parseAmount } from "../../lib/format.ts";
+import {
+  amountToMinor,
+  formatDate,
+  formatMoney,
+  minorToAmount,
+  parseAmount,
+} from "../../lib/format.ts";
+import { villaSaveBody } from "./general-form.tsx";
+import type { VillaDetail } from "./types.ts";
+import { isIsoDate } from "../../lib/dates.ts";
 import { useAction } from "../../lib/mutation.ts";
+import {
+  type DiscountRow,
+  overlapping,
+  type Period,
+  type PriceRow,
+  priceTone,
+  usePriceOverlay,
+} from "./price-calendar.tsx";
+import { Icon } from "../../components/icon.tsx";
 
-interface Period {
-  id: string;
-  firstNight: string;
-  lastNight: string;
-  checkOut: string;
-  nights: number;
-}
-interface PriceRow extends Period {
-  nightlyMinor: number;
-  currency: string;
-}
-interface DiscountRow extends Period {
-  kind: "percent" | "fixed";
-  percentBp: number | null;
-  fixedMinor: number | null;
-  fixedCurrency: string | null;
-}
 interface Overview {
   prices: PriceRow[];
   discounts: DiscountRow[];
@@ -39,7 +40,165 @@ interface Overview {
  * Fiyat ve indirim dönemleri. "Çakışırsa reddet" (varsayılan) veya "üzerine yaz" (aralıktaki dönemler
  * kırpılır/bölünür; ayrı izin). Eksik geceler aralık olarak gösterilir.
  */
-export function VillaPrices({ villaId, currency }: { villaId: string; currency: string }) {
+const DAY = 86_400_000;
+const dayIdx = (from: string, iso: string) =>
+  Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
+const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+
+/**
+ * Önümüzdeki 12 ayın fiyat kapsaması (T6): fiyatlı dönemler tek renk tonunda gecelik fiyata göre koyulaşır,
+ * fiyatsız geceler kırmızı taralı; indirimler ayrı şeritte. Veri yalnız /prices yanıtından.
+ */
+function PriceTimeline({ overview: o, currency }: { overview: Overview; currency: string }) {
+  const total = Math.max(1, dayIdx(o.coverage.from, o.coverage.to) + 1);
+  const inWin = <T extends Period>(rows: T[]) =>
+    rows
+      .map((r) => {
+        const a = Math.max(0, dayIdx(o.coverage.from, r.firstNight));
+        const b = Math.min(total, dayIdx(o.coverage.from, r.lastNight) + 1);
+        return { r, a, b };
+      })
+      .filter((x) => x.b > x.a);
+  const prices = inWin(o.prices);
+  const same = prices.filter((p) => p.r.currency === currency).map((p) => p.r.nightlyMinor);
+  const min = same.length ? Math.min(...same) : 0;
+  const max = same.length ? Math.max(...same) : 0;
+  const level = (v: number) => (max > min ? (v - min) / (max - min) : 0.6);
+  const unpricedNights = o.coverage.unpriced.reduce((n, u) => n + u.nights, 0);
+  const months: { label: string; left: number }[] = [];
+  const start = new Date(`${o.coverage.from}T00:00:00Z`);
+  for (let i = 0; i < 13; i++) {
+    const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + i, 1));
+    const left = dayIdx(o.coverage.from, d.toISOString().slice(0, 10));
+    if (left >= 0 && left < total)
+      months.push({ label: MONTHS[d.getUTCMonth()] ?? "", left: (left / total) * 100 });
+  }
+  const pct = (n: number) => `${(n / total) * 100}%`;
+  return (
+    <section className="card price-cover">
+      <div className="card-body">
+        <div className="price-cover-head">
+          <div>
+            <p className="pv-title">Önümüzdeki 12 ay</p>
+            <p className="muted price-cover-range">
+              {formatDate(o.coverage.from)} – {formatDate(o.coverage.to)}
+            </p>
+          </div>
+          <dl className="price-stats">
+            <div>
+              <dt>Fiyat dönemi</dt>
+              <dd>{o.prices.length}</dd>
+            </div>
+            <div>
+              <dt>En düşük / en yüksek gecelik</dt>
+              <dd>
+                {same.length
+                  ? `${formatMoney(min, currency)} / ${formatMoney(max, currency)}`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>Fiyatsız gece</dt>
+              <dd className={unpricedNights ? "is-bad" : "is-good"}>{unpricedNights}</dd>
+            </div>
+          </dl>
+        </div>
+        <div className="price-lanes" aria-hidden>
+          <div className="price-lane">
+            {o.coverage.unpriced.map((u) => {
+              const a = Math.max(0, dayIdx(o.coverage.from, u.firstNight));
+              const b = Math.min(total, dayIdx(o.coverage.from, u.lastNight) + 1);
+              return (
+                <span
+                  key={u.firstNight}
+                  className="lane-gap"
+                  style={{ left: pct(a), width: pct(b - a) }}
+                />
+              );
+            })}
+            {prices.map(({ r, a, b }) => (
+              <span
+                key={r.id}
+                className="lane-price"
+                title={`${formatDate(r.firstNight)} – ${formatDate(r.lastNight)}: ${formatMoney(r.nightlyMinor, r.currency)}`}
+                style={{
+                  left: pct(a),
+                  width: pct(b - a),
+                  ["--lvl" as string]: `${Math.round(35 + level(r.nightlyMinor) * 65)}%`,
+                }}
+              />
+            ))}
+          </div>
+          <div className="price-lane lane-thin">
+            {inWin(o.discounts).map(({ r, a, b }) => (
+              <span key={r.id} className="lane-disc" style={{ left: pct(a), width: pct(b - a) }} />
+            ))}
+          </div>
+          <div className="lane-months">
+            {months.map((m) => (
+              <span key={m.left} style={{ left: `${m.left}%` }}>
+                {m.label}
+              </span>
+            ))}
+          </div>
+        </div>
+        <ul className="cal-legend price-legend">
+          <li>
+            <i className="sw sw-price-lo" aria-hidden />
+            Düşük fiyat
+          </li>
+          <li>
+            <i className="sw sw-price-hi" aria-hidden />
+            Yüksek fiyat
+          </li>
+          <li>
+            <i className="sw sw-gap" aria-hidden />
+            Fiyatsız
+          </li>
+          <li>
+            <i className="sw sw-disc" aria-hidden />
+            İndirim / özel fiyat
+          </li>
+        </ul>
+        {o.coverage.unpriced.length ? (
+          <div className="alert alert-warning">
+            Fiyatsız geceler ({formatDate(o.coverage.from)} – {formatDate(o.coverage.to)}):{" "}
+            {o.coverage.unpriced
+              .map((u) => `${formatDate(u.firstNight)}–${formatDate(u.lastNight)} (${u.nights})`)
+              .join(", ")}
+          </div>
+        ) : (
+          <div className="alert alert-info">Önümüzdeki 12 ayın tüm geceleri fiyatlı.</div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Villanın fiyat para birimi ayrı bir ayar değil; dönem fiyatlarından çıkarılır.
+ * - Özet (en düşük/en yüksek): en çok dönemde kullanılan para birimi.
+ * - Yeni dönem/indirim için varsayılan: en son başlayan dönemin para birimi (yoksa TRY).
+ */
+function currenciesOf(prices: PriceRow[]) {
+  if (!prices.length) return { main: "TRY", latest: "TRY" };
+  const counts = new Map<string, number>();
+  for (const p of prices) counts.set(p.currency, (counts.get(p.currency) ?? 0) + 1);
+  const main = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "TRY";
+  const latest =
+    [...prices].sort((a, b) => b.firstNight.localeCompare(a.firstNight))[0]?.currency ?? "TRY";
+  return { main, latest };
+}
+
+export function VillaPrices({
+  villaId,
+  villa,
+  onVillaSaved,
+}: {
+  villaId: string;
+  villa: VillaDetail;
+  onVillaSaved: (v: VillaDetail) => void;
+}) {
   const can = useCan();
   const q = useQuery({
     queryKey: ["prices", villaId],
@@ -63,16 +222,7 @@ export function VillaPrices({ villaId, currency }: { villaId: string; currency: 
     <QueryView query={q}>
       {(o) => (
         <div className="stack">
-          {o.coverage.unpriced.length ? (
-            <div className="alert alert-warning">
-              Fiyatsız geceler ({formatDate(o.coverage.from)} – {formatDate(o.coverage.to)}):{" "}
-              {o.coverage.unpriced
-                .map((u) => `${formatDate(u.firstNight)}–${formatDate(u.lastNight)} (${u.nights})`)
-                .join(", ")}
-            </div>
-          ) : (
-            <div className="alert alert-info">Önümüzdeki 12 ayın tüm geceleri fiyatlı.</div>
-          )}
+          <PriceTimeline overview={o} currency={currenciesOf(o.prices).main} />
           <Card
             title="Fiyat dönemleri"
             actions={
@@ -86,42 +236,29 @@ export function VillaPrices({ villaId, currency }: { villaId: string; currency: 
             {o.prices.length === 0 ? (
               <EmptyState title="Fiyat dönemi yok" />
             ) : (
-              <DataTable
-                rows={o.prices}
-                rowKey={(p) => p.id}
-                columns={[
-                  {
-                    key: "range",
-                    header: "Dönem (ilk – son gece)",
-                    render: (p) => `${formatDate(p.firstNight)} – ${formatDate(p.lastNight)}`,
-                  },
-                  {
-                    key: "nights",
-                    header: "Gece",
-                    align: "right",
-                    render: (p) => p.nights,
-                    hideOnMobile: true,
-                  },
-                  {
-                    key: "price",
-                    header: "Gecelik",
-                    align: "right",
-                    render: (p) => formatMoney(p.nightlyMinor, p.currency),
-                  },
-                  {
-                    key: "act",
-                    header: "İşlem",
-                    render: (p) => (
+              <div className="stack">
+                {o.prices.map((p, i) => (
+                  <div key={p.id} className="room-card" role="group" aria-label={`${i + 1}. Dönem`}>
+                    <div className="room-card-head">
+                      <h4 className="pc-row-range">
+                        <i className={`pc-sw ${priceTone(i)}`} aria-hidden />
+                        {i + 1}. Dönem
+                      </h4>
                       <span className="row">
                         {can("prices.update") ? (
-                          <Button size="sm" variant="ghost" onClick={() => setEdit(p)}>
+                          <Button
+                            size="sm"
+                            aria-label={`${i + 1}. dönemi düzenle`}
+                            onClick={() => setEdit(p)}
+                          >
                             Düzenle
                           </Button>
                         ) : null}
                         {can("prices.delete") ? (
                           <Button
                             size="sm"
-                            variant="ghost"
+                            variant="danger"
+                            aria-label={`${i + 1}. dönemi sil`}
                             onClick={() =>
                               confirm("Fiyat dönemi silinsin mi?") && delPrice.mutate(p.id)
                             }
@@ -130,10 +267,26 @@ export function VillaPrices({ villaId, currency }: { villaId: string; currency: 
                           </Button>
                         ) : null}
                       </span>
-                    ),
-                  },
-                ]}
-              />
+                    </div>
+                    <dl className="room-card-body pc-card-facts">
+                      <div>
+                        <dt>Dönem (ilk – son gece)</dt>
+                        <dd>
+                          {formatDate(p.firstNight)} – {formatDate(p.lastNight)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Gece</dt>
+                        <dd>{p.nights}</dd>
+                      </div>
+                      <div>
+                        <dt>Gecelik</dt>
+                        <dd className="cell-money">{formatMoney(p.nightlyMinor, p.currency)}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                ))}
+              </div>
             )}
           </Card>
           <Card
@@ -149,59 +302,74 @@ export function VillaPrices({ villaId, currency }: { villaId: string; currency: 
             {o.discounts.length === 0 ? (
               <EmptyState title="İndirim yok" />
             ) : (
-              <DataTable
-                rows={o.discounts}
-                rowKey={(d) => d.id}
-                columns={[
-                  {
-                    key: "range",
-                    header: "Dönem",
-                    render: (d) => `${formatDate(d.firstNight)} – ${formatDate(d.lastNight)}`,
-                  },
-                  {
-                    key: "kind",
-                    header: "Tür",
-                    render: (d) =>
-                      d.kind === "percent" ? (
-                        <Badge tone="info">%{(d.percentBp ?? 0) / 100}</Badge>
-                      ) : (
-                        <Badge>
-                          Özel gecelik {formatMoney(d.fixedMinor, d.fixedCurrency ?? "TRY")}
-                        </Badge>
-                      ),
-                  },
-                  {
-                    key: "act",
-                    header: "İşlem",
-                    render: (d) =>
-                      can("prices.delete") ? (
+              <div className="stack">
+                {o.discounts.map((d, i) => (
+                  <div
+                    key={d.id}
+                    className="room-card"
+                    role="group"
+                    aria-label={`${i + 1}. İndirim`}
+                  >
+                    <div className="room-card-head">
+                      <h4 className="pc-row-range">
+                        <i className="pc-sw pc-sw-disc" aria-hidden />
+                        {i + 1}. İndirim
+                      </h4>
+                      {can("prices.delete") ? (
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="danger"
+                          aria-label={`${i + 1}. indirimi sil`}
                           onClick={() =>
                             confirm("İndirim silinsin mi?") && delDiscount.mutate(d.id)
                           }
                         >
                           Sil
                         </Button>
-                      ) : null,
-                  },
-                ]}
-              />
+                      ) : null}
+                    </div>
+                    <dl className="room-card-body pc-card-facts">
+                      <div>
+                        <dt>Dönem (ilk – son gece)</dt>
+                        <dd>
+                          {formatDate(d.firstNight)} – {formatDate(d.lastNight)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Tür</dt>
+                        <dd>{d.kind === "percent" ? "Yüzde indirim" : "Özel gecelik fiyat"}</dd>
+                      </div>
+                      <div>
+                        <dt>{d.kind === "percent" ? "İndirim" : "Gecelik"}</dt>
+                        <dd className="cell-money">
+                          {d.kind === "percent"
+                            ? `%${(d.percentBp ?? 0) / 100}`
+                            : formatMoney(d.fixedMinor, d.fixedCurrency ?? "TRY")}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                ))}
+              </div>
             )}
           </Card>
+          <ExtraFeesCard key={villa.revision} villa={villa} onSaved={onVillaSaved} />
           {edit ? (
             <PriceDialog
               villaId={villaId}
               row={edit === "new" ? null : edit}
-              currency={currency}
+              prices={o.prices}
+              discounts={o.discounts}
+              currency={currenciesOf(o.prices).latest}
               onClose={() => setEdit(null)}
             />
           ) : null}
           {discount ? (
             <DiscountDialog
               villaId={villaId}
-              currency={currency}
+              prices={o.prices}
+              discounts={o.discounts}
+              currency={currenciesOf(o.prices).latest}
               onClose={() => setDiscount(false)}
             />
           ) : null}
@@ -211,18 +379,36 @@ export function VillaPrices({ villaId, currency }: { villaId: string; currency: 
   );
 }
 
+/** Kayıtlı dönemlerle kesişme bilgisi (yalnız bilgilendirme; karar sunucuda, mantık değişmez). */
+function OverlapNote({ clash, text }: { clash: Period[]; text: string }) {
+  if (!clash.length) return null;
+  const list = clash
+    .map((c) => `${formatDate(c.firstNight)} – ${formatDate(c.lastNight)}`)
+    .join(", ");
+  return (
+    <div className="alert alert-warning pc-overlap" role="status">
+      {text.replace("{n}", String(clash.length))} {list}
+    </div>
+  );
+}
+
 function PriceDialog({
   villaId,
   row,
+  prices,
+  discounts,
   currency,
   onClose,
 }: {
   villaId: string;
   row: PriceRow | null;
+  prices: PriceRow[];
+  discounts: DiscountRow[];
   currency: string;
   onClose: () => void;
 }) {
   const can = useCan();
+  const overlay = usePriceOverlay({ prices, discounts, editingId: row?.id });
   const [f, setF] = useState({
     firstNight: row?.firstNight ?? "",
     lastNight: row?.lastNight ?? "",
@@ -283,20 +469,33 @@ function PriceDialog({
           </div>
         ) : null}
         <div className="grid grid-2">
-          <TextField
-            label="İlk gece"
-            type="date"
-            value={f.firstNight}
-            error={m.fieldErrors["firstNight"]}
-            onChange={(e) => setF({ ...f, firstNight: e.target.value })}
+          <DateRangeField
+            className="span-2"
+            fromLabel="İlk gece"
+            toLabel="Son gece"
+            from={f.firstNight}
+            to={f.lastNight}
+            fromError={m.fieldErrors["firstNight"]}
+            toError={m.fieldErrors["lastNight"]}
+            onChange={(r) => setF({ ...f, firstNight: r.from, lastNight: r.to })}
+            unit="inclusive-nights"
+            presets={[]}
+            overlay={overlay}
           />
-          <TextField
-            label="Son gece"
-            type="date"
-            value={f.lastNight}
-            error={m.fieldErrors["lastNight"]}
-            onChange={(e) => setF({ ...f, lastNight: e.target.value })}
-          />
+          {row && (f.firstNight !== row.firstNight || f.lastNight !== row.lastNight) ? (
+            <p className="field-hint pc-compare span-2">
+              <span>
+                <i className="pc-sw pc-sw-edit" aria-hidden />
+                Kayıtlı: {formatDate(row.firstNight)} – {formatDate(row.lastNight)}
+              </span>
+              <Icon name="arrow-right" size={14} />
+              <span>
+                <i className="pc-sw pc-sw-sel" aria-hidden />
+                Yeni: {f.firstNight ? formatDate(f.firstNight) : "—"} –{" "}
+                {f.lastNight ? formatDate(f.lastNight) : "—"}
+              </span>
+            </p>
+          ) : null}
           <TextField
             label="Gecelik tutar"
             inputMode="decimal"
@@ -311,6 +510,14 @@ function PriceDialog({
             options={["TRY", "EUR", "USD", "GBP"].map((c) => ({ value: c, label: c }))}
           />
         </div>
+        <OverlapNote
+          clash={overlapping(prices, f.firstNight, f.lastNight, row?.id)}
+          text={
+            row || f.mode !== "overwrite"
+              ? "Seçilen tarihler kayıtlı {n} fiyat dönemiyle çakışıyor; kayıt reddedilir, diğer dönemler değişmez:"
+              : "“Üzerine yaz” seçili: kayıtlı {n} fiyat döneminin çakışan geceleri kırpılır veya bölünür:"
+          }
+        />
         {!row ? (
           <SelectField
             label="Mevcut dönemlerle çakışırsa"
@@ -331,22 +538,40 @@ function PriceDialog({
 
 function DiscountDialog({
   villaId,
+  prices,
+  discounts,
   currency,
   onClose,
 }: {
   villaId: string;
+  prices: PriceRow[];
+  discounts: DiscountRow[];
   currency: string;
   onClose: () => void;
 }) {
+  const overlay = usePriceOverlay({ prices, discounts });
   const [f, setF] = useState({
     firstNight: "",
     lastNight: "",
     kind: "percent",
     percent: "",
     amount: "",
-    currency,
   });
   const [err, setErr] = useState<string | null>(null);
+  /* Özel gecelik fiyatın para birimi = seçilen tarihlerdeki fiyat döneminin para birimi (elle seçilmez;
+     sunucu da aynı kuralı uygular). Tarih seçilmeden villanın genel para birimi gösterilir. */
+  const ranged = isIsoDate(f.firstNight) && isIsoDate(f.lastNight) && f.lastNight >= f.firstNight;
+  const priceCurrencies = [
+    ...new Set(overlapping(prices, f.firstNight, f.lastNight).map((p) => p.currency)),
+  ];
+  const fixedCurrency = priceCurrencies.length === 1 ? priceCurrencies[0] : null;
+  const currencyNote = !ranged
+    ? `Para birimi seçilen tarihlerdeki fiyattan alınır (villa: ${currency}).`
+    : priceCurrencies.length === 0
+      ? "Bu tarihlerde fiyat dönemi yok; önce fiyat girin."
+      : priceCurrencies.length > 1
+        ? `Tarihler ${priceCurrencies.join(" ve ")} fiyatlı dönemleri kapsıyor; her dönem için ayrı girin.`
+        : `Fiyat dönemi ${fixedCurrency} olduğu için tutar ${fixedCurrency} olarak kaydedilir.`;
   const m = useAction((body: object) => post(`/villas/${villaId}/discounts`, body), {
     success: "İndirim kaydedildi.",
     invalidate: [["prices", villaId]],
@@ -361,12 +586,12 @@ function DiscountDialog({
     } else {
       const a = parseAmount(f.amount);
       if (!a) return setErr("Tutar geçersiz.");
+      if (ranged && !fixedCurrency) return setErr(currencyNote);
       m.mutate({
         firstNight: f.firstNight,
         lastNight: f.lastNight,
         kind: "fixed",
         fixedAmount: a,
-        fixedCurrency: f.currency,
       });
     }
   };
@@ -391,19 +616,18 @@ function DiscountDialog({
           </div>
         ) : null}
         <div className="grid grid-2">
-          <TextField
-            label="İlk gece"
-            type="date"
-            value={f.firstNight}
-            error={m.fieldErrors["firstNight"]}
-            onChange={(e) => setF({ ...f, firstNight: e.target.value })}
-          />
-          <TextField
-            label="Son gece"
-            type="date"
-            value={f.lastNight}
-            error={m.fieldErrors["lastNight"]}
-            onChange={(e) => setF({ ...f, lastNight: e.target.value })}
+          <DateRangeField
+            className="span-2"
+            fromLabel="İlk gece"
+            toLabel="Son gece"
+            from={f.firstNight}
+            to={f.lastNight}
+            fromError={m.fieldErrors["firstNight"]}
+            toError={m.fieldErrors["lastNight"]}
+            onChange={(r) => setF({ ...f, firstNight: r.from, lastNight: r.to })}
+            unit="inclusive-nights"
+            presets={[]}
+            overlay={overlay}
           />
           <SelectField
             label="Tür"
@@ -423,14 +647,200 @@ function DiscountDialog({
             />
           ) : (
             <TextField
-              label="Gecelik tutar"
+              label={`Gecelik tutar${fixedCurrency ? ` (${fixedCurrency})` : ""}`}
               inputMode="decimal"
               value={f.amount}
+              error={m.fieldErrors["fixedAmount"]}
+              hint={currencyNote}
               onChange={(e) => setF({ ...f, amount: e.target.value })}
             />
           )}
         </div>
+        <OverlapNote
+          clash={overlapping(discounts, f.firstNight, f.lastNight)}
+          text="Seçilen tarihler kayıtlı {n} indirimle çakışıyor; kayıt reddedilir, mevcut indirimler değişmez:"
+        />
       </div>
     </Modal>
+  );
+}
+
+const FEE_CURRENCIES = ["TRY", "EUR", "USD", "GBP"].map((c) => ({ value: c, label: c }));
+
+/**
+ * Ek ücretler ve depozito (villa kaydının alanları): temizlik ücreti ve ücretsiz olduğu gece sayısı, hasar
+ * depozitosu, gecelik havuz ısıtma ücreti ve hangi aylarda uygulandığı. Kendi Kaydet düğmesiyle villa kaydını
+ * günceller (diğer alanlar olduğu gibi gider; aynı anda başka kayıt olduysa sunucu reddeder).
+ */
+function ExtraFeesCard({
+  villa,
+  onSaved,
+}: {
+  villa: VillaDetail;
+  onSaved: (v: VillaDetail) => void;
+}) {
+  const can = useCan();
+  const editable = can("villas.update");
+  const [f, setF] = useState({
+    cleaningFee: minorToAmount(villa.cleaningFeeMinor),
+    cleaningCurrency: villa.cleaningCurrency,
+    cleaningWaivedFromNights:
+      villa.cleaningWaivedFromNights === null ? "" : String(villa.cleaningWaivedFromNights),
+    deposit: minorToAmount(villa.depositMinor),
+    depositCurrency: villa.depositCurrency,
+    poolHeatingFee: minorToAmount(villa.poolHeatingFeeMinor),
+    poolHeatingCurrency: villa.poolHeatingCurrency,
+    poolHeatingMonths: villa.poolHeatingMonths ?? [],
+  });
+  const [err, setErr] = useState<string | null>(null);
+  const up = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
+  const m = useAction(
+    (body: Record<string, unknown>) => put<VillaDetail>(`/villas/${villa.id}`, body),
+    {
+      success: "Ek ücretler kaydedildi.",
+      invalidate: [["villas"]],
+      onSuccess: (v) => onSaved(v),
+    },
+  );
+  const save = () => {
+    setErr(null);
+    const money = (s: string) => (s.trim() === "" ? null : parseAmount(s));
+    const cleaning = money(f.cleaningFee);
+    const deposit = money(f.deposit);
+    const pool = money(f.poolHeatingFee);
+    if (
+      (f.cleaningFee.trim() && !cleaning) ||
+      (f.deposit.trim() && !deposit) ||
+      (f.poolHeatingFee.trim() && !pool)
+    )
+      return setErr("Ücret alanlarından biri geçersiz.");
+    m.mutate(
+      villaSaveBody(villa, {
+        cleaningFeeMinor: cleaning ? amountToMinor(cleaning) : null,
+        cleaningCurrency: f.cleaningCurrency,
+        cleaningWaivedFromNights:
+          f.cleaningWaivedFromNights === "" ? null : Number(f.cleaningWaivedFromNights),
+        depositMinor: deposit ? amountToMinor(deposit) : null,
+        depositCurrency: f.depositCurrency,
+        poolHeatingFeeMinor: pool ? amountToMinor(pool) : null,
+        poolHeatingCurrency: f.poolHeatingCurrency,
+        poolHeatingMonths: f.poolHeatingMonths.length ? f.poolHeatingMonths : null,
+      }),
+    );
+  };
+  const fe = (k: string) => m.fieldErrors[k];
+  return (
+    <Card
+      title="Ek ücretler ve depozito"
+      actions={
+        editable ? (
+          <Button size="sm" variant="primary" busy={m.isPending} onClick={save}>
+            Kaydet
+          </Button>
+        ) : null
+      }
+    >
+      <div className="stack">
+        {err ? (
+          <div className="alert alert-error" role="alert">
+            {err}
+          </div>
+        ) : null}
+        <fieldset className="room-card fee-card" disabled={!editable}>
+          <legend className="room-card-head">
+            <h4>Temizlik</h4>
+          </legend>
+          <div className="room-card-body">
+            <div className="grid grid-3">
+              <TextField
+                label="Temizlik Ücreti"
+                inputMode="decimal"
+                value={f.cleaningFee}
+                error={fe("cleaningFeeMinor")}
+                onChange={(e) => up({ cleaningFee: e.target.value })}
+              />
+              <SelectField
+                label="Temizlik para birimi"
+                value={f.cleaningCurrency}
+                onChange={(e) => up({ cleaningCurrency: e.target.value })}
+                options={FEE_CURRENCIES}
+              />
+              <TextField
+                label="Şu geceden itibaren temizlik ücretsiz"
+                type="number"
+                min={1}
+                value={f.cleaningWaivedFromNights}
+                error={fe("cleaningWaivedFromNights")}
+                onChange={(e) => up({ cleaningWaivedFromNights: e.target.value })}
+              />
+            </div>
+          </div>
+        </fieldset>
+        <fieldset className="room-card fee-card" disabled={!editable}>
+          <legend className="room-card-head">
+            <h4>Hasar depozitosu</h4>
+          </legend>
+          <div className="room-card-body">
+            <div className="grid grid-3">
+              <TextField
+                label="Hasar depozitosu"
+                inputMode="decimal"
+                value={f.deposit}
+                error={fe("depositMinor")}
+                onChange={(e) => up({ deposit: e.target.value })}
+              />
+              <SelectField
+                label="Depozito para birimi"
+                value={f.depositCurrency}
+                onChange={(e) => up({ depositCurrency: e.target.value })}
+                options={FEE_CURRENCIES}
+              />
+            </div>
+          </div>
+        </fieldset>
+        <fieldset className="room-card fee-card" disabled={!editable}>
+          <legend className="room-card-head">
+            <h4>Havuz ısıtma</h4>
+          </legend>
+          <div className="room-card-body">
+            <div className="grid grid-3">
+              <TextField
+                label="Havuz Isıtma Ücreti (gecelik)"
+                inputMode="decimal"
+                value={f.poolHeatingFee}
+                error={fe("poolHeatingFeeMinor")}
+                onChange={(e) => up({ poolHeatingFee: e.target.value })}
+              />
+              <SelectField
+                label="Havuz ısıtma para birimi"
+                value={f.poolHeatingCurrency}
+                onChange={(e) => up({ poolHeatingCurrency: e.target.value })}
+                options={FEE_CURRENCIES}
+              />
+            </div>
+            <fieldset className="fee-months">
+              <legend>Havuz ısıtma ayları</legend>
+              <div className="row">
+                {MONTHS.map((label, i) => (
+                  <Checkbox
+                    key={label}
+                    label={label}
+                    checked={f.poolHeatingMonths.includes(i + 1)}
+                    onChange={(on) =>
+                      up({
+                        poolHeatingMonths: on
+                          ? [...f.poolHeatingMonths, i + 1].sort((a, b) => a - b)
+                          : f.poolHeatingMonths.filter((x) => x !== i + 1),
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </fieldset>
+          </div>
+        </fieldset>
+        {!editable ? <p className="field-hint">Düzenleme yetkiniz yok.</p> : null}
+      </div>
+    </Card>
   );
 }

@@ -1,0 +1,66 @@
+/*
+ * Arayüz simgeleri — satır içi SVG (ikon kütüphanesi bağımlılığı yok; çizimler Lucide tarzı, 24×24, `currentColor`).
+ * Emoji ve metin karakteri (×, ✓, ↑, 🗑 …) yerine kullanılır: her sistemde aynı görünür, temaya uyar.
+ * Varsayılan dekoratiftir (aria-hidden); erişilebilir ad düğme/bağlantı metninden veya aria-label'dan gelir.
+ */
+const PATHS = {
+  x: "M18 6 6 18M6 6l12 12",
+  check: "M20 6 9 17l-5-5",
+  alert:
+    "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01",
+  star: "M12 2.5l2.9 5.9 6.6 1-4.8 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.5 9.4l6.6-1z",
+  sparkle:
+    "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
+  upload: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12",
+  "arrow-up": "M12 19V5M5 12l7-7 7 7",
+  "arrow-down": "M12 5v14M19 12l-7 7-7-7",
+  "arrow-left": "M19 12H5M12 19l-7-7 7-7",
+  "arrow-right": "M5 12h14M12 5l7 7-7 7",
+  trash:
+    "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6",
+  "chevron-left": "M15 18l-6-6 6-6",
+  "chevron-right": "M9 18l6-6-6-6",
+  "chevron-down": "M6 9l6 6 6-6",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
+  dot: "M12 12h.01",
+  help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
+  info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+/** Dolgulu çizilen simgeler (yıldız, ışıltı). */
+const FILLED: ReadonlySet<IconName> = new Set(["star", "sparkle"]);
+
+export function Icon({
+  name,
+  size = 16,
+  className,
+  label,
+  strokeWidth = 2,
+}: {
+  name: IconName;
+  size?: number;
+  className?: string;
+  /** Verilirse simge kendi başına anlam taşır (role="img"). */
+  label?: string;
+  strokeWidth?: number;
+}) {
+  const filled = FILLED.has(name);
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={filled ? 1 : name === "dot" ? 4 : strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`ui-icon${className ? ` ${className}` : ""}`}
+      focusable={false}
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

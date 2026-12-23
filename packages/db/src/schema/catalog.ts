@@ -133,11 +133,20 @@ export const villaTypeTranslations = pgTable(
 
 /* ───────────── Özellikler, kurallar, fiyata dahiller ───────────── */
 
-export const features = pgTable("features", {
-  id: id(),
-  sortOrder: integer().notNull().default(0),
-  ...timestamps(),
-});
+export const features = pgTable(
+  "features",
+  {
+    id: id(),
+    sortOrder: integer().notNull().default(0),
+    /**
+     * İkon anahtarı (@villa/contracts FEATURE_ICONS, Lucide seçkisi). Boşsa sitede addan önerilen ikon gösterilir.
+     * Geçerlilik uygulamada denetlenir (seçki kodda; veritabanı yalnız biçimi sınırlar).
+     */
+    icon: text(),
+    ...timestamps(),
+  },
+  (t) => [check("features_icon", sql`${t.icon} IS NULL OR ${t.icon} ~ '^[a-z0-9-]{1,64}$'`)],
+);
 
 export const featureTranslations = pgTable(
   "feature_translations",
@@ -153,11 +162,17 @@ export const featureTranslations = pgTable(
 );
 
 /** Ev kuralları. */
-export const houseRules = pgTable("house_rules", {
-  id: id(),
-  sortOrder: integer().notNull().default(0),
-  ...timestamps(),
-});
+export const houseRules = pgTable(
+  "house_rules",
+  {
+    id: id(),
+    sortOrder: integer().notNull().default(0),
+    /** İkon anahtarı (@villa/contracts FEATURE_ICONS); boşsa sitede addan önerilir. */
+    icon: text(),
+    ...timestamps(),
+  },
+  (t) => [check("house_rules_icon", sql`${t.icon} IS NULL OR ${t.icon} ~ '^[a-z0-9-]{1,64}$'`)],
+);
 
 export const houseRuleTranslations = pgTable(
   "house_rule_translations",
@@ -173,11 +188,19 @@ export const houseRuleTranslations = pgTable(
 );
 
 /** Fiyata dahil olanlar. */
-export const priceInclusions = pgTable("price_inclusions", {
-  id: id(),
-  sortOrder: integer().notNull().default(0),
-  ...timestamps(),
-});
+export const priceInclusions = pgTable(
+  "price_inclusions",
+  {
+    id: id(),
+    sortOrder: integer().notNull().default(0),
+    /** İkon anahtarı (@villa/contracts FEATURE_ICONS); boşsa sitede addan önerilir. */
+    icon: text(),
+    ...timestamps(),
+  },
+  (t) => [
+    check("price_inclusions_icon", sql`${t.icon} IS NULL OR ${t.icon} ~ '^[a-z0-9-]{1,64}$'`),
+  ],
+);
 
 export const priceInclusionTranslations = pgTable(
   "price_inclusion_translations",
@@ -190,6 +213,32 @@ export const priceInclusionTranslations = pgTable(
     ...timestamps(),
   },
   (t) => [primaryKey({ columns: [t.inclusionId, t.locale] })],
+);
+
+/** Mesafe yerleri (plaj, market, havalimanı…): villalarda bu listeden seçilip mesafesi girilir. */
+export const distancePlaces = pgTable(
+  "distance_places",
+  {
+    id: id(),
+    sortOrder: integer().notNull().default(0),
+    /** İkon anahtarı (@villa/contracts FEATURE_ICONS); boşsa sitede addan önerilir. */
+    icon: text(),
+    ...timestamps(),
+  },
+  (t) => [check("distance_places_icon", sql`${t.icon} IS NULL OR ${t.icon} ~ '^[a-z0-9-]{1,64}$'`)],
+);
+
+export const distancePlaceTranslations = pgTable(
+  "distance_place_translations",
+  {
+    placeId: uuid()
+      .notNull()
+      .references(() => distancePlaces.id, { onDelete: "cascade" }),
+    locale: localeRef(),
+    title: text().notNull(),
+    ...timestamps(),
+  },
+  (t) => [primaryKey({ columns: [t.placeId, t.locale] })],
 );
 
 /* ───────────── Mülk sahipleri ───────────── */

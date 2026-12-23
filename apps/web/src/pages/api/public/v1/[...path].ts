@@ -13,7 +13,10 @@ const ALLOWED: { method: string; re: RegExp }[] = [
   { method: "POST", re: /^reservations$/ },
   { method: "POST", re: /^offer-requests$/ },
   { method: "POST", re: /^contact-messages$/ },
+  { method: "POST", re: /^favorite-lists$/ },
+  { method: "POST", re: /^villas\/[0-9a-f-]{36}\/reviews$/ },
   { method: "GET", re: /^villas\/[0-9a-f-]{36}\/availability$/ },
+  { method: "GET", re: /^search\/[a-z]{2}\/villas$/ },
 ];
 const MAX_BODY = 16 * 1024;
 

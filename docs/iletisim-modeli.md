@@ -83,11 +83,10 @@ Hono RPC (`hc`) **kullanılmaz**: istemcileri API'nin iç tiplerine bağlar ve p
 
 ## Arka plan işleri
 
-- Zamanlanmış işler (harici takvim senkronu, kur, temizlik, kısa boşluklar, Kiraligim) API
+- Zamanlanmış işler (harici takvim senkronu, kur, temizlik, kısa boşluklar) API
   imajındaki ayrı bir giriş noktasıyla çalışır: `node dist/jobs.js <iş-adı>`.
   Coolify Scheduled Tasks container içinde tetikler. HTTP'ye açık cron ucu **yoktur**.
 - **Mail gönderimi outbox ile:** iş akışı (ör. rezervasyon talebi) maili aynı transaction içinde
   `mail_outbox` tablosuna yazar; API süreci içindeki hafif bir döngü tabloyu birkaç saniyede bir
   boşaltır (`FOR UPDATE SKIP LOCKED`), başarısızları artan aralıklarla tekrar dener. Mail servisi
   çökse bile rezervasyon kaybolmaz, mail kaybolmaz.
-- Webhook'lar (Kiraligim) imza doğrulamalı public uçtur; işlem kayıt edilip hızlıca 200 döner.

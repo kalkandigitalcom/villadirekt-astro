@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { DateTimeField } from "../components/date-picker.tsx";
 import { sitePath } from "@villa/domain";
 import { guarded } from "../components/layout.tsx";
 import { SelectField, TextField } from "../components/ui.tsx";
@@ -24,6 +25,8 @@ interface Extra {
   categoryId: string;
   author: string;
   publishedAt: string;
+  /** Yayın tarihi girilip saat girilmediyse true: kayıt engellenir (API'ye gönderilmez). */
+  publishedAtIncomplete: boolean;
   ogImage: AssetView | null;
 }
 
@@ -86,8 +89,13 @@ const config: EditorConfig<PostDetail, Extra> = {
     categoryId: d?.categoryId ?? "",
     author: d?.author ?? "",
     publishedAt: toLocal(d?.publishedAt ?? null),
+    publishedAtIncomplete: false,
     ogImage: d?.ogImage ?? null,
   }),
+  blockSave: (x) =>
+    x.publishedAtIncomplete
+      ? "Yayın tarihi için saat girilmedi; tarih ve saat birlikte gerekli."
+      : null,
   extraBody: (x) => ({
     categoryId: x.categoryId || null,
     author: x.author.trim() || null,
@@ -108,14 +116,14 @@ const config: EditorConfig<PostDetail, Extra> = {
         maxLength={120}
         onChange={(e) => set({ author: e.target.value })}
       />
-      <TextField
+      <DateTimeField
         label="Yayın tarihi"
-        type="datetime-local"
         value={x.publishedAt}
         disabled={disabled}
         error={errors["publishedAt"]}
         hint="Boşsa yayına alındığı an. İleri tarih planlı yayındır."
-        onChange={(e) => set({ publishedAt: e.target.value })}
+        onChange={(v) => set({ publishedAt: v })}
+        onIncomplete={(b) => set({ publishedAtIncomplete: b })}
       />
       <AssetPicker
         label="Paylaşım görseli (Open Graph)"

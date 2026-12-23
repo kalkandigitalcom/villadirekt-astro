@@ -16,7 +16,6 @@ import {
   parseStay,
   paymentState,
   quoteStay,
-  snapshotFromCustomPrice,
   snapshotFromQuote,
   todayIn,
   type Block,
@@ -33,13 +32,14 @@ import {
 } from "@villa/domain";
 import {
   exchangeRates as exchangeRatesTable,
+  reservations,
   siteSettings,
   villaBlocks,
   villaDiscounts,
   villaPrices,
   villas,
 } from "@villa/db/schema";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@villa/db";
 import type { Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
@@ -61,7 +61,6 @@ export interface BookingVilla {
   deletedAt: Date | null;
   maxGuests: number | null;
   minimumStayNights: number | null;
-  pricingCurrency: Currency;
   prepaymentRateBp: number | null;
   commissionRateBp: number;
   depositMinor: number | null;
@@ -86,7 +85,6 @@ export async function bookingVilla(
       deletedAt: villas.deletedAt,
       maxGuests: villas.maxGuests,
       minimumStayNights: villas.minimumStayNights,
-      pricingCurrency: villas.pricingCurrency,
       prepaymentRateBp: villas.prepaymentRateBp,
       commissionRateBp: villas.commissionRateBp,
       depositMinor: villas.depositMinor,
@@ -130,45 +128,84 @@ export async function loadRates(db: Db): Promise<ExchangeRates> {
 }
 
 export async function villaPricing(db: Db, villa: BookingVilla): Promise<VillaPricing> {
-  const prices = await db
-    .select({
-      period: villaPrices.period,
-      nightlyMinor: villaPrices.nightlyMinor,
-      currency: villaPrices.currency,
-    })
-    .from(villaPrices)
-    .where(eq(villaPrices.villaId, villa.id));
-  const discounts = await db
-    .select()
-    .from(villaDiscounts)
-    .where(eq(villaDiscounts.villaId, villa.id));
-  return {
-    prices: prices.map((p) => ({
-      period: parseRange(p.period),
-      nightly: money(p.nightlyMinor, p.currency),
-    })),
-    discounts: discounts.map((x) =>
-      x.kind === "percent"
-        ? { period: parseRange(x.period), kind: "percent" as const, basisPoints: x.percentBp ?? 0 }
-        : {
-            period: parseRange(x.period),
-            kind: "fixed" as const,
-            nightly: money(x.fixedMinor ?? 0, x.fixedCurrency ?? "TRY"),
-          },
-    ),
-    cleaning: villa.cleaningFeeMinor
-      ? {
-          fee: money(villa.cleaningFeeMinor, villa.cleaningCurrency),
-          waivedFromNights: villa.cleaningWaivedFromNights,
-        }
-      : null,
-    poolHeating: villa.poolHeatingFeeMinor
-      ? {
-          nightly: money(villa.poolHeatingFeeMinor, villa.poolHeatingCurrency),
-          activeMonths: villa.poolHeatingMonths,
-        }
-      : null,
-  };
+  const pricing = (await villaPricingBatch(db, [villa])).get(villa.id);
+  if (!pricing) throw new Error("villaPricingBatch: villa sonucu eksik");
+  return pricing;
+}
+
+/** Fiyat motoruna giren villa alanları (temizlik, havuz ısıtma). */
+export type PricingVilla = Pick<
+  BookingVilla,
+  | "id"
+  | "cleaningFeeMinor"
+  | "cleaningCurrency"
+  | "cleaningWaivedFromNights"
+  | "poolHeatingFeeMinor"
+  | "poolHeatingCurrency"
+  | "poolHeatingMonths"
+>;
+
+/**
+ * Birden çok villanın fiyat kuralları tek sorguda (arama ve liste kartları). Tek villa teklifi de bunu kullanır;
+ * böylece aramada görünen tutar ile teklif/talep tutarı aynı veriden hesaplanır.
+ */
+export async function villaPricingBatch(
+  db: Db,
+  list: readonly PricingVilla[],
+): Promise<Map<string, VillaPricing>> {
+  const out = new Map<string, VillaPricing>();
+  if (list.length === 0) return out;
+  const ids = list.map((v) => v.id);
+  const [prices, discounts] = await Promise.all([
+    db
+      .select({
+        villaId: villaPrices.villaId,
+        period: villaPrices.period,
+        nightlyMinor: villaPrices.nightlyMinor,
+        currency: villaPrices.currency,
+      })
+      .from(villaPrices)
+      .where(inArray(villaPrices.villaId, ids)),
+    db.select().from(villaDiscounts).where(inArray(villaDiscounts.villaId, ids)),
+  ]);
+  for (const villa of list) {
+    out.set(villa.id, {
+      prices: prices
+        .filter((p) => p.villaId === villa.id)
+        .map((p) => ({
+          period: parseRange(p.period),
+          nightly: money(p.nightlyMinor, p.currency),
+        })),
+      discounts: discounts
+        .filter((x) => x.villaId === villa.id)
+        .map((x) =>
+          x.kind === "percent"
+            ? {
+                period: parseRange(x.period),
+                kind: "percent" as const,
+                basisPoints: x.percentBp ?? 0,
+              }
+            : {
+                period: parseRange(x.period),
+                kind: "fixed" as const,
+                nightly: money(x.fixedMinor ?? 0, x.fixedCurrency ?? "TRY"),
+              },
+        ),
+      cleaning: villa.cleaningFeeMinor
+        ? {
+            fee: money(villa.cleaningFeeMinor, villa.cleaningCurrency),
+            waivedFromNights: villa.cleaningWaivedFromNights,
+          }
+        : null,
+      poolHeating: villa.poolHeatingFeeMinor
+        ? {
+            nightly: money(villa.poolHeatingFeeMinor, villa.poolHeatingCurrency),
+            activeMonths: villa.poolHeatingMonths,
+          }
+        : null,
+    });
+  }
+  return out;
 }
 
 /** Konaklama tarihleri; politika public (geçmiş yok) veya admin (geçmiş olabilir). Azami gece her ikisinde. */
@@ -227,6 +264,28 @@ export async function villaBlocksFor(
     period: parseRange(r.period),
     reservationId: r.reservationId,
   }));
+}
+
+/**
+ * Bekleyen (onay bekleyen) talepler: takvimi kapatmaz, yalnız bilgi amaçlı gösterilir (public takvimde sarı).
+ * Kim/neden yok; yalnız tarih aralıkları.
+ */
+export async function pendingStaysFor(
+  db: Db,
+  villaId: string,
+  window: DateRange,
+): Promise<Block[]> {
+  const rows = await db
+    .select({ id: reservations.id, stay: reservations.stay })
+    .from(reservations)
+    .where(
+      and(
+        eq(reservations.villaId, villaId),
+        eq(reservations.status, "pending"),
+        sql`${reservations.stay} && daterange(${window.start}::date, ${window.end}::date)`,
+      ),
+    );
+  return rows.map((r) => ({ id: r.id, kind: "reservation", period: parseRange(r.stay) }));
 }
 
 export async function assertAvailable(
@@ -313,11 +372,12 @@ export async function snapshotFor(
   db: Db,
   villa: BookingVilla,
   input: {
-    quote: QuoteAvailable | null;
+    quote: QuoteAvailable;
     rates: ExchangeRates;
     preference: "prepayment" | "full_payment";
-    custom: { accommodation: string; cleaning: string; poolHeating: string } | null;
     poolHeating: boolean;
+    /** Elle girilen şimdi ödenecek tutar (TRY metni); boşsa otomatik. */
+    manualPrepayment?: string | null;
   },
 ): Promise<ReservationSnapshot> {
   const terms = await siteTerms(db);
@@ -327,20 +387,9 @@ export async function snapshotFor(
     commissionRateBp: villa.commissionRateBp,
     deposit: villa.depositMinor ? money(villa.depositMinor, villa.depositCurrency) : null,
     rates: input.rates,
+    manualPrepayment: input.manualPrepayment ? fromDecimal(input.manualPrepayment, "TRY") : null,
   };
-  if (input.custom)
-    return snapshotFromCustomPrice(
-      {
-        accommodationTryMinor: fromDecimal(input.custom.accommodation, "TRY").amount,
-        cleaningTryMinor: fromDecimal(input.custom.cleaning, "TRY").amount,
-        poolHeatingTryMinor: fromDecimal(input.custom.poolHeating, "TRY").amount,
-        poolHeatingRequested: input.poolHeating,
-      },
-      villa.pricingCurrency,
-      snapshotTerms,
-    );
-  if (!input.quote) throw new Error("teklif yok");
-  return snapshotFromQuote(input.quote, villa.pricingCurrency, snapshotTerms);
+  return snapshotFromQuote(input.quote, snapshotTerms);
 }
 
 /** Misafir alanlarını doğrular ve kayda hazırlar (telefon E.164, kimlik şifreli, kapasite). */

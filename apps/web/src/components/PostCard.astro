@@ -1,4 +1,5 @@
 ---
+import Icon from "./Icon.astro";
 import type { PostCard } from "../lib/api.ts";
 import { formatDate, t } from "../lib/i18n.ts";
 import Img from "./Img.astro";
@@ -17,6 +18,6 @@ const L = t(locale);
     <span class="muted">{post.publishedAt && <time datetime={post.publishedAt}>{formatDate(post.publishedAt, locale)}</time>}{post.category && <> · <a href={post.category.path}>{post.category.name}</a></>}</span>
     <h3><a href={post.path}>{post.title}</a></h3>
     {post.excerpt && <p>{post.excerpt}</p>}
-    <a href={post.path} aria-label={`${L.readMore}: ${post.title}`}>{L.readMore} →</a>
+    <a href={post.path} aria-label={`${L.readMore}: ${post.title}`}>{L.readMore} <Icon name="arrow-right" size={15} /></a>
   </div>
 </article>

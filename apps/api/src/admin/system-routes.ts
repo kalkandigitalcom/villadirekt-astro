@@ -11,21 +11,10 @@ import { count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "../http/audit.ts";
 import { AppError } from "../http/errors.ts";
-import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
-import {
-  connectVilla,
-  deleteWebhook,
-  disconnectVilla,
-  kiraligimClient,
-  kiraligimErrorCode,
-  kiraligimStatus,
-  registerWebhook,
-  rotateWebhookSecret,
-  snapshotConnection,
-} from "../integrations/kiraligim/sync.ts";
+import { parseQuery, uuidParam } from "../http/validate.ts";
 import { syncIcalSource } from "../jobs/ical-sync.ts";
 import { runLicenseChecks } from "../jobs/ktb.ts";
-import { findJob, JOBS, kiraligimJob } from "../jobs/registry.ts";
+import { findJob, JOBS } from "../jobs/registry.ts";
 import { runJob } from "../jobs/runner.ts";
 import { MAX_ATTEMPTS } from "../mail/outbox.ts";
 import { access, AdminRouter } from "./router.ts";
@@ -34,12 +23,20 @@ import { villaOr404 } from "./villas-routes.ts";
 /**
  * SİSTEM VE ENTEGRASYON UÇLARI.
  * - İş durumu, iş geçmişi, mail kuyruğu: `system.view`. Elle iş başlatma, mail yeniden deneme, entegrasyon
- *   yapılandırma: `integrations.update` (kritik izin). Kiraligim/KTB durumu: `integrations.view`.
+ *   yapılandırma: `integrations.update` (kritik izin). KTB durumu: `integrations.view`.
  * - Elle başlatılan iş zamanlanmış işle aynı kilidi kullanır (aynı anda iki kopya çalışmaz) ve denetlenir.
  * - Dış servis hataları yalnız kısa kodla döner (anahtar, URL sorgusu, gövde sızmaz).
  */
+/** Dış servis hatasının kısa kodu (anahtar, adres veya yanıt gövdesi sızmaz). */
+function errorCode(err: unknown): string {
+  if (err && typeof err === "object" && "code" in err && typeof err.code === "string")
+    return err.code.slice(0, 64);
+  if (err instanceof Error && /^[a-z_]{1,64}$/.test(err.message)) return err.message;
+  return "error";
+}
+
 const integrationError = (service: string, err: unknown) =>
-  new AppError("CONFLICT", `${service} işlemi başarısız (${kiraligimErrorCode(err)}).`);
+  new AppError("CONFLICT", `${service} işlemi başarısız (${errorCode(err)}).`);
 
 export function systemRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/system");
@@ -160,120 +157,6 @@ export function systemRoutes(): AdminRouter {
 export function integrationRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/integrations");
 
-  r.on("GET", "/kiraligim", access.permission("integrations.view"), async (c) => {
-    const services = c.get("services");
-    return c.json({
-      configured: services.integrations.kiraligim !== null,
-      ...(await kiraligimStatus(services.db)),
-    });
-  });
-
-  r.on("GET", "/kiraligim/properties", access.permission("integrations.update"), async (c) => {
-    try {
-      return c.json({ items: await kiraligimClient(c.get("services")).properties() });
-    } catch (err) {
-      throw integrationError("Kiraligim", err);
-    }
-  });
-
-  r.on("POST", "/kiraligim/connections", access.permission("integrations.update"), async (c) => {
-    const services = c.get("services");
-    const input = await parseBody(
-      c,
-      z.object({
-        propertyId: z.uuid(),
-        propertyName: z.string().trim().max(200).nullable().default(null),
-        villaId: z.uuid(),
-      }),
-    );
-    let result;
-    try {
-      result = await connectVilla(services, input);
-    } catch (err) {
-      throw integrationError("Kiraligim bağlama", err);
-    }
-    await audit(services.db, c, {
-      action: "integration.kiraligim.connect",
-      actorId: c.get("auth").userId,
-      entityType: "villas",
-      entityId: input.villaId,
-      after: {
-        connectionId: result.connectionId,
-        propertyId: input.propertyId,
-        busyRanges: result.busy,
-      },
-    });
-    return c.json(result, 201);
-  });
-
-  r.on(
-    "DELETE",
-    "/kiraligim/connections/:id",
-    access.permission("integrations.update"),
-    async (c) => {
-      const services = c.get("services");
-      const id = uuidParam(c, "id");
-      try {
-        await disconnectVilla(services, id);
-      } catch (err) {
-        throw integrationError("Kiraligim bağlantı kesme", err);
-      }
-      await audit(services.db, c, {
-        action: "integration.kiraligim.disconnect",
-        actorId: c.get("auth").userId,
-        entityType: "kiraligim_connections",
-        entityId: id,
-      });
-      return c.body(null, 204);
-    },
-  );
-
-  r.on(
-    "POST",
-    "/kiraligim/connections/:id/snapshot",
-    access.permission("integrations.update"),
-    async (c) => {
-      try {
-        return c.json({
-          busyRanges: await snapshotConnection(c.get("services"), uuidParam(c, "id")),
-        });
-      } catch (err) {
-        throw integrationError("Kiraligim snapshot", err);
-      }
-    },
-  );
-
-  for (const [path, method, action, fn] of [
-    ["/kiraligim/webhook", "POST", "integration.kiraligim.webhook_register", registerWebhook],
-    [
-      "/kiraligim/webhook/rotate",
-      "POST",
-      "integration.kiraligim.webhook_rotate",
-      rotateWebhookSecret,
-    ],
-    ["/kiraligim/webhook", "DELETE", "integration.kiraligim.webhook_delete", deleteWebhook],
-  ] as const)
-    r.on(method, path, access.permission("integrations.update"), async (c) => {
-      const services = c.get("services");
-      try {
-        await fn(services);
-      } catch (err) {
-        throw integrationError("Kiraligim webhook", err);
-      }
-      await audit(services.db, c, {
-        action,
-        actorId: c.get("auth").userId,
-        entityType: "integrations",
-        entityId: "kiraligim",
-      });
-      return c.json(await kiraligimStatus(services.db));
-    });
-
-  r.on("POST", "/kiraligim/sync", access.permission("integrations.update"), async (c) => {
-    const outcome = await runJob(c.get("services"), kiraligimJob);
-    return c.json(outcome, outcome.status === "failed" ? 409 : 200);
-  });
-
   r.on("GET", "/ktb", access.permission("integrations.view"), async (c) => {
     const { db } = c.get("services");
     const states = await db
@@ -342,8 +225,6 @@ export function calendarSyncRoutes(): AdminRouter {
       .from(externalCalendarSources)
       .where(eq(externalCalendarSources.id, sourceId));
     if (!source) throw new AppError("NOT_FOUND", "Harici takvim bulunamadı.");
-    if (source.kind !== "ical")
-      throw new AppError("CONFLICT", "Kiraligim takvimi entegrasyon ekranından yönetilir.");
     if (!source.isActive) throw new AppError("CONFLICT", "Kapalı takvim senkronize edilemez.");
     const result = await syncIcalSource(services, sourceId);
     await audit(services.db, c, {

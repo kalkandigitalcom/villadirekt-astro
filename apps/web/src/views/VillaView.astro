@@ -1,84 +1,555 @@
 ---
+import Icon from "../components/Icon.astro";
 import type { Villa } from "../lib/api.ts";
-import { t } from "../lib/i18n.ts";
+import { formatTry, localeTag, t } from "../lib/i18n.ts";
+import { CATALOG_ICON_FALLBACK, DEFAULT_FEATURE_ICON_STYLE, featureIconFor, featureIconSvg } from "@villa/contracts";
 import Img from "../components/Img.astro";
-import Breadcrumbs from "../components/Breadcrumbs.astro";
-interface Props { data: Villa; locale: string; }
-const { data, locale } = Astro.props;
+import VillaCard from "../components/VillaCard.astro";
+import VillaReviews from "../components/VillaReviews.astro";
+import BookingWidget from "../islands/BookingWidget.tsx";
+import { sitePath } from "@villa/domain";
+interface Props {
+  data: Villa;
+  locale: string;
+  /** Adresten gelen seçim (aramadan gelindiyse). */
+  initial: { checkIn: string | null; checkOut: string | null; guests: number | null; poolHeating: boolean };
+}
+const { data, locale, initial } = Astro.props;
 const L = t(locale);
 const [main, ...rest] = data.images;
-const top = rest.slice(0, 2);
-const more = rest.slice(2);
-const paragraphs = (data.description ?? "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
-// Harita: konum bilgisi olan villada OpenStreetMap gömülü görünümü (çerez/izleme yok).
-const map = data.location
-  ? `https://www.openstreetmap.org/export/embed.html?bbox=${data.location.lng - 0.02},${data.location.lat - 0.012},${data.location.lng + 0.02},${data.location.lat + 0.012}&layer=mapnik&marker=${data.location.lat},${data.location.lng}`
+const thumbs = rest.slice(0, 3);
+const lastRegion = data.region.at(-1)?.name ?? null;
+// Mesafe sayısı dile göre (tr: 1,5 — en: 1.5).
+const fmtDistance = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
+// Odalar: her yatak odası ve banyo ayrı kart (yatak odaları önce). Banyolar odalara eşlenmez (veride eşleşme yok).
+const roomCards = [
+  ...(data.bedroomLayout ?? []).flatMap((b) => Array.from({ length: b.count }, () => ({ kind: "bed" as const, sub: L.bedLabels[b.bed], icon: b.bed === "single" ? ("bed-single" as const) : ("bed-double" as const) }))),
+  ...(data.bathroomLayout ?? []).flatMap((b) => Array.from({ length: b.count }, () => ({ kind: "bath" as const, sub: L.bathTypes[b.bath], icon: "bath" as const }))),
+].map((r, _i, all) => ({
+  ...r,
+  title: (r.kind === "bed" ? L.bedroomN : L.bathroomN).replace("{n}", String(all.filter((x) => x.kind === r.kind).indexOf(r) + 1)),
+}));
+// Fiyat tablosu tarihleri: "1 Haz 2027" (gün, kısa ay, yıl; takvim günü olduğu için UTC).
+const fmtDay = new Intl.DateTimeFormat(localeTag(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const day = (iso: string) => fmtDay.format(new Date(`${iso}T00:00:00Z`));
+const pricePeriods = data.pricePeriods ?? [];
+// Özellik ikonları: kayıtlı ikon (yoksa addan öneri), renk ve boyut site ayarından. SVG kendi kodumuzdan üretilir.
+const iconStyle = data.featureIconStyle ?? DEFAULT_FEATURE_ICON_STYLE;
+const featureList = (data.featureItems ?? data.features.map((name) => ({ name, icon: "" }))).map((f) => ({
+  name: f.name,
+  svg: featureIconSvg(featureIconFor(f.icon, f.name), iconStyle),
+}));
+// Fiyata dahil ve ev kuralları: aynı ikon dili (eşleşme yoksa tik / bilgi).
+const withIcons = (items: { name: string; icon: string }[] | undefined, plain: string[], kind: keyof typeof CATALOG_ICON_FALLBACK) =>
+  (items ?? plain.map((name) => ({ name, icon: "" }))).map((x) => ({
+    name: x.name,
+    svg: featureIconSvg(featureIconFor(x.icon, x.name, CATALOG_ICON_FALLBACK[kind]), iconStyle),
+  }));
+const inclusionList = withIcons(data.inclusionItems, data.inclusions, "price-inclusions");
+const ruleList = withIcons(data.ruleItems, data.rules, "house-rules");
+const distanceList = data.distances.map((d) => ({
+  title: d.title,
+  value: `${fmtDistance(d.value)} ${d.unit}`,
+  svg: featureIconSvg(featureIconFor(d.icon, d.title, CATALOG_ICON_FALLBACK["distance-places"]), iconStyle),
+}));
+// Para birimi seçimi: yalnız kuru tanımlı olanlar (sıra: GBP, EUR, USD, TL). TL her zaman var.
+const rateCodes = (["GBP", "EUR", "USD"] as const).filter((c) => (data.rates?.[c] ?? 0) > 0);
+const currencyChoices = [...rateCodes, "TRY"] as const;
+// Havuz kartları: tür başlık; ölçüler (en × boy, derinlik) ve korunaklılık alt satırlarda.
+const meters = (v: string | null) => (v === null ? null : fmtDistance(Number(v)));
+const poolCards = data.pools.map((p) => {
+  const size = p.widthM && p.lengthM ? `${meters(p.widthM)} × ${meters(p.lengthM)} m` : null;
+  const depth = p.depthM ? `${L.poolDepth} ${meters(p.depthM)} m` : null;
+  return {
+    title: L.poolKinds[p.kind as keyof typeof L.poolKinds] ?? L.pools,
+    lines: [p.poolType, [size, depth].filter(Boolean).join(" · ") || null, p.sheltered ? L.shelteredShort : null].filter(
+      (x): x is string => Boolean(x),
+    ),
+  };
+});
+const similar = (data.similar ?? []).slice(0, 3);
+// Ek ücretler (TL; para birimi seçimiyle birlikte çevrilir).
+const fees = data.fees ?? null;
+const monthName = new Intl.DateTimeFormat(localeTag(locale), { month: "long", timeZone: "UTC" });
+const monthsText = (ms: number[]) => ms.map((m) => monthName.format(new Date(Date.UTC(2024, m - 1, 1)))).join(", ");
+const feeRows = [
+  fees?.cleaningMinor
+    ? { label: L.cleaningFeeLabel, minor: fees.cleaningMinor, suffix: null, note: fees.cleaningFreeFromNights ? L.cleaningFreeFrom.replace("{n}", String(fees.cleaningFreeFromNights)) : null }
+    : null,
+  fees?.poolHeatingNightlyMinor
+    ? { label: L.poolHeatingFee, minor: fees.poolHeatingNightlyMinor, suffix: `/ ${L.perNight}`, note: fees.poolHeatingMonths ? `${L.availableMonths}: ${monthsText(fees.poolHeatingMonths)}` : null }
+    : null,
+  fees?.depositMinor ? { label: L.deposit, minor: fees.depositMinor, suffix: null, note: L.depositRefundable } : null,
+].filter((x): x is NonNullable<typeof x> => x !== null);
+// Haritada göster / yol tarifi: Google Haritalar evrensel bağlantıları (uygulama varsa telefonda onu açar).
+// Video: galeri üstündeki "Video" düğmesi açılır pencerede oynatır (tek video). JS yoksa YouTube'da açılır.
+const videoId = data.videos[0] ?? null;
+const dirLinks = data.location
+  ? {
+      show: `https://www.google.com/maps/search/?api=1&query=${data.location.lat},${data.location.lng}`,
+      directions: `https://www.google.com/maps/dir/?api=1&destination=${data.location.lat},${data.location.lng}`,
+    }
   : null;
 ---
 
-<div class="container">
-  {data.region.length > 0 && <Breadcrumbs items={[...data.region, { name: data.title, path: "" }]} label={L.location} />}
+<div class="container container-wide">
   {data.privateLink && <p class="notice" role="note">{L.privateNotice}</p>}
-  <h1>{data.title}</h1>
-  {data.badge && <span class="badge">{data.badge}</span>}
-  <ul class="facts" aria-label={data.title}>
-    {data.maxGuests && <li>{data.maxGuests} {L.guests}</li>}
-    {data.bedrooms && <li>{data.bedrooms} {L.bedrooms}</li>}
-    {data.bathrooms && <li>{data.bathrooms} {L.bathrooms}</li>}
-    {data.minimumStayNights && <li>{L.minStay}: {data.minimumStayNights} {L.nights}</li>}
-  </ul>
-  {main && (
-    <div class="gallery">
-      <Img image={main} priority class="main" sizes="(max-width: 720px) 100vw, 780px" />
-      {top.map((img) => <Img image={img} sizes="(max-width: 720px) 100vw, 390px" />)}
+  <section class={`vhero${main ? "" : " no-image"}`} aria-labelledby="villa-title">
+    {main && <a class="vhero-media" href="#foto-1" data-lb-open="0" tabindex="-1" aria-hidden="true"><Img image={main} priority sizes="(max-width: 1400px) 100vw, 1400px" /></a>}
+    <div class="vhero-top">
+      <nav class="vhero-crumbs" aria-label={L.location}>
+        <ol>
+          <li><a href={`/${locale}/`}>{L.home}</a></li>
+          {data.region.map((r) => <li><a href={r.path}>{r.name}</a></li>)}
+        </ol>
+      </nav>
+      <div class="vhero-actions">
+        <button type="button" class="vhero-pill vhero-fav" data-fav-toggle={data.id} data-fav-path={sitePath(locale, "villa", data.slug)} data-fav-title={data.title} data-label-add={L.favoriteAdd} data-label-on={L.favoriteOn} aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.9 3.6 4.5 7 4.5c2.1 0 3.7 1.2 5 2.9 1.3-1.7 2.9-2.9 5-2.9 3.4 0 5.5 3.4 4.3 6.6C19.5 15.9 12 20.5 12 20.5Z" /></svg>
+          <span data-fav-label>{L.favoriteAdd}</span>
+        </button>
+        {videoId && (
+          <a class="vhero-pill" href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`} target="_blank" rel="noopener noreferrer" data-video-open={videoId} aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z" /></svg>
+            <span>{L.watchVideo}</span>
+          </a>
+        )}
+        <button type="button" class="vhero-pill" data-share data-copied={L.linkCopied} hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" /></svg>
+          <span>{L.share}</span>
+        </button>
+      </div>
+    </div>
+    <div class="vhero-bottom">
+      <div class="vhero-title">
+        {data.badge && <span class="vhero-badge">{data.badge}</span>}
+        <h1 id="villa-title">{data.title}</h1>
+        {(lastRegion || data.tourismDocumentNumber || (data.reviews?.count ?? 0) > 0) && (
+          <p class="vhero-meta">
+            {lastRegion && (
+              <span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                {lastRegion}
+              </span>
+            )}
+            {data.tourismDocumentNumber && <span>{L.license}: {data.tourismDocumentNumber}</span>}
+            {data.reviews && data.reviews.count > 0 && !data.privateLink && (
+              <a class="vhero-rating" href="#yorumlar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z" /></svg>
+                <strong>{new Intl.NumberFormat(localeTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(data.reviews.average ?? 0)}</strong>
+                <span>({L.reviewCount.replace("{n}", String(data.reviews.count))})</span>
+              </a>
+            )}
+          </p>
+        )}
+        {data.types.length > 0 && (
+          <ul class="vhero-types" aria-label={L.villaTypes}>
+            {data.types.map((x) => <li><a href={x.path}>{x.name}</a></li>)}
+          </ul>
+        )}
+      </div>
+      {data.images.length > 1 && (
+        <div class="vhero-gallery">
+          {thumbs.map((img, i) => (
+            <a class="vhero-thumb" href={`#foto-${i + 2}`} data-lb-open={i + 1} aria-label={L.photoOf.replace("{n}", String(i + 2))}>
+              <Img image={img} sizes="110px" alt="" />
+            </a>
+          ))}
+          <a class="vhero-all" href="#fotograflar" data-lb-open="0">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+            {L.allPhotos} ({data.images.length})
+          </a>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <div class="vstats">
+    <ul>
+      {data.maxGuests && (
+        <li><span class="vstat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.2a6.5 6.5 0 0 1 3 5.8" /></svg></span><span><small>{L.guests}</small><strong>{data.maxGuests}</strong></span></li>
+      )}
+      {data.bedrooms && (
+        <li><span class="vstat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 18V6M2.5 14h19v4M21.5 14v-3a2.5 2.5 0 0 0-2.5-2.5h-8V14M6.5 11.5a1.5 1.5 0 1 0 0-.01" /></svg></span><span><small>{L.bedrooms}</small><strong>{data.bedrooms}</strong></span></li>
+      )}
+      {data.bathrooms && (
+        <li><span class="vstat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h17v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM6 12V5.5A2.5 2.5 0 0 1 10.5 4M7 19l-1 2M18 19l1 2" /></svg></span><span><small>{L.bathrooms}</small><strong>{data.bathrooms}</strong></span></li>
+      )}
+      {data.minimumStayNights && (
+        <li><span class="vstat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4" /></svg></span><span><small>{L.minStay}</small><strong>{data.minimumStayNights} {L.nights}</strong></span></li>
+      )}
+      {data.checkInTime && (
+        <li><span class="vstat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span><span><small>{L.checkInTime}</small><strong>{data.checkInTime}</strong></span></li>
+      )}
+      {data.checkOutTime && (
+        <li><span class="vstat-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span><span><small>{L.checkOutTime}</small><strong>{data.checkOutTime}</strong></span></li>
+      )}
+    </ul>
+    <div class="vstats-price">
+      {data.bookable && (
+        <a class="vstats-cta" href="#rezervasyon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4" /></svg>
+          {L.pickDates}
+        </a>
+      )}
+    </div>
+  </div>
+
+</div>
+
+{videoId && (
+  <dialog class="vdlg" aria-label={`${data.title} — ${L.watchVideo}`} data-video-dialog data-title={`${data.title} video`}>
+    <div class="vdlg-box">
+      <button type="button" class="vdlg-close" aria-label={L.close} data-video-close>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <div class="vdlg-frame" data-video-frame></div>
+    </div>
+  </dialog>
+)}
+
+<div class="container">
+  {data.images.length > 0 && (
+    <dialog class="lb" aria-label={`${L.allPhotos} — ${data.title}`} data-lb data-of={L.photoOf}>
+      <div class="lb-top">
+        <span class="lb-count" aria-live="polite" data-lb-count>1 / {data.images.length}</span>
+        <button type="button" class="lb-close" aria-label={L.close} data-lb-close>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div class="lb-stage" data-lb-stage>
+        <button type="button" class="lb-nav lb-prev" aria-label={L.previous} data-lb-step="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+        </button>
+        <img class="lb-img" alt="" data-lb-img />
+        <button type="button" class="lb-nav lb-next" aria-label={L.next} data-lb-step="1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        </button>
+      </div>
+      <ul class="lb-thumbs" data-lb-thumbs>
+        {data.images.map((img, i) => (
+          <li>
+            <button type="button" data-lb-go={i} data-src={img.src} data-srcset={img.srcset} data-alt={img.alt ?? ""} aria-label={L.photoOf.replace("{n}", String(i + 1))}>
+              <Img image={img} sizes="96px" alt="" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </dialog>
+  )}
+  {data.images.length > 0 && (
+    <div id="fotograflar" class="photo-sheet" role="region" aria-label={`${L.allPhotos} — ${data.title}`}>
+      <div class="photo-sheet-head">
+        <strong>{L.allPhotos} ({data.images.length})</strong>
+        <a class="photo-close" href="#villa-title">{L.close} <Icon name="x" size={16} /></a>
+      </div>
+      <ul class="photo-grid">
+        {data.images.map((img, i) => (
+          <li id={`foto-${i + 1}`}><Img image={img} sizes="(max-width: 700px) 100vw, 50vw" /></li>
+        ))}
+      </ul>
     </div>
   )}
-  {more.length > 0 && <div class="gallery-more">{more.map((img) => <Img image={img} sizes="(max-width: 720px) 50vw, 220px" />)}</div>}
 
   <div class="detail">
     <div>
-      {paragraphs.length > 0 && <div class="prose">{paragraphs.map((p) => <p>{p}</p>)}</div>}
-      {data.features.length > 0 && <section><h2>{L.features}</h2><ul class="chips">{data.features.map((f) => <li>{f}</li>)}</ul></section>}
-      {data.inclusions.length > 0 && <section><h2>{L.inclusions}</h2><ul>{data.inclusions.map((x) => <li>{x}</li>)}</ul></section>}
-      {data.rules.length > 0 && <section><h2>{L.rules}</h2><ul>{data.rules.map((x) => <li>{x}</li>)}</ul></section>}
-      {data.videos.length > 0 && (
-        <section>
-          <h2>{L.videos}</h2>
-          {data.videos.map((id) => (
-            <iframe class="embed" src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`} title={`${data.title} video`} loading="lazy" allow="encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-          ))}
+      {/* API'de izinli etiketlere göre temizlenmiş HTML. */}
+      {data.descriptionHtml && (
+        <section class="vdesc" data-desc>
+          <div class="prose vdesc-body" id="villa-aciklama" set:html={data.descriptionHtml} />
+          {/* JS yoksa metnin tamamı görünür; uzun metinde betik kısaltır ve düğmeyi gösterir. */}
+          <button type="button" class="vdesc-more" data-desc-toggle aria-controls="villa-aciklama" aria-expanded="false" data-more={L.readMore} data-less={L.readLess} hidden>
+            <span>{L.readMore}</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
         </section>
       )}
-      {map && (
-        <section>
-          <h2>{L.location}</h2>
-          <iframe class="embed" src={map} title={`${data.title} — ${L.location}`} loading="lazy" referrerpolicy="no-referrer"></iframe>
+      {roomCards.length > 0 && (
+        <section class="vrooms" aria-labelledby="villa-odalar">
+          <h2 id="villa-odalar">{L.roomsTitle}</h2>
+          <ul>
+            {roomCards.map((r) => (
+              <li>
+                <span class="vroom-ic" set:html={featureIconSvg(r.icon, { color: iconStyle.color, size: 24 })} />
+                <span><strong>{r.title}</strong><small>{r.sub}</small></span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
+      {poolCards.length > 0 && (
+        <section class="vrooms vpools" aria-labelledby="villa-havuz">
+          <h2 id="villa-havuz">{L.poolsTitle}</h2>
+          <ul>
+            {poolCards.map((p) => (
+              <li>
+                <span class="vroom-ic" set:html={featureIconSvg("waves-ladder", { color: iconStyle.color, size: 24 })} />
+                <span>
+                  <strong>{p.title}</strong>
+                  {p.lines.map((l) => <small>{l}</small>)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {(pricePeriods.length > 0 || feeRows.length > 0) && (
+        <section class="vprices" aria-labelledby="villa-fiyatlar" data-prices data-locale={localeTag(locale)} data-rates={JSON.stringify(data.rates ?? {})}>
+          <div class="vprices-head">
+            <h2 id="villa-fiyatlar">{L.pricesTitle}</h2>
+            {rateCodes.length > 0 && (
+              <div class="vprices-cur" role="group" aria-label={L.currencyLabel}>
+                <span aria-hidden="true">{L.currencyLabel}</span>
+                <div class="vprices-cur-btns">
+                  {currencyChoices.map((c) => (
+                    <button type="button" data-cur={c} aria-pressed={c === "TRY" ? "true" : "false"}>{c === "TRY" ? "TL" : c}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          {pricePeriods.length > 0 && <table>
+            <thead>
+              <tr><th scope="col">{L.priceDates}</th><th scope="col">{L.priceNightly}</th></tr>
+            </thead>
+            <tbody>
+              {pricePeriods.map((p) => (
+                <tr>
+                  <td>{p.firstNight === p.lastNight ? day(p.firstNight) : `${day(p.firstNight)} – ${day(p.lastNight)}`}</td>
+                  <td><strong data-try={p.nightlyMinor}>{formatTry(p.nightlyMinor, locale)}</strong> <span>/ {L.perNight}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>}
+          {feeRows.length > 0 && (
+            <dl class="vfees" aria-label={L.extraFees}>
+              {feeRows.map((f) => (
+                <div>
+                  <dt>{f.label}{f.note && <small>{f.note}</small>}</dt>
+                  <dd><strong data-try={f.minor}>{formatTry(f.minor, locale)}</strong>{f.suffix && <span> {f.suffix}</span>}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p class="vprices-note">{L.pricesNote}{rateCodes.length > 0 && <> {L.pricesRateNote}</>}</p>
+        </section>
+      )}
+      {featureList.length > 0 && (
+        <section class="vfeatures" aria-labelledby="villa-ozellikler">
+          <h2 id="villa-ozellikler">{L.features}</h2>
+          <ul>
+            {featureList.map((f) => (
+              <li>
+                <span class="vf-icon" set:html={f.svg} />
+                {f.name}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {(inclusionList.length > 0 || ruleList.length > 0) && (
+        <div class="vlists">
+          {inclusionList.length > 0 && (
+            <section class="vlist" aria-labelledby="villa-dahil">
+              <h2 id="villa-dahil">{L.inclusions}</h2>
+              <ul>{inclusionList.map((x) => <li><span class="vf-icon" set:html={x.svg} />{x.name}</li>)}</ul>
+            </section>
+          )}
+          {ruleList.length > 0 && (
+            <section class="vlist" aria-labelledby="villa-kurallar">
+              <h2 id="villa-kurallar">{L.rules}</h2>
+              <ul>{ruleList.map((x) => <li><span class="vf-icon" set:html={x.svg} />{x.name}</li>)}</ul>
+            </section>
+          )}
+        </div>
+      )}
+      {(distanceList.length > 0 || dirLinks) && (
+        <section class="vdistances" aria-labelledby="villa-mesafeler">
+          <h2 id="villa-mesafeler">{distanceList.length > 0 ? L.distances : L.location}</h2>
+          {distanceList.length > 0 && <ul>
+            {distanceList.map((d) => (
+              <li>
+                <span class="vf-icon" set:html={d.svg} />
+                <span class="vd-name">{d.title}</span>
+                <strong class="vd-value">{d.value}</strong>
+              </li>
+            ))}
+          </ul>}
+          {dirLinks && (
+            <div class="vmap">
+              <div class="vmap-actions">
+                <a class="vmap-btn" href={dirLinks.show} target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" /></svg>
+                  {L.showOnMap}<span class="sr-only"> {L.opensNewTab}</span>
+                </a>
+                <a class="vmap-btn primary" href={dirLinks.directions} target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16" /></svg>
+                  {L.getDirections}<span class="sr-only"> {L.opensNewTab}</span>
+                </a>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      {!data.privateLink && data.bookable && data.reviews && <VillaReviews villaId={data.id} villaTitle={data.title} reviews={data.reviews} locale={locale} />}
     </div>
     <aside class="stack">
-      <div class="panel">
-        <dl class="kv">
-          {data.maxGuests && <><dt>{L.guests}</dt><dd>{data.maxGuests}</dd></>}
-          {data.bedrooms && <><dt>{L.bedrooms}</dt><dd>{data.bedrooms}</dd></>}
-          {data.bathrooms && <><dt>{L.bathrooms}</dt><dd>{data.bathrooms}</dd></>}
-          {data.bedroomLayout && <><dt></dt><dd class="muted">{data.bedroomLayout}</dd></>}
-          {data.tourismDocumentNumber && <><dt>{L.license}</dt><dd>{data.tourismDocumentNumber}</dd></>}
-        </dl>
-        {data.types.length > 0 && <ul class="chips">{data.types.map((x) => <li><a href={x.path}>{x.name}</a></li>)}</ul>}
-      </div>
-      {data.pools.length > 0 && (
-        <div class="panel">
-          <h2>{L.pools}</h2>
-          <ul>{data.pools.map((p) => <li>{[p.poolType, p.widthM && p.lengthM ? `${p.widthM}×${p.lengthM} m` : null, p.depthM ? `${p.depthM} m` : null].filter(Boolean).join(" · ")}</li>)}</ul>
+      {data.bookable ? (
+        <div id="rezervasyon">
+          <BookingWidget
+            client:idle
+            locale={locale}
+            villaId={data.id}
+            villaSlug={data.slug}
+            maxGuests={data.maxGuests}
+            minNights={data.minimumStayNights}
+            bookingPath={sitePath(locale, "booking_request")}
+            initial={initial}
+          />
+          <noscript><p class="notice">{L.noscriptCalendar} <a href={sitePath(locale, "search")}>{L.search}</a></p></noscript>
         </div>
+      ) : (
+        <p class="notice">{L.bookingNotPublished}</p>
       )}
-      {data.distances.length > 0 && (
-        <div class="panel">
-          <h2>{L.distances}</h2>
-          <dl class="kv">{data.distances.map((d) => <><dt>{d.title}</dt><dd>{d.distance}</dd></>)}</dl>
-        </div>
-      )}
+
     </aside>
   </div>
+  {similar.length > 0 && (
+    <section class="section vsimilar" aria-labelledby="benzer-villalar">
+      <h2 id="benzer-villalar">{L.similarVillas}</h2>
+      <div class="grid vgrid">{similar.map((v) => <VillaCard villa={v} locale={locale} variant="photo" />)}</div>
+    </section>
+  )}
 </div>
+
+<script>
+  // Video açılır penceresi: iframe yalnız açılınca eklenir (otomatik oynar), kapanınca kaldırılır (ses durur).
+  const vOpen = document.querySelector<HTMLAnchorElement>("[data-video-open]");
+  const vDlg = document.querySelector<HTMLDialogElement>("[data-video-dialog]");
+  const vFrame = vDlg?.querySelector<HTMLElement>("[data-video-frame]");
+  if (vOpen && vDlg && vFrame && typeof vDlg.showModal === "function") {
+    vOpen.addEventListener("click", (e) => {
+      e.preventDefault();
+      const f = document.createElement("iframe");
+      f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vOpen.dataset["videoOpen"] ?? "")}?autoplay=1&rel=0`;
+      f.title = vDlg.dataset["title"] ?? "Video";
+      f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      f.referrerPolicy = "strict-origin-when-cross-origin";
+      f.allowFullscreen = true;
+      vFrame.replaceChildren(f);
+      vDlg.showModal();
+    });
+    vDlg.querySelector("[data-video-close]")?.addEventListener("click", () => vDlg.close());
+    vDlg.addEventListener("click", (e) => {
+      if (e.target === vDlg) vDlg.close();
+    });
+    vDlg.addEventListener("close", () => {
+      vFrame.replaceChildren();
+      vOpen.focus();
+    });
+  }
+  // Fiyat tablosu para birimi düğmeleri site geneli seçimi değiştirir (Layout: lib/currency.ts); tutarlar
+  // `data-try` ile işaretli, tüm sayfada birlikte çevrilir.
+  // Açıklama: uzunsa kısaltılır, "Devamını oku" ile açılır / "Daha az göster" ile kapanır.
+  const desc = document.querySelector<HTMLElement>("[data-desc]");
+  const descBtn = desc?.querySelector<HTMLButtonElement>("[data-desc-toggle]");
+  const descBody = desc?.querySelector<HTMLElement>(".vdesc-body");
+  if (desc && descBtn && descBody) {
+    desc.classList.add("is-clamped");
+    if (descBody.scrollHeight > descBody.clientHeight + 24) {
+      descBtn.hidden = false;
+      descBtn.addEventListener("click", () => {
+        const open = desc.classList.toggle("is-open");
+        descBtn.setAttribute("aria-expanded", String(open));
+        const label = descBtn.querySelector("span");
+        if (label) label.textContent = (open ? descBtn.dataset["less"] : descBtn.dataset["more"]) ?? "";
+        if (!open) desc.scrollIntoView({ block: "nearest" });
+      });
+    } else desc.classList.remove("is-clamped");
+  }
+  // Paylaş: Web Share API varsa sistem paylaşımı, yoksa bağlantıyı panoya kopyalar. JS yoksa düğme gizli kalır.
+  const btn = document.querySelector<HTMLButtonElement>("[data-share]");
+  if (btn && (navigator.share || navigator.clipboard)) {
+    btn.hidden = false;
+    btn.addEventListener("click", async () => {
+      const url = location.href.split("#")[0] ?? location.href;
+      try {
+        if (navigator.share) await navigator.share({ title: document.title, url });
+        else {
+          await navigator.clipboard.writeText(url);
+          const label = btn.querySelector("span");
+          const old = label?.textContent ?? "";
+          if (label) label.textContent = btn.dataset["copied"] ?? old;
+          setTimeout(() => label && (label.textContent = old), 2000);
+        }
+      } catch {
+        /* kullanıcı vazgeçti */
+      }
+    });
+  }
+  // Galeri: tam ekran tek tek gösterim (ok tuşları, kaydırma, alttaki küçük resimler). JS yoksa bağlantılar
+  // tüm fotoğrafların listelendiği sayfaya (#fotograflar) gider.
+  const lb = document.querySelector<HTMLDialogElement>("[data-lb]");
+  if (lb && typeof lb.showModal === "function") {
+    const img = lb.querySelector<HTMLImageElement>("[data-lb-img]")!;
+    const count = lb.querySelector<HTMLElement>("[data-lb-count]")!;
+    const items = [...lb.querySelectorAll<HTMLButtonElement>("[data-lb-go]")];
+    let idx = 0;
+    const show = (i: number) => {
+      idx = (i + items.length) % items.length;
+      const b = items[idx]!;
+      img.src = b.dataset["src"] ?? "";
+      img.srcset = b.dataset["srcset"] ?? "";
+      img.sizes = "100vw";
+      img.alt = b.dataset["alt"] || (lb.dataset["of"] ?? "").replace("{n}", String(idx + 1));
+      count.textContent = `${idx + 1} / ${items.length}`;
+      items.forEach((x, j) => x.toggleAttribute("aria-current", j === idx));
+      b.scrollIntoView({ block: "nearest", inline: "center" });
+      // Sonraki görseli önceden yükle.
+      const n = items[(idx + 1) % items.length];
+      if (n) new Image().srcset = n.dataset["srcset"] ?? "";
+    };
+    for (const a of document.querySelectorAll<HTMLElement>("[data-lb-open]"))
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        lb.showModal();
+        document.documentElement.classList.add("lb-open");
+        show(Number(a.dataset["lbOpen"]));
+      });
+    items.forEach((b, i) => b.addEventListener("click", () => show(i)));
+    for (const b of lb.querySelectorAll<HTMLButtonElement>("[data-lb-step]"))
+      b.addEventListener("click", () => show(idx + Number(b.dataset["lbStep"])));
+    lb.querySelector("[data-lb-close]")!.addEventListener("click", () => lb.close());
+    lb.addEventListener("close", () => document.documentElement.classList.remove("lb-open"));
+    lb.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") show(idx + 1);
+      else if (e.key === "ArrowLeft") show(idx - 1);
+    });
+    // Parmakla kaydırma.
+    const stage = lb.querySelector<HTMLElement>("[data-lb-stage]")!;
+    let x0: number | null = null;
+    stage.addEventListener("pointerdown", (e) => (x0 = e.clientX));
+    stage.addEventListener("pointerup", (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0;
+      x0 = null;
+      if (Math.abs(dx) > 50) show(idx + (dx < 0 ? 1 : -1));
+    });
+    // Arka plana (görsel dışına) tıklayınca kapanır.
+    stage.addEventListener("click", (e) => {
+      if (e.target === stage) lb.close();
+    });
+  }
+  // "Tarih seç": rezervasyon adası hazırsa tarih penceresini açar, değilse kutuya kaydırır (bağlantının kendisi).
+  for (const a of document.querySelectorAll<HTMLAnchorElement>(".vstats-cta"))
+    a.addEventListener("click", (e) => {
+      if (document.documentElement.dataset["bookingReady"] !== "1") return;
+      e.preventDefault();
+      window.dispatchEvent(new Event("villa:open-dates"));
+    });
+  // Fotoğraf penceresi açıkken Esc kapatır.
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && (location.hash === "#fotograflar" || location.hash.startsWith("#foto-")))
+      location.hash = "villa-title";
+  });
+</script>

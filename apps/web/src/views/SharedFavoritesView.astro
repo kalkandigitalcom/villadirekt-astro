@@ -1,0 +1,73 @@
+---
+import { sitePath } from "@villa/domain";
+import type { SharedFavorites } from "../lib/api.ts";
+import { formatDate, t } from "../lib/i18n.ts";
+import VillaCard from "../components/VillaCard.astro";
+/**
+ * Misafirin paylaştığı favori listesi (bağlantıyla; dizine girmez). Kartlardaki kalple ya da "Tümünü
+ * favorilerime ekle" ile alıcı kendi favorilerine ekleyebilir. Yayından kalkan villalar görünmez.
+ */
+interface Props {
+  data: SharedFavorites;
+  locale: string;
+}
+const { data, locale } = Astro.props;
+const L = t(locale);
+---
+
+<section class="lx-hero fav-hero">
+  <div class="container lx-inner">
+    <p class="sx-eyebrow">{L.favSharedEyebrow}</p>
+    <h1>{L.favSharedTitle}</h1>
+    <p class="lx-intro">{L.favSharedIntro}</p>
+    <ul class="sx-pills">
+      <li><strong class="tnum">{data.villas.length}</strong> {L.sxVillaCount}</li>
+      <li>{L.validUntil}: {formatDate(data.expiresAt, locale)}</li>
+    </ul>
+  </div>
+</section>
+
+<div class="container fav-page" data-fav-shared data-added={L.favSharedAdded}>
+  {data.villas.length === 0 ? (
+    <div class="sx-empty">
+      <h2 class="fav-unavailable-title">{L.favSharedEmpty}</h2>
+      <div class="sx-empty-actions">
+        <a class="btn" href={sitePath(locale, "all_villas")}>{L.favBrowse}</a>
+      </div>
+    </div>
+  ) : (
+    <>
+      <div class="fav-toolbar">
+        <p class="muted small">{L.privateNotice}</p>
+        <div class="fav-actions">
+          <button type="button" class="btn" data-fav-add-all hidden>{L.favSharedAddAll}</button>
+          <a class="btn btn-light" href={sitePath(locale, "favorites")}>{L.favMyList}</a>
+        </div>
+      </div>
+      <div class="grid vgrid sx-grid fav-grid">
+        {data.villas.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2} variant="photo" />)}
+      </div>
+    </>
+  )}
+</div>
+
+<script>
+  import { iconSvg } from "../lib/icons.ts";
+  import { FAVORITES_MAX, readFavorites, storageAvailable, writeFavorites, type Favorite } from "../lib/favorites.ts";
+  const root = document.querySelector<HTMLElement>("[data-fav-shared]");
+  const addAll = root?.querySelector<HTMLButtonElement>("[data-fav-add-all]");
+  if (root && addAll && storageAvailable()) {
+    addAll.hidden = false;
+    addAll.addEventListener("click", () => {
+      const list = readFavorites();
+      const have = new Set(list.map((f) => f.id));
+      const add: Favorite[] = [...root.querySelectorAll<HTMLButtonElement>("[data-fav-toggle]")]
+        .map((b) => ({ id: b.dataset["favToggle"] ?? "", path: b.dataset["favPath"] ?? "", title: b.dataset["favTitle"] ?? "" }))
+        .filter((f) => f.id && !have.has(f.id));
+      writeFavorites([...add, ...list].slice(0, FAVORITES_MAX));
+      addAll.textContent = ` ${root.dataset["added"] ?? ""}`;
+      addAll.insertAdjacentHTML("afterbegin", iconSvg("check"));
+      addAll.disabled = true;
+    });
+  }
+</script>

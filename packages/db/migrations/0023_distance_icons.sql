@@ -1,0 +1,2 @@
+ALTER TABLE "distance_places" ADD COLUMN "icon" text;--> statement-breakpoint
+ALTER TABLE "distance_places" ADD CONSTRAINT "distance_places_icon" CHECK ("distance_places"."icon" IS NULL OR "distance_places"."icon" ~ '^[a-z0-9-]{1,64}$');

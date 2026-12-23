@@ -1,12 +1,12 @@
 /**
- * MAIL ŞABLONLARI — tr ve en (diğer diller en'e, o da yoksa tr'ye düşer).
+ * MAIL ŞABLONLARI — misafir mailleri tr, en ve de; yönetici/kimlik mailleri tr ve en (diğer diller en'e düşer).
  *
  * Kurallar:
  * - Şablona giren HER değer HTML kaçışından geçer (`esc`); bağlantılar yalnız https/http ve kaçışlı.
  * - Tutarlar kuruştan biçimlenir (kayan nokta yok).
  * - Şablon veriyi kendisi okumaz; `context.ts` gönderim anında hazırlar.
  */
-export type Locale = "tr" | "en";
+export type Locale = "tr" | "en" | "de";
 
 export interface Rendered {
   subject: string;
@@ -33,20 +33,22 @@ function safeHref(url: string): string {
   return /^https?:\/\//i.test(url) ? esc(url) : "#";
 }
 
-/** 123456 → "1.234,56 TL" (tr) / "TRY 1,234.56" (en). */
+/** 123456 → "1.234,56 TL" (tr) / "TRY 1,234.56" (en) / "1.234,56 TRY" (de). */
 export function formatTry(minor: number, locale: Locale): string {
   const sign = minor < 0 ? "-" : "";
   const abs = Math.abs(minor);
   const major = String(Math.trunc(abs / 100));
   const cents = String(abs % 100).padStart(2, "0");
-  const groups = major.replace(/\B(?=(\d{3})+(?!\d))/g, locale === "tr" ? "." : ",");
-  return locale === "tr" ? `${sign}${groups},${cents} TL` : `${sign}TRY ${groups}.${cents}`;
+  const groups = major.replace(/\B(?=(\d{3})+(?!\d))/g, locale === "en" ? "," : ".");
+  if (locale === "tr") return `${sign}${groups},${cents} TL`;
+  if (locale === "de") return `${sign}${groups},${cents} TRY`;
+  return `${sign}TRY ${groups}.${cents}`;
 }
 
-/** "2027-06-01" → "01.06.2027" (tr) / "1 Jun 2027" (en) — saat dilimi dönüşümü YOK. */
+/** "2027-06-01" → "01.06.2027" (tr, de) / "1 Jun 2027" (en) — saat dilimi dönüşümü YOK. */
 export function formatDate(iso: string, locale: Locale): string {
   const [y, m, d] = iso.split("-");
-  if (locale === "tr") return `${d}.${m}.${y}`;
+  if (locale === "tr" || locale === "de") return `${d}.${m}.${y}`;
   const months = [
     "Jan",
     "Feb",
@@ -231,24 +233,36 @@ export interface ReservationView {
   depositMinor: number | null;
   paymentMethod: "credit_card" | "bank_transfer" | "western_union" | "cash" | null;
   paymentLinkUrl: string | null;
-  expiresAt: Date | null;
+  paymentPreference: "prepayment" | "full_payment";
   bankAccounts: { bankName: string; accountHolder: string; iban: string; currency: string }[];
   westernUnion: { recipientName: string; country: string | null; city: string | null }[];
   shareUrl: string | null;
 }
 
+/**
+ * Rezervasyon e-postaları (eski sistemle aynı akış):
+ * - received: talep alındı (public talep ve admin oluşturma)
+ * - payment_link / bank_details / western_union_details: ödeme talebi (ödeme yöntemine göre)
+ * - payment_received: "Ödemeniz alındı" (onaya geçişte, önce bu)
+ * - confirmed: "Rezervasyonunuz onaylandı" (onaya geçişte, sonra bu)
+ * - cancelled: ret veya iptal
+ */
 export type ReservationTemplate =
   | "reservation.received"
   | "reservation.confirmed"
   | "reservation.cancelled"
-  | "reservation.expired"
-  | "reservation.payment_link";
+  | "reservation.payment_link"
+  | "reservation.payment_received"
+  | "reservation.bank_details"
+  | "reservation.western_union_details";
 export const RESERVATION_TEMPLATES: ReservationTemplate[] = [
   "reservation.received",
   "reservation.confirmed",
   "reservation.cancelled",
-  "reservation.expired",
   "reservation.payment_link",
+  "reservation.payment_received",
+  "reservation.bank_details",
+  "reservation.western_union_details",
 ];
 
 const L = {
@@ -260,7 +274,7 @@ const L = {
     nights: "Gece",
     guests: "Kişi",
     total: "Toplam",
-    prepayment: "Ön ödeme",
+    prepayment: "Şimdi ödenecek",
     remaining: "Kalan (girişte)",
     paid: "Alınan",
     deposit: "Hasar depozitosu (iade edilir)",
@@ -276,7 +290,7 @@ const L = {
     nights: "Nights",
     guests: "Guests",
     total: "Total",
-    prepayment: "Prepayment",
+    prepayment: "Due now",
     remaining: "Balance (at check-in)",
     paid: "Paid",
     deposit: "Damage deposit (refundable)",
@@ -284,7 +298,121 @@ const L = {
     pay: "Pay now",
     hello: (n: string) => `Hello ${n},`,
   },
+  de: {
+    code: "Buchungscode",
+    villa: "Villa",
+    checkIn: "Anreise",
+    checkOut: "Abreise",
+    nights: "Nächte",
+    guests: "Gäste",
+    total: "Gesamt",
+    prepayment: "Jetzt fällig",
+    remaining: "Restbetrag (bei Anreise)",
+    paid: "Bezahlt",
+    deposit: "Kaution (wird erstattet)",
+    view: "Buchung ansehen",
+    pay: "Jetzt bezahlen",
+    hello: (n: string) => `Hallo ${n},`,
+  },
 } as const;
+
+/** Rezervasyon maillerinin konu ve giriş metinleri (dil başına). */
+const RES_TEXT: Record<
+  Locale,
+  {
+    subjects: Record<ReservationTemplate, (code: string) => string>;
+    intros: Record<ReservationTemplate, string>;
+    bankHead: (code: string) => string;
+    wuHead: string;
+    cardLater: string;
+    contactLater: string;
+  }
+> = {
+  tr: {
+    subjects: {
+      "reservation.received": (c) => `Rezervasyon talebiniz alındı (${c})`,
+      "reservation.payment_link": (c) => `Ödeme bağlantınız (${c})`,
+      "reservation.confirmed": (c) => `Rezervasyonunuz onaylandı (${c})`,
+      "reservation.payment_received": (c) => `Ödemeniz alındı (${c})`,
+      "reservation.bank_details": (c) => `Havale / EFT ödeme bilgileri (${c})`,
+      "reservation.western_union_details": (c) => `Western Union ödeme bilgileri (${c})`,
+      "reservation.cancelled": (c) => `Rezervasyonunuz iptal edildi (${c})`,
+    },
+    intros: {
+      "reservation.received":
+        "Rezervasyon talebiniz bize ulaştı. Ön ödeme alındığında rezervasyonunuz onaylanır.",
+      "reservation.payment_link": "Ön ödemeyi aşağıdaki güvenli bağlantıdan yapabilirsiniz.",
+      "reservation.confirmed": "Rezervasyonunuz onaylandı. İyi tatiller dileriz.",
+      "reservation.payment_received": "Ödemeniz alındı. Teşekkür ederiz.",
+      "reservation.bank_details": "Ödemenizi aşağıdaki bilgilerle yapabilirsiniz.",
+      "reservation.western_union_details": "Ödemenizi aşağıdaki bilgilerle yapabilirsiniz.",
+      "reservation.cancelled":
+        "Rezervasyonunuz iptal edildi. İade ile ilgili bilgi için bizimle iletişime geçebilirsiniz.",
+    },
+    bankHead: (c) =>
+      `Ön ödemeyi aşağıdaki hesaplardan birine, açıklamaya rezervasyon kodunu (${c}) yazarak gönderebilirsiniz:`,
+    wuHead: "Western Union ile ödeme bilgileri:",
+    cardLater: "Kartla ödeme bağlantınız ayrıca gönderilecektir.",
+    contactLater: "Ödeme bilgileri için sizinle iletişime geçeceğiz.",
+  },
+  en: {
+    subjects: {
+      "reservation.received": (c) => `We received your booking request (${c})`,
+      "reservation.payment_link": (c) => `Your payment link (${c})`,
+      "reservation.confirmed": (c) => `Your booking is confirmed (${c})`,
+      "reservation.payment_received": (c) => `Your payment was received (${c})`,
+      "reservation.bank_details": (c) => `Bank transfer details (${c})`,
+      "reservation.western_union_details": (c) => `Western Union payment details (${c})`,
+      "reservation.cancelled": (c) => `Your booking was cancelled (${c})`,
+    },
+    intros: {
+      "reservation.received":
+        "Your booking request has reached us. Your booking is confirmed once the prepayment is received.",
+      "reservation.payment_link": "You can make the prepayment using the secure link below.",
+      "reservation.confirmed": "Your booking is confirmed. We wish you a great holiday.",
+      "reservation.payment_received": "Your payment was received. Thank you.",
+      "reservation.bank_details": "You can make your payment with the details below.",
+      "reservation.western_union_details": "You can make your payment with the details below.",
+      "reservation.cancelled":
+        "Your booking was cancelled. Please contact us for any refund questions.",
+    },
+    bankHead: (c) =>
+      `Please transfer the prepayment to one of the accounts below with your booking code (${c}) as reference:`,
+    wuHead: "Western Union payment details:",
+    cardLater: "We will send you a secure card payment link separately.",
+    contactLater: "We will contact you with payment details.",
+  },
+  de: {
+    subjects: {
+      "reservation.received": (c) => `Ihre Buchungsanfrage ist eingegangen (${c})`,
+      "reservation.payment_link": (c) => `Ihr Zahlungslink (${c})`,
+      "reservation.confirmed": (c) => `Ihre Buchung ist bestätigt (${c})`,
+      "reservation.payment_received": (c) => `Ihre Zahlung ist eingegangen (${c})`,
+      "reservation.bank_details": (c) => `Bankverbindung für Ihre Überweisung (${c})`,
+      "reservation.western_union_details": (c) => `Zahlungsdaten für Western Union (${c})`,
+      "reservation.cancelled": (c) => `Ihre Buchung wurde storniert (${c})`,
+    },
+    intros: {
+      "reservation.received":
+        "Ihre Buchungsanfrage ist bei uns eingegangen. Ihre Buchung wird bestätigt, sobald die Anzahlung eingegangen ist.",
+      "reservation.payment_link":
+        "Sie können die Anzahlung über den folgenden sicheren Link leisten.",
+      "reservation.confirmed":
+        "Ihre Buchung ist bestätigt. Wir wünschen Ihnen einen schönen Urlaub.",
+      "reservation.payment_received": "Ihre Zahlung ist eingegangen. Vielen Dank.",
+      "reservation.bank_details": "Sie können Ihre Zahlung mit den folgenden Angaben leisten.",
+      "reservation.western_union_details":
+        "Sie können Ihre Zahlung mit den folgenden Angaben leisten.",
+      "reservation.cancelled":
+        "Ihre Buchung wurde storniert. Bei Fragen zur Erstattung kontaktieren Sie uns bitte.",
+    },
+    bankHead: (c) =>
+      `Bitte überweisen Sie die Anzahlung auf eines der folgenden Konten und geben Sie Ihren Buchungscode (${c}) als Verwendungszweck an:`,
+    wuHead: "Zahlungsdaten für Western Union:",
+    cardLater: "Den sicheren Link zur Kartenzahlung senden wir Ihnen separat.",
+    contactLater: "Wir kontaktieren Sie mit den Zahlungsdetails.",
+  },
+};
 
 function summary(r: ReservationView, l: Locale, withPaid: boolean) {
   const t = L[l];
@@ -297,58 +425,41 @@ function summary(r: ReservationView, l: Locale, withPaid: boolean) {
   ];
   if (r.guests) items.push([t.guests, String(r.guests)]);
   items.push([t.total, formatTry(r.totalMinor, l)]);
+  // Eski sistemle aynı: ödeme öncesi "şimdi ödenecek" (tam ödemede toplam), ödeme sonrası "alınan".
+  const payNow = r.paymentPreference === "full_payment" ? r.totalMinor : r.prepaymentMinor;
   if (withPaid) items.push([t.paid, formatTry(r.paidMinor, l)]);
-  else items.push([t.prepayment, formatTry(r.prepaymentMinor, l)]);
+  else items.push([t.prepayment, formatTry(payNow, l)]);
   items.push([
     t.remaining,
-    formatTry(Math.max(r.totalMinor - (withPaid ? r.paidMinor : r.prepaymentMinor), 0), l),
+    formatTry(Math.max(r.totalMinor - (withPaid ? r.paidMinor : payNow), 0), l),
   ]);
   if (r.depositMinor) items.push([t.deposit, formatTry(r.depositMinor, l)]);
   return rows(items);
 }
 
-function deadline(d: Date, l: Locale): string {
-  // İş saat dilimi (İstanbul) ile gösterilir.
-  const s = d.toLocaleString(l === "tr" ? "tr-TR" : "en-GB", {
-    timeZone: "Europe/Istanbul",
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-  return l === "tr" ? `${s} (TSİ)` : `${s} (Istanbul time)`;
-}
-
 function paymentInstructions(r: ReservationView, l: Locale): { html: string; text: string } {
-  const tr = l === "tr";
+  const x = RES_TEXT[l];
   if (r.paymentMethod === "bank_transfer" && r.bankAccounts.length > 0) {
-    const head = tr
-      ? `Ön ödemeyi aşağıdaki hesaplardan birine, açıklamaya rezervasyon kodunu (${r.code}) yazarak gönderebilirsiniz:`
-      : `Please transfer the prepayment to one of the accounts below with your booking code (${r.code}) as reference:`;
+    const head = x.bankHead(r.code);
     const list = r.bankAccounts.map(
       (a) => `${a.bankName} — ${a.accountHolder} — ${a.iban} (${a.currency})`,
     );
     return {
-      html: para(head) + `<ul>${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`,
+      html: para(head) + `<ul>${list.map((y) => `<li>${esc(y)}</li>`).join("")}</ul>`,
       text: [head, ...list].join("\n"),
     };
   }
   if (r.paymentMethod === "western_union" && r.westernUnion.length > 0) {
-    const head = tr ? "Western Union ile ödeme bilgileri:" : "Western Union payment details:";
+    const head = x.wuHead;
     const list = r.westernUnion.map((w) =>
       [w.recipientName, w.city, w.country].filter(Boolean).join(", "),
     );
     return {
-      html: para(head) + `<ul>${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`,
+      html: para(head) + `<ul>${list.map((y) => `<li>${esc(y)}</li>`).join("")}</ul>`,
       text: [head, ...list].join("\n"),
     };
   }
-  const msg =
-    r.paymentMethod === "credit_card"
-      ? tr
-        ? "Kartla ödeme bağlantınız ayrıca gönderilecektir."
-        : "We will send you a secure card payment link separately."
-      : tr
-        ? "Ödeme bilgileri için sizinle iletişime geçeceğiz."
-        : "We will contact you with payment details.";
+  const msg = r.paymentMethod === "credit_card" ? x.cardLater : x.contactLater;
   return { html: para(msg), text: msg };
 }
 
@@ -358,78 +469,28 @@ export function renderReservation(
   locale: Locale,
   brand: Brand,
 ): Rendered {
-  const tr = locale === "tr";
   const t = L[locale];
-  let subject: string;
-  let intro: string[];
+  const x = RES_TEXT[locale];
+  const subject = x.subjects[template](r.code);
+  const intro = [t.hello(r.guestName), x.intros[template]];
   let extra = { html: "", text: "" };
   let withPaid = false;
   let cta: [string, string] | null = r.shareUrl ? [t.view, r.shareUrl] : null;
   switch (template) {
     case "reservation.received":
-      subject = tr
-        ? `Rezervasyon talebiniz alındı (${r.code})`
-        : `We received your booking request (${r.code})`;
-      intro = [
-        t.hello(r.guestName),
-        tr
-          ? "Rezervasyon talebiniz bize ulaştı. Ön ödeme alındığında rezervasyonunuz onaylanır."
-          : "Your booking request has reached us. Your booking is confirmed once the prepayment is received.",
-        ...(r.expiresAt
-          ? [
-              tr
-                ? `Ödeme ${deadline(r.expiresAt, "tr")} tarihine kadar alınmazsa talep otomatik olarak iptal edilir ve tarihler tekrar satışa açılır.`
-                : `If payment is not received by ${deadline(r.expiresAt, "en")}, the request is cancelled automatically and the dates are released.`,
-            ]
-          : []),
-      ];
+    case "reservation.bank_details":
+    case "reservation.western_union_details":
       extra = paymentInstructions(r, locale);
       break;
     case "reservation.payment_link":
-      subject = tr ? `Ödeme bağlantınız (${r.code})` : `Your payment link (${r.code})`;
-      intro = [
-        t.hello(r.guestName),
-        tr
-          ? "Ön ödemeyi aşağıdaki güvenli bağlantıdan yapabilirsiniz."
-          : "You can make the prepayment using the secure link below.",
-      ];
       cta = r.paymentLinkUrl ? [t.pay, r.paymentLinkUrl] : cta;
       break;
     case "reservation.confirmed":
-      subject = tr
-        ? `Rezervasyonunuz onaylandı (${r.code})`
-        : `Your booking is confirmed (${r.code})`;
-      intro = [
-        t.hello(r.guestName),
-        tr
-          ? "Ödemeniz alındı, rezervasyonunuz onaylandı. İyi tatiller dileriz."
-          : "Your payment was received and your booking is confirmed. We wish you a great holiday.",
-      ];
+    case "reservation.payment_received":
       withPaid = true;
       break;
     case "reservation.cancelled":
-      subject = tr
-        ? `Rezervasyonunuz iptal edildi (${r.code})`
-        : `Your booking was cancelled (${r.code})`;
-      intro = [
-        t.hello(r.guestName),
-        tr
-          ? "Rezervasyonunuz iptal edildi. İade ile ilgili bilgi için bizimle iletişime geçebilirsiniz."
-          : "Your booking was cancelled. Please contact us for any refund questions.",
-      ];
       withPaid = true;
-      cta = null;
-      break;
-    case "reservation.expired":
-      subject = tr
-        ? `Rezervasyon talebinizin süresi doldu (${r.code})`
-        : `Your booking request has expired (${r.code})`;
-      intro = [
-        t.hello(r.guestName),
-        tr
-          ? "Talebiniz için süresi içinde ödeme alınmadığından talep otomatik olarak iptal edildi ve tarihler tekrar satışa açıldı. Hâlâ ilgileniyorsanız yeni bir talep oluşturabilir veya bizimle iletişime geçebilirsiniz."
-          : "As no payment was received in time, your request was cancelled automatically and the dates were released. If you are still interested, please send a new request or contact us.",
-      ];
       cta = null;
       break;
   }
@@ -444,11 +505,19 @@ export function renderReservation(
 /* ───────────── Yönetici bildirimleri (yalnız tr) ───────────── */
 
 export type AdminTemplate =
-  "admin.reservation_request" | "admin.offer_request" | "admin.contact_message";
+  | "admin.reservation_request"
+  | "admin.payment_received"
+  | "admin.reservation_confirmed"
+  | "admin.offer_request"
+  | "admin.contact_message"
+  | "admin.review_pending";
 export const ADMIN_TEMPLATES: AdminTemplate[] = [
   "admin.reservation_request",
+  "admin.payment_received",
+  "admin.reservation_confirmed",
   "admin.offer_request",
   "admin.contact_message",
+  "admin.review_pending",
 ];
 
 export function renderAdmin(
@@ -458,8 +527,11 @@ export function renderAdmin(
 ): Rendered {
   const subjects: Record<AdminTemplate, string> = {
     "admin.reservation_request": "Yeni rezervasyon talebi",
+    "admin.payment_received": "Ödemeyi onayladınız",
+    "admin.reservation_confirmed": "Rezervasyon onaylandı",
     "admin.offer_request": "Yeni teklif talebi",
     "admin.contact_message": "Yeni iletişim mesajı",
+    "admin.review_pending": "Onay bekleyen misafir yorumu",
   };
   const subject = `${subjects[template]}: ${data.title}`;
   const r = rows(data.items);
@@ -469,4 +541,94 @@ export function renderAdmin(
     html: shell(brand, "tr", subject, html),
     text: [r.text, data.link ?? ""].filter(Boolean).join("\n\n"),
   };
+}
+
+/* ───────────── Misafire "talebiniz alındı" (Faz 8.5; tr/en/de) ───────────── */
+
+export type GuestInquiryTemplate = "guest.offer_received" | "guest.contact_received";
+export const GUEST_INQUIRY_TEMPLATES: GuestInquiryTemplate[] = [
+  "guest.offer_received",
+  "guest.contact_received",
+];
+
+/**
+ * Misafirin kendi gönderdiği bilgilerin özeti (gönderim anında veritabanından okunur; kuyruk yükünde kişisel veri
+ * tutulmaz). Yönetim notları, durum ve iç bağlantılar misafire GİTMEZ.
+ */
+export interface GuestInquiryView {
+  fullName: string;
+  items: [string, string][];
+  /** İletişim mesajının kendisi (yalnız iletişim maili; düz metin, kaçışlı). */
+  message: string | null;
+}
+
+const GUEST_TEXT = {
+  tr: {
+    offerSubject: "Teklif talebiniz alındı",
+    contactSubject: "Mesajınız alındı",
+    hello: (n: string) => `Merhaba ${n},`,
+    offerBody:
+      "Teklif talebiniz bize ulaştı. Ölçütlerinize uygun villaları inceleyip en kısa sürede size dönüş yapacağız.",
+    contactBody: "Mesajınız bize ulaştı. En kısa sürede size dönüş yapacağız.",
+    summary: "Gönderdiğiniz bilgiler:",
+    yourMessage: "Mesajınız:",
+    noReply:
+      "Bu e-posta otomatik gönderilmiştir. Bilgilerinizde düzeltme gerekiyorsa bize iletişim bilgilerimizden ulaşabilirsiniz.",
+  },
+  en: {
+    offerSubject: "We have received your request",
+    contactSubject: "We have received your message",
+    hello: (n: string) => `Hello ${n},`,
+    offerBody:
+      "Thank you for your request. We will review villas matching your criteria and get back to you shortly.",
+    contactBody: "Thank you for your message. We will get back to you shortly.",
+    summary: "The details you sent:",
+    yourMessage: "Your message:",
+    noReply:
+      "This is an automated email. If any of your details need correcting, please contact us using the details below.",
+  },
+  de: {
+    offerSubject: "Ihre Anfrage ist eingegangen",
+    contactSubject: "Ihre Nachricht ist eingegangen",
+    hello: (n: string) => `Hallo ${n},`,
+    offerBody:
+      "Vielen Dank für Ihre Anfrage. Wir prüfen passende Villen und melden uns in Kürze bei Ihnen.",
+    contactBody: "Vielen Dank für Ihre Nachricht. Wir melden uns in Kürze bei Ihnen.",
+    summary: "Ihre Angaben:",
+    yourMessage: "Ihre Nachricht:",
+    noReply:
+      "Diese E-Mail wurde automatisch versendet. Falls Angaben korrigiert werden müssen, kontaktieren Sie uns bitte über die unten stehenden Kontaktdaten.",
+  },
+} as const;
+
+export function renderGuestInquiry(
+  template: GuestInquiryTemplate,
+  view: GuestInquiryView,
+  locale: Locale,
+  brand: Brand,
+): Rendered {
+  const t = GUEST_TEXT[locale];
+  const offer = template === "guest.offer_received";
+  const subject = `${offer ? t.offerSubject : t.contactSubject} — ${brand.siteName}`;
+  const r = rows(view.items);
+  const msg = view.message
+    ? `<p style="margin:16px 0 4px;color:#78716c">${esc(t.yourMessage)}</p><blockquote style="margin:0;padding:8px 12px;border-left:3px solid #e7e5e4;white-space:pre-wrap">${esc(view.message)}</blockquote>`
+    : "";
+  const html =
+    para(t.hello(view.fullName), offer ? t.offerBody : t.contactBody) +
+    (view.items.length
+      ? `<p style="margin:16px 0 0;color:#78716c">${esc(t.summary)}</p>${r.html}`
+      : "") +
+    msg +
+    `<p style="margin-top:20px;font-size:13px;color:#78716c">${esc(t.noReply)}</p>`;
+  const text = [
+    t.hello(view.fullName),
+    offer ? t.offerBody : t.contactBody,
+    view.items.length ? `${t.summary}\n${r.text}` : "",
+    view.message ? `${t.yourMessage}\n${view.message}` : "",
+    t.noReply,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject, html: shell(brand, locale, subject, html), text };
 }

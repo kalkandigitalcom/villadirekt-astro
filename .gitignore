@@ -11,3 +11,15 @@ coverage/
 .vite/
 test-results/
 playwright-report/
+
+# Yerel geliştirme dosya deposu (STORAGE_DRIVER=local)
+var/
+
+# Yerel çalıştırma ve aktarım dosyaları (yedekler/dökümler burada; depoya girmez)
+.local-dev/
+.sync/
+*.dump
+*.dmp
+CALISTIR-*/
+*.command
+.tanstack/

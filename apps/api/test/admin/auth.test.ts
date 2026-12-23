@@ -201,6 +201,10 @@ describe.skipIf(!hasInfra)("kimlik doğrulama", () => {
       env.clock.advance(16 * 60_000);
       const res = await client.get("/me");
       expect(res.status).toBe(200);
+      // Üst çubuktaki "Siteyi görüntüle" için public site adresi.
+      expect(((await res.json()) as { siteUrl: string | null }).siteUrl).toBe(
+        "https://site.test.local",
+      );
       const rotated = client.cookies.get("__Host-villa_session")!;
       expect(rotated).not.toBe(original);
 

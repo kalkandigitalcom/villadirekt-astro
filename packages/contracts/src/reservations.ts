@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AmountSchema, CalendarDateSchema, CurrencySchema } from "./catalog.ts";
+import { AmountSchema, CalendarDateSchema } from "./catalog.ts";
 
 /**
  * REZERVASYON, TAKVİM VE ÖDEME SÖZLEŞMESİ (Faz 5).
@@ -31,17 +31,42 @@ export const StayInputSchema = z.object({
   poolHeating: z.boolean().default(false),
 });
 
-export const QuoteRequestSchema = StayInputSchema;
+/**
+ * Admin teklifi. Düzenlemede `reservationId` verilir: o rezervasyonun KENDİ bloğu müsaitlik ve boş gün
+ * kurallarında hariç tutulur (kaydetme ucu `PUT /reservations/:id` ile aynı); diğer bütün bloklar denetlenir.
+ */
+export const QuoteRequestSchema = StayInputSchema.extend({
+  reservationId: uuid.optional(),
+});
 
-/** Admin özel fiyatı: TRY tutarlar; gerekçe zorunlu. */
-export const CustomPriceSchema = z.object({
-  accommodation: AmountSchema,
-  cleaning: AmountSchema.default("0"),
-  poolHeating: AmountSchema.default("0"),
-  note: z.string().trim().min(3).max(500),
+/**
+ * Public teklif (site takvimi, Faz 8.3): kişi sayısı verilirse kapasite de denetlenir. Tutar yine sunucuda
+ * hesaplanır; talep oluşturulurken tüm kurallar ve fiyat yeniden uygulanır.
+ */
+export const PublicQuoteRequestSchema = StayInputSchema.extend({
+  guests: z.number().int().min(1).max(100).optional(),
+});
+
+/**
+ * Rezervasyona özel indirim (TRY): emlak sahibi indirimi kapıda ödemeden, firma indirimi ön ödemeden düşer.
+ * Villa fiyat dönemi indiriminden ayrıdır; sınırları sunucu denetler.
+ */
+export const SpecialDiscountSchema = z.object({
+  owner: AmountSchema,
+  company: AmountSchema,
 });
 
 export const AdminReservationCreateSchema = StayInputSchema.extend(GuestInputSchema.shape).extend({
+  /** Toplam kişi (`guests`) içindeki çocuk sayısı; en az bir yetişkin kalmalı (sunucu denetler). */
+  children: z.number().int().min(0).max(99).default(0),
+  /** "Bizim not": yalnız yönetim panelinde görünür. */
+  internalNote: optionalText(2000),
+  /**
+   * "Şimdi ödenecek tutar" elle girildiyse (TRY; eski sistemde `prepayment_amount` düzenlemesi). Boş (null) →
+   * otomatik ön ödeme. Yalnız ön ödeme tercihinde geçerli; 0 ile toplam arasına sıkıştırılır. Tarih/villa
+   * değişince yok sayılır (otomatik hesaba döner).
+   */
+  prepaymentAmount: AmountSchema.nullable().default(null),
   paymentPreference: z.enum(["prepayment", "full_payment"]).default("prepayment"),
   paymentMethodId: uuid.nullable().default(null),
   locale: z
@@ -49,42 +74,41 @@ export const AdminReservationCreateSchema = StayInputSchema.extend(GuestInputSch
     .regex(/^[a-z]{2}$/)
     .nullable()
     .default(null),
-  customPrice: CustomPriceSchema.nullable().default(null),
   /** Minimum konaklama / boş gün kurallarını bilerek aş (yalnız admin; denetlenir). */
   overrideStayRules: z.boolean().default(false),
+  specialDiscount: SpecialDiscountSchema.default({ owner: "0", company: "0" }),
 });
 
 export const AdminReservationUpdateSchema = AdminReservationCreateSchema.extend({
   expectedRevision: z.number().int().min(1),
-  /** Tarih/villa değişince fiyat yeniden hesaplansın mı? false ise mevcut tutarlar korunur. */
-  repriced: z.boolean().default(true),
+  /**
+   * Yapılmış ön ödeme / yapılmış kapıda ödeme (TRY). Toplam alınan tutar ikisinin toplamıdır (0013).
+   * Gönderilmeyen alan mevcut değerini korur.
+   */
+  prepaymentPaid: AmountSchema.optional(),
+  onArrivalPaid: AmountSchema.optional(),
+  /**
+   * Durum değişikliği kayıtla birlikte (eski sistemle aynı: durumu "Onaylandı" yapıp kaydetmek). Yalnız
+   * bekleyen → onaylandı; alınan tutar > 0 olmalı. Ret/iptal ayrı uçtan (gerekçeyle).
+   */
+  status: z.enum(["pending", "confirmed"]).optional(),
+  /** Gönderilmezse kayıtlı özel indirim korunur. */
+  specialDiscount: SpecialDiscountSchema.optional(),
+});
+
+/**
+ * Tahsilat: yapılmış ön ödeme ve yapılmış kapıda ödeme (TRY). Toplam alınan = ikisinin toplamı; onaylı
+ * rezervasyonda 0'dan büyük olmalı (sunucu denetler).
+ */
+export const PaidAmountSchema = z.object({
+  prepaymentPaid: AmountSchema,
+  onArrivalPaid: AmountSchema,
 });
 
 export const StatusChangeSchema = z.object({
   to: z.enum(["confirmed", "rejected", "cancelled", "pending"]),
   reason: z.string().trim().min(3).max(500).nullable().default(null),
 });
-
-export const LedgerEntrySchema = z.object({
-  kind: z.enum(["payment", "refund", "deposit_received", "deposit_returned", "deposit_withheld"]),
-  /** TRY tutar (ör. "1500.50"). */
-  amount: AmountSchema,
-  /** Yabancı parayla alındıysa asıl tutar (bilgi). */
-  originalAmount: AmountSchema.nullable().default(null),
-  originalCurrency: CurrencySchema.nullable().default(null),
-  method: z
-    .enum(["credit_card", "bank_transfer", "western_union", "cash"])
-    .nullable()
-    .default(null),
-  receivedOn: CalendarDateSchema,
-  reference: optionalText(120),
-  note: optionalText(500),
-});
-
-/** Ödemeyi onayla: tahsilat + onay + ödeme linki "ödendi" — tek işlem. */
-export const ConfirmPaymentSchema = LedgerEntrySchema.omit({ kind: true });
-
-export const VoidEntrySchema = z.object({ reason: z.string().trim().min(3).max(500) });
 
 export const PaymentLinkSchema = z.object({
   url: z.url({ protocol: /^https$/ }).max(500),
@@ -110,6 +134,30 @@ export const OwnerBlockSchema = z.object({
   lastNight: CalendarDateSchema,
   note: z.string().trim().max(500).nullable().default(null),
   source: z.string().trim().max(80).nullable().default(null),
+});
+
+/** Takvim kapatma listesi: elle kapatılan (owner) ve iCal'dan gelen (external) dönemler. */
+export const OwnerBlockListQuerySchema = z.object({
+  villaId: uuid.optional(),
+  /** owner: elle kapatılan, external: iCal ile gelen, all: ikisi. */
+  kind: z.enum(["owner", "external", "all"]).default("all"),
+  /** created: en son kapatılan üstte; date: tarihe göre (geçmişte en yeni tarih üstte). */
+  sort: z.enum(["created", "date"]).default("date"),
+  /** upcoming: bitmemiş (bugün ve sonrası), past: bitmiş, all: hepsi. */
+  when: z.enum(["upcoming", "past", "all"]).default("upcoming"),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+/** Tüm villaların iCal kayıtları (kanallardan gelen dolu tarihler). */
+export const ExternalEventListQuerySchema = z.object({
+  villaId: uuid.optional(),
+  sourceId: uuid.optional(),
+  /** active: takvimi kapatan, inactive: kanalda artık yok (senkron kapattı), manual: elle kapatılan. */
+  status: z.enum(["active", "inactive", "manual", "all"]).default("active"),
+  when: z.enum(["upcoming", "past", "all"]).default("upcoming"),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
 });
 
 export const CalendarQuerySchema = z.object({
@@ -146,11 +194,21 @@ export const PublicReservationRequestSchema = StayInputSchema.extend(GuestInputS
     termsAccepted: z.literal(true, { error: "Koşulları kabul etmelisiniz" }),
     /** Bot tuzağı: insan kullanıcı bu alanı boş bırakır. */
     website: z.string().max(0).optional(),
+    /** Faz 8.4: e-posta public talepte zorunlu ("talep alındı" maili ve rezervasyon kontrol bağlantısı). */
+    email: z.email({ error: "Geçerli bir e-posta adresi girin" }).max(254),
+    /** Faz 8.4: KVKK aydınlatma metninin okunduğu beyanı (açık rıza değil; bilgilendirme onayı). */
+    privacyAcknowledged: z.literal(true, {
+      error: "Aydınlatma metnini okuduğunuzu onaylamalısınız",
+    }),
+    /**
+     * Faz 8.4: mükerrer gönderim koruması. İstemci form başına bir anahtar üretir; aynı anahtarla tekrar gelen
+     * istek yeni talep oluşturmaz, ilk sonucu döner.
+     */
+    requestKey: z.uuid().optional(),
+    /**
+     * Faz 8.4: misafirin onayladığı toplam (TRY kuruş). Tutar HESAPLAMAYA GİRMEZ; yalnız karşılaştırılır.
+     * Sunucunun güncel toplamı farklıysa talep oluşturulmaz (409), misafirden yeni tutarla onay istenir.
+     */
+    expectedTotalMinor: z.number().int().min(0).optional(),
   },
 );
-
-/** KRR-22: bekleyen public talebin son tarihini uzatma (ISO tarih-saat, saat dilimli). */
-export const ExpiryExtendSchema = z.object({
-  until: z.iso.datetime({ offset: true }),
-  reason: z.string().trim().min(3).max(500),
-});

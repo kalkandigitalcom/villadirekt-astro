@@ -305,6 +305,8 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
         lastNight: string;
         kind: string;
         percentBp: number | null;
+        fixedMinor: number | null;
+        fixedCurrency: string | null;
       }[];
       coverage: { unpriced: { firstNight: string; lastNight: string; nights: number }[] };
     };
@@ -463,13 +465,23 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
           })
         ).status,
       ).toBe(400);
+      // Özel gecelik fiyatın para birimi fiyat döneminden gelir; gönderilen para birimi yok sayılır
+      await expectStatus(
+        await root.client.post(`/villas/${v.id}/prices`, {
+          firstNight: "2027-06-01",
+          lastNight: "2027-06-30",
+          nightlyAmount: "1000",
+          currency: "EUR",
+        }),
+        201,
+      );
       await expectStatus(
         await root.client.post(`/villas/${v.id}/discounts`, {
           firstNight: "2027-06-05",
           lastNight: "2027-06-15",
           kind: "fixed",
           fixedAmount: "900",
-          fixedCurrency: "EUR",
+          fixedCurrency: "TRY",
           mode: "overwrite",
         }),
         201,
@@ -480,6 +492,56 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
         ["2027-06-05", "2027-06-15", "fixed"],
       ]);
       expect(d[0]!.percentBp).toBe(1500);
+      expect([d[1]!.fixedMinor, d[1]!.fixedCurrency]).toEqual([90_000, "EUR"]);
+    });
+
+    it("özel gecelik fiyat: para birimi gerçek fiyattan otomatik; fiyat yoksa veya para birimleri karışıksa reddedilir; fiyatın para birimi tutarsız değiştirilemez", async () => {
+      const v = await createVilla(editor, "Kur İndirim Villa", region);
+      const price = (first: string, last: string, currency: string) =>
+        root.client.post(`/villas/${v.id}/prices`, {
+          firstNight: first,
+          lastNight: last,
+          nightlyAmount: "10000",
+          currency,
+        });
+      const fixed = (first: string, last: string, body: object = {}) =>
+        root.client.post(`/villas/${v.id}/discounts`, {
+          firstNight: first,
+          lastNight: last,
+          kind: "fixed",
+          fixedAmount: "8500",
+          ...body,
+        });
+      await expectStatus(await price("2027-07-01", "2027-07-31", "TRY"), 201);
+      await expectStatus(await price("2027-08-01", "2027-08-31", "GBP"), 201);
+      // Fiyatı olmayan tarihler
+      const none = await fixed("2027-09-01", "2027-09-05");
+      expect(none.status).toBe(400);
+      expect(JSON.stringify(await none.json())).toContain("önce bu tarihlere fiyat girin");
+      // TRY ve GBP dönemlerine yayılan aralık
+      const mixed = await fixed("2027-07-30", "2027-08-02");
+      expect(mixed.status).toBe(400);
+      expect(JSON.stringify(await mixed.json())).toContain("TRY ve GBP");
+      // GBP dönemi: para birimi GBP olur (para birimi gönderilmese de, TRY gönderilse de)
+      await expectStatus(await fixed("2027-08-10", "2027-08-12", { fixedCurrency: "TRY" }), 201);
+      await expectStatus(await fixed("2027-07-10", "2027-07-12"), 201);
+      const d = (await overview(v.id)).discounts;
+      expect(d.map((x) => [x.firstNight, x.fixedMinor, x.fixedCurrency])).toEqual([
+        ["2027-07-10", 850_000, "TRY"],
+        ["2027-08-10", 850_000, "GBP"],
+      ]);
+      // GBP özel fiyatı olan tarihlerin fiyatı TRY yapılamaz (özel fiyat tutarsız kalırdı)
+      const clash = await root.client.post(`/villas/${v.id}/prices`, {
+        firstNight: "2027-08-01",
+        lastNight: "2027-08-31",
+        nightlyAmount: "500000",
+        currency: "TRY",
+        mode: "overwrite",
+      });
+      expect(clash.status).toBe(409);
+      expect(JSON.stringify(await clash.json())).toContain("GBP ile girilmiş özel gecelik fiyat");
+      const prices = (await overview(v.id)).prices;
+      expect(prices.map((p) => p.currency)).toEqual(["TRY", "GBP"]); // değişmedi
     });
 
     it("yetkiler: Editör fiyat görür ama giremez; Görüntüleyici görür; overwrite düzenleme izni ister", async () => {

@@ -1,4 +1,5 @@
 ---
+import Icon from "./Icon.astro";
 import { t } from "../lib/i18n.ts";
 /** Sayfalama: ?page=N bağlantıları; 1. sayfa parametresiz (kanonik tekil adres). */
 interface Props { page: number; perPage: number; total: number; basePath: string; locale: string; }
@@ -10,8 +11,8 @@ const href = (n: number) => (n <= 1 ? basePath : `${basePath}?page=${n}`);
 
 {pages > 1 && (
   <nav class="pagination" aria-label={L.page}>
-    {page > 1 && <a href={href(page - 1)} rel="prev">← {L.previous}</a>}
+    {page > 1 && <a href={href(page - 1)} rel="prev"><Icon name="arrow-left" size={15} /> {L.previous}</a>}
     <span>{L.page} {page} / {pages}</span>
-    {page < pages && <a href={href(page + 1)} rel="next">{L.next} →</a>}
+    {page < pages && <a href={href(page + 1)} rel="next">{L.next} <Icon name="arrow-right" size={15} /></a>}
   </nav>
 )}

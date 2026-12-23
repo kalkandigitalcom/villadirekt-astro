@@ -41,7 +41,10 @@ interface Variant {
 }
 
 export async function listImages(c: Context<AppEnv>, villaId: string) {
-  const { db, storage } = c.get("services");
+  const { db, storage, now } = c.get("services");
+  // Yükleme bağlantısının süresi (+1 dk pay) geçmiş ve hâlâ tamamlanmamış kayıt: tarayıcı dosyayı depoya
+  // gönderemedi veya sekme kapandı. Otomatik SİLİNMEZ; admin "yarım kalmış yükleme" olarak görür ve siler.
+  const staleBefore = now().getTime() - (UPLOAD_TTL_SECONDS + 60) * 1000;
   const rows = await db
     .select({
       id: villaImages.id,
@@ -63,6 +66,7 @@ export async function listImages(c: Context<AppEnv>, villaId: string) {
     .orderBy(asc(villaImages.sortOrder), asc(villaImages.createdAt));
   return rows.map(({ variants, ...row }) => ({
     ...row,
+    uploadAbandoned: row.status === "pending" && row.createdAt.getTime() < staleBefore,
     variants: ((variants as Variant[] | null) ?? []).map((v) => ({
       width: v.width,
       height: v.height,
@@ -95,7 +99,7 @@ export async function flushStorageDeletions(services: AdminServices, limit = 200
   }
 }
 
-async function loadWatermark(services: AdminServices): Promise<Watermark | null> {
+export async function loadWatermark(services: AdminServices): Promise<Watermark | null> {
   const [s] = await services.db
     .select({
       enabled: siteSettings.watermarkEnabled,
@@ -164,6 +168,11 @@ export function mediaRoutes(): AdminRouter {
       throw new AppError("VALIDATION_FAILED", "Dosya çok büyük.", [
         { path: "byteSize", message: `En fazla ${IMAGE_LIMITS.maxBytes / 1024 / 1024} MB` },
       ]);
+    if (storage.browserUploads === false)
+      throw new AppError(
+        "CONFLICT",
+        "Görsel deposu tarayıcıdan yüklemeyi desteklemiyor (STORAGE_DRIVER=memory yalnız otomatik testler içindir). Yerel geliştirmede .env dosyasında STORAGE_DRIVER=local kullanın.",
+      );
     await villaOr404(db, villaId);
     const { defaultLocale } = await localeSettings(db);
 

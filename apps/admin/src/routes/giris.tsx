@@ -4,6 +4,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
+import { AuthLayout, AuthNote } from "../components/auth-layout.tsx";
 import { Button, Checkbox, TextField } from "../components/ui.tsx";
 import { ApiError, errorMessage, post } from "../lib/api.ts";
 import { ME_KEY } from "../lib/auth.ts";
@@ -100,118 +101,129 @@ function LoginPage() {
 
   useEffect(() => setCode(""), [step, useRecovery]);
 
+  const titles: Record<Step, { title: string; lead: string }> = {
+    password: { title: "Tekrar hoş geldiniz", lead: "Devam etmek için hesabınızla giriş yapın." },
+    totp: {
+      title: "İki adımlı doğrulama",
+      lead: useRecovery
+        ? "Kurtarma kodlarınızdan birini girin."
+        : "Doğrulama uygulamanızdaki 6 haneli kodu girin.",
+    },
+    setup: {
+      title: "İki adımlı doğrulamayı kurun",
+      lead: "İki adımlı doğrulama zorunludur. Doğrulama uygulamanızla (Google Authenticator, 1Password vb.) kodu okutun.",
+    },
+    codes: {
+      title: "Kurtarma kodlarınız",
+      lead: "Telefonunuza erişemezseniz bu kodlarla giriş yapabilirsiniz.",
+    },
+  };
+
   return (
-    <div className="full-page">
-      <div className="card auth-card">
-        <div className="card-body stack">
-          <h1>Yönetim Paneli</h1>
-          {error ? (
-            <div className="alert alert-error" role="alert">
-              {error}
-            </div>
-          ) : null}
-          {step === "password" ? (
-            <form onSubmit={submitPassword} className="stack" noValidate>
-              <TextField
-                label="E-posta"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-              <TextField
-                label="Şifre"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+    <AuthLayout
+      title={titles[step].title}
+      lead={titles[step].lead}
+      step={{ current: step === "password" ? 0 : 1, labels: ["Şifre", "Doğrulama"] }}
+    >
+      <div className="stack auth-body" key={step}>
+        {error ? (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        ) : null}
+        {step === "password" ? (
+          <form onSubmit={submitPassword} className="stack" noValidate>
+            <TextField
+              label="E-posta"
+              type="email"
+              autoComplete="username"
+              placeholder="ad@alanadi.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <TextField
+              label="Şifre"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <div className="auth-row">
               <Checkbox label="Beni hatırla" checked={remember} onChange={setRemember} />
-              <Button type="submit" variant="primary" busy={busy}>
-                Devam
-              </Button>
               <Link to="/sifremi-unuttum">Şifremi unuttum</Link>
-            </form>
-          ) : step === "totp" ? (
-            <form onSubmit={submitCode} className="stack" noValidate>
-              <p>
-                {useRecovery
-                  ? "Kurtarma kodlarınızdan birini girin."
-                  : "Doğrulama uygulamanızdaki 6 haneli kodu girin."}
-              </p>
-              <TextField
-                label={useRecovery ? "Kurtarma kodu" : "Doğrulama kodu"}
-                inputMode={useRecovery ? "text" : "numeric"}
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                autoFocus
-              />
-              <Button type="submit" variant="primary" busy={busy}>
-                Giriş yap
-              </Button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setUseRecovery((v) => !v)}
-              >
-                {useRecovery ? "Doğrulama kodu kullan" : "Kurtarma kodu kullan"}
-              </button>
-            </form>
-          ) : step === "setup" && setup ? (
-            <form onSubmit={submitSetup} className="stack" noValidate>
-              <p>
-                İki adımlı doğrulama zorunludur. Doğrulama uygulamanızla (Google Authenticator,
-                1Password vb.) kodu okutun.
-              </p>
-              <img
-                src={setup.qr}
-                alt="2FA kurulum QR kodu"
-                width={200}
-                height={200}
-                style={{ alignSelf: "center" }}
-              />
-              <p className="muted">
-                Elle giriş anahtarı: <span className="code">{setup.secret}</span>
-              </p>
-              <TextField
-                label="Uygulamadaki 6 haneli kod"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-              <Button type="submit" variant="primary" busy={busy}>
-                Doğrula ve etkinleştir
-              </Button>
-            </form>
-          ) : (
-            <div className="stack">
-              <div className="alert alert-warning">
-                Kurtarma kodlarını güvenli bir yere kaydedin. Bu kodlar yalnız şimdi gösterilir; her
-                biri bir kez kullanılır.
-              </div>
-              <ul
-                className="code"
-                style={{ columns: 2, padding: "12px 24px" }}
-                aria-label="Kurtarma kodları"
-              >
-                {recoveryCodes.map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-              </ul>
-              <Button
-                variant="primary"
-                onClick={() => void navigate({ to: safeRedirect(redirect), replace: true })}
-              >
-                Kaydettim, devam et
-              </Button>
             </div>
-          )}
-        </div>
+            <Button type="submit" variant="primary" className="btn-cta" busy={busy}>
+              Devam
+            </Button>
+            <AuthNote>
+              İki adımlı doğrulama zorunludur; sonraki adımda uygulamanızdaki kod istenir.
+            </AuthNote>
+          </form>
+        ) : step === "totp" ? (
+          <form onSubmit={submitCode} className="stack" noValidate>
+            <TextField
+              label={useRecovery ? "Kurtarma kodu" : "Doğrulama kodu"}
+              inputMode={useRecovery ? "text" : "numeric"}
+              autoComplete="one-time-code"
+              className={useRecovery ? "code-input" : "code-input otp-input"}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              autoFocus
+            />
+            <Button type="submit" variant="primary" className="btn-cta" busy={busy}>
+              Giriş yap
+            </Button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setUseRecovery((v) => !v)}
+            >
+              {useRecovery ? "Doğrulama kodu kullan" : "Kurtarma kodu kullan"}
+            </button>
+          </form>
+        ) : step === "setup" && setup ? (
+          <form onSubmit={submitSetup} className="stack" noValidate>
+            <div className="qr-frame">
+              <img src={setup.qr} alt="2FA kurulum QR kodu" width={200} height={200} />
+            </div>
+            <p className="muted auth-secret">
+              Elle giriş anahtarı: <span className="code">{setup.secret}</span>
+            </p>
+            <TextField
+              label="Uygulamadaki 6 haneli kod"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              className="code-input otp-input"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <Button type="submit" variant="primary" className="btn-cta" busy={busy}>
+              Doğrula ve etkinleştir
+            </Button>
+          </form>
+        ) : (
+          <div className="stack">
+            <div className="alert alert-warning">
+              Kurtarma kodlarını güvenli bir yere kaydedin. Bu kodlar yalnız şimdi gösterilir; her
+              biri bir kez kullanılır.
+            </div>
+            <ul className="recovery-codes" aria-label="Kurtarma kodları">
+              {recoveryCodes.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+            <Button
+              variant="primary"
+              className="btn-cta"
+              onClick={() => void navigate({ to: safeRedirect(redirect), replace: true })}
+            >
+              Kaydettim, devam et
+            </Button>
+          </div>
+        )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }

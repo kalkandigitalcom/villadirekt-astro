@@ -5,7 +5,7 @@ import { dateRange, eachNight, overlaps, type DateRange } from "../calendar/date
  * Doluluk bloğu: villanın satılamayan bir dönemi.
  *   reservation → takvimi kapatan durumdaki rezervasyon (pending | confirmed)
  *   owner       → admin'in kapattığı dönem (sahibin kullanımı vb.; eski "manuel rezervasyon")
- *   external    → aktif harici takvim olayı (iCal, Kiraligim)
+ *   external    → aktif harici takvim olayı (iCal)
  *
  * Hangi kaydın blok ÜRETTİĞİ (durum, aktiflik, geçmiş olay) bu modüldeki
  * kurallarla belirlenir; bloklar üretildikten sonra hepsi aynı muameleyi görür.

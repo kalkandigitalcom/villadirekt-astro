@@ -1,19 +1,6 @@
-export interface LedgerEntry {
-  id: string;
-  kind: "payment" | "refund" | "deposit_received" | "deposit_returned" | "deposit_withheld";
-  amountTryMinor: number;
-  originalAmountMinor: number | null;
-  originalCurrency: string | null;
-  method: string | null;
-  receivedOn: string;
-  reference: string | null;
-  note: string | null;
-  createdAt: string;
-  voidedAt: string | null;
-  voidReason: string | null;
-}
-
 export interface Reservation {
+  /** Yalnız liste ucunda: villanın kapak görseli (küçük boyut); kapak yoksa null. */
+  villaCoverUrl?: string | null;
   id: string;
   code: string;
   villaId: string;
@@ -32,14 +19,26 @@ export interface Reservation {
   city: string | null;
   address: string | null;
   guests: number | null;
+  /** Toplam kişi (`guests`) içindeki çocuk sayısı. */
+  children: number;
   guestNames: string[] | null;
   note: string | null;
+  /** "Bizim not": yalnız yönetim panelinde. */
+  internalNote: string | null;
   piiMasked: boolean;
   locale: string | null;
   paymentMethodId: string | null;
   paymentPreference: "prepayment" | "full_payment";
   quoteCurrency: string;
   exchangeRate: string | null;
+  /** Rezervasyon anındaki döviz tutarları (villanın / temizliğin para biriminde; TRY'de null). */
+  accommodationOriginalMinor?: number | null;
+  cleaningOriginalMinor?: number | null;
+  cleaningCurrency?: string | null;
+  poolHeatingOriginalMinor?: number | null;
+  poolHeatingCurrency?: string | null;
+  depositOriginalMinor?: number | null;
+  depositCurrency?: string | null;
   accommodationTryMinor: number;
   discountAmountTryMinor: number | null;
   cleaningTryMinor: number;
@@ -48,19 +47,23 @@ export interface Reservation {
   totalTryMinor: number;
   prepaymentTryMinor: number;
   remainingTryMinor: number;
+  /** Toplam alınan = yapılmış ön ödeme + yapılmış kapıda ödeme (sunucu hesaplar). */
   paidTryMinor: number;
+  /** Yapılmış ön ödeme / yapılmış kapıda ödeme; toplam alınan = ikisinin toplamı (0013). */
+  prepaymentPaidTryMinor: number;
+  onArrivalPaidTryMinor: number;
+  /** Rezervasyona özel indirim (0014): kayıtlı toplam/ön ödeme/kapıda ödeme bunlar düşülmüş tutarlardır. */
+  ownerDiscountTryMinor: number;
+  companyDiscountTryMinor: number;
   depositTryMinor: number | null;
-  depositReceivedTryMinor: number;
-  depositReturnedTryMinor: number;
-  depositWithheldTryMinor: number;
   commissionTryMinor: number | null;
-  customPrice: boolean;
-  customPriceNote: string | null;
   paymentLinkUrl: string | null;
   paymentLinkStatus: "pending" | "sent" | "paid" | "expired" | null;
-  expiresAt: string | null;
   createdAt: string;
-  payment: { state: "unpaid" | "partial" | "paid" | "overpaid"; balanceMinor: number };
+  payment: { state: "unpaid" | "partial" | "paid"; balanceMinor: number };
+  /** Yalnız detay yanıtında: güncel oranla otomatik ön ödeme ve oran (baz puan). */
+  autoPrepaymentTryMinor?: number;
+  prepaymentRateBp?: number;
 }
 
 export interface ReservationDetail extends Reservation {
@@ -73,7 +76,6 @@ export interface ReservationDetail extends Reservation {
     changedAt: string;
     changedByUserId: string | null;
   }[];
-  ledger: LedgerEntry[];
 }
 
 export interface VillaOption {

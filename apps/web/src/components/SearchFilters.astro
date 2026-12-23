@@ -1,0 +1,121 @@
+---
+import { sitePath } from "@villa/domain";
+import type { SearchApplied, SearchFilters } from "../lib/api.ts";
+import { fill, t } from "../lib/i18n.ts";
+import { DateRangePicker, GuestsPicker, RegionFilter } from "../islands/search/pickers.tsx";
+/**
+ * Arama sayfası filtre paneli (GET formu; masaüstünde solda, mobilde alttan açılan panel).
+ * Sıra: Tarih · Kişi · Bölge (üst bölge "Tüm …" altlarını kapsar) · Villa tipi (hepsi, AND) · Özellikler (hepsi,
+ * AND) · Havuz · Gelişmiş arama (±3 gün). Onay kutuları aynı adla tekrarlanır; site sunucusu virgülle birleştirir.
+ * Sıralama ve sayfa boyutu korunur; "Filtrele" ilk sayfaya döner.
+ */
+interface Props {
+  locale: string;
+  filters: SearchFilters;
+  applied: SearchApplied;
+  action: string;
+  today: string;
+}
+const { locale, filters, applied: a, action, today } = Astro.props;
+const L = t(locale);
+const typeSel = new Set((a.types ?? []).map((x) => x.slug));
+const featSel = new Set(a.features);
+const pools = [
+  ["heatedPool", L.heatedPool],
+  ["shelteredPool", L.shelteredPool],
+  ["childPool", L.childPool],
+  ["indoorPool", L.indoorPool],
+] as const;
+const poolCount = pools.filter(([k]) => a[k]).length;
+const count = (n: number) => (n ? fill(L.sxSelected, { n }) : L.sxAll);
+---
+
+<form class="sx-form" method="get" action={action} role="search" aria-labelledby="sx-filters-title">
+  <div class="sx-head">
+    <h2 id="sx-filters-title" tabindex="-1">{L.sxFiltersTitle}</h2>
+    <button type="button" class="sx-x" aria-label={L.close} data-sx-close>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+    </button>
+  </div>
+  <div class="sx-scroll">
+    <div class="sx-block">
+      <DateRangePicker client:load variant="form" locale={locale} today={today} checkIn={a.checkIn} checkOut={a.checkOut} />
+    </div>
+    <div class="sx-block">
+      <GuestsPicker client:load variant="form" locale={locale} guests={a.guests} kids={a.children ?? 0} />
+      <p class="sx-hint">{L.sxGuestsHint}</p>
+    </div>
+
+    {filters.regions.length > 0 && <RegionFilter client:load locale={locale} regions={filters.regions} selected={a.regions.map((r) => r.slug)} />}
+
+    {filters.types.length > 0 && (
+      <details class="sx-group" open>
+        <summary>{L.villaType} <small>{count(typeSel.size)}</small></summary>
+        {filters.types.map((ty) => (
+          <label class="sx-check"><input type="checkbox" name="type" value={ty.slug} checked={typeSel.has(ty.slug)} /> <span>{ty.name}</span></label>
+        ))}
+      </details>
+    )}
+
+    {filters.features.length > 0 && (
+      <details class="sx-group" open={featSel.size > 0}>
+        <summary>{L.sxFeatures} <small>{count(featSel.size)}</small></summary>
+        {filters.features.map((f) => (
+          <label class="sx-check"><input type="checkbox" name="features" value={f.id} checked={featSel.has(f.id)} /> <span>{f.name}</span></label>
+        ))}
+      </details>
+    )}
+
+    <details class="sx-group" open={poolCount > 0}>
+      <summary>{L.poolOptions} <small>{count(poolCount)}</small></summary>
+      {pools.map(([k, label]) => (
+        <label class="sx-check"><input type="checkbox" name={k} value="1" checked={a[k]} /> <span>{label}</span></label>
+      ))}
+    </details>
+
+    <div class="sx-adv">
+      <p class="sx-adv-title">{L.sxAdvanced}</p>
+      <label class="sx-check sx-flex">
+        <input type="checkbox" name="flex" value="1" checked={!!a.flex} />
+        <span>{L.flexDates}<small>{L.sxFlexHint}</small></span>
+      </label>
+    </div>
+
+    {/* Panelde olmayan (adresten gelen) ölçütler korunur. */}
+    {a.bedrooms !== null && <input type="hidden" name="bedrooms" value={a.bedrooms} />}
+    {a.priceMin !== null && <input type="hidden" name="priceMin" value={a.priceMin} />}
+    {a.priceMax !== null && <input type="hidden" name="priceMax" value={a.priceMax} />}
+    {a.sort !== "recommended" && <input type="hidden" name="sort" value={a.sort} />}
+    {a.pageSize && a.pageSize !== 12 && <input type="hidden" name="pageSize" value={a.pageSize} />}
+  </div>
+  <div class="sx-foot">
+    <a class="sx-reset" href={sitePath(locale, "all_villas")}>{L.clear}</a>
+    <button class="sx-apply" type="submit">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      {L.sxApply}
+    </button>
+  </div>
+</form>
+
+<script>
+  // Mobil filtre paneli (arama, bölge ve villa tipi sayfaları): düğme açar; kapat, Esc ve arka plan kapatır (masaüstünde panel her zaman açık).
+  const panel = document.querySelector<HTMLElement>("[data-sx-panel]");
+  const opener = document.querySelector<HTMLButtonElement>("[data-sx-open]");
+  if (panel && opener) {
+    const setOpen = (on: boolean) => {
+      panel.classList.toggle("is-open", on);
+      document.documentElement.classList.toggle("sx-lock", on);
+      opener.setAttribute("aria-expanded", String(on));
+      if (on) panel.querySelector<HTMLElement>("h2")?.focus();
+      else opener.focus();
+    };
+    opener.addEventListener("click", () => setOpen(true));
+    panel.querySelector("[data-sx-close]")?.addEventListener("click", () => setOpen(false));
+    panel.addEventListener("click", (e) => {
+      if (e.target === panel) setOpen(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && panel.classList.contains("is-open")) setOpen(false);
+    });
+  }
+</script>

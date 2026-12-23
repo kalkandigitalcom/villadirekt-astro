@@ -1,21 +1,28 @@
 ---
-import type { Home, Site } from "../lib/api.ts";
-import { t } from "../lib/i18n.ts";
+import Icon from "../components/Icon.astro";
+import type { Home, SearchFilters, Site } from "../lib/api.ts";
+import { sitePath } from "@villa/domain";
+import { formatTry, t } from "../lib/i18n.ts";
 import Img from "../components/Img.astro";
 import VillaCard from "../components/VillaCard.astro";
 import PostCard from "../components/PostCard.astro";
-interface Props { site: Site; data: Home; }
-const { site, data } = Astro.props;
+import SearchForm from "../components/SearchForm.astro";
+import HeroSearch from "../components/HeroSearch.astro";
+interface Props { site: Site; data: Home; filters: SearchFilters | null; today: string; }
+const { site, data, filters, today } = Astro.props;
 const L = t(site.locale);
+const faqs = data.faqs ?? [];
 const hero = site.hero;
 const shade = `shade-${Math.round(Math.min(0.9, Math.max(0, hero.overlayOpacity ?? 0.35)) * 10)}`;
 ---
 
 {hero.enabled && (
-  <section class="hero">
-    {hero.background && <Img image={hero.background} priority sizes="100vw" alt="" />}
-    <div class={`shade ${shade}`}></div>
-    <div class="container">
+  <section class={`hero${filters ? " has-search" : ""}`}>
+    <div class="hero-media">
+      {hero.background && <Img image={hero.background} priority sizes="100vw" alt="" />}
+      <div class={`shade ${shade}`}></div>
+    </div>
+    <div class="container hero-inner">
       {hero.badge && <span class="badge">{hero.badge}</span>}
       <h1>{hero.title ?? site.siteName}</h1>
       {hero.subtitle && <p>{hero.subtitle}</p>}
@@ -26,27 +33,77 @@ const shade = `shade-${Math.round(Math.min(0.9, Math.max(0, hero.overlayOpacity 
         </div>
       )}
     </div>
+    {filters && (
+      <div class="container hero-search">
+        <HeroSearch locale={site.locale} filters={filters} today={today} />
+      </div>
+    )}
   </section>
 )}
 <div class="container">
   {!hero.enabled && <h1>{site.siteName}</h1>}
+  {!hero.enabled && filters && <SearchForm locale={site.locale} filters={filters} variant="compact" today={today} />}
   {data.villaTypes.length > 0 && (
-    <section class="section" aria-labelledby="types">
-      <h2 id="types">{L.villaTypes}</h2>
-      <div class="grid">
-        {data.villaTypes.map((vt) => (
-          <article class="card">
-            <a class="cover" href={vt.path} tabindex="-1" aria-hidden="true">{vt.image && <Img image={vt.image} sizes="(max-width: 600px) 100vw, 380px" alt="" />}</a>
-            <div class="body"><h3><a href={vt.path}>{vt.name}</a></h3></div>
-          </article>
-        ))}
+    <section class="section cat-section" aria-labelledby="types">
+      <div class="section-head">
+        <h2 id="types">{L.browseCategories}</h2>
+        <a class="view-all" href={sitePath(site.locale, "all_villas")}>
+          {L.viewAll}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></svg>
+        </a>
+      </div>
+      <div class="carousel" data-carousel>
+        <button class="car-btn car-prev" type="button" aria-label={L.previous} data-dir="-1" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+        </button>
+        <ul class="car-track" data-track>
+          {data.villaTypes.map((vt) => (
+            <li class="cat-card">
+              {vt.image && <Img image={vt.image} sizes="(max-width: 600px) 80vw, 380px" alt="" />}
+              <div class="cat-body">
+                <h3><a href={vt.path}>{vt.name}</a></h3>
+                {vt.villaCount > 0 && <span class="cat-count">{L.seeVillas.replace("{n}", vt.villaCount.toLocaleString(site.locale))}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button class="car-btn car-next" type="button" aria-label={L.next} data-dir="1" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        </button>
       </div>
     </section>
   )}
   {data.villas.length > 0 && (
     <section class="section" aria-labelledby="villas">
       <h2 id="villas">{L.villas}</h2>
-      <div class="grid">{data.villas.map((v, i) => <VillaCard villa={v} locale={site.locale} priority={!hero.enabled && i < 2} />)}</div>
+      <div class="grid vgrid">{data.villas.map((v, i) => <VillaCard villa={v} locale={site.locale} variant="photo" priority={!hero.enabled && i < 2} />)}</div>
+    </section>
+  )}
+  {(data.regions?.length ?? 0) > 0 && (
+    <section class="section" aria-labelledby="regions">
+      <div class="section-head">
+        <h2 id="regions">{L.popularRegions}</h2>
+      </div>
+      <ul class="reg-list">
+        {data.regions!.map((r) => (
+          <li class="reg-item">
+            {r.image && <Img image={r.image} sizes="(max-width: 700px) 100vw, 760px" alt="" />}
+            <span class="reg-vname" aria-hidden="true">{r.name}</span>
+            <div class="reg-body">
+              <h3>{r.name}</h3>
+              {r.about && <p class="reg-about">{r.about}</p>}
+              <dl class="reg-stats">
+                <div><dt>{L.villaUnit}</dt><dd>{r.villaCount.toLocaleString(site.locale)}</dd></div>
+                {r.fromNightlyMinor !== null && <div><dt>{L.nightlyFrom}</dt><dd data-try={r.fromNightlyMinor}>{formatTry(r.fromNightlyMinor, site.locale)}</dd></div>}
+              </dl>
+              <a class="reg-cta" href={r.path}>
+                {L.regionVillas.replace("{name}", r.name)}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </a>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   )}
   {data.posts.length > 0 && (
@@ -55,4 +112,51 @@ const shade = `shade-${Math.round(Math.min(0.9, Math.max(0, hero.overlayOpacity 
       <div class="grid">{data.posts.map((p) => <PostCard post={p} locale={site.locale} />)}</div>
     </section>
   )}
+  {faqs.length > 0 && (
+    <section class="section faq-sec" aria-labelledby="faq-title" id="sss">
+      <div class="faq-intro">
+        <p class="sx-eyebrow">{L.faqEyebrow}</p>
+        <h2 id="faq-title">{L.faqTitle}</h2>
+        <p class="muted">{L.faqSubtitle}</p>
+        <a class="faq-contact" href={sitePath(site.locale, "contact")}>{L.faqContact} <Icon name="arrow-right" size={15} /></a>
+      </div>
+      <div class="faq-items">
+        {faqs.map((f, i) => (
+          <details class="faq-item" name="faq">
+            <summary>
+              <span class="faq-n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              <span class="faq-q">{f.question}</span>
+              <span class="faq-icon" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-a">{f.answer.split(/\n{2,}/).map((para) => <p>{para}</p>)}</div>
+          </details>
+        ))}
+      </div>
+    </section>
+  )}
 </div>
+
+<script>
+  // Kategori şeridi: ok düğmeleri bir kart genişliği kaydırır; JS yoksa şerit yine elle kaydırılabilir.
+  for (const root of document.querySelectorAll<HTMLElement>("[data-carousel]")) {
+    const track = root.querySelector<HTMLElement>("[data-track]");
+    if (!track) continue;
+    const btns = [...root.querySelectorAll<HTMLButtonElement>(".car-btn")];
+    const update = () => {
+      const max = track.scrollWidth - track.clientWidth - 2;
+      for (const b of btns) {
+        b.hidden = max <= 0;
+        b.disabled = b.dataset["dir"] === "-1" ? track.scrollLeft <= 2 : track.scrollLeft >= max;
+      }
+    };
+    for (const b of btns)
+      b.addEventListener("click", () => {
+        const card = track.querySelector("li");
+        const step = card ? card.getBoundingClientRect().width + 18 : track.clientWidth;
+        track.scrollBy({ left: Number(b.dataset["dir"]) * step, behavior: "smooth" });
+      });
+    track.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  }
+</script>

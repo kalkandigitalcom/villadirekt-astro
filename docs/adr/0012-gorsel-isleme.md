@@ -32,3 +32,33 @@ görsellerin dosyaları depoda kalabiliyordu.
 - Özel kovada `uploads/` önekine 1 günlük yaşam döngüsü kuralı: tamamlanmayan yüklemeler kendiliğinden silinir;
   bekleyen (`pending`) kayıtları temizlik işi siler (Faz 6).
 - İşleme API sürecinde yapılır; yük artarsa ayrı bir işçiye taşınabilir (sözleşme değişmez).
+
+## Ek (Faz 8.4 doğrulaması): Yerel geliştirme dosya deposu (`STORAGE_DRIVER=local`)
+
+**Sorun.** Yerelde `STORAGE_DRIVER=memory` ile imzalı yükleme adresi `memory://…` dönüyordu; tarayıcı bu adrese
+gönderemediği için ("Failed to fetch") görsel yüklenmiyor, bekleyen kayıt kalıyor ve villa "Hazır görsel yok"
+eksiğiyle sessizce taslakta kalıyordu. Bellek deposu API yeniden başlayınca da boşalıyordu.
+
+**Karar.**
+
+- Aynı `ObjectStorage` sözleşmesiyle üçüncü sürücü: `LocalStorage` (yalnız geliştirme; `NODE_ENV=production`'da
+  açılış reddedilir — üretimde yalnız R2). R2 değişkenleri yerelde gerekmez.
+- Klasör yapısı `var/storage/{private,public}/<anahtar>` (git dışı). İçerik tipi `<dosya>.meta.json` yan
+  dosyasında; yazım geçici dosya + `rename` ile atomik.
+- Tarayıcı yüklemesi R2 modelinin karşılığıdır: API kısa ömürlü (10 dk) HMAC-SHA256 imzalı bir belirteç üretir
+  (kova + anahtar + içerik tipi + boyut + son geçerlilik; anahtar `DATA_ENCRYPTION_KEY`'den HKDF ile türetilir).
+  PUT, admin'in aynı-origin `/api` köprüsünden `API /local-storage/upload/:token`'a gider (CORS gerekmez).
+  Tip/boyut imzadakiyle birebir aynı olmalı; belirteç **yalnız kapalı kovaya** yazabilir; bozuk/süresi geçmiş → 403.
+- Açık kova `API /local-storage/public/*` ile, site tarafında `/media/*` köprüsünden aynı origin'den sunulur
+  (site CSP'si `img-src 'self'` gevşetilmez; `nosniff`, `default-src 'none'`). **Kapalı kovayı okuyan bir uç
+  yoktur**; `..`, mutlak yol, biçimsiz anahtar, `.meta.json`/`.tmp` yardımcı dosyaları reddedilir (404).
+- Bu uçlar yalnız local sürücüde bağlanır; R2/memory'de yoktur (404).
+- `memory` sürücüsü (otomatik testler) geliştirme sunucusunda `browserUploads=false` ile açılır: yükleme
+  başlatma isteği yarım kayıt oluşturmadan açıklayıcı 409 döner.
+- WebP işleme, boyutlar, sıralama, kapak, silme kuyruğu değişmedi (aynı sözleşme).
+
+**Admin.** Depoya gönderilemeyen dosya için anlaşılır hata ("Görsel yüklenmedi…") ve hazır görsel yoksa villanın
+yayına alınamayıp taslakta kalacağı açıkça yazılır. Taslak villa her sekmede eksikleriyle belirtilir; kaydetme
+bildirimi de taslak durumunu söyler. Yükleme bağlantısının süresi (+1 dk) geçmiş tamamlanmamış kayıtlar API'de
+`uploadAbandoned` olarak işaretlenir ve "Yarım kalmış yükleme" diye gösterilir. **Otomatik silinmez**; admin "Sil"
+ile kaldırır (otomatik temizlik ayrı bir karar olarak sonraya bırakıldı).

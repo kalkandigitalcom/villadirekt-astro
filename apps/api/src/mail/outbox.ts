@@ -2,10 +2,19 @@ import { mailOutbox, siteSettings } from "@villa/db/schema";
 import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import type { AdminServices } from "../http/context.ts";
 import type { Tx } from "../http/db.ts";
-import { loadAdminNotice, loadBrand, loadReservationView, toLocale } from "./context.ts";
+import {
+  loadAdminNotice,
+  loadBrand,
+  loadGuestInquiry,
+  loadReservationView,
+  toLocale,
+} from "./context.ts";
 import {
   ADMIN_TEMPLATES,
   AUTH_TEMPLATES,
+  GUEST_INQUIRY_TEMPLATES,
+  renderGuestInquiry,
+  type GuestInquiryTemplate,
   RESERVATION_TEMPLATES,
   renderAdmin,
   renderAuth,
@@ -122,6 +131,17 @@ async function render(services: Services, row: Row): Promise<Rendered> {
     if (!data) throw new MailSendError("entity_missing", false);
     return renderAdmin(row.template as AdminTemplate, data, brand);
   }
+  if ((GUEST_INQUIRY_TEMPLATES as string[]).includes(row.template)) {
+    if (!row.entityId) throw new MailSendError("payload_invalid", false);
+    const view = await loadGuestInquiry(
+      db,
+      row.template as GuestInquiryTemplate,
+      row.entityId,
+      locale,
+    );
+    if (!view) throw new MailSendError("entity_missing", false);
+    return renderGuestInquiry(row.template as GuestInquiryTemplate, view, locale, brand);
+  }
   throw new MailSendError("unknown_template", false);
 }
 
@@ -196,7 +216,7 @@ export async function processOutbox(
 export async function enqueueMail(
   tx: Tx,
   input: {
-    template: ReservationTemplate | AdminTemplate | AuthTemplate;
+    template: ReservationTemplate | AdminTemplate | AuthTemplate | GuestInquiryTemplate;
     to: string;
     locale: string | null;
     entityType: string;
@@ -207,7 +227,8 @@ export async function enqueueMail(
   await tx.insert(mailOutbox).values({
     template: input.template,
     toEmail: input.to,
-    locale: input.locale === "tr" || input.locale === "en" ? input.locale : "tr",
+    locale:
+      input.locale === "tr" || input.locale === "en" || input.locale === "de" ? input.locale : "tr",
     payload: input.payload ?? { reservationId: input.entityId },
     entityType: input.entityType,
     entityId: input.entityId,

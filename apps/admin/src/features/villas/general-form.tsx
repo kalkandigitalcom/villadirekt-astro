@@ -1,16 +1,11 @@
-import { useState, type FormEvent } from "react";
-import {
-  Button,
-  Card,
-  Checkbox,
-  SelectField,
-  TextAreaField,
-  TextField,
-} from "../../components/ui.tsx";
-import { useCan } from "../../lib/auth.ts";
+import { RichEditor } from "../../components/rich-editor-lazy.tsx";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+import { Button, Checkbox, SelectField, TextAreaField, TextField } from "../../components/ui.tsx";
+import { TimeField } from "../../components/time-field.tsx";
+import { useCan, useMe } from "../../lib/auth.ts";
+import { fmtCoord, parseLatLng, pointOf, type LatLng } from "./location.ts";
 import { minorToAmount, parseAmount, amountToMinor } from "../../lib/format.ts";
 import {
-  CATALOG_KINDS,
   flattenRegions,
   nameOf,
   useCatalog,
@@ -20,17 +15,141 @@ import {
   type CatalogPath,
 } from "./hooks.ts";
 import type { VillaDetail } from "./types.ts";
-
-const CURRENCIES = ["TRY", "EUR", "USD", "GBP"].map((c) => ({ value: c, label: c }));
-const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
-const IDS: Record<CatalogPath, "typeIds" | "featureIds" | "ruleIds" | "inclusionIds"> = {
-  "villa-types": "typeIds",
-  features: "featureIds",
-  "house-rules": "ruleIds",
-  "price-inclusions": "inclusionIds",
-};
+import { DistancesEditor, parseDistanceValue, type DistanceRow } from "./distances-editor.tsx";
+import {
+  BathroomsEditor,
+  BedroomsEditor,
+  roomsPayload,
+  validCount,
+  type BathroomRow,
+  type BedroomRow,
+} from "./bedrooms-editor.tsx";
 
 type Translation = VillaDetail["translations"][number];
+
+/**
+ * Villa formu adımları (soldaki menü). Her adım aynı kaydın bir bölümü; Kaydet tüm adımları birlikte kaydeder.
+ * Adım adreste (?adim=) tutulur: kayıttan sonra form yenilense de aynı adımda kalınır.
+ */
+export const VF_STEPS = [
+  {
+    id: "temel",
+    label: "Temel bilgiler",
+    desc: "Gerçek isim, başlık, bölge, mülk sahibi, kapasite, açıklama, villa tipleri ve özellikler.",
+  },
+  {
+    id: "icerik",
+    label: "SEO & Bağlantı",
+    desc: "Dillere göre başlık, adres (slug), rozet ve SEO bilgileri.",
+  },
+  {
+    id: "odalar",
+    label: "Odalar & Havuz",
+    desc: "Yatak odaları, banyolar (tip ve adet) ve havuzlar.",
+  },
+  {
+    id: "kurallar",
+    label: "Kurallar",
+    desc: "Giriş ve çıkış saati, ev kuralları ve fiyata dahil olanlar.",
+  },
+  {
+    id: "rezervasyon",
+    label: "Rezervasyon",
+    desc: "Minimum gece, ön ödeme, komisyon ve KTB belge no.",
+  },
+  {
+    id: "ek",
+    label: "Mesafeler",
+    desc: "Yakın yerlere mesafeler.",
+  },
+  {
+    id: "diger",
+    label: "Diğer bilgiler",
+    desc: "Sıra ve arama motoru ayarı.",
+  },
+] as const;
+export type VfStep = (typeof VF_STEPS)[number]["id"];
+
+/**
+ * Villa kaydetme belgesi (PUT /villas/:id), kayıtlı detaydan. Formun dışında tek bölüm kaydeden ekranlar
+ * (ör. Fiyatlar sekmesindeki ek ücretler) değişen alanları `patch` ile verir; diğer alanlar olduğu gibi gider.
+ */
+/** API sayısal (numeric) alanları metin döndürür; kayıtta sayıya çevir. */
+const numOrNull = (x: number | string | null | undefined) =>
+  x === null || x === undefined || x === "" ? null : Number(x);
+const poolsBody = (pools: VillaDetail["pools"]) =>
+  pools.map((p) => ({
+    ...p,
+    widthM: numOrNull(p.widthM),
+    lengthM: numOrNull(p.lengthM),
+    depthM: numOrNull(p.depthM),
+  }));
+
+export function villaSaveBody(villa: VillaDetail, patch: Record<string, unknown> = {}) {
+  return {
+    expectedRevision: villa.revision,
+    realTitle: villa.realTitle,
+    regionId: villa.regionId,
+    ownerId: villa.ownerId,
+    maxGuests: villa.maxGuests,
+    bedrooms: villa.bedrooms,
+    bathrooms: villa.bathrooms,
+    bedroomLayout: villa.bedroomLayout,
+    bathroomLayout: villa.bathroomLayout,
+    cleaningFeeMinor: villa.cleaningFeeMinor,
+    cleaningCurrency: villa.cleaningCurrency,
+    cleaningWaivedFromNights: villa.cleaningWaivedFromNights,
+    depositMinor: villa.depositMinor,
+    depositCurrency: villa.depositCurrency,
+    poolHeatingFeeMinor: villa.poolHeatingFeeMinor,
+    poolHeatingCurrency: villa.poolHeatingCurrency,
+    poolHeatingMonths: villa.poolHeatingMonths?.length ? villa.poolHeatingMonths : null,
+    minimumStayNights: villa.minimumStayNights,
+    checkInTime: villa.checkInTime,
+    checkOutTime: villa.checkOutTime,
+    prepaymentRateBp: villa.prepaymentRateBp,
+    commissionRateBp: villa.commissionRateBp,
+    latitude: numOrNull(villa.latitude),
+    longitude: numOrNull(villa.longitude),
+    tourismDocumentNumber: villa.tourismDocumentNumber || null,
+    noindex: villa.noindex,
+    sortOrder: villa.sortOrder,
+    translations: villa.translations
+      .filter((t) => t.title.trim())
+      .map((t) => ({
+        locale: t.locale,
+        title: t.title,
+        ...(t.slug ? { slug: t.slug } : {}),
+        description: t.description || null,
+        badge: t.badge || null,
+        seoTitle: t.seoTitle || null,
+        seoDescription: t.seoDescription || null,
+      })),
+    typeIds: villa.typeIds,
+    featureIds: villa.featureIds,
+    ruleIds: villa.ruleIds,
+    inclusionIds: villa.inclusionIds,
+    pools: poolsBody(villa.pools),
+    distances: villa.distances,
+    videos: villa.videos,
+    ...patch,
+  };
+}
+
+/** API alan hatası → ait olduğu adım (hatalı adım menüde işaretlenir). */
+const stepOfField = (key: string): VfStep => {
+  if (/^(realTitle|regionId|ownerId|maxGuests|bedrooms|bathrooms|typeIds|featureIds)\b/.test(key))
+    return "temel";
+  if (/^translations\.\d+\.(description|title)$/.test(key)) return "temel";
+  if (/^(ruleIds|inclusionIds|checkInTime|checkOutTime)\b/.test(key)) return "kurallar";
+  if (/^translations\b/.test(key)) return "icerik";
+  if (/^videos\b/.test(key)) return "temel";
+  if (/^(pools|bedroomLayout|bathroomLayout)\b/.test(key)) return "odalar";
+  if (/^distances\b/.test(key)) return "ek";
+  if (/^(latitude|longitude)\b/.test(key)) return "temel";
+  if (/^(sortOrder|noindex)\b/.test(key)) return "diger";
+  return "rezervasyon";
+};
 
 /**
  * Villa belgesi: tek kayıtta (tek transaction) kaydedilir; `expectedRevision` ile iki kişinin aynı anda
@@ -41,11 +160,15 @@ export function VillaGeneralForm({
   onSave,
   busy,
   fieldErrors,
+  step = "temel",
+  onStep,
 }: {
   villa: VillaDetail;
   onSave: (body: Record<string, unknown>) => void;
   busy: boolean;
   fieldErrors: Record<string, string>;
+  step?: VfStep;
+  onStep: (step: VfStep) => void;
 }) {
   const can = useCan();
   const regions = useRegions(can("regions.view"));
@@ -58,9 +181,29 @@ export function VillaGeneralForm({
     poolHeatingFee: minorToAmount(villa.poolHeatingFeeMinor),
     prepaymentPercent: villa.prepaymentRateBp === null ? "" : String(villa.prepaymentRateBp / 100),
     commissionPercent: String(villa.commissionRateBp / 100),
-    videosText: villa.videos.join("\n"),
+    distances: villa.distances.map((d): DistanceRow => ({
+      placeId: d.placeId,
+      value: String(d.value).replace(".", ","),
+      unit: d.unit,
+    })),
+    // Villada tek video tutulur (eski kayıtta birden fazlaysa ilki gösterilir; kaydedince yalnız o kalır).
+    videoUrl: villa.videos[0] ?? "",
+    bedroomRows: (villa.bedroomLayout ?? []).map((b): BedroomRow => ({
+      type: b.bed,
+      count: String(b.count),
+    })),
+    bathroomRows: (villa.bathroomLayout ?? []).map((b): BathroomRow => ({
+      type: b.bath,
+      count: String(b.count),
+    })),
   }));
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [localError, setLocalErrorState] = useState<string | null>(null);
+  // Yerel (gönderim öncesi) hatanın ait olduğu adım: menüde işaretlenir.
+  const [localErrorStep, setLocalErrorStep] = useState<VfStep>("rezervasyon");
+  const setLocalError = (msg: string | null, at: VfStep = "rezervasyon") => {
+    setLocalErrorState(msg);
+    setLocalErrorStep(at);
+  };
   const up = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p }));
   const tr = (locale: string) => v.translations.find((t) => t.locale === locale);
   const setTr = (locale: string, patch: Partial<Translation>) =>
@@ -85,6 +228,20 @@ export function VillaGeneralForm({
   const canEdit = can("villas.update");
   const err = (k: string) => fieldErrors[k];
   const intOrNull = (s: string | number | null) => (s === "" || s === null ? null : Number(s));
+  const defaultLocale = locales.data?.defaultLocale ?? "tr";
+  const titleError = Object.entries(fieldErrors).find(([k]) =>
+    /^translations(\.\d+\.title)?$/.test(k),
+  )?.[1];
+  const descError = Object.entries(fieldErrors).find(([k]) =>
+    /^translations\.\d+\.description$/.test(k),
+  )?.[1];
+  const idx = Math.max(
+    0,
+    VF_STEPS.findIndex((x) => x.id === step),
+  );
+  const meta = VF_STEPS[idx] ?? VF_STEPS[0];
+  const errorSteps = new Set<VfStep>(Object.keys(fieldErrors).map(stepOfField));
+  if (localError) errorSteps.add(localErrorStep);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -99,17 +256,25 @@ export function VillaGeneralForm({
       (v.poolHeatingFee.trim() && !pool)
     )
       return setLocalError("Ücret alanlarından biri geçersiz.");
+    if (!v.bedroomRows.every(validCount))
+      return setLocalError("Yatak odası adedi 1 veya daha büyük bir sayı olmalı.", "odalar");
+    if (!v.bathroomRows.every(validCount))
+      return setLocalError("Banyo adedi 1 veya daha büyük bir sayı olmalı.", "odalar");
+    if (v.distances.some((d) => !d.placeId))
+      return setLocalError("Her mesafe için bir yer seçin.", "ek");
+    if (v.distances.some((d) => parseDistanceValue(d.value) === null))
+      return setLocalError(
+        "Mesafe sıfırdan büyük bir sayı olmalı (en fazla 2 ondalık, ör. 500 veya 1,5).",
+        "ek",
+      );
     onSave({
       expectedRevision: villa.revision,
-      realTitle: v.realTitle ?? "",
+      realTitle: v.realTitle?.trim() || null,
       regionId: v.regionId,
       ownerId: v.ownerId,
       maxGuests: intOrNull(v.maxGuests),
       bedrooms: intOrNull(v.bedrooms),
       bathrooms: intOrNull(v.bathrooms),
-      bedroomLayout: v.bedroomLayout,
-      bathroomLayout: v.bathroomLayout,
-      pricingCurrency: v.pricingCurrency,
       cleaningFeeMinor: cleaning ? amountToMinor(cleaning) : null,
       cleaningCurrency: v.cleaningCurrency,
       cleaningWaivedFromNights: intOrNull(v.cleaningWaivedFromNights),
@@ -119,11 +284,14 @@ export function VillaGeneralForm({
       poolHeatingCurrency: v.poolHeatingCurrency,
       poolHeatingMonths: v.poolHeatingMonths?.length ? v.poolHeatingMonths : null,
       minimumStayNights: intOrNull(v.minimumStayNights),
+      checkInTime: v.checkInTime || null,
+      checkOutTime: v.checkOutTime || null,
       prepaymentRateBp:
         v.prepaymentPercent === "" ? null : Math.round(Number(v.prepaymentPercent) * 100),
       commissionRateBp: Math.round(Number(v.commissionPercent) * 100),
-      latitude: v.latitude === "" ? null : v.latitude,
-      longitude: v.longitude === "" ? null : v.longitude,
+      // API sayı bekler (bölgelerdeki gibi); form metin tutar.
+      latitude: v.latitude === "" || v.latitude === null ? null : Number(v.latitude),
+      longitude: v.longitude === "" || v.longitude === null ? null : Number(v.longitude),
       tourismDocumentNumber: v.tourismDocumentNumber || null,
       noindex: v.noindex,
       sortOrder: Number(v.sortOrder) || 0,
@@ -142,434 +310,641 @@ export function VillaGeneralForm({
       featureIds: v.featureIds,
       ruleIds: v.ruleIds,
       inclusionIds: v.inclusionIds,
-      pools: v.pools,
-      distances: v.distances.filter((d) => d.title.trim() && d.distance.trim()),
-      videos: v.videosText
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean),
+      pools: poolsBody(v.pools),
+      distances: v.distances.map((d) => ({
+        placeId: d.placeId,
+        value: parseDistanceValue(d.value) ?? 0,
+        unit: d.unit,
+      })),
+      videos: v.videoUrl.trim() ? [v.videoUrl.trim()] : [],
+      bedroomLayout: roomsPayload("bed", v.bedroomRows),
+      bathroomLayout: roomsPayload("bath", v.bathroomRows),
     });
   };
 
   return (
-    <form className="stack" onSubmit={submit} noValidate>
-      {localError ? (
-        <div className="alert alert-error" role="alert">
-          {localError}
+    <form className="rfw vfw" onSubmit={submit} noValidate aria-label="Villa bilgileri">
+      <nav className="rfw-nav" aria-label="Form adımları">
+        <div className="rfw-nav-head">
+          <h2>Form adımları</h2>
+          <p>Adımlar arasında geçiş yapabilirsiniz; Kaydet tüm adımları birlikte kaydeder.</p>
         </div>
-      ) : null}
-      {Object.keys(fieldErrors).length ? (
-        <div className="alert alert-error" role="alert">
-          {Object.entries(fieldErrors).map(([k, m]) => (
-            <div key={k}>
-              {k}: {m}
-            </div>
+        <ol className="rfw-steps">
+          {VF_STEPS.map((s, i) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                className={`rfw-step ${s.id === step ? "is-active" : ""} ${errorSteps.has(s.id) ? "has-error" : ""}`}
+                aria-current={s.id === step ? "step" : undefined}
+                onClick={() => onStep(s.id)}
+              >
+                <span className="rfw-step-icon" aria-hidden>
+                  <VfStepIcon id={s.id} />
+                </span>
+                <span className="rfw-step-label">
+                  <span className="rfw-step-n">{i + 1}. </span>
+                  {s.label}
+                </span>
+                {errorSteps.has(s.id) ? (
+                  <>
+                    <span className="sr-only"> — hata var</span>
+                    <span className="rfw-step-dot" aria-hidden />
+                  </>
+                ) : null}
+              </button>
+            </li>
           ))}
-        </div>
-      ) : null}
-      <Card title="Temel bilgiler">
-        <div className="grid grid-3">
-          <TextField
-            label="İç ad"
-            value={v.realTitle ?? ""}
-            error={err("realTitle")}
-            onChange={(e) => up({ realTitle: e.target.value })}
-          />
-          <SelectField
-            label="Bölge"
-            value={v.regionId ?? ""}
-            onChange={(e) => up({ regionId: e.target.value || null })}
-            options={[
-              { value: "", label: "Seçilmedi" },
-              ...flattenRegions(regions.data ?? []).map((r) => ({ value: r.id, label: r.label })),
-            ]}
-          />
-          {can("owners.view") ? (
-            <SelectField
-              label="Mülk sahibi"
-              value={v.ownerId ?? ""}
-              error={err("ownerId")}
-              disabled={!can("owners.update")}
-              onChange={(e) => up({ ownerId: e.target.value || null })}
-              options={[
-                { value: "", label: "Seçilmedi" },
-                ...(owners.data ?? []).map((o) => ({
-                  value: o.id,
-                  label: `${o.firstName ?? ""} ${o.lastName ?? ""}`.trim(),
-                })),
-              ]}
-            />
-          ) : null}
-          <TextField
-            label="Kapasite (kişi)"
-            type="number"
-            min={1}
-            value={v.maxGuests ?? ""}
-            onChange={(e) =>
-              up({ maxGuests: e.target.value === "" ? null : Number(e.target.value) })
-            }
-          />
-          <TextField
-            label="Yatak odası"
-            type="number"
-            min={0}
-            value={v.bedrooms ?? ""}
-            onChange={(e) =>
-              up({ bedrooms: e.target.value === "" ? null : Number(e.target.value) })
-            }
-          />
-          <TextField
-            label="Banyo"
-            type="number"
-            min={0}
-            value={v.bathrooms ?? ""}
-            onChange={(e) =>
-              up({ bathrooms: e.target.value === "" ? null : Number(e.target.value) })
-            }
-          />
-          <TextField
-            label="KTB belge no"
-            placeholder="07-1234"
-            value={v.tourismDocumentNumber ?? ""}
-            onChange={(e) => up({ tourismDocumentNumber: e.target.value })}
-          />
-          <TextField
-            label="Enlem"
-            value={v.latitude ?? ""}
-            onChange={(e) => up({ latitude: e.target.value })}
-          />
-          <TextField
-            label="Boylam"
-            value={v.longitude ?? ""}
-            onChange={(e) => up({ longitude: e.target.value })}
-          />
-          <TextField
-            label="Sıra"
-            type="number"
-            min={0}
-            value={v.sortOrder}
-            onChange={(e) => up({ sortOrder: Number(e.target.value) })}
-          />
-        </div>
-        <div style={{ marginTop: 8 }}>
-          <Checkbox
-            label="Arama motorlarından gizle (noindex)"
-            checked={v.noindex}
-            onChange={(x) => up({ noindex: x })}
-          />
-        </div>
-      </Card>
+        </ol>
+      </nav>
 
-      <Card title="Fiyatlama ve kurallar">
-        <div className="grid grid-4">
-          <SelectField
-            label="Fiyat para birimi"
-            value={v.pricingCurrency}
-            onChange={(e) => up({ pricingCurrency: e.target.value })}
-            options={CURRENCIES}
-          />
-          <TextField
-            label="Minimum gece"
-            type="number"
-            min={1}
-            value={v.minimumStayNights ?? ""}
-            onChange={(e) =>
-              up({ minimumStayNights: e.target.value === "" ? null : Number(e.target.value) })
-            }
-          />
-          <TextField
-            label="Ön ödeme % (boş = site ayarı)"
-            inputMode="decimal"
-            value={v.prepaymentPercent}
-            onChange={(e) => up({ prepaymentPercent: e.target.value })}
-          />
-          <TextField
-            label="Komisyon %"
-            inputMode="decimal"
-            value={v.commissionPercent}
-            error={err("commissionRateBp")}
-            disabled={!can("owners.update")}
-            hint={can("owners.update") ? undefined : "Değiştirme yetkiniz yok"}
-            onChange={(e) => up({ commissionPercent: e.target.value })}
-          />
-          <TextField
-            label="Temizlik ücreti"
-            inputMode="decimal"
-            value={v.cleaningFee}
-            onChange={(e) => up({ cleaningFee: e.target.value })}
-          />
-          <SelectField
-            label="Temizlik para birimi"
-            value={v.cleaningCurrency}
-            onChange={(e) => up({ cleaningCurrency: e.target.value })}
-            options={CURRENCIES}
-          />
-          <TextField
-            label="Şu geceden itibaren temizlik ücretsiz"
-            type="number"
-            min={1}
-            value={v.cleaningWaivedFromNights ?? ""}
-            onChange={(e) =>
-              up({
-                cleaningWaivedFromNights: e.target.value === "" ? null : Number(e.target.value),
-              })
-            }
-          />
-          <TextField
-            label="Hasar depozitosu"
-            inputMode="decimal"
-            value={v.deposit}
-            onChange={(e) => up({ deposit: e.target.value })}
-          />
-          <SelectField
-            label="Depozito para birimi"
-            value={v.depositCurrency}
-            onChange={(e) => up({ depositCurrency: e.target.value })}
-            options={CURRENCIES}
-          />
-          <TextField
-            label="Havuz ısıtma (gecelik)"
-            inputMode="decimal"
-            value={v.poolHeatingFee}
-            onChange={(e) => up({ poolHeatingFee: e.target.value })}
-          />
-          <SelectField
-            label="Havuz ısıtma para birimi"
-            value={v.poolHeatingCurrency}
-            onChange={(e) => up({ poolHeatingCurrency: e.target.value })}
-            options={CURRENCIES}
-          />
-        </div>
-        <fieldset style={{ border: 0, padding: 0, marginTop: 12 }}>
-          <legend className="muted">Havuz ısıtma ayları</legend>
-          <div className="row">
-            {MONTHS.map((m, i) => (
-              <Checkbox
-                key={m}
-                label={m}
-                checked={(v.poolHeatingMonths ?? []).includes(i + 1)}
-                onChange={(on) =>
-                  up({
-                    poolHeatingMonths: on
-                      ? [...(v.poolHeatingMonths ?? []), i + 1].sort((a, b) => a - b)
-                      : (v.poolHeatingMonths ?? []).filter((x) => x !== i + 1),
-                  })
-                }
-              />
-            ))}
+      <div className="rfw-main">
+        <header className="rfw-head">
+          <h2>{meta.label}</h2>
+          <p>{meta.desc}</p>
+        </header>
+        {localError || Object.keys(fieldErrors).length ? (
+          <div className="rf-alerts">
+            {localError ? (
+              <div className="alert alert-error" role="alert">
+                {localError}
+              </div>
+            ) : null}
+            {Object.keys(fieldErrors).length ? (
+              <div className="alert alert-error" role="alert">
+                {Object.entries(fieldErrors).map(([k, m]) => (
+                  <div key={k}>
+                    {k}: {m}
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
-        </fieldset>
-      </Card>
+        ) : null}
 
-      <Card title="İçerik (dillere göre)">
-        <div className="stack">
-          {enabledLocales.map((locale) => (
-            <fieldset
-              key={locale}
-              style={{ border: "1px solid var(--border)", borderRadius: 6, padding: 12 }}
-            >
-              <legend>
-                <strong>{locale.toUpperCase()}</strong>
-                {locale === locales.data?.defaultLocale ? " (varsayılan, zorunlu)" : ""}
-              </legend>
-              <div className="grid grid-2">
+        {step === "temel" ? (
+          <>
+            <section className="rfw-sec" aria-labelledby="vf-kimlik">
+              <h3 id="vf-kimlik">Kimlik</h3>
+              <p className="rfw-sec-desc">
+                Gerçek isim yalnız panelde görünür (isteğe bağlı). Başlık sitede görünen addır.
+              </p>
+              <div className="rfw-grid rfw-grid-2">
+                <TextField
+                  label="Villanın gerçek ismi"
+                  hint="İsteğe bağlı; müşteriye gösterilmez."
+                  value={v.realTitle ?? ""}
+                  error={err("realTitle")}
+                  onChange={(e) => up({ realTitle: e.target.value })}
+                />
                 <TextField
                   label="Başlık"
-                  value={tr(locale)?.title ?? ""}
-                  onChange={(e) => setTr(locale, { title: e.target.value })}
+                  hint="Sitede görünen ad. İçerik ve SEO adımındaki başlıkla aynı alan."
+                  required
+                  value={tr(defaultLocale)?.title ?? ""}
+                  error={titleError}
+                  onChange={(e) => setTr(defaultLocale, { title: e.target.value })}
                 />
-                <TextField
-                  label="Adres (slug)"
-                  hint="Boş bırakılırsa başlıktan üretilir; değişirse eski adres yönlendirilir."
-                  value={tr(locale)?.slug ?? ""}
-                  onChange={(e) => setTr(locale, { slug: e.target.value })}
+                <SelectField
+                  label="Bölge"
+                  value={v.regionId ?? ""}
+                  onChange={(e) => up({ regionId: e.target.value || null })}
+                  options={[
+                    { value: "", label: "Seçilmedi" },
+                    ...flattenRegions(regions.data ?? []).map((r) => ({
+                      value: r.id,
+                      label: r.label,
+                    })),
+                  ]}
                 />
-                <TextField
-                  label="Rozet"
-                  value={tr(locale)?.badge ?? ""}
-                  onChange={(e) => setTr(locale, { badge: e.target.value })}
-                />
-                <TextField
-                  label="SEO başlığı"
-                  value={tr(locale)?.seoTitle ?? ""}
-                  onChange={(e) => setTr(locale, { seoTitle: e.target.value })}
-                />
+                {can("owners.view") ? (
+                  <SelectField
+                    label="Mülk sahibi"
+                    value={v.ownerId ?? ""}
+                    error={err("ownerId")}
+                    disabled={!can("owners.update")}
+                    onChange={(e) => up({ ownerId: e.target.value || null })}
+                    options={[
+                      { value: "", label: "Seçilmedi" },
+                      ...(owners.data ?? []).map((o) => ({
+                        value: o.id,
+                        label: `${o.firstName ?? ""} ${o.lastName ?? ""}`.trim(),
+                      })),
+                    ]}
+                  />
+                ) : null}
               </div>
-              <TextAreaField
-                label="Açıklama"
-                rows={5}
-                value={tr(locale)?.description ?? ""}
-                onChange={(e) => setTr(locale, { description: e.target.value })}
-              />
-              <TextAreaField
-                label="SEO açıklaması"
-                rows={2}
-                value={tr(locale)?.seoDescription ?? ""}
-                onChange={(e) => setTr(locale, { seoDescription: e.target.value })}
-              />
-            </fieldset>
-          ))}
-        </div>
-      </Card>
-
-      <Card title="Sınıflandırma">
-        <div className="grid grid-2">
-          {CATALOG_KINDS.map((k) => (
-            <CatalogPicker
-              key={k.path}
-              path={k.path}
-              label={k.label}
-              selected={v[IDS[k.path]]}
-              onChange={(ids) => up({ [IDS[k.path]]: ids } as Partial<typeof v>)}
-            />
-          ))}
-        </div>
-      </Card>
-
-      <Card title="Havuzlar, mesafeler, videolar">
-        <div className="stack">
-          {v.pools.map((p, i) => (
-            <div key={i} className="grid grid-4">
-              <SelectField
-                label="Havuz"
-                value={p.kind}
-                onChange={(e) =>
-                  up({
-                    pools: v.pools.map((x, j) =>
-                      j === i ? { ...x, kind: e.target.value as typeof p.kind } : x,
-                    ),
-                  })
-                }
-                options={[
-                  { value: "main", label: "Ana havuz" },
-                  { value: "indoor", label: "Kapalı havuz" },
-                  { value: "child", label: "Çocuk havuzu" },
-                ]}
-              />
-              <TextField
-                label="En (m)"
-                inputMode="decimal"
-                value={p.widthM ?? ""}
-                onChange={(e) =>
-                  up({
-                    pools: v.pools.map((x, j) =>
-                      j === i
-                        ? { ...x, widthM: e.target.value === "" ? null : Number(e.target.value) }
-                        : x,
-                    ),
-                  })
-                }
-              />
-              <TextField
-                label="Boy (m)"
-                inputMode="decimal"
-                value={p.lengthM ?? ""}
-                onChange={(e) =>
-                  up({
-                    pools: v.pools.map((x, j) =>
-                      j === i
-                        ? { ...x, lengthM: e.target.value === "" ? null : Number(e.target.value) }
-                        : x,
-                    ),
-                  })
-                }
-              />
-              <div className="row" style={{ alignItems: "flex-end" }}>
-                <Checkbox
-                  label="Korunaklı"
-                  checked={p.sheltered}
-                  onChange={(on) =>
-                    up({ pools: v.pools.map((x, j) => (j === i ? { ...x, sheltered: on } : x)) })
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-kapasite">
+              <h3 id="vf-kapasite">Kapasite</h3>
+              <p className="rfw-sec-desc">Kişi, yatak odası ve banyo sayısı.</p>
+              <div className="rfw-grid rfw-grid-3">
+                <TextField
+                  label="Kapasite (kişi)"
+                  type="number"
+                  min={1}
+                  value={v.maxGuests ?? ""}
+                  onChange={(e) =>
+                    up({ maxGuests: e.target.value === "" ? null : Number(e.target.value) })
                   }
                 />
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => up({ pools: v.pools.filter((_, j) => j !== i) })}
-                >
-                  Kaldır
-                </Button>
+                <TextField
+                  label="Yatak odası"
+                  type="number"
+                  min={0}
+                  value={v.bedrooms ?? ""}
+                  onChange={(e) =>
+                    up({ bedrooms: e.target.value === "" ? null : Number(e.target.value) })
+                  }
+                />
+                <TextField
+                  label="Banyo"
+                  type="number"
+                  min={0}
+                  value={v.bathrooms ?? ""}
+                  onChange={(e) =>
+                    up({ bathrooms: e.target.value === "" ? null : Number(e.target.value) })
+                  }
+                />
               </div>
-            </div>
-          ))}
-          {v.pools.length < 3 ? (
-            <Button
-              size="sm"
-              onClick={() =>
-                up({
-                  pools: [
-                    ...v.pools,
-                    {
-                      kind: "main",
-                      poolType: null,
-                      widthM: null,
-                      lengthM: null,
-                      depthM: null,
-                      sheltered: false,
-                    },
-                  ],
-                })
-              }
-            >
-              Havuz ekle
-            </Button>
-          ) : null}
-          {v.distances.map((d, i) => (
-            <div key={`d${i}`} className="grid grid-3">
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-aciklama">
+              <h3 id="vf-aciklama">Açıklama</h3>
+              <p className="rfw-sec-desc">
+                Sitede villa sayfasında görünen tanıtım metni
+                {defaultLocale ? ` (${defaultLocale.toUpperCase()})` : ""}. Diğer dillerin
+                açıklaması İçerik adımında.
+              </p>
+              <RichEditor
+                label="Açıklama"
+                value={tr(defaultLocale)?.description ?? ""}
+                error={descError}
+                onChange={(html) => setTr(defaultLocale, { description: html })}
+              />
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-tip">
+              <h3 id="vf-tip">Villa tipleri</h3>
+              <p className="rfw-sec-desc">
+                Villanın sitede listelendiği tipler (birden fazla seçilebilir).
+              </p>
+              <CatalogPicker
+                path="villa-types"
+                label="Villa tipleri"
+                selected={v.typeIds}
+                onChange={(ids) => up({ typeIds: ids })}
+              />
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-ozellik">
+              <h3 id="vf-ozellik">Özellikler</h3>
+              <p className="rfw-sec-desc">Villa sayfasında listelenen olanaklar.</p>
+              <CatalogPicker
+                path="features"
+                label="Özellikler"
+                selected={v.featureIds}
+                onChange={(ids) => up({ featureIds: ids })}
+              />
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-konum">
+              <h3 id="vf-konum">Konum</h3>
+              <p className="rfw-sec-desc">
+                İğneyi sürükleyin ya da haritaya tıklayın. Google Haritalar&apos;dan kopyaladığınız
+                &quot;enlem, boylam&quot; değerini kutuya da yapıştırabilirsiniz.
+              </p>
+              <LocationField
+                latitude={v.latitude}
+                longitude={v.longitude}
+                error={err("latitude") ?? err("longitude")}
+                onChange={(lat, lng) => up({ latitude: lat, longitude: lng })}
+              />
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-video">
+              <h3 id="vf-video">Video</h3>
+              <p className="rfw-sec-desc">Villa sayfasında gösterilen YouTube videosu.</p>
               <TextField
-                label="Yer"
-                value={d.title}
+                label="YouTube video bağlantısı"
+                placeholder="https://www.youtube.com/watch?v=…"
+                value={v.videoUrl}
+                error={err("videos") ?? err("videos.0")}
+                hint={
+                  villa.videos.length > 1
+                    ? `Bu villada ${villa.videos.length} video kayıtlı; kaydettiğinizde yalnız bu bağlantı kalır.`
+                    : undefined
+                }
+                onChange={(e) => up({ videoUrl: e.target.value })}
+              />
+            </section>
+          </>
+        ) : step === "odalar" ? (
+          <>
+            <section className="rfw-sec" aria-labelledby="vf-odalar">
+              <h3 id="vf-odalar">Yatak odaları</h3>
+              <p className="rfw-sec-desc">Yatak odası bilgilerini ayrı kartlar halinde yönetin.</p>
+              <BedroomsEditor
+                rows={v.bedroomRows}
+                err={err}
+                onChange={(rows) => up({ bedroomRows: rows })}
+              />
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-banyo">
+              <h3 id="vf-banyo">Banyolar</h3>
+              <p className="rfw-sec-desc">Banyo bilgilerini ayrı kartlar halinde yönetin.</p>
+              <BathroomsEditor
+                rows={v.bathroomRows}
+                err={err}
+                onChange={(rows) => up({ bathroomRows: rows })}
+              />
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-havuz">
+              <h3 id="vf-havuz">Havuzlar</h3>
+              <p className="rfw-sec-desc">En fazla üç havuz (ana, kapalı, çocuk havuzu).</p>
+              <div className="stack">
+                {v.pools.length === 0 ? <p className="muted">Henüz havuz eklenmedi.</p> : null}
+                {v.pools.map((p, i) => {
+                  const setPool = (patch: Partial<typeof p>) =>
+                    up({ pools: v.pools.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+                  return (
+                    <div key={i} className="room-card" role="group" aria-label={`${i + 1}. Havuz`}>
+                      <div className="room-card-head">
+                        <h4>{i + 1}. Havuz</h4>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          aria-label={`${i + 1}. havuz sil`}
+                          onClick={() => up({ pools: v.pools.filter((_, j) => j !== i) })}
+                        >
+                          Sil
+                        </Button>
+                      </div>
+                      <div className="room-card-body">
+                        <SelectField
+                          label="Başlık"
+                          value={p.kind}
+                          onChange={(e) => setPool({ kind: e.target.value as typeof p.kind })}
+                          options={[
+                            { value: "main", label: "Ana havuz" },
+                            { value: "indoor", label: "Kapalı havuz" },
+                            { value: "child", label: "Çocuk havuzu" },
+                          ]}
+                        />
+                        <div className="grid grid-3">
+                          <MeterField
+                            label="En (m)"
+                            value={p.widthM}
+                            error={err(`pools.${i}.widthM`)}
+                            onValue={(n) => setPool({ widthM: n })}
+                          />
+                          <MeterField
+                            label="Boy (m)"
+                            value={p.lengthM}
+                            error={err(`pools.${i}.lengthM`)}
+                            onValue={(n) => setPool({ lengthM: n })}
+                          />
+                          <MeterField
+                            label="Derinlik (m)"
+                            value={p.depthM}
+                            error={err(`pools.${i}.depthM`)}
+                            hint="En derin nokta, ör. 1,8"
+                            onValue={(n) => setPool({ depthM: n })}
+                          />
+                        </div>
+                        <Checkbox
+                          label="Korunaklı"
+                          checked={p.sheltered}
+                          onChange={(on) => setPool({ sheltered: on })}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+                {v.pools.length < 3 ? (
+                  <div>
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        up({
+                          pools: [
+                            ...v.pools,
+                            {
+                              kind: "main",
+                              poolType: null,
+                              widthM: null,
+                              lengthM: null,
+                              depthM: null,
+                              sheltered: false,
+                            },
+                          ],
+                        })
+                      }
+                    >
+                      Havuz ekle
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          </>
+        ) : step === "kurallar" ? (
+          <>
+            <section className="rfw-sec" aria-labelledby="vf-saat">
+              <h3 id="vf-saat">Giriş ve çıkış saati</h3>
+              <p className="rfw-sec-desc">Misafirin villaya giriş ve çıkış saati (24 saat).</p>
+              <div className="rfw-grid rfw-grid-2">
+                <TimeField
+                  label="Giriş saati"
+                  value={v.checkInTime}
+                  error={err("checkInTime")}
+                  hint="Boş = belirtilmedi"
+                  onChange={(t) => up({ checkInTime: t })}
+                />
+                <TimeField
+                  label="Çıkış saati"
+                  value={v.checkOutTime}
+                  error={err("checkOutTime")}
+                  hint="Boş = belirtilmedi"
+                  onChange={(t) => up({ checkOutTime: t })}
+                />
+              </div>
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-kural">
+              <h3 id="vf-kural">Ev kuralları</h3>
+              <p className="rfw-sec-desc">Villa sayfasında gösterilen kurallar.</p>
+              <CatalogPicker
+                path="house-rules"
+                label="Ev kuralları"
+                selected={v.ruleIds}
+                onChange={(ids) => up({ ruleIds: ids })}
+              />
+            </section>
+            <section className="rfw-sec" aria-labelledby="vf-dahil">
+              <h3 id="vf-dahil">Fiyata dahil</h3>
+              <p className="rfw-sec-desc">Konaklama fiyatına dahil olan hizmetler.</p>
+              <CatalogPicker
+                path="price-inclusions"
+                label="Fiyata dahil"
+                selected={v.inclusionIds}
+                onChange={(ids) => up({ inclusionIds: ids })}
+              />
+            </section>
+          </>
+        ) : step === "rezervasyon" ? (
+          <section className="rfw-sec">
+            <div className="grid grid-4">
+              <TextField
+                label="Minimum gece"
+                type="number"
+                min={1}
+                value={v.minimumStayNights ?? ""}
                 onChange={(e) =>
-                  up({
-                    distances: v.distances.map((x, j) =>
-                      j === i ? { ...x, title: e.target.value } : x,
-                    ),
-                  })
+                  up({ minimumStayNights: e.target.value === "" ? null : Number(e.target.value) })
                 }
               />
               <TextField
-                label="Mesafe"
-                value={d.distance}
-                onChange={(e) =>
-                  up({
-                    distances: v.distances.map((x, j) =>
-                      j === i ? { ...x, distance: e.target.value } : x,
-                    ),
-                  })
-                }
+                label="Ön ödeme % (boş = site ayarı)"
+                inputMode="decimal"
+                value={v.prepaymentPercent}
+                onChange={(e) => up({ prepaymentPercent: e.target.value })}
               />
-              <div className="row" style={{ alignItems: "flex-end" }}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => up({ distances: v.distances.filter((_, j) => j !== i) })}
-                >
-                  Kaldır
-                </Button>
-              </div>
+              <TextField
+                label="Komisyon %"
+                inputMode="decimal"
+                value={v.commissionPercent}
+                error={err("commissionRateBp")}
+                disabled={!can("owners.update")}
+                hint={can("owners.update") ? undefined : "Değiştirme yetkiniz yok"}
+                onChange={(e) => up({ commissionPercent: e.target.value })}
+              />
+              <TextField
+                label="KTB belge no"
+                placeholder="07-1234"
+                value={v.tourismDocumentNumber ?? ""}
+                error={err("tourismDocumentNumber")}
+                onChange={(e) => up({ tourismDocumentNumber: e.target.value })}
+              />
             </div>
-          ))}
-          <Button
-            size="sm"
-            onClick={() => up({ distances: [...v.distances, { title: "", distance: "" }] })}
-          >
-            Mesafe ekle
-          </Button>
-          <TextAreaField
-            label="YouTube videoları (her satıra bir bağlantı)"
-            rows={3}
-            value={v.videosText}
-            onChange={(e) => up({ videosText: e.target.value })}
-          />
-        </div>
-      </Card>
+            <p className="field-hint" style={{ marginTop: 12 }}>
+              Temizlik ücreti, hasar depozitosu ve havuz ısıtma ücreti Fiyatlar sekmesinde.
+            </p>
+          </section>
+        ) : step === "icerik" ? (
+          <section className="rfw-sec">
+            <div className="stack">
+              {enabledLocales.map((locale) => (
+                <fieldset
+                  key={locale}
+                  style={{ border: "1px solid var(--border)", borderRadius: 6, padding: 12 }}
+                >
+                  <legend>
+                    <strong>{locale.toUpperCase()}</strong>
+                    {locale === locales.data?.defaultLocale ? " (varsayılan, zorunlu)" : ""}
+                  </legend>
+                  <div className="grid grid-2">
+                    <TextField
+                      label="Başlık"
+                      value={tr(locale)?.title ?? ""}
+                      onChange={(e) => setTr(locale, { title: e.target.value })}
+                    />
+                    <TextField
+                      label="Adres (slug)"
+                      hint="Boş bırakılırsa başlıktan üretilir; değişirse eski adres yönlendirilir."
+                      value={tr(locale)?.slug ?? ""}
+                      onChange={(e) => setTr(locale, { slug: e.target.value })}
+                    />
+                    <TextField
+                      label="Rozet"
+                      value={tr(locale)?.badge ?? ""}
+                      onChange={(e) => setTr(locale, { badge: e.target.value })}
+                    />
+                    <TextField
+                      label="SEO başlığı"
+                      value={tr(locale)?.seoTitle ?? ""}
+                      onChange={(e) => setTr(locale, { seoTitle: e.target.value })}
+                    />
+                  </div>
+                  {locale === defaultLocale ? (
+                    <p className="field-hint">
+                      Bu dilin açıklaması &quot;Temel bilgiler&quot; adımında.
+                    </p>
+                  ) : (
+                    <RichEditor
+                      label={`Açıklama (${locale.toUpperCase()})`}
+                      value={tr(locale)?.description ?? ""}
+                      onChange={(html) => setTr(locale, { description: html })}
+                    />
+                  )}
+                  <TextAreaField
+                    label="SEO açıklaması"
+                    rows={2}
+                    value={tr(locale)?.seoDescription ?? ""}
+                    onChange={(e) => setTr(locale, { seoDescription: e.target.value })}
+                  />
+                </fieldset>
+              ))}
+            </div>
+          </section>
+        ) : step === "ek" ? (
+          <section className="rfw-sec">
+            <DistancesEditor
+              rows={v.distances}
+              err={err}
+              onChange={(rows) => up({ distances: rows })}
+            />
+          </section>
+        ) : (
+          <section className="rfw-sec">
+            <div className="grid grid-3">
+              <TextField
+                label="Sıra"
+                type="number"
+                min={0}
+                value={v.sortOrder}
+                onChange={(e) => up({ sortOrder: Number(e.target.value) })}
+              />
+            </div>
+            <div style={{ marginTop: 8 }}>
+              <Checkbox
+                label="Arama motorlarından gizle (noindex)"
+                checked={v.noindex}
+                onChange={(x) => up({ noindex: x })}
+              />
+            </div>
+          </section>
+        )}
 
-      <div className="form-actions">
-        <Button type="submit" variant="primary" busy={busy} disabled={!canEdit}>
-          Kaydet
-        </Button>
+        <div className="rfw-actions">
+          <span className="rfw-dirty">
+            {!canEdit ? "Düzenleme yetkiniz yok." : `Adım ${idx + 1}/${VF_STEPS.length}`}
+          </span>
+          <div className="rfw-actions-btns">
+            <Button disabled={idx === 0} onClick={() => onStep(VF_STEPS[idx - 1]?.id ?? "temel")}>
+              Geri
+            </Button>
+            <Button
+              disabled={idx === VF_STEPS.length - 1}
+              onClick={() => onStep(VF_STEPS[idx + 1]?.id ?? "diger")}
+            >
+              İleri
+            </Button>
+            <Button type="submit" variant="primary" busy={busy} disabled={!canEdit}>
+              Kaydet
+            </Button>
+          </div>
+        </div>
       </div>
     </form>
+  );
+}
+
+const LocationMap = lazy(() => import("./location-map.tsx"));
+
+/**
+ * Konum: "enlem, boylam" metin kutusu (yapıştırılabilir; klavyeyle kullanım) + sürükle-bırak iğneli harita.
+ * İkisi aynı değeri gösterir; kutudaki geçerli değer çıkışta/Enter'da haritaya uygulanır.
+ */
+function LocationField({
+  latitude,
+  longitude,
+  error,
+  onChange,
+}: {
+  latitude: string | null;
+  longitude: string | null;
+  error: string | undefined;
+  onChange: (lat: string | null, lng: string | null) => void;
+}) {
+  const me = useMe();
+  const point = pointOf(latitude, longitude);
+  const show = (p: LatLng | null) => (p ? `${fmtCoord(p.lat)}, ${fmtCoord(p.lng)}` : "");
+  const [text, setText] = useState(() => show(point));
+  const [bad, setBad] = useState(false);
+  useEffect(() => setText(show(pointOf(latitude, longitude))), [latitude, longitude]);
+  const commit = () => {
+    if (text.trim() === "") {
+      setBad(false);
+      return onChange(null, null);
+    }
+    const p = parseLatLng(text);
+    if (!p) return setBad(true);
+    setBad(false);
+    onChange(fmtCoord(p.lat), fmtCoord(p.lng));
+  };
+  return (
+    <div className="stack">
+      <TextField
+        label="Konum (Enlem, Boylam)"
+        placeholder="36.267460, 29.400911"
+        inputMode="decimal"
+        value={text}
+        error={bad ? "Enlem ve boylamı virgülle yazın (ör. 36.267460, 29.400911)." : error}
+        hint="Boş bırakılabilir."
+        onChange={(e) => {
+          setText(e.target.value);
+          setBad(false);
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+        }}
+      />
+      <Suspense fallback={<div className="loc-map loc-map-loading">Harita yükleniyor…</div>}>
+        <LocationMap
+          value={point}
+          satelliteKey={me.data?.mapSatelliteKey ?? null}
+          onChange={(p) => onChange(fmtCoord(p.lat), fmtCoord(p.lng))}
+        />
+      </Suspense>
+    </div>
+  );
+}
+
+function VfStepIcon({ id }: { id: VfStep }) {
+  const p = {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.7,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18">
+      {id === "temel" ? (
+        <path d="M3.5 9 10 3.5 16.5 9v7a1 1 0 0 1-1 1h-3.5v-4.5h-4V17H4.5a1 1 0 0 1-1-1Z" {...p} />
+      ) : id === "kurallar" ? (
+        <>
+          <rect x="4.5" y="3.5" width="11" height="14" rx="1.5" {...p} />
+          <path d="M7.5 8h5M7.5 11h5M7.5 14h3" {...p} />
+        </>
+      ) : id === "rezervasyon" ? (
+        <>
+          <circle cx="10" cy="10" r="7.5" {...p} />
+          <path
+            d="M12.3 7.4c-.4-.8-1.3-1.2-2.3-1.2-1.3 0-2.3.7-2.3 1.8 0 2.4 4.7 1.3 4.7 3.9 0 1.1-1.1 1.9-2.4 1.9-1.1 0-2.1-.5-2.5-1.3M10 4.8v1.4M10 13.8v1.4"
+            {...p}
+          />
+        </>
+      ) : id === "icerik" ? (
+        <path
+          d="M5 3.5h7l3 3V16a.5.5 0 0 1-.5.5h-9.5A.5.5 0 0 1 4.5 16V4a.5.5 0 0 1 .5-.5ZM7.5 9h5M7.5 12h5"
+          {...p}
+        />
+      ) : id === "odalar" ? (
+        <path
+          d="M2.5 15.5V5M2.5 12h15M17.5 15.5V10a2 2 0 0 0-2-2H9v4M5.8 10.2a1.4 1.4 0 1 0 0-.01"
+          {...p}
+        />
+      ) : id === "ek" ? (
+        <path
+          d="M10 17s-5-4.6-5-8.5a5 5 0 0 1 10 0C15 12.4 10 17 10 17ZM10 10.2a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z"
+          {...p}
+        />
+      ) : (
+        <>
+          <circle cx="10" cy="10" r="7.5" {...p} />
+          <path d="M10 9v5M10 6.3v.1" {...p} />
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -587,7 +962,7 @@ function CatalogPicker({
   const can = useCan();
   const q = useCatalog(path, can("catalog.view"));
   return (
-    <fieldset style={{ border: "1px solid var(--border)", borderRadius: 6, padding: 12 }}>
+    <fieldset className="picker">
       <legend>{label}</legend>
       {q.isPending ? (
         <span className="muted">Yükleniyor…</span>
@@ -596,7 +971,7 @@ function CatalogPicker({
       ) : (q.data ?? []).length === 0 ? (
         <span className="muted">Kayıt yok.</span>
       ) : (
-        <div className="row">
+        <div className="picker-options">
           {(q.data ?? []).map((i) => (
             <Checkbox
               key={i.id}
@@ -610,5 +985,54 @@ function CatalogPicker({
         </div>
       )}
     </fieldset>
+  );
+}
+
+/**
+ * Metre alanı (havuz en/boy/derinlik): ondalık virgül veya nokta kabul eder ("1,5"). Yazarken metin korunur
+ * (ör. "1," iken sayı henüz eksik); geçerli sayı oldukça forma iletilir, boş = null. Geçersizse alan uyarır.
+ */
+function MeterField({
+  label,
+  value,
+  error,
+  hint,
+  onValue,
+}: {
+  label: string;
+  value: number | string | null;
+  error?: string | undefined;
+  hint?: string | undefined;
+  onValue: (n: number | null) => void;
+}) {
+  const show = (x: number | string | null) =>
+    x === null || x === "" ? "" : String(Number(x)).replace(".", ",");
+  const [text, setText] = useState(show(value));
+  const parsed = (t: string) => {
+    const s = t.trim().replace(",", ".");
+    if (s === "") return null;
+    return /^\d{1,3}(\.\d{1,2})?$/.test(s) ? Number(s) : undefined;
+  };
+  // Dışarıdan gelen değer (yükleme, sıfırlama) yazılan metinden farklıysa metni güncelle.
+  useEffect(() => {
+    const cur = parsed(text);
+    const next = value === null || value === "" ? null : Number(value);
+    if (cur !== next) setText(show(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  const invalid = parsed(text) === undefined;
+  return (
+    <TextField
+      label={label}
+      inputMode="decimal"
+      value={text}
+      hint={hint}
+      error={error ?? (invalid ? "Sayı girin (en fazla 2 ondalık, ör. 1,5)." : undefined)}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = parsed(e.target.value);
+        if (n !== undefined) onValue(n);
+      }}
+    />
   );
 }

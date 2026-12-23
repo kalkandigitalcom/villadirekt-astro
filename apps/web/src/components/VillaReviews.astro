@@ -1,0 +1,208 @@
+---
+import Icon from "./Icon.astro";
+import type { VillaReviews } from "../lib/api.ts";
+import { localeTag, t } from "../lib/i18n.ts";
+/**
+ * Villa sayfası: misafir yorumları. Üstte ortalama puan ve sayı, varsa öne çıkan yorum, sonra yorum kartları
+ * (ilk 6 açık, kalanı "Tüm yorumları göster" ile). Altta yorum formu: gönderilen yorum yönetici onayından sonra
+ * yayınlanır. Form JS olmadan gönderilemez (JSON); JS yoksa form gizli kalır.
+ */
+interface Props {
+  villaId: string;
+  villaTitle: string;
+  reviews: VillaReviews;
+  locale: string;
+}
+const { villaId, villaTitle, reviews, locale } = Astro.props;
+const L = t(locale);
+const featured = reviews.items.find((r) => r.featured) ?? null;
+const others = reviews.items.filter((r) => r !== featured);
+const SHOWN = 6;
+const head = others.slice(0, SHOWN);
+const tail = others.slice(SHOWN);
+const avg = reviews.average ?? 0;
+const fmtAvg = new Intl.NumberFormat(localeTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const monthYear = new Intl.DateTimeFormat(localeTag(locale), { month: "long", year: "numeric", timeZone: "UTC" });
+const when = (r: VillaReviews["items"][number]) =>
+  r.stayDate
+    ? L.reviewStayed.replace("{date}", monthYear.format(new Date(`${r.stayDate}T00:00:00Z`)))
+    : monthYear.format(new Date(r.createdAt));
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toLocaleUpperCase(localeTag(locale)))
+    .join("");
+const star = "M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z";
+const texts = { sending: L.reviewSending, send: L.reviewSend, error: L.reviewError, limit: L.reviewLimit, invalid: L.reviewInvalid, rateRequired: L.reviewRateRequired };
+---
+
+<section class="vreviews" id="yorumlar" aria-labelledby="villa-yorumlar">
+  <div class="vrev-head">
+    <h2 id="villa-yorumlar">{L.reviewsTitle}</h2>
+    {reviews.count > 0 ? (
+      <div class="vrev-score">
+        <strong class="tnum">{fmtAvg.format(avg)}</strong>
+        <span class="vrev-stars" role="img" aria-label={L.reviewStarsAria.replace("{n}", fmtAvg.format(avg))}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <svg viewBox="0 0 24 24" aria-hidden="true" class={avg >= i - 0.25 ? "on" : avg >= i - 0.75 ? "half" : ""}><path d={star} /></svg>
+          ))}
+        </span>
+        <span class="muted">{L.reviewCount.replace("{n}", String(reviews.count))}</span>
+      </div>
+    ) : (
+      <p class="muted vrev-empty">{L.reviewsEmpty}</p>
+    )}
+  </div>
+
+  {featured && (
+    <figure class="vrev-featured">
+      <span class="vrev-badge"><Icon name="sparkle" size={12} /> {L.reviewFeatured}</span>
+      <blockquote>{featured.comment}</blockquote>
+      <figcaption>
+        <span class="vrev-avatar" aria-hidden="true">{initials(featured.guestName)}</span>
+        <span>
+          <strong>{featured.guestName}</strong>
+          <span class="muted">{when(featured)}</span>
+        </span>
+        <span class="vrev-stars sm" role="img" aria-label={L.reviewStarsAria.replace("{n}", String(featured.rating))}>
+          {[1, 2, 3, 4, 5].map((i) => <svg viewBox="0 0 24 24" aria-hidden="true" class={featured.rating >= i ? "on" : ""}><path d={star} /></svg>)}
+        </span>
+      </figcaption>
+    </figure>
+  )}
+
+  {head.length > 0 && (
+    <ul class="vrev-list">
+      {head.map((r) => (
+        <li class="vrev-card">
+          <div class="vrev-card-head">
+            <span class="vrev-avatar" aria-hidden="true">{initials(r.guestName)}</span>
+            <span class="vrev-who">
+              <strong>{r.guestName}</strong>
+              <span class="muted">{when(r)}</span>
+            </span>
+            <span class="vrev-stars sm" role="img" aria-label={L.reviewStarsAria.replace("{n}", String(r.rating))}>
+              {[1, 2, 3, 4, 5].map((i) => <svg viewBox="0 0 24 24" aria-hidden="true" class={r.rating >= i ? "on" : ""}><path d={star} /></svg>)}
+            </span>
+          </div>
+          <p>{r.comment}</p>
+        </li>
+      ))}
+    </ul>
+  )}
+  {tail.length > 0 && (
+    <details class="vrev-more">
+      <summary>{L.reviewShowAll.replace("{n}", String(reviews.items.length))}</summary>
+      <ul class="vrev-list">
+        {tail.map((r) => (
+          <li class="vrev-card">
+            <div class="vrev-card-head">
+              <span class="vrev-avatar" aria-hidden="true">{initials(r.guestName)}</span>
+              <span class="vrev-who">
+                <strong>{r.guestName}</strong>
+                <span class="muted">{when(r)}</span>
+              </span>
+              <span class="vrev-stars sm" role="img" aria-label={L.reviewStarsAria.replace("{n}", String(r.rating))}>
+                {[1, 2, 3, 4, 5].map((i) => <svg viewBox="0 0 24 24" aria-hidden="true" class={r.rating >= i ? "on" : ""}><path d={star} /></svg>)}
+              </span>
+            </div>
+            <p>{r.comment}</p>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )}
+
+  <details class="vrev-write" data-review hidden>
+    <summary class="btn btn-light">{L.reviewWrite}</summary>
+    <form class="vrev-form" data-review-form data-villa={villaId} data-t={JSON.stringify(texts)} novalidate>
+      <p class="muted small">{L.reviewFormNote.replace("{villa}", villaTitle)}</p>
+      <fieldset class="vrev-rate">
+        <legend>{L.reviewYourRating} <span aria-hidden="true">*</span></legend>
+        <div class="vrev-rate-stars">
+          {[5, 4, 3, 2, 1].map((n) => (
+            <>
+              <input type="radio" name="rating" value={n} id={`rate-${n}`} required />
+              <label for={`rate-${n}`} title={L.reviewStarsAria.replace("{n}", String(n))}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={star} /></svg>
+                <span class="sr-only">{L.reviewStarsAria.replace("{n}", String(n))}</span>
+              </label>
+            </>
+          ))}
+        </div>
+      </fieldset>
+      <label class="field">
+        <span>{L.reviewName} <span aria-hidden="true">*</span></span>
+        <input name="guestName" type="text" autocomplete="name" minlength="2" maxlength="80" required />
+        <small class="muted">{L.reviewNameHint}</small>
+      </label>
+      <label class="field">
+        <span>{L.reviewComment} <span aria-hidden="true">*</span></span>
+        <textarea name="comment" rows="5" minlength="10" maxlength="1500" required></textarea>
+        <small class="muted"><span data-review-count>0</span>/1500</small>
+      </label>
+      <label class="vrev-hp" aria-hidden="true">Website <input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
+      <p class="alert" role="alert" data-review-error hidden></p>
+      <button type="submit" class="btn" data-review-submit>{L.reviewSend}</button>
+    </form>
+    <div class="vrev-done" role="status" data-review-done hidden>
+      <strong><Icon name="check" size={18} /> {L.reviewThanksTitle}</strong>
+      <p class="muted">{L.reviewThanksBody}</p>
+    </div>
+  </details>
+</section>
+
+<script>
+  const box = document.querySelector<HTMLDetailsElement>("[data-review]");
+  const form = box?.querySelector<HTMLFormElement>("[data-review-form]");
+  if (box && form) {
+    box.hidden = false;
+    const T = JSON.parse(form.dataset["t"] ?? "{}") as Record<string, string>;
+    const err = form.querySelector<HTMLElement>("[data-review-error]")!;
+    const btn = form.querySelector<HTMLButtonElement>("[data-review-submit]")!;
+    const comment = form.elements.namedItem("comment") as HTMLTextAreaElement;
+    const counter = form.querySelector<HTMLElement>("[data-review-count]")!;
+    comment.addEventListener("input", () => (counter.textContent = String(comment.value.length)));
+    const fail = (msg: string) => {
+      err.textContent = msg;
+      err.hidden = false;
+    };
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err.hidden = true;
+      const data = new FormData(form);
+      const rating = Number(data.get("rating"));
+      if (!rating) return fail(T["rateRequired"] ?? "");
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = T["sending"] ?? "";
+      try {
+        const res = await fetch(`/api/public/v1/villas/${encodeURIComponent(form.dataset["villa"] ?? "")}/reviews`, {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({
+            rating,
+            guestName: String(data.get("guestName") ?? ""),
+            comment: String(data.get("comment") ?? ""),
+            website: String(data.get("website") ?? ""),
+          }),
+        });
+        if (res.status === 429) return fail(T["limit"] ?? "");
+        if (res.status === 400) return fail(T["invalid"] ?? "");
+        if (!res.ok) return fail(T["error"] ?? "");
+        form.hidden = true;
+        box.querySelector<HTMLElement>("[data-review-done]")!.hidden = false;
+      } catch {
+        fail(T["error"] ?? "");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = T["send"] ?? "";
+      }
+    });
+  }
+</script>
