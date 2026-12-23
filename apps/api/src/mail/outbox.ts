@@ -160,6 +160,8 @@ export async function processOutbox(
   options: { batch?: number } = {},
 ): Promise<OutboxSummary> {
   const summary: OutboxSummary = { claimed: 0, sent: 0, retried: 0, failedPermanently: 0 };
+  // Mail sağlayıcısı henüz bağlı değil: satırlara dokunma (deneme sayısı artmasın), sonra gönderilsin.
+  if (services.mailer.name === "paused") return summary;
   const rows = await claim(services, options.batch ?? 20);
   summary.claimed = rows.length;
   for (const row of rows) {

@@ -120,4 +120,19 @@ describe("loadEnv", () => {
       /PUBLIC_API_ORIGIN/,
     );
   });
+
+  it("mail: paused üretimde anahtarsız çalışır; boş değerler tanımsız sayılır", () => {
+    const { RESEND_API_KEY: _k, ...noKey } = valid;
+    const env = loadEnv({
+      ...noKey,
+      NODE_ENV: "production",
+      MAIL_DRIVER: "paused",
+      RESEND_API_KEY: "",
+      MAIL_FROM: "",
+    });
+    expect(env.MAIL_DRIVER).toBe("paused");
+    expect(env.RESEND_API_KEY).toBeUndefined();
+    expect(env.MAIL_FROM).toBeUndefined();
+    expect(() => loadEnv({ ...noKey, RESEND_API_KEY: "" })).toThrow(/RESEND_API_KEY/);
+  });
 });

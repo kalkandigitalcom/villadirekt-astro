@@ -99,8 +99,11 @@ const EnvSchema = z
       .url({ protocol: /^https$/ })
       .transform((v) => new URL(v).origin)
       .optional(),
-    /** Mail taşıyıcısı: resend (üretim) veya memory (yalnız geliştirme/test; mailler gönderilmez). */
-    MAIL_DRIVER: z.enum(["resend", "memory"]).default("resend"),
+    /**
+     * Mail taşıyıcısı: resend (üretim), memory (yalnız geliştirme/test) veya paused (mail sağlayıcısı
+     * henüz yok: mailler kuyrukta "bekliyor" kalır, gönderilmez; resend'e geçilince sırayla gider).
+     */
+    MAIL_DRIVER: z.enum(["resend", "memory", "paused"]).default("resend"),
     RESEND_API_KEY: z
       .string()
       .regex(/^re_[A-Za-z0-9_]{8,}$/, "Resend anahtarı biçimi geçersiz")
@@ -194,7 +197,9 @@ export class EnvError extends Error {
 }
 
 export function loadEnv(source: Record<string, string | undefined>): Env {
-  const result = EnvSchema.safeParse(source);
+  // Compose'taki `${X:-}` boş metin üretir: boş değer "tanımsız" sayılır (varsayılan/opsiyonel işlesin).
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== ""));
+  const result = EnvSchema.safeParse(cleaned);
   if (!result.success) {
     const lines = result.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`);
     throw new EnvError(`Geçersiz ortam yapılandırması:\n${lines.join("\n")}`);

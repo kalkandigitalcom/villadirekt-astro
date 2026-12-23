@@ -4,7 +4,7 @@ import { Redis } from "ioredis";
 import type { Env } from "./env.ts";
 import type { AdminServices } from "./http/context.ts";
 import { createSafeHttp } from "./integrations/http.ts";
-import { MemoryTransport, resendTransport } from "./mail/transport.ts";
+import { MemoryTransport, pausedTransport, resendTransport } from "./mail/transport.ts";
 import { DataCipher } from "./security/crypto.ts";
 import { verifyEncryptionKeys } from "./security/key-check.ts";
 import { MemoryStorage } from "./storage/memory.ts";
@@ -61,7 +61,9 @@ export async function createServices(env: Env, applicationName: string) {
   const mailer =
     env.MAIL_DRIVER === "memory"
       ? new MemoryTransport()
-      : resendTransport(http, required(env.RESEND_API_KEY, "RESEND_API_KEY"));
+      : env.MAIL_DRIVER === "paused"
+        ? pausedTransport()
+        : resendTransport(http, required(env.RESEND_API_KEY, "RESEND_API_KEY"));
   const services: AdminServices = {
     db: database.db,
     redis,

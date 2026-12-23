@@ -21,7 +21,7 @@ import { JOBS, mailJob } from "../../src/jobs/registry.ts";
 import { runJob } from "../../src/jobs/runner.ts";
 import { refreshTcmb } from "../../src/jobs/tcmb.ts";
 import { MAX_ATTEMPTS, processOutbox } from "../../src/mail/outbox.ts";
-import { MailSendError } from "../../src/mail/transport.ts";
+import { MailSendError, pausedTransport } from "../../src/mail/transport.ts";
 import { createRegion, createVilla, enableLegalPages, expectStatus, json } from "./fixtures.ts";
 import {
   auditActions,
@@ -229,6 +229,22 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
       expect(invites.every((m) => m.status === "sent" && JSON.stringify(m.payload) === "{}")).toBe(
         true,
       );
+    });
+
+    it("paused taşıyıcı: kuyruk işlenmez, mailler bekler; deneme sayısı artmaz", async () => {
+      const villaId = await villa("Bekleyen Villa");
+      const req = await publicRequest(villaId, d(10, 20), d(10, 22));
+      const paused = { ...env.services, mailer: pausedTransport() };
+      const s = await processOutbox(paused, { batch: 50 });
+      expect(s).toEqual({ claimed: 0, sent: 0, retried: 0, failedPermanently: 0 });
+      const [m] = await env.database.db
+        .select()
+        .from(mailOutbox)
+        .where(
+          and(eq(mailOutbox.entityId, req.id), eq(mailOutbox.template, "reservation.received")),
+        );
+      expect([m?.status, m?.attempts]).toEqual(["pending", 0]);
+      await processOutbox(env.services, { batch: 200 });
     });
 
     it("geçici hata → artan bekleme ile yeniden dener; kalıcı hata → bırakır; idempotency anahtarı sabit", async () => {

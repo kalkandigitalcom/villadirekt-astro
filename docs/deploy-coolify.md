@@ -39,6 +39,7 @@ Sırlar yalnız Coolify'da girilir; depoya yazılmaz.
 | `MEDIA_PUBLIC_BASE_URL`                                     | açık kovanın alan adı, ör. `https://media.villadirekt.com`   |
 | `RESEND_API_KEY`, `MAIL_FROM`                               | Resend; gönderen alan adı doğrulanmış olmalı                 |
 | `MAIL_ADMIN_NOTIFY_TO`                                      | yönetici bildirim adresleri (virgülle)                       |
+| `MAIL_DRIVER`                                               | `paused`: Resend henüz yokken; mailler kuyrukta bekler        |
 
 ## Açılış sırası
 

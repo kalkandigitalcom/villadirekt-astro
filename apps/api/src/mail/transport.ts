@@ -72,6 +72,19 @@ export function resendTransport(http: HttpClient, apiKey: string): MailTransport
   };
 }
 
+/**
+ * Mail sağlayıcısı henüz yokken (MAIL_DRIVER=paused): kuyruk işlenmez, mailler "bekliyor" kalır.
+ * processOutbox bu taşıyıcıda hiç satır almaz; send yine de çağrılırsa geçici hata verir (kayıp yok).
+ */
+export function pausedTransport(): MailTransport {
+  return {
+    name: "paused",
+    send() {
+      return Promise.reject(new MailSendError("paused", true));
+    },
+  };
+}
+
 /** Geliştirme/test: mailleri bellekte tutar. Üretimde env doğrulaması bunu reddeder. */
 export class MemoryTransport implements MailTransport {
   readonly name = "memory";
