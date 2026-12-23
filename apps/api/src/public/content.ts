@@ -1174,9 +1174,19 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               eq(urlRedirects.oldSlug, slug),
             ),
           );
-        if (!r) return null;
-        const current = await currentPublicSlug(services, kind, r.entityId, locale);
-        return current ? { path: sitePath(locale, kind, current), statusCode: r.statusCode } : null;
+        // Kayıtlı eski slug yoksa: aynı slug başka dilde kullanılıyor olabilir (eski site bağlantıları).
+        const entityId = r?.entityId ?? (await entityBySlugAnyLocale(services.db, kind, slug));
+        if (!entityId) return null;
+        const current = await currentPublicSlug(services, kind, entityId, locale);
+        // Aynı adres dönerse sayfa zaten açılamamıştır (ör. pasif kayıt): döngü yerine 404.
+        if (current && current !== slug)
+          return { path: sitePath(locale, kind, current), statusCode: r?.statusCode ?? 301 };
+        if (current) return null;
+        // Bu dilde çevirisi yok: varsayılan dildeki sayfaya GEÇİCİ gider (çeviri sonra eklenebilir).
+        const { defaultLocale } = await siteLocales(services.db);
+        if (defaultLocale === locale) return null;
+        const fallback = await currentPublicSlug(services, kind, entityId, defaultLocale);
+        return fallback ? { path: sitePath(defaultLocale, kind, fallback), statusCode: 302 } : null;
       },
     );
     if (!data) throw notFound();
@@ -1558,6 +1568,44 @@ async function villaPublicDetail(
 }
 
 /** Yönlendirme hedefinin güncel ve yayındaki slug'ı. */
+/** Slug'ı herhangi bir dilde taşıyan TEK kayıt; hiç yoksa veya birden çok kayda uyuyorsa null (tahmin yok). */
+async function entityBySlugAnyLocale(
+  db: Services["db"],
+  kind: "villa" | "region" | "villa_type" | "page" | "blog_post" | "blog_category",
+  slug: string,
+): Promise<string | null> {
+  const only = async (q: Promise<{ id: string }[]>) => {
+    const rows = await q;
+    return rows.length === 1 ? (rows[0]?.id ?? null) : null;
+  };
+  switch (kind) {
+    case "villa": {
+      const t = villaTranslations;
+      return only(db.selectDistinct({ id: t.villaId }).from(t).where(eq(t.slug, slug)).limit(2));
+    }
+    case "region": {
+      const t = regionTranslations;
+      return only(db.selectDistinct({ id: t.regionId }).from(t).where(eq(t.slug, slug)).limit(2));
+    }
+    case "villa_type": {
+      const t = villaTypeTranslations;
+      return only(db.selectDistinct({ id: t.typeId }).from(t).where(eq(t.slug, slug)).limit(2));
+    }
+    case "page": {
+      const t = pageTranslations;
+      return only(db.selectDistinct({ id: t.pageId }).from(t).where(eq(t.slug, slug)).limit(2));
+    }
+    case "blog_post": {
+      const t = blogPostTranslations;
+      return only(db.selectDistinct({ id: t.postId }).from(t).where(eq(t.slug, slug)).limit(2));
+    }
+    case "blog_category": {
+      const t = blogCategoryTranslations;
+      return only(db.selectDistinct({ id: t.categoryId }).from(t).where(eq(t.slug, slug)).limit(2));
+    }
+  }
+}
+
 async function currentPublicSlug(
   services: Services,
   kind: string,

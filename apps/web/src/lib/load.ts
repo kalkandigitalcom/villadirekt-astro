@@ -274,7 +274,7 @@ export async function loadPage(
     // Eski slug → güncel adres (kalıcı yönlendirme)
     const kind = redirectKindOf(view);
     if (kind && "slug" in view) {
-      const r = await apiGet<{ path: string; statusCode: 301 | 308 }>(
+      const r = await apiGet<{ path: string; statusCode: 301 | 302 | 308 }>(
         `/redirects/${locale}/${kind}/${view.slug}`,
       );
       if (r) return { kind: "redirect", location: r.path + url.search, status: r.statusCode };

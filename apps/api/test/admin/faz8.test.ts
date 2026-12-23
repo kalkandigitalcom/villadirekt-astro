@@ -4,6 +4,7 @@ import {
   regions,
   siteSettings,
   storageDeletions,
+  villaTranslations,
   urlRedirects,
   villaDistances,
   villaTypeLinks,
@@ -708,6 +709,29 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       ).toBe(400);
       env.clock.advance(2 * 3_600_000);
       expect((await pub(`/shared-lists/tr/${expiring.token}`)).status).toBe(404);
+    });
+
+    it("eski site bağlantıları: başka dilin slug'ı doğru dile 301; çevirisi yoksa varsayılan dile 302; belirsiz 404", async () => {
+      const v = await publishVilla("Yalniz Turkce Villa");
+      // İngilizce çevirisi yok → varsayılan (tr) dildeki sayfaya geçici
+      expect(
+        await json(await expectStatus(await pub(`/redirects/en/villa/${v.slug}`), 200)),
+      ).toEqual({ path: `/tr/villa/${v.slug}`, statusCode: 302 });
+      // Aynı adrese yönlendirme (döngü) yok
+      expect((await pub(`/redirects/tr/villa/${v.slug}`)).status).toBe(404);
+      expect((await pub("/redirects/en/villa/hic-yok")).status).toBe(404);
+      // Çeviri eklenince İngilizce slug'a kalıcı gider
+      await env.database.db
+        .insert(villaTranslations)
+        .values({ villaId: v.id, locale: "en", title: "Only Villa", slug: "only-villa" });
+      await env.services.redis.flushdb();
+      expect(
+        await json(await expectStatus(await pub(`/redirects/en/villa/${v.slug}`), 200)),
+      ).toEqual({ path: "/en/villa/only-villa", statusCode: 301 });
+      // Yayında olmayan villa sızmaz
+      await env.database.db.update(villas).set({ isActive: false }).where(eq(villas.id, v.id));
+      await env.services.redis.flushdb();
+      expect((await pub("/redirects/tr/villa/only-villa")).status).toBe(404);
     });
 
     it("villa slug değişince eski adres 301; noindex villa ve taslaklar sitemap'e girmez", async () => {

@@ -67,3 +67,10 @@ Katalogda (tip, özellik, kural, fiyata dahil, menü, ödeme yöntemi) ad zorunl
 811 villa, 67 bölge (7 kök + 60 alt), 15 tip, 21 özellik, 7 kural, 6 fiyata dahil, 24 fiyat dönemi, 7 elle kapatma, 5 sayfa,
 2 SSS, 22 menü, 2 yorum, 3 ödeme yöntemi, 1 banka hesabı, 3 kur, 3 mesaj, popup ve site ayarları. Tip başına villa sayıları
 eski sistemdeki tekil sayılarla aynı ("Deniz manzaralı" eski sitede yinelenen bağlantı yüzünden 324 görünüyordu; gerçek 249).
+
+## Eski adreslerin yönlendirmesi
+
+- Bölüm adları: `apps/web/src/lib/legacy.ts` (tablo eski deponun `lib/i18n/routes.ts` dosyasından), `middleware.ts` 301 verir.
+- Dile göre değişen slug veya çevirisi olmayan kayıt: API `/redirects` — başka dildeki slug → doğru dil (301); bu dilde
+  çeviri yoksa varsayılan dil (302).
+- 2026-12-24 denemesi: eski sitemap'teki 2686 adresin (villa, bölge, tip, sayfa, statik, menü; de/en/tr) hepsi 200'e ulaştı.
