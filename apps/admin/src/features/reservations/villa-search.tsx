@@ -1,18 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { get } from "../../lib/api.ts";
+import { searchKey } from "../../lib/search.ts";
 import { villaLabel } from "./hooks.ts";
 import type { VillaOption } from "./types.ts";
 import { Icon } from "../../components/icon.tsx";
-
-/** Türkçe duyarsız arama anahtarı: küçük harf + aksan/şapka farkı yok (Kamile = kâmile, Şirin = sirin). */
-export const searchKey = (t: string) =>
-  t
-    .toLocaleLowerCase("tr")
-    .replace(/ı/g, "i")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
 
 interface VillaCover {
   id: string;

@@ -1,3 +1,5 @@
+import { SEARCH_FROM } from "../../components/search-select.tsx";
+import { searchKey } from "../../lib/search.ts";
 import { RichEditor } from "../../components/rich-editor-lazy.tsx";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { Button, Checkbox, SelectField, TextAreaField, TextField } from "../../components/ui.tsx";
@@ -989,6 +991,10 @@ function CatalogPicker({
 }) {
   const can = useCan();
   const q = useCatalog(path, can("catalog.view"));
+  const [term, setTerm] = useState("");
+  const items = q.data ?? [];
+  const key = searchKey(term);
+  const shown = items.filter((i) => i.translations.some((t) => searchKey(t.name).includes(key)));
   return (
     <fieldset className="picker">
       <legend>{label}</legend>
@@ -999,18 +1005,36 @@ function CatalogPicker({
       ) : (q.data ?? []).length === 0 ? (
         <span className="muted">Kayıt yok.</span>
       ) : (
-        <div className="picker-options">
-          {(q.data ?? []).map((i) => (
-            <Checkbox
-              key={i.id}
-              label={nameOf(i.translations)}
-              checked={selected.includes(i.id)}
-              onChange={(on) =>
-                onChange(on ? [...selected, i.id] : selected.filter((x) => x !== i.id))
-              }
+        <>
+          {items.length > SEARCH_FROM ? (
+            <input
+              type="search"
+              className="picker-search"
+              aria-label={`${label} içinde ara`}
+              placeholder="Yazarak arayın"
+              value={term}
+              onChange={(e) => (e.stopPropagation(), setTerm(e.target.value))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.preventDefault(); // formu kaydetmesin
+              }}
             />
-          ))}
-        </div>
+          ) : null}
+          <div className="picker-options">
+            {(key ? shown : items).map((i) => (
+              <Checkbox
+                key={i.id}
+                label={nameOf(i.translations)}
+                checked={selected.includes(i.id)}
+                onChange={(on) =>
+                  onChange(on ? [...selected, i.id] : selected.filter((x) => x !== i.id))
+                }
+              />
+            ))}
+            {key && shown.length === 0 ? (
+              <span className="muted">“{term.trim()}” bulunamadı.</span>
+            ) : null}
+          </div>
+        </>
       )}
     </fieldset>
   );

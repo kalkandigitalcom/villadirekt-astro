@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { Tone } from "../lib/format.ts";
 import { Icon } from "./icon.tsx";
+import { SEARCH_FROM, SearchSelect } from "./search-select.tsx";
 
 /* Ortak arayüz bileşenleri: erişilebilir (etiket–alan bağlı, hata `aria-invalid` + `aria-describedby`). */
 
@@ -104,6 +105,7 @@ export function TextField({
   );
 }
 
+/** Uzun listeler (bölge, ülke, mülk sahibi…) kendiliğinden yazarak aranabilir açılır. */
 export function SelectField({
   label,
   error,
@@ -118,15 +120,19 @@ export function SelectField({
 }) {
   return (
     <Field label={label} error={error} hint={hint}>
-      {(p) => (
-        <select {...p} {...select}>
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      )}
+      {(p) =>
+        options.length > SEARCH_FROM ? (
+          <SearchSelect {...p} {...select} label={label} options={options} />
+        ) : (
+          <select {...p} {...select}>
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        )
+      }
     </Field>
   );
 }

@@ -9,6 +9,7 @@ import { useOwners, type OwnerRow } from "../features/villas/hooks.ts";
 import { del, get, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { useAction } from "../lib/mutation.ts";
+import { searchKey } from "../lib/search.ts";
 
 export const Route = createFileRoute("/_app/sahipler")({
   component: guarded(["owners.view"], OwnersPage),
@@ -47,13 +48,13 @@ function OwnersPage() {
         }
       >
         {(rows) => {
-          const f = term.trim().toLocaleLowerCase("tr");
+          const f = searchKey(term);
           const shown = rows.filter(
             (o) =>
               !f ||
               [fullName(o), o.phone, o.email]
                 .filter(Boolean)
-                .some((x) => (x as string).toLocaleLowerCase("tr").includes(f)),
+                .some((x) => searchKey(x as string).includes(f)),
           );
           return (
             <div className="stack">

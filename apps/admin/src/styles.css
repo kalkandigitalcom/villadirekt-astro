@@ -9834,3 +9834,122 @@ input.g-pos {
   align-items: center;
   gap: 3px;
 }
+
+/* Yazarak aranabilen seçim kutusu (components/search-select.tsx). */
+.ss {
+  position: relative;
+}
+.ss-hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.ss:hover > select:not(:disabled) {
+  border-color: color-mix(in srgb, var(--kd-blue) 55%, var(--kd-line-strong));
+}
+.ss-pop {
+  position: fixed;
+  inset: auto;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--kd-line-strong);
+  border-radius: 16px;
+  background: var(--kd-panel-solid);
+  color: var(--kd-text);
+  box-shadow: var(--kd-shadow-pop);
+  animation: ss-in 150ms var(--ease-out);
+}
+@keyframes ss-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.ss-search {
+  position: relative;
+  flex: none;
+  padding: 8px;
+  border-bottom: 1px solid var(--kd-line);
+}
+.ss-search svg {
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--kd-muted);
+  pointer-events: none;
+}
+.ss-pop .ss-search input {
+  padding-inline-start: 36px;
+}
+.ss-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.ss-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.ss-opt.is-active {
+  background: var(--kd-tint-info);
+}
+.ss-opt[aria-selected="true"] {
+  font-weight: 650;
+}
+.ss-opt > .ui-icon {
+  color: var(--kd-blue-text);
+}
+.ss-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ss-name small {
+  display: block;
+  color: var(--kd-muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+.ss-empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--kd-muted);
+  font-size: 0.9rem;
+}
+@media (max-width: 640px) {
+  .ss-pop .ss-search input {
+    font-size: 16px; /* iOS odaklanınca yakınlaştırmasın */
+  }
+  .ss-opt {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-pop {
+    animation: none;
+  }
+}
+.picker-search {
+  max-width: 340px;
+  margin-bottom: 12px;
+}

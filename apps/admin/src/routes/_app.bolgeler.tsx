@@ -14,6 +14,7 @@ import { flattenRegions, nameOf, useRegions, type RegionNode } from "../features
 import { del, patch, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { useAction } from "../lib/mutation.ts";
+import { searchKey } from "../lib/search.ts";
 import { Icon } from "../components/icon.tsx";
 
 export const Route = createFileRoute("/_app/bolgeler")({
@@ -52,9 +53,7 @@ function RegionsPage() {
   // Arama: adı eşleşen bölge ve onu içeren üst dallar görünür kalır (yalnız görüntü; veri değişmez).
   const matches = (n: RegionNode): boolean =>
     !term ||
-    n.translations.some((t) =>
-      t.name.toLocaleLowerCase("tr").includes(term.toLocaleLowerCase("tr")),
-    ) ||
+    n.translations.some((t) => searchKey(t.name).includes(searchKey(term))) ||
     n.children.some(matches);
 
   const renderNodes = (nodes: RegionNode[], parentId: string | null) => (

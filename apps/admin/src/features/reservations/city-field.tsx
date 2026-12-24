@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { loadCities } from "./places.ts";
-import { searchKey } from "./villa-search.tsx";
+import { searchKey } from "../../lib/search.ts";
 
 const MAX_SHOWN = 60;
 

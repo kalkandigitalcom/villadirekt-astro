@@ -11,6 +11,7 @@ import { get, post } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import { searchKey } from "../lib/search.ts";
 
 export const Route = createFileRoute("/_app/paylasim-listeleri")({
   component: guarded(["villas.view"], SharedListsPage),
@@ -200,10 +201,8 @@ function CreateDialog({
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const list = useMemo(() => {
-    const f = filter.trim().toLocaleLowerCase("tr");
-    return (villas.data ?? []).filter(
-      (v) => !f || villaLabel(v).toLocaleLowerCase("tr").includes(f),
-    );
+    const f = searchKey(filter);
+    return (villas.data ?? []).filter((v) => !f || searchKey(villaLabel(v)).includes(f));
   }, [villas.data, filter]);
   const save = useAction(
     () =>

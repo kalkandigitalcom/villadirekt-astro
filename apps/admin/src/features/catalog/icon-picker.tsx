@@ -6,6 +6,7 @@ import {
   type FeatureIconKey,
 } from "@villa/contracts";
 import { useId, useMemo, useState } from "react";
+import { searchKey } from "../../lib/search.ts";
 
 /**
  * Özellik ikonu (Lucide seçkisi). Panelde tema rengiyle (currentColor) çizilir; sitedeki renk ve boyut site
@@ -29,8 +30,6 @@ export function FeatureIconGlyph({ icon, size = 20 }: { icon: FeatureIconKey; si
   );
 }
 
-const fold = (s: string) => s.toLocaleLowerCase("tr");
-
 /**
  * İkon seçici: "Otomatik" (addan öneri) veya listeden bir ikon. Arama ikon adında ve anahtar kelimelerde.
  * `value` null → otomatik; kaydedilen değer null olur ve site addan öneriyi gösterir.
@@ -53,13 +52,13 @@ export function FeatureIconPicker({
   const suggested = suggestFeatureIcon(name, fallback);
   const current: FeatureIconKey = isFeatureIconKey(value) ? value : suggested;
   const list = useMemo(() => {
-    const f = fold(q.trim());
+    const f = searchKey(q);
     if (!f) return FEATURE_ICON_KEYS;
     return FEATURE_ICON_KEYS.filter(
       (k) =>
-        fold(FEATURE_ICONS[k].label).includes(f) ||
+        searchKey(FEATURE_ICONS[k].label).includes(f) ||
         k.includes(f) ||
-        FEATURE_ICONS[k].keywords.some((w) => fold(w).includes(f)),
+        FEATURE_ICONS[k].keywords.some((w) => searchKey(w).includes(f)),
     );
   }, [q]);
   return (
