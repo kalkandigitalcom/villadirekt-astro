@@ -140,9 +140,7 @@ describe("mesajdan fiyat okuma", () => {
     );
     expect(r.notes.join()).toContain("11.06.2027 – 14.06.2027");
     expect(r.unread).toEqual(["havuz ısıtma haftalık 7000", "8 kişilik"]);
-    expect(read("1-15 haziran 6500 tl haftalık 40000 tl").notes.join()).toContain(
-      "birden fazla tutar",
-    );
+    expect(read("1-15 haziran 6500 tl 7000 tl").notes.join()).toContain("birden fazla tutar");
     expect(read("1-15 haziran").unread).toEqual(["1-15 haziran"]);
     expect(read("Merhaba, fiyatlarımız aşağıda").unread).toEqual([]);
     expect(rows("31-40 haziran 5000 tl")).toEqual([]);
@@ -162,5 +160,88 @@ describe("mesajdan fiyat okuma", () => {
     expect(r.periods).toHaveLength(1);
     expect(r.terms).toEqual({});
     expect(r.notes.join()).toContain("minimum gece girilemez");
+  });
+
+  it("haftalık fiyat 7'ye bölünür, küsurat tam liraya yukarı yuvarlanır (mal sahibinin mesajı)", () => {
+    const t = `Herkese Kolay Gelsin
+
+Villa In Love Fiyat :
+
+01 Nisan - 31 Mayıs 
+18,950 TRY Haftalık
+
+01 Haziran- 14 Haziran
+28,950 TRY Haftalık
+
+15 Haziran  - 15 Eylül 
+35,950 TRY Haftalık
+
+16 Eylül - 30 Eylül 
+28,950 TRY Haftalık
+
+01 Ekim - 31 Ekim 
+18,950 TRY Haftalık
+
+7 Gece Altı Temizlik : 750₺
+Minumum Kiralama Süresi 4 Gece
+Depozito : 2000 TL`;
+    const r = read(t);
+    expect(rows(t)).toEqual([
+      "2027-04-01 2027-05-31 2708 TRY",
+      "2027-06-01 2027-06-14 4136 TRY",
+      "2027-06-15 2027-09-15 5136 TRY",
+      "2027-09-16 2027-09-30 4136 TRY",
+      "2027-10-01 2027-10-31 2708 TRY",
+    ]);
+    expect(r.periods[0]?.weeklyMinor).toBe(1_895_000);
+    expect(r.terms).toEqual({
+      cleaningFee: { minor: 75_000, currency: "TRY" },
+      cleaningWaivedFromNights: 7,
+      minimumStayNights: 4,
+      deposit: { minor: 200_000, currency: "TRY" },
+    });
+    expect([r.unread, r.errors, r.yearGuessed]).toEqual([[], [], true]);
+  });
+
+  it("haftalığın farklı yazılışları; aynı mesajda gecelik ve haftalık karışabilir", () => {
+    const want = ["2027-06-01 2027-06-15 4136 TRY"];
+    for (const t of [
+      "1-15 haziran haftalık 28.950 TL",
+      "1-15 haziran 28.950 TL haftalık",
+      "Haftalık fiyatlarımız\n1-15 haziran 28.950",
+      "1-15 haziran 28.950\nfiyatlar haftalıktır",
+      "| Dönem | 2027 Haftalık |\n| 1-15 haziran | 28.950 TL |",
+      "28.950 TL haftalık 1-15 haziran",
+      "1-15 haziran 7 gecelik 28.950 tl",
+      "1-15 haziran haftası 28.950 tl",
+    ])
+      expect(rows(t), t).toEqual(want);
+    expect(rows("1-15 haziran haftalık 28.950\n16-30 haziran gecelik 5.000")).toEqual([
+      "2027-06-01 2027-06-15 4136 TRY",
+      "2027-06-16 2027-06-30 5000 TRY",
+    ]);
+  });
+
+  it("gecelik ve haftalık birlikte yazılmışsa gecelik alınır", () => {
+    for (const t of [
+      "1-15 haziran gecelik 4.500 TL haftalık 28.950 TL",
+      "1-15 haziran haftalık 28.950 TL gecelik 4.500 TL",
+      "Dönem | Gecelik | Haftalık\n1-15 haziran | 4.500 | 28.950",
+      "1-15 haziran\n4.500 TL gecelik, 28.950 TL haftalık",
+      "1-15 haziran 4.500 TL, haftalık 28.950 TL",
+      "1-15 haziran haftalık 28.950 TL / 4.500 TL",
+    ])
+      expect(rows(t), t).toEqual(["2027-06-01 2027-06-15 4500 TRY"]);
+  });
+
+  it("aylık ve hafta sonu fiyatı gecelik sanılmaz, okunamadı diye gösterilir", () => {
+    for (const t of [
+      "1-30 haziran aylık 90.000 TL",
+      "1-15 haziran hafta sonu 6.000 TL",
+      "1-30 haziran\n90.000 TL aylık",
+    ]) {
+      expect(rows(t), t).toEqual([]);
+      expect(read(t).unread, t).toHaveLength(1);
+    }
   });
 });

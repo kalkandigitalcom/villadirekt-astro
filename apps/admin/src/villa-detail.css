@@ -750,6 +750,12 @@
 .pm-table td:last-child {
   font-weight: 650;
 }
+.pm-table small {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--kd-muted);
+}
 .pm-terms {
   margin: 0;
   padding: 0;

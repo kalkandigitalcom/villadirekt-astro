@@ -257,6 +257,11 @@ export function MessagePricesDialog({
               ))}
             </fieldset>
           ) : null}
+          {r.periods.some((p) => p.weeklyMinor !== null) ? (
+            <div className="alert alert-info">
+              Haftalık fiyatlar 7&apos;ye bölünerek geceliğe çevrildi, küsurat yukarı yuvarlandı.
+            </div>
+          ) : null}
           {r.periods.length ? (
             <table className="pm-table">
               <caption>Fiyat dönemleri</caption>
@@ -274,7 +279,12 @@ export function MessagePricesDialog({
                       {formatDate(p.firstNight)} – {formatDate(p.lastNight)}
                     </td>
                     <td>{p.nights}</td>
-                    <td>{formatMoneyShort(p.nightlyMinor, p.currency)}</td>
+                    <td>
+                      {formatMoneyShort(p.nightlyMinor, p.currency)}
+                      {p.weeklyMinor === null ? null : (
+                        <small>Haftalık {formatMoneyShort(p.weeklyMinor, p.currency)}</small>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

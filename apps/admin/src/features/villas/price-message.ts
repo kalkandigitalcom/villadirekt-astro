@@ -18,6 +18,8 @@ export interface MessagePeriod {
   nights: number;
   nightlyMinor: number;
   currency: Currency;
+  /** Mesajda haftalık yazılmışsa o tutar; gecelik bunun 7'ye bölünmüş hali. */
+  weeklyMinor: number | null;
 }
 export interface MessageTerms {
   minimumStayNights?: number;
@@ -199,6 +201,20 @@ function findAmounts(text: string): Amount[] {
   return out;
 }
 
+type Unit = "night" | "week";
+/** Tutarın neyin fiyatı olduğu, yazılış sırasıyla ("gecelik … haftalık …"). */
+const unitsOf = (s: string): Unit[] =>
+  [
+    ...s.matchAll(
+      /\b7\s*(?:gece|gun)[a-z']*|\bhaft(?!a ?(?:sonu|ici))[a-z']*|\b(?:gecel|gunlu)[a-z']*/g,
+    ),
+  ].map((m) => (/^(?:7|haft)/.test(m[0]) ? "week" : "night"));
+/** Panelde karşılığı olmayan fiyatlar: gecelik sanılıp yanlış girilmesin. */
+const UNSUPPORTED = /\bayli[kg]|\bhafta ?(?:sonu|ici)|\bsezonluk|\byilli[kg]/;
+
+/** Haftalık → gecelik: 7'ye bölünür, küsurat tam liraya yukarı yuvarlanır. */
+export const nightlyFromWeekly = (minor: number) => Math.ceil(minor / 700) * 100;
+
 const fold = (s: string) =>
   s
     .toLocaleLowerCase("tr")
@@ -289,12 +305,14 @@ const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate
 const toIdx = (s: string) => Math.round(Date.parse(`${s}T00:00:00Z`) / DAY);
 const show = (s: string) => `${Number(s.slice(8))}.${s.slice(5, 7)}.${s.slice(0, 4)}`;
 
+type Priced = Amount & { unit: Unit | null };
 interface Row {
   first: string;
   last: string;
   minor: number;
   currency: Currency | null;
-  order: number;
+  /** null: satırda yazmıyor, mesajın genelinden alınır. */
+  unit: Unit | null;
 }
 
 export function parsePriceMessage(
@@ -320,11 +338,35 @@ export function parsePriceMessage(
   };
 
   const rows: Row[] = [];
+  let general: Unit[] = []; // "Haftalık fiyatlarımız" gibi başlıklar
   let open: { range: Range; raw: string }[] = []; // tarihi yazılmış, tutarı sonraki satırda beklenen
   let month: number | null = null; // "Haziran" başlığı altındaki "1-15 6.500" satırları için
   let lastMonth = 0;
 
-  const place = (range: Range, raw: string, amount: Amount) => {
+  /** Metindeki gecelik tutar; yalnız haftalık yazılmışsa o. İkisi birden varsa gecelik esas alınır. */
+  const priceIn = (source: string, raw: string): Priced | null => {
+    const amounts = findAmounts(
+      source.replace(/\d+\s*(?:gece|gun)[a-z']*/g, " ").replace(/^\s*20\d\d(?![\d.,])/, " "),
+    );
+    const own = unitsOf(source);
+    const units = own.length ? own : general;
+    if (amounts.length > 1 && units.length === amounts.length) {
+      const at = Math.max(0, units.indexOf("night"));
+      const amount = amounts[at];
+      return amount ? { ...amount, unit: units[at] ?? null } : null;
+    }
+    // "6.500 TL, haftalık 40.000 TL": iki tutardan yalnız biri adlandırılmış; küçüğü geceliktir.
+    if (amounts.length === 2 && own.length === 1) {
+      const [low] = [...amounts].sort((a, b) => a.minor - b.minor);
+      return low ? { ...low, unit: "night" } : null;
+    }
+    const amount = amounts.find((a) => a.sure) ?? amounts[0];
+    if (!amount) return null;
+    if (amounts.length > 1) notes.push(`“${raw}”: birden fazla tutar var, ilki alındı.`);
+    return { ...amount, unit: own[0] ?? null };
+  };
+
+  const place = (range: Range, raw: string, amount: Priced) => {
     const m = range.from[0];
     if (!year) {
       // Yıl hiç yazmıyor: ilk dönemin bitmediği en yakın yıl.
@@ -345,7 +387,7 @@ export function parsePriceMessage(
     if (range.to[1] !== Number(last.slice(8)) && !(range.from[1] === 1 && range.to[1] === 31))
       notes.push(`“${raw}”: ay ${Number(last.slice(8))} çektiği için son gün ona göre alındı.`);
     lastMonth = m;
-    rows.push({ first, last, minor: amount.minor, currency: amount.currency, order: rows.length });
+    rows.push({ first, last, minor: amount.minor, currency: amount.currency, unit: amount.unit });
   };
 
   for (const rawLine of lines) {
@@ -383,43 +425,56 @@ export function parsePriceMessage(
       ];
 
     if (!found.length) {
-      const amounts = findAmounts(line.replace(/(?<!\d)20[2-9]\d(?!\d)/g, " "));
-      if (open.length && amounts[0]) {
-        for (const o of open) place(o.range, o.raw, amounts[0]);
+      const amount = open.length
+        ? priceIn(line.replace(/(?<!\d)20[2-9]\d(?!\d)/g, " "), raw)
+        : null;
+      if (amount) {
+        if (UNSUPPORTED.test(line)) unread.push(...open.map((o) => `${o.raw} ${raw}`.trim()));
+        else for (const o of open) place(o.range, o.raw, amount);
         open = [];
         month = null;
         continue;
+      }
+      const heading = unitsOf(line);
+      if (heading.length && !findAmounts(line.replace(/20[2-9]\d/g, " ")).length) {
+        general = heading;
+        // Başlık fiyatlardan sonra yazılmışsa ("fiyatlar haftalıktır") öncekiler için de geçerlidir.
+        if (heading.length === 1) for (const row of rows) row.unit ??= heading[0] ?? null;
       }
       const y = /^\D*(20[2-9]\d)\D*$/.exec(line)?.[1];
       if (y) {
         // "2027" ya da "Dönem 2027 Gecelik" başlığı: altındaki dönemlerin yılı
         year = Number(y);
         lastMonth = 0;
-      } else if (readTerm(line, terms, fallback)) continue;
+      } else if (heading.length && !/\d/.test(line.replace(/\b7\b/, " "))) continue;
+      else if (readTerm(line, terms, fallback)) continue;
       else if (/\d/.test(line)) unread.push(raw);
       continue;
     }
 
     // Satırdaki her aralık kendinden sonraki tutarı alır; tutar başa yazılmışsa ("6.500 TL 1-15 Haziran") onu.
-    const between = (i: number) =>
-      line
-        .slice(found[i]?.end, found[i + 1]?.start ?? line.length)
-        .replace(/^\s*(?:20\d\d)(?![\d.,])/, " ")
-        .replace(/\d+\s*(?:gece|gun)[a-z']*/g, " ");
-    const head = findAmounts(line.slice(0, found[0]?.start));
+    if (UNSUPPORTED.test(line)) {
+      unread.push(...open.flatMap((o) => (o.raw ? [o.raw] : [])), raw);
+      open = [];
+      continue;
+    }
+    const between = (i: number) => line.slice(found[i]?.end, found[i + 1]?.start ?? line.length);
+    const before = line.slice(0, found[0]?.start);
+    const lead = unitsOf(before);
     let waiting: Range[] = [];
     found.forEach((f, i) => {
       waiting.push(f.range);
-      const amounts = findAmounts(between(i));
-      const amount = amounts.find((a) => a.sure) ?? amounts[0];
+      const amount = priceIn(between(i), raw);
       if (!amount) return;
-      if (amounts.length > 1)
-        notes.push(`“${raw}”: birden fazla tutar var, ilki gecelik fiyat sayıldı.`);
-      for (const range of waiting) place(range, raw, amount);
+      // "Haftalık 1-15 Haziran 28.950": birim tarihten önce yazılmış
+      const priced = { ...amount, unit: amount.unit ?? lead[0] ?? null };
+      for (const range of waiting) place(range, raw, priced);
       waiting = [];
     });
-    if (waiting.length && head[0] && waiting.length === found.length) {
-      for (const range of waiting) place(range, raw, head[0]);
+    const head = waiting.length === found.length ? priceIn(before, raw) : null;
+    if (head) {
+      const priced = { ...head, unit: head.unit ?? unitsOf(line)[0] ?? null };
+      for (const range of waiting) place(range, raw, priced);
       waiting = [];
     }
     for (const o of open) unread.push(o.raw);
@@ -476,6 +531,7 @@ export function parsePriceMessage(
   for (const [day, row] of [...byNight].sort((a, b) => a[0] - b[0])) {
     const date = new Date(day * DAY).toISOString().slice(0, 10);
     const cur = periods.at(-1);
+    const weekly = (row.unit ?? general[0]) === "week";
     if (cur && prevRow === row && prevDay === day - 1) {
       cur.lastNight = date;
       cur.nights += 1;
@@ -484,8 +540,9 @@ export function parsePriceMessage(
         firstNight: date,
         lastNight: date,
         nights: 1,
-        nightlyMinor: row.minor,
+        nightlyMinor: weekly ? nightlyFromWeekly(row.minor) : row.minor,
         currency: row.currency ?? fallback,
+        weeklyMinor: weekly ? row.minor : null,
       });
     prevRow = row;
     prevDay = day;
