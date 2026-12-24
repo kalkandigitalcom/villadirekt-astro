@@ -1,5 +1,6 @@
 import {
   DiscountInputSchema,
+  PriceBulkSchema,
   PriceInputSchema,
   PriceQuerySchema,
   PriceUpdateSchema,
@@ -340,6 +341,61 @@ export function pricesRoutes(): AdminRouter {
                 .map(presentPrice)
             : undefined,
         after: { ...display(period), nightlyMinor, currency: input.currency },
+      });
+    });
+    await bumpCache(redis, `villa:${villaId}`, "villas");
+    return c.json(await overview(c, villaId), 201);
+  });
+
+  /** Birden çok dönem tek işlemde: çakışma veya hata olursa hiçbiri yazılmaz. */
+  r.on("POST", "/:id/prices/bulk", access.permission("prices.create"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const villaId = uuidParam(c, "id");
+    const input = await parseBody(c, PriceBulkSchema);
+    const items = input.periods.map((p, i) => ({
+      id: `new-${i}`,
+      period: range(p),
+      value: {
+        nightlyMinor: amount(p.nightlyAmount, p.currency, `periods.${i}.nightlyAmount`),
+        currency: p.currency,
+      },
+    }));
+    const inside = findOverlap(items);
+    if (inside) throw conflict("fiyat", inside[0]);
+    await villaOr404(db, villaId);
+    if (input.mode === "overwrite" && !auth.authz.permissions.has("prices.update"))
+      throw new AppError(
+        "FORBIDDEN",
+        "Mevcut fiyatların üzerine yazmak için fiyat düzenleme yetkisi gerekir.",
+      );
+    await withActor(db, auth.userId, async (tx) => {
+      await lockVilla(tx, villaId);
+      const before = await loadPrices(tx, villaId);
+      const discounts = await loadDiscounts(tx, villaId);
+      if (input.mode === "strict")
+        for (const item of items) {
+          const clash = before.find((p) => overlaps(p.period, item.period));
+          if (clash) throw conflict("fiyat", clash);
+        }
+      for (const item of items) {
+        assertDiscountCurrencies(discounts, item.period, item.value.currency);
+        const records = (await loadPrices(tx, villaId)).map((p) => ({
+          id: p.id,
+          period: p.period,
+          value: { nightlyMinor: p.nightlyMinor, currency: p.currency },
+        }));
+        const plan = overwritePeriod(records, item.period, item.value);
+        await applyPlan(tx, plan, villaPrices, villaId, (v) => v);
+      }
+      const replaced = before.filter((p) => items.some((i) => overlaps(p.period, i.period)));
+      await audit(tx, c, {
+        action: "price.bulk",
+        actorId: auth.userId,
+        entityType: "villas",
+        entityId: villaId,
+        before: replaced.length ? replaced.map(presentPrice) : undefined,
+        after: items.map((i) => ({ ...display(i.period), ...i.value })),
       });
     });
     await bumpCache(redis, `villa:${villaId}`, "villas");

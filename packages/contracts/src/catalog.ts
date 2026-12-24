@@ -308,6 +308,14 @@ export const PriceInputSchema = z.object({
    */
   mode: z.enum(["strict", "overwrite"]).default("strict"),
 });
+/** Birden çok fiyat dönemi tek seferde (mesajdan giriş): ya hepsi kaydedilir ya hiçbiri. */
+export const PriceBulkSchema = z.object({
+  periods: z
+    .array(z.object({ ...nightRange, nightlyAmount: AmountSchema, currency: CurrencySchema }))
+    .min(1)
+    .max(100),
+  mode: z.enum(["strict", "overwrite"]).default("strict"),
+});
 export const PriceUpdateSchema = z.object({
   ...nightRange,
   nightlyAmount: AmountSchema,

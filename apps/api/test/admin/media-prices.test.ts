@@ -333,6 +333,52 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
         mode,
       });
 
+    it("toplu giriş: hepsi tek işlemde; çakışmada hiçbiri yazılmaz, üzerine yaz diğer geceleri korur", async () => {
+      const v = await createVilla(editor, "Toplu Villa", region);
+      const p = (firstNight: string, lastNight: string, nightlyAmount: string) => ({
+        firstNight,
+        lastNight,
+        nightlyAmount,
+        currency: "TRY",
+      });
+      const bulk = (periods: object[], mode?: string) =>
+        root.client.post(`/villas/${v.id}/prices/bulk`, { periods, ...(mode ? { mode } : {}) });
+      const list = async () =>
+        (await overview(v.id)).prices.map((x) => [x.firstNight, x.lastNight, x.nightlyMinor]);
+      const season = [
+        p("2027-05-01", "2027-05-14", "4500"),
+        p("2027-05-15", "2027-05-19", "7500"),
+        p("2027-05-20", "2027-05-31", "4500"),
+      ];
+      await expectStatus(await bulk(season), 201);
+      expect(await list()).toEqual([
+        ["2027-05-01", "2027-05-14", 450_000],
+        ["2027-05-15", "2027-05-19", 750_000],
+        ["2027-05-20", "2027-05-31", 450_000],
+      ]);
+      // İlk dönem boş tarihte, ikincisi çakışıyor: ilki de yazılmaz.
+      const clash = [p("2027-04-01", "2027-04-30", "3000"), p("2027-05-10", "2027-05-12", "9000")];
+      expect((await bulk(clash)).status).toBe(409);
+      expect(await list()).toHaveLength(3);
+      await expectStatus(await bulk(clash, "overwrite"), 201);
+      expect(await list()).toEqual([
+        ["2027-04-01", "2027-04-30", 300_000],
+        ["2027-05-01", "2027-05-09", 450_000],
+        ["2027-05-10", "2027-05-12", 900_000],
+        ["2027-05-13", "2027-05-14", 450_000],
+        ["2027-05-15", "2027-05-19", 750_000],
+        ["2027-05-20", "2027-05-31", 450_000],
+      ]);
+      // Gönderilen dönemler kendi aralarında çakışamaz; yetkisiz kullanıcı giremez.
+      expect(
+        (await bulk([p("2028-01-01", "2028-01-10", "1"), p("2028-01-10", "2028-01-12", "2")]))
+          .status,
+      ).toBe(409);
+      expect(
+        (await viewer.client.post(`/villas/${v.id}/prices/bulk`, { periods: season })).status,
+      ).toBe(403);
+    });
+
     it("son gece dahil girilir, yarı açık saklanır; tutar kuruşa çevrilir", async () => {
       const v = await createVilla(editor, "Fiyat Villa", region);
       await expectStatus(await add(v.id, "2027-06-01", "2027-06-30", "12500.50"), 201);

@@ -316,6 +316,48 @@ describe("villa detayı", () => {
     );
   });
 
+  it("fiyatlar: mesajdan giriş okunanı gösterir, şartları ve dönemleri birlikte kaydeder", async () => {
+    const calls = mockApi({
+      ...base({ commissionRateBp: 1500 }),
+      [`GET /villas/${ID}/prices`]: {
+        body: {
+          prices: [],
+          discounts: [],
+          coverage: { from: "2027-01-01", to: "2027-12-31", unpriced: [] },
+        },
+      },
+      [`PUT /villas/${ID}`]: async () => ({ body: detail({ revision: 4 }) }),
+      [`POST /villas/${ID}/prices/bulk`]: { status: 201, body: {} },
+    });
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    fireEvent.click(await screen.findByRole("button", { name: "Mesajdan gir" }));
+    fireEvent.change(screen.getByLabelText("Mesaj"), {
+      target: {
+        value:
+          "2027\n1-14 Haziran 6.500 TL\n15-30 Haziran 8.500 TL\nminumum 3 gece\n7 gece altı temizlik ücreti 4.000₺\n8 kişilik",
+      },
+    });
+    expect(screen.getByText("01.06.2027 – 14.06.2027")).toBeTruthy();
+    expect(screen.getByText("₺4.000, 7 geceden itibaren ücretsiz")).toBeTruthy();
+    expect(screen.getByText("8 kişilik")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Minimum konaklama/ }));
+    fireEvent.click(screen.getByRole("button", { name: "2 dönem ve 1 şart kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/prices/bulk"))).toBe(true));
+    const put = calls.find((c) => c.method === "PUT")?.body as Record<string, unknown>;
+    expect(put).toMatchObject({
+      cleaningFeeMinor: 400_000,
+      cleaningWaivedFromNights: 7,
+      commissionRateBp: 1500,
+    });
+    expect(calls.find((c) => c.path.endsWith("/prices/bulk"))?.body).toMatchObject({
+      periods: [
+        { firstNight: "2027-06-01", lastNight: "2027-06-14", nightlyAmount: "6500.00" },
+        { firstNight: "2027-06-15", lastNight: "2027-06-30", nightlyAmount: "8500.00" },
+      ],
+    });
+    await waitFor(() => expect(screen.queryByLabelText("Mesaj")).toBeNull());
+  });
+
   it("fiyatlar: 12 aylık kapsama özeti (dönem sayısı, en düşük/en yüksek, fiyatsız gece)", async () => {
     mockApi({
       ...base(),

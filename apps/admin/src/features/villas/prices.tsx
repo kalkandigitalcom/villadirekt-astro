@@ -13,6 +13,7 @@ import {
   parseAmount,
 } from "../../lib/format.ts";
 import { villaSaveBody } from "./general-form.tsx";
+import { MessagePricesDialog } from "./price-message-dialog.tsx";
 import type { VillaDetail } from "./types.ts";
 import { isIsoDate } from "../../lib/dates.ts";
 import { useAction } from "../../lib/mutation.ts";
@@ -206,6 +207,7 @@ export function VillaPrices({
   });
   const [edit, setEdit] = useState<PriceRow | "new" | null>(null);
   const [discount, setDiscount] = useState(false);
+  const [message, setMessage] = useState(false);
   const inv = [
     ["prices", villaId],
     ["villa", villaId],
@@ -227,14 +229,22 @@ export function VillaPrices({
             title="Fiyat dönemleri"
             actions={
               can("prices.create") ? (
-                <Button size="sm" variant="primary" onClick={() => setEdit("new")}>
-                  Dönem ekle
-                </Button>
+                <>
+                  <Button size="sm" variant="primary" onClick={() => setMessage(true)}>
+                    Mesajdan gir
+                  </Button>
+                  <Button size="sm" onClick={() => setEdit("new")}>
+                    Dönem ekle
+                  </Button>
+                </>
               ) : null
             }
           >
             {o.prices.length === 0 ? (
-              <EmptyState title="Fiyat dönemi yok" />
+              <EmptyState title="Fiyat dönemi yok">
+                Mal sahibinin gönderdiği fiyat mesajını olduğu gibi yapıştırabilirsiniz: “Mesajdan
+                gir”.
+              </EmptyState>
             ) : (
               <div className="stack">
                 {o.prices.map((p, i) => (
@@ -354,6 +364,15 @@ export function VillaPrices({
             )}
           </Card>
           <ExtraFeesCard key={villa.revision} villa={villa} onSaved={onVillaSaved} />
+          {message ? (
+            <MessagePricesDialog
+              villa={villa}
+              prices={o.prices}
+              currency={currenciesOf(o.prices).latest}
+              onVillaSaved={onVillaSaved}
+              onClose={() => setMessage(false)}
+            />
+          ) : null}
           {edit ? (
             <PriceDialog
               villaId={villaId}

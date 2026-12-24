@@ -1,0 +1,301 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { Button, Checkbox, Modal, SelectField } from "../../components/ui.tsx";
+import { useToast } from "../../components/toast.tsx";
+import { ApiError, errorMessage, post, put } from "../../lib/api.ts";
+import { useCan } from "../../lib/auth.ts";
+import { todayIso } from "../../lib/dates.ts";
+import { formatDate, formatMoneyShort, minorToAmount } from "../../lib/format.ts";
+import { villaSaveBody } from "./general-form.tsx";
+import { overlapping, type PriceRow } from "./price-calendar.tsx";
+import { parsePriceMessage, type Currency, type MessageTerms } from "./price-message.ts";
+import type { VillaDetail } from "./types.ts";
+
+interface Term {
+  key: string;
+  label: string;
+  now: string;
+  next: string;
+  patch: Record<string, unknown>;
+}
+
+/** Mesajdaki şartlar: villadaki değer, yeni değer ve kaydedilecek alanlar. */
+function termsOf(t: MessageTerms, v: VillaDetail, canCommission: boolean): Term[] {
+  const out: Term[] = [];
+  const money = (minor: number | null, currency: string) =>
+    minor === null ? "boş" : formatMoneyShort(minor, currency);
+  const waived = (n: number | null) => (n === null ? "" : `, ${n} geceden itibaren ücretsiz`);
+  if (t.minimumStayNights !== undefined)
+    out.push({
+      key: "min",
+      label: "Minimum konaklama",
+      now: v.minimumStayNights === null ? "boş" : `${v.minimumStayNights} gece`,
+      next: `${t.minimumStayNights} gece`,
+      patch: { minimumStayNights: t.minimumStayNights },
+    });
+  if (t.cleaningFee) {
+    const nights = t.cleaningWaivedFromNights ?? null;
+    out.push({
+      key: "cleaning",
+      label: "Temizlik ücreti",
+      now: money(v.cleaningFeeMinor, v.cleaningCurrency) + waived(v.cleaningWaivedFromNights),
+      next: money(t.cleaningFee.minor, t.cleaningFee.currency) + waived(nights),
+      patch: {
+        cleaningFeeMinor: t.cleaningFee.minor,
+        cleaningCurrency: t.cleaningFee.currency,
+        cleaningWaivedFromNights: nights,
+      },
+    });
+  }
+  if (t.deposit)
+    out.push({
+      key: "deposit",
+      label: "Hasar depozitosu",
+      now: money(v.depositMinor, v.depositCurrency),
+      next: money(t.deposit.minor, t.deposit.currency),
+      patch: { depositMinor: t.deposit.minor, depositCurrency: t.deposit.currency },
+    });
+  if (t.poolHeatingFee)
+    out.push({
+      key: "pool",
+      label: "Havuz ısıtma (gecelik)",
+      now: money(v.poolHeatingFeeMinor, v.poolHeatingCurrency),
+      next: money(t.poolHeatingFee.minor, t.poolHeatingFee.currency),
+      patch: {
+        poolHeatingFeeMinor: t.poolHeatingFee.minor,
+        poolHeatingCurrency: t.poolHeatingFee.currency,
+      },
+    });
+  if (t.commissionPercent !== undefined && canCommission)
+    out.push({
+      key: "commission",
+      label: "Komisyon",
+      now: `%${v.commissionRateBp / 100}`,
+      next: `%${t.commissionPercent}`,
+      patch: { commissionRateBp: Math.round(t.commissionPercent * 100) },
+    });
+  if (t.prepaymentPercent !== undefined)
+    out.push({
+      key: "prepayment",
+      label: "Ön ödeme",
+      now: v.prepaymentRateBp === null ? "site ayarı" : `%${v.prepaymentRateBp / 100}`,
+      next: `%${t.prepaymentPercent}`,
+      patch: { prepaymentRateBp: Math.round(t.prepaymentPercent * 100) },
+    });
+  return out;
+}
+
+/**
+ * Mesajdan fiyat girişi: mesaj yapıştırılır, okunanlar yanında canlı görünür, onaylanınca dönemler ve şartlar
+ * birlikte kaydedilir. Şartlar önce, fiyatlar (tek işlemde) sonra yazılır; ikinci adım başarısız olursa pencere
+ * açık kalır ve yeniden denemek güvenlidir.
+ */
+export function MessagePricesDialog({
+  villa,
+  prices,
+  currency,
+  onVillaSaved,
+  onClose,
+}: {
+  villa: VillaDetail;
+  prices: PriceRow[];
+  currency: string;
+  onVillaSaved: (v: VillaDetail) => void;
+  onClose: () => void;
+}) {
+  const can = useCan();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [text, setText] = useState("");
+  const [year, setYear] = useState<number>();
+  const [off, setOff] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const today = todayIso();
+  const r = useMemo(
+    () => parsePriceMessage(text, { today, currency: currency as Currency, year }),
+    [text, today, currency, year],
+  );
+  const editVilla = can("villas.update");
+  const terms = editVilla ? termsOf(r.terms, villa, can("owners.update")) : [];
+  const chosen = terms.filter((t) => !off.includes(t.key));
+  const replaced = new Set(
+    r.periods.flatMap((p) => overlapping(prices, p.firstNight, p.lastNight).map((x) => x.id)),
+  ).size;
+  const canReplace = can("prices.update");
+  const blocked = r.errors.length > 0 || (replaced > 0 && !canReplace);
+  const nothing = r.periods.length === 0 && chosen.length === 0;
+  const label = [
+    r.periods.length ? `${r.periods.length} dönem` : null,
+    chosen.length ? `${chosen.length} şart` : null,
+  ]
+    .filter(Boolean)
+    .join(" ve ");
+
+  const save = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      if (chosen.length) {
+        const patch = Object.assign({}, ...chosen.map((t) => t.patch)) as Record<string, unknown>;
+        onVillaSaved(await put<VillaDetail>(`/villas/${villa.id}`, villaSaveBody(villa, patch)));
+      }
+      if (r.periods.length)
+        await post(`/villas/${villa.id}/prices/bulk`, {
+          mode: canReplace ? "overwrite" : "strict",
+          periods: r.periods.map((p) => ({
+            firstNight: p.firstNight,
+            lastNight: p.lastNight,
+            nightlyAmount: minorToAmount(p.nightlyMinor),
+            currency: p.currency,
+          })),
+        });
+      await qc.invalidateQueries({ queryKey: ["prices", villa.id] });
+      await qc.invalidateQueries({ queryKey: ["villa", villa.id] });
+      toast("success", `${label} kaydedildi.`);
+      onClose();
+    } catch (err) {
+      const detail = err instanceof ApiError ? err.issues.map((i) => i.message).join(" ") : "";
+      setFailed([errorMessage(err), detail].filter(Boolean).join(" "));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const thisYear = Number(today.slice(0, 4));
+  return (
+    <Modal
+      open
+      wide
+      title="Mesajdan fiyat gir"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button
+            variant="primary"
+            busy={busy}
+            disabled={nothing || blocked}
+            onClick={() => void save()}
+          >
+            {nothing ? "Kaydet" : `${label} kaydet`}
+          </Button>
+        </>
+      }
+    >
+      <div className="pm">
+        <div className="pm-in">
+          <label htmlFor="pm-text">Mesaj</label>
+          <textarea
+            id="pm-text"
+            autoFocus
+            spellCheck={false}
+            placeholder={
+              "Mal sahibinin mesajını olduğu gibi yapıştırın.\n\n15 – 30 Nisan  3.500 TL\n1 – 14 Mayıs  4.500 TL\nminimum 3 gece\n7 gece altı temizlik 4.000 TL\ndepozito 5 bin\nkomisyon %20"
+            }
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setFailed(null);
+            }}
+          />
+          <p className="field-hint">
+            Yanlış okunan bir şey varsa mesajı burada düzeltin, sonuç hemen değişir.
+          </p>
+        </div>
+        <div className="pm-out" aria-live="polite">
+          {failed ? (
+            <div className="alert alert-error" role="alert">
+              {failed}
+            </div>
+          ) : null}
+          {text.trim() === "" ? (
+            <p className="pm-empty">Okunan dönemler ve şartlar burada görünecek.</p>
+          ) : null}
+          {r.errors.map((e) => (
+            <div key={e} className="alert alert-error" role="alert">
+              {e}
+            </div>
+          ))}
+          {r.unread.length ? (
+            <div className="alert alert-warning">
+              <strong>Okunamayan satırlar, bunlar kaydedilmez:</strong>
+              <ul className="pm-list">
+                {r.unread.map((u) => (
+                  <li key={u}>{u}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {r.yearGuessed ? (
+            <SelectField
+              label="Mesajda yıl yazmıyor. Hangi yıl?"
+              value={String(year ?? r.year)}
+              onChange={(e) => setYear(Number(e.target.value))}
+              options={[thisYear, thisYear + 1, thisYear + 2].map((y) => ({
+                value: String(y),
+                label: String(y),
+              }))}
+            />
+          ) : null}
+          {terms.length ? (
+            <fieldset className="pm-terms">
+              <legend>Şartlar</legend>
+              {terms.map((t) => (
+                <Checkbox
+                  key={t.key}
+                  checked={!off.includes(t.key)}
+                  onChange={(on) => setOff(on ? off.filter((k) => k !== t.key) : [...off, t.key])}
+                  label={
+                    <span className="pm-term">
+                      <span>{t.label}</span>
+                      <strong>{t.next}</strong>
+                      <small>{t.now === t.next ? "Aynı" : `Şu an: ${t.now}`}</small>
+                    </span>
+                  }
+                />
+              ))}
+            </fieldset>
+          ) : null}
+          {r.periods.length ? (
+            <table className="pm-table">
+              <caption>Fiyat dönemleri</caption>
+              <thead>
+                <tr>
+                  <th scope="col">İlk ve son gece</th>
+                  <th scope="col">Gece</th>
+                  <th scope="col">Gecelik</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.periods.map((p) => (
+                  <tr key={p.firstNight}>
+                    <td>
+                      {formatDate(p.firstNight)} – {formatDate(p.lastNight)}
+                    </td>
+                    <td>{p.nights}</td>
+                    <td>{formatMoneyShort(p.nightlyMinor, p.currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+          {replaced > 0 ? (
+            <div className={`alert ${canReplace ? "alert-info" : "alert-error"}`}>
+              {canReplace
+                ? `Bu tarihlerde kayıtlı ${replaced} dönem var. Çakışan geceler yeni fiyatı alır, diğer geceler değişmez.`
+                : `Bu tarihlerde kayıtlı ${replaced} dönem var ve fiyat değiştirme yetkiniz yok.`}
+            </div>
+          ) : null}
+          {r.notes.length ? (
+            <ul className="pm-notes">
+              {r.notes.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    </Modal>
+  );
+}
