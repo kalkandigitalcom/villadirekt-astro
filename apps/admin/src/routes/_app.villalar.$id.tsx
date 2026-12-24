@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { z } from "zod";
 import { RequirePermission, guarded } from "../components/layout.tsx";
 import { QueryView } from "../components/states.tsx";
-import { Badge, Button, Card, Modal, Tabs } from "../components/ui.tsx";
+import { Badge, Button, Card, Modal } from "../components/ui.tsx";
 import { VF_STEPS, VillaGeneralForm } from "../features/villas/general-form.tsx";
 import { VillaImages } from "../features/villas/images.tsx";
 import { VillaPrices } from "../features/villas/prices.tsx";
 import { READINESS_LABEL, type VillaDetail } from "../features/villas/types.ts";
-import { VillaScene } from "../features/villas/villa-scene.tsx";
+import { VillaBar, VillaHero } from "../features/villas/villa-hero.tsx";
 import "../villas.css";
+import "../villa-detail.css";
 import { ApiError, del, get, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
@@ -58,21 +59,17 @@ function VillaPage() {
     <RequirePermission perms={["villas.view"]}>
       <QueryView query={q}>
         {(v) => (
-          <>
-            <VillaHero
+          <div className="vd">
+            <VillaHero v={v} />
+            <VillaBar<Tab>
               v={v}
-              actions={
-                can("availability.view") ? (
-                  <Link to="/takvim" search={{ villaId: id }} className="btn btn-secondary btn-md">
-                    Takvim
-                  </Link>
-                ) : null
-              }
-              onPublishTab={() => void navigate({ search: { tab: "yayin" }, replace: true })}
-            />
-            <Tabs<Tab>
               value={tab}
-              onChange={(t) => void navigate({ search: { tab: t }, replace: true })}
+              onChange={(t) =>
+                void navigate({ search: { tab: t }, replace: true, resetScroll: false })
+              }
+              onReady={() =>
+                void navigate({ search: { tab: "yayin" }, replace: true, resetScroll: false })
+              }
               tabs={[
                 { value: "genel", label: "Genel" },
                 { value: "gorseller", label: `Görseller (${v.images.length})` },
@@ -89,7 +86,12 @@ function VillaPage() {
                 onPublishTab={
                   tab === "yayin"
                     ? null
-                    : () => void navigate({ search: { tab: "yayin" }, replace: true })
+                    : () =>
+                        void navigate({
+                          search: { tab: "yayin" },
+                          replace: true,
+                          resetScroll: false,
+                        })
                 }
               />
             ) : null}
@@ -115,6 +117,7 @@ function VillaPage() {
                     void navigate({
                       search: { tab: "genel", ...(s === "temel" ? {} : { adim: s }) },
                       replace: true,
+                      resetScroll: false,
                     })
                   }
                 />
@@ -133,85 +136,10 @@ function VillaPage() {
             ) : (
               <PublishPanel villa={v} onChanged={refresh} />
             )}
-          </>
+          </div>
         )}
       </QueryView>
     </RequirePermission>
-  );
-}
-
-/** Villa başlığı: kapak görseli, ad, durum, özet bilgiler ve yayın hazırlığı. */
-function VillaHero({
-  v,
-  actions,
-  onPublishTab,
-}: {
-  v: VillaDetail;
-  actions: ReactNode;
-  onPublishTab: () => void;
-}) {
-  const cover =
-    v.images.find((i) => i.isCover && i.status === "ready") ??
-    v.images.find((i) => i.status === "ready");
-  const src =
-    cover?.variants.filter((x) => x.width <= 1600).sort((a, b) => b.width - a.width)[0]?.url ??
-    cover?.variants[0]?.url;
-  const publicTitle =
-    v.translations.find((t) => t.locale === "tr")?.title ?? v.translations[0]?.title;
-  const total = Object.keys(READINESS_LABEL).length;
-  const ok = Math.max(0, total - v.readiness.blocking.length);
-  return (
-    <section className="villa-hero has-cover">
-      {src ? (
-        <img className="villa-hero-img" src={src} alt="" />
-      ) : (
-        <VillaScene id={v.id} bedrooms={v.bedrooms} className="villa-hero-img" />
-      )}
-      <div className="villa-hero-inner">
-        <div className="villa-hero-main">
-          <Link to="/villalar" className="back-link">
-            <Icon name="chevron-left" size={15} /> Villalar
-          </Link>
-          <div className="rd-title-row">
-            <h1>{v.realTitle ?? publicTitle ?? "Villa"}</h1>
-            {v.deletedAt ? (
-              <Badge tone="danger">Silinmiş</Badge>
-            ) : v.isActive ? (
-              <Badge tone="success">Yayında</Badge>
-            ) : (
-              <Badge>Taslak</Badge>
-            )}
-          </div>
-          <p className="subtitle">
-            {v.realTitle && publicTitle && publicTitle !== v.realTitle
-              ? `Sitede: ${publicTitle} · `
-              : ""}
-            Revizyon {v.revision}
-            {v.publishedAt ? ` · Yayın: ${formatDateTime(v.publishedAt)}` : ""}
-          </p>
-          <ul className="villa-facts">
-            <li>{v.maxGuests ? `${v.maxGuests} kişi` : "Kapasite yok"}</li>
-            <li>{v.bedrooms ?? "—"} yatak odası</li>
-            <li>{v.bathrooms ?? "—"} banyo</li>
-            <li>{v.images.length} görsel</li>
-            {v.owner ? (
-              <li>Sahip: {[v.owner.firstName, v.owner.lastName].filter(Boolean).join(" ")}</li>
-            ) : null}
-          </ul>
-        </div>
-        <div className="villa-hero-side">
-          {actions}
-          <button type="button" className="ready-pill" onClick={onPublishTab}>
-            <span className="ready-bar" aria-hidden>
-              <span style={{ width: `${(ok / total) * 100}%` }} />
-            </span>
-            {v.readiness.blocking.length
-              ? `Yayın için ${v.readiness.blocking.length} eksik`
-              : "Yayına hazır"}
-          </button>
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -294,7 +222,11 @@ function PublishPanel({ villa, onChanged }: { villa: VillaDetail; onChanged: () 
   const { blocking, warnings } = villa.readiness;
   return (
     <div className="stack">
-      <Card title="Yayın kontrolü">
+      <Card title={villa.isActive ? "Villa yayında" : "Yayın kontrolü"}>
+        <p className="vd-meta">
+          {villa.publishedAt ? `Yayın tarihi ${formatDateTime(villa.publishedAt)}. ` : ""}
+          Kayıt {villa.revision} kez güncellendi.
+        </p>
         {blocking.length === 0 ? (
           <div className="alert alert-info">Yayın için engel yok.</div>
         ) : null}

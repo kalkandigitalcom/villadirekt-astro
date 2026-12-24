@@ -419,22 +419,7 @@
   }
 }
 
-/* Fotoğrafsız villanın detay başlığı: çizim sağda, sola doğru geceye karışır */
-.villa-hero.has-cover {
-  background: #050d24;
-}
-.villa-scene.villa-hero-img {
-  left: auto;
-  right: 0;
-  width: min(760px, 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 46%);
-  mask-image: linear-gradient(90deg, transparent, #000 46%);
-}
-
-/* Satırdan detaya: görsel, başlık alanına dönüşür */
-.villa-hero {
-  view-transition-name: villa-cover;
-}
+/* Satırdan detaya: görsel, başlık alanına dönüşür (eş öğe villa-detail.css içinde .vd-hero) */
 ::view-transition-group(villa-cover) {
   animation-duration: 0.62s;
   animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);

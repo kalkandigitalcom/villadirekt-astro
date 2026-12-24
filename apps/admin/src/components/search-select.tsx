@@ -72,6 +72,7 @@ export function SearchSelect({
   ...select
 }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; options: SelectOption[] }) {
   const ref = useRef<HTMLSelectElement>(null);
+  const entries = useMemo(() => toEntries(options), [options]);
   const [seed, setSeed] = useState<string | null>(null); // null = kapalı
   const close = useCallback((refocus: boolean) => {
     setSeed(null);
@@ -98,9 +99,9 @@ export function SearchSelect({
           setSeed(typed ? e.key : "");
         }}
       >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
+        {entries.map((e) => (
+          <option key={e.value} value={e.value}>
+            {e.path ? `${e.name} (${e.path})` : e.name}
           </option>
         ))}
       </select>

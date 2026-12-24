@@ -1,8 +1,16 @@
 import { SEARCH_FROM } from "../../components/search-select.tsx";
 import { searchKey } from "../../lib/search.ts";
 import { RichEditor } from "../../components/rich-editor-lazy.tsx";
-import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
-import { Button, Checkbox, SelectField, TextAreaField, TextField } from "../../components/ui.tsx";
+import { useBlocker } from "@tanstack/react-router";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Button,
+  Checkbox,
+  Modal,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from "../../components/ui.tsx";
 import { TimeField } from "../../components/time-field.tsx";
 import type { ApiIssue } from "../../lib/api.ts";
 import { useCan, useMe } from "../../lib/auth.ts";
@@ -216,6 +224,29 @@ export function VillaGeneralForm({
     setLocalErrorState(msg);
     setLocalErrorStep(at);
   };
+  // Kaydedilmemiş değişiklik göstergesi (kayıttan sonra form yeni sürümle baştan kurulur).
+  const start = useRef(v);
+  const dirty = v !== start.current && JSON.stringify(v) !== JSON.stringify(start.current);
+  // Adımlar arasında geçiş serbest; başka sekmeye veya sayfaya geçerken yazılanlar sessizce kaybolmasın.
+  const leave = useBlocker({
+    shouldBlockFn: ({ current, next }) =>
+      dirty &&
+      !busy &&
+      !(
+        next.pathname === current.pathname &&
+        ((next.search as { tab?: string }).tab ?? "genel") === "genel"
+      ),
+    enableBeforeUnload: () => dirty && !busy,
+    withResolver: true,
+  });
+  const form = useRef<HTMLFormElement>(null);
+  /** Adım değişince, form yukarı kaymışsa yeni adımın başına dönülür. */
+  const go = (s: VfStep | undefined) => {
+    if (!s) return;
+    onStep(s);
+    if ((form.current?.getBoundingClientRect().top ?? 120) < 120)
+      form.current?.scrollIntoView?.({ block: "start" });
+  };
   const up = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p }));
   const tr = (locale: string) => v.translations.find((t) => t.locale === locale);
   const setTr = (locale: string, patch: Partial<Translation>) =>
@@ -339,7 +370,7 @@ export function VillaGeneralForm({
   };
 
   return (
-    <form className="rfw vfw" onSubmit={submit} noValidate aria-label="Villa bilgileri">
+    <form ref={form} className="rfw vfw" onSubmit={submit} noValidate aria-label="Villa bilgileri">
       <nav className="rfw-nav" aria-label="Form adımları">
         <div className="rfw-nav-head">
           <h2>Form adımları</h2>
@@ -352,7 +383,7 @@ export function VillaGeneralForm({
                 type="button"
                 className={`rfw-step ${s.id === step ? "is-active" : ""} ${errorSteps.has(s.id) ? "has-error" : ""}`}
                 aria-current={s.id === step ? "step" : undefined}
-                onClick={() => onStep(s.id)}
+                onClick={() => go(s.id)}
               >
                 <span className="rfw-step-icon" aria-hidden>
                   <VfStepIcon id={s.id} />
@@ -840,16 +871,20 @@ export function VillaGeneralForm({
         )}
 
         <div className="rfw-actions">
-          <span className="rfw-dirty">
-            {!canEdit ? "Düzenleme yetkiniz yok." : `Adım ${idx + 1}/${VF_STEPS.length}`}
+          <span className={`rfw-dirty ${dirty ? "is-dirty" : ""}`} role="status">
+            {!canEdit
+              ? "Düzenleme yetkiniz yok."
+              : dirty
+                ? "Kaydedilmemiş değişiklik var"
+                : "Tüm değişiklikler kayıtlı"}
           </span>
           <div className="rfw-actions-btns">
-            <Button disabled={idx === 0} onClick={() => onStep(VF_STEPS[idx - 1]?.id ?? "temel")}>
+            <Button disabled={idx === 0} onClick={() => go(VF_STEPS[idx - 1]?.id)}>
               Geri
             </Button>
             <Button
               disabled={idx === VF_STEPS.length - 1}
-              onClick={() => onStep(VF_STEPS[idx + 1]?.id ?? "diger")}
+              onClick={() => go(VF_STEPS[idx + 1]?.id)}
             >
               İleri
             </Button>
@@ -859,6 +894,23 @@ export function VillaGeneralForm({
           </div>
         </div>
       </div>
+      {leave.status === "blocked" ? (
+        <Modal
+          open
+          title="Kaydedilmemiş değişiklikler var"
+          onClose={() => leave.reset()}
+          footer={
+            <>
+              <Button onClick={() => leave.reset()}>Formda kal</Button>
+              <Button variant="danger" onClick={() => leave.proceed()}>
+                Kaydetmeden geç
+              </Button>
+            </>
+          }
+        >
+          <p>Şimdi geçerseniz bu villada yazdıklarınız kaybolur. Önce Kaydet&apos;e basın.</p>
+        </Modal>
+      ) : null}
     </form>
   );
 }

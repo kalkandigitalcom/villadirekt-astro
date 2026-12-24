@@ -224,6 +224,21 @@ describe("villa detayı", () => {
     expect(screen.getByRole("button", { name: "Kaydet" })).toBeTruthy();
   });
 
+  it("kaydedilmemiş değişiklik: adım değişimi serbest, sekme değişimi sorar", async () => {
+    mockApi(base());
+    renderAt(`/villalar/${ID}`);
+    expect(await screen.findByText("Tüm değişiklikler kayıtlı")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Villanın gerçek ismi"), { target: { value: "Yeni" } });
+    expect(screen.getByText("Kaydedilmemiş değişiklik var")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "İleri" }));
+    expect(await screen.findByRole("heading", { name: "SEO & Bağlantı" })).toBeTruthy();
+    expect(screen.queryByText("Kaydedilmemiş değişiklikler var")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /^Yayın/ }));
+    expect(await screen.findByText("Kaydedilmemiş değişiklikler var")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Kaydetmeden geç" }));
+    expect(await screen.findByText("Yayın kontrolü")).toBeTruthy();
+  });
+
   it("1. adım Temel bilgiler: iç ad, bölge, mülk sahibi, kapasite, yatak odası, banyo, açıklama, villa tipleri", async () => {
     const calls = mockApi({
       ...base(),
