@@ -627,6 +627,7 @@ export function meRoutes(): AdminRouter {
       ),
       siteUrl: c.get("services").integrations.publicSiteOrigin,
       mapSatelliteKey: c.get("services").integrations.mapSatelliteKey ?? null,
+      photoReader: Boolean(c.get("services").integrations.geminiKey),
     });
   });
 

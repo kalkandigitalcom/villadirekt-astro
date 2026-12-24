@@ -56,6 +56,12 @@ export const LIMITS = {
   }),
   resetPerIp: (ip: string): Limit => ({ key: `reset:ip:${ip}`, max: 10, windowSeconds: 3600 }),
   tokenPerIp: (ip: string): Limit => ({ key: `token:ip:${ip}`, max: 20, windowSeconds: 900 }),
+  /** Ücretsiz dış kota korunur. */
+  photoRead: (userId: string): Limit => ({
+    key: `photo:u:${userId}`,
+    max: 40,
+    windowSeconds: 3600,
+  }),
   passwordChange: (userId: string): Limit => ({
     key: `pwd:u:${userId}`,
     max: 5,

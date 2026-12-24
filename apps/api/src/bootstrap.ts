@@ -79,6 +79,7 @@ export async function createServices(env: Env, applicationName: string) {
       publicSiteOrigin: env.PUBLIC_SITE_ORIGIN ?? null,
       publicApiOrigin: env.PUBLIC_API_ORIGIN ?? null,
       mapSatelliteKey: env.ARCGIS_API_KEY ?? null,
+      geminiKey: env.GEMINI_API_KEY ?? null,
       mail: {
         from: env.MAIL_FROM ?? null,
         fromName: env.MAIL_FROM_NAME ?? null,

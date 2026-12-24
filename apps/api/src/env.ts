@@ -89,6 +89,16 @@ const EnvSchema = z
      * alınır). Tarayıcıya gider; ArcGIS'te yalnız panel adresine ve basemap hizmetine kısıtlanmalı.
      */
     ARCGIS_API_KEY: z.string().trim().min(10).max(500).optional(),
+    /**
+     * Fiyat listesinin fotoğrafını okumak için Google Gemini anahtarı (isteğe bağlı; Google AI Studio'dan
+     * ücretsiz alınır). Sunucudan çıkmaz; boşsa "Fotoğraf ekle" düğmesi görünmez.
+     */
+    GEMINI_API_KEY: z
+      .string()
+      .trim()
+      .max(500)
+      .optional()
+      .transform((v) => v || undefined),
     /** Public sitenin origin'i (misafire giden rezervasyon/voucher bağlantıları). */
     PUBLIC_SITE_ORIGIN: z
       .url({ protocol: /^https?$/ })

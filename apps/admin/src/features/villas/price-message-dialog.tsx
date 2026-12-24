@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Checkbox, Modal, SelectField } from "../../components/ui.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { ApiError, errorMessage, post, put } from "../../lib/api.ts";
-import { useCan } from "../../lib/auth.ts";
+import { useCan, useMe } from "../../lib/auth.ts";
 import { todayIso } from "../../lib/dates.ts";
 import { formatDate, formatMoneyShort, minorToAmount } from "../../lib/format.ts";
+import { photoToJpeg } from "../../lib/photo.ts";
 import { villaSaveBody } from "./general-form.tsx";
 import { overlapping, type PriceRow } from "./price-calendar.tsx";
 import { parsePriceMessage, type Currency, type MessageTerms } from "./price-message.ts";
@@ -111,6 +112,41 @@ export function MessagePricesDialog({
   const [off, setOff] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const photoOn = useMe().data?.photoReader ?? false;
+  const picker = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  useEffect(() => () => void (photo && URL.revokeObjectURL(photo)), [photo]);
+
+  /** Fotoğraftaki yazı mesaj kutusuna eklenir; gerisi yazılmış mesajla aynıdır. */
+  const readPhoto = async (file: File | null | undefined) => {
+    if (!file || reading) return;
+    setPhotoError(null);
+    let data: string;
+    try {
+      data = await photoToJpeg(file);
+    } catch {
+      setPhotoError(
+        "Bu dosya açılamadı. JPEG veya PNG deneyin; iPhone fotoğrafı ise ekran görüntüsünü alıp yükleyin.",
+      );
+      return;
+    }
+    setPhoto(URL.createObjectURL(file));
+    setReading(true);
+    try {
+      const res = await post<{ text: string }>(`/villas/${villa.id}/prices/read-photo`, { data });
+      setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${res.text}` : res.text));
+      setFailed(null);
+    } catch (err) {
+      setPhotoError(errorMessage(err));
+    } finally {
+      setReading(false);
+    }
+  };
+  const imageIn = (d: DataTransfer | null) =>
+    photoOn ? [...(d?.files ?? [])].find((f) => f.type.startsWith("image/")) : undefined;
+
   const today = todayIso();
   const r = useMemo(
     () => parsePriceMessage(text, { today, currency: currency as Currency, year }),
@@ -184,8 +220,51 @@ export function MessagePricesDialog({
       }
     >
       <div className="pm">
-        <div className="pm-in">
-          <label htmlFor="pm-text">Mesaj</label>
+        <div
+          className="pm-in"
+          onDragOver={(e) => photoOn && e.preventDefault()}
+          onDrop={(e) => {
+            const file = imageIn(e.dataTransfer);
+            if (!file) return;
+            e.preventDefault();
+            void readPhoto(file);
+          }}
+          onPaste={(e) => {
+            const file = imageIn(e.clipboardData);
+            if (!file) return;
+            e.preventDefault();
+            void readPhoto(file);
+          }}
+        >
+          <div className="pm-head">
+            <label htmlFor="pm-text">Mesaj</label>
+            {photoOn ? (
+              <Button size="sm" busy={reading} onClick={() => picker.current?.click()}>
+                {reading ? "Fotoğraf okunuyor…" : photo ? "Başka fotoğraf" : "Fotoğraf ekle"}
+              </Button>
+            ) : null}
+            <input
+              ref={picker}
+              type="file"
+              accept="image/*"
+              hidden
+              aria-label="Fiyat listesi fotoğrafı"
+              onChange={(e) => {
+                void readPhoto(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </div>
+          {photoError ? (
+            <div className="alert alert-error" role="alert">
+              {photoError}
+            </div>
+          ) : null}
+          {photo ? (
+            <a href={photo} target="_blank" rel="noopener" className="pm-photo" title="Büyüt">
+              <img src={photo} alt="Yüklenen fiyat listesi" />
+            </a>
+          ) : null}
           <textarea
             id="pm-text"
             autoFocus
@@ -200,8 +279,17 @@ export function MessagePricesDialog({
             }}
           />
           <p className="field-hint">
-            Yanlış okunan bir şey varsa mesajı burada düzeltin, sonuç hemen değişir.
+            {photo
+              ? "Rakamları fotoğrafla karşılaştırın. Okunamayan rakamın yerinde ? durur, doğrusunu yazın."
+              : "Yanlış okunan bir şey varsa mesajı burada düzeltin, sonuç hemen değişir."}
           </p>
+          {photoOn && !photo ? (
+            <p className="field-hint">
+              Fotoğraf, yazısı okunsun diye Google&apos;a gönderilir ve panelde saklanmaz. Ücretsiz
+              hizmette Google fotoğrafı kendi geliştirmesinde kullanabilir: IBAN, telefon veya
+              kimlik görünüyorsa kırpıp yükleyin.
+            </p>
+          ) : null}
         </div>
         <div className="pm-out" aria-live="polite">
           {failed ? (

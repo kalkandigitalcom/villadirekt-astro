@@ -2,7 +2,7 @@ import { mediaAssets, siteSettings, storageDeletions, villaImages } from "@villa
 import { eq } from "drizzle-orm";
 import { shortCode, storageKeys } from "@villa/domain";
 import sharp from "sharp";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createRegion,
   createVilla,
@@ -377,6 +377,64 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
       expect(
         (await viewer.client.post(`/villas/${v.id}/prices/bulk`, { periods: season })).status,
       ).toBe(403);
+    });
+
+    describe("fotoğraftan okuma", () => {
+      const GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models/";
+      const data = `/9j/${"A".repeat(80_000)}==`;
+      const read = async (user: LoggedIn, body: object = { data }) => {
+        const v = await createVilla(root, "Foto Villa", region);
+        return user.client.post(`/villas/${v.id}/prices/read-photo`, body);
+      };
+      const reply = (text: string) => ({
+        body: JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "düşünce", thought: true }, { text }] } }],
+        }),
+      });
+      afterEach(() => {
+        env.services.integrations.geminiKey = null;
+        for (const k of Object.keys(env.routes))
+          if (k.startsWith(GOOGLE)) Reflect.deleteProperty(env.routes, k);
+      });
+
+      it("anahtar yokken kapalı; varken metin döner, anahtar yalnız başlıkta gider", async () => {
+        expect((await read(root)).status).toBe(409);
+        expect(await json(await root.client.get("/me"))).toMatchObject({ photoReader: false });
+        env.services.integrations.geminiKey = "gizli-anahtar";
+        env.routes[GOOGLE] = () => reply("15 - 30 Nisan | 24.500 TL");
+        const res = await expectStatus(await read(root), 200);
+        expect(await json(res)).toEqual({ text: "15 - 30 Nisan | 24.500 TL" });
+        const call = env.http.calls.at(-1)!;
+        expect(call.url).not.toContain("gizli");
+        expect(call.request.headers).toMatchObject({ "x-goog-api-key": "gizli-anahtar" });
+        const me = await (await root.client.get("/me")).text();
+        expect(me).toContain('"photoReader":true');
+        expect(me).not.toContain("gizli");
+      });
+
+      it("ilk model doluysa ikincisi denenir; kota, anahtar ve boş fotoğraf anlaşılır hata verir", async () => {
+        env.services.integrations.geminiKey = "k";
+        env.routes[`${GOOGLE}gemini-3.8`] = () => ({ status: 429, body: "{}" });
+        env.routes[GOOGLE] = () => reply("Temmuz | 9.500 TL");
+        await expectStatus(await read(root), 200);
+        env.routes[GOOGLE] = () => ({ status: 429, body: "{}" });
+        expect((await read(root)).status).toBe(429);
+        env.routes[`${GOOGLE}gemini-3.8`] = () => reply("OKUNAMADI");
+        expect((await read(root)).status).toBe(400);
+        env.routes[`${GOOGLE}gemini-3.8`] = () => ({
+          status: 400,
+          body: JSON.stringify({ error: { message: "API key not valid." } }),
+        });
+        expect((await read(root)).status).toBe(409);
+      });
+
+      it("yetkisiz kullanıcı ve JPEG olmayan içerik reddedilir; diğer uçların boyut sınırı aynı kalır", async () => {
+        env.services.integrations.geminiKey = "k";
+        expect((await read(viewer)).status).toBe(403);
+        expect((await read(root, { data: "PHN2Zz4=" })).status).toBe(400);
+        const big = await root.client.post("/villas", { title: "x".repeat(80_000) });
+        expect(await big.text()).toContain("çok büyük");
+      });
     });
 
     it("son gece dahil girilir, yarı açık saklanır; tutar kuruşa çevrilir", async () => {

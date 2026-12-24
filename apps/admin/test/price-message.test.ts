@@ -244,4 +244,36 @@ Depozito : 2000 TL`;
       expect(read(t).unread, t).toHaveLength(1);
     }
   });
+
+  it("fotoğraftan okunan metin: bölünmüş notlar birleşir, ? olan satır girilmez", () => {
+    const t = `2027 Haftalık Fiyatlar
+Tarih Aralığı | Haftalık Fiyat
+15 - 30 Nisan | 24.500 TL
+1 - 14 Mayıs | 3?.500 TL
+Notlar:
+Minimum kiralama
+süresi: 3 gece
+7 gece altı rezervasyonlarda
+temizlik ücreti: 4.000 TL`;
+    const r = read(t);
+    expect(rows(t)).toEqual(["2027-04-15 2027-04-30 3500 TRY"]);
+    expect(r.unread).toEqual(["1 - 14 Mayıs 3?.500 TL"]);
+    expect(r.terms).toEqual({
+      minimumStayNights: 3,
+      cleaningFee: { minor: 400_000, currency: "TRY" },
+      cleaningWaivedFromNights: 7,
+    });
+    expect(rows("1-15 haziran 6500 tl olur mu?")).toHaveLength(1);
+  });
+
+  it("gece sayısı geçen not, fiyatları haftalık yapmaz", () => {
+    for (const note of [
+      "7 gece altı kabul edilmez",
+      "haftalık kiralamaya öncelik verilir",
+      "7 geceden az olmaz",
+    ])
+      expect(rows(`1-15 haziran 6500 tl\n${note}`), note).toEqual([
+        "2027-06-01 2027-06-15 6500 TRY",
+      ]);
+  });
 });

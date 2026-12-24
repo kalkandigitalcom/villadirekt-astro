@@ -16,6 +16,8 @@ export interface IntegrationConfig {
    * (anahtar ArcGIS'te panel adresine kısıtlanmalı). Yoksa harita yalnız OpenStreetMap ile çalışır.
    */
   mapSatelliteKey?: string | null;
+  /** Fotoğraftan fiyat okuma (Google Gemini ücretsiz kota). Yalnız sunucuda kalır; yoksa özellik kapalı. */
+  geminiKey?: string | null;
 }
 
 export const emptyIntegrations = (): IntegrationConfig => ({

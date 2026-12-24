@@ -297,6 +297,24 @@ function readTerm(line: string, t: MessageTerms, fallback: Currency): boolean {
   }
   return false;
 }
+/** Defterde iki satıra bölünmüş not: "Minimum kiralama / süresi: 3 gece", "7 gece altı … / temizlik ücreti: 4.000". */
+function joinWrapped(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const prev = clean(out.at(-1) ?? "");
+    const cur = clean(line);
+    const keyword = Object.values(TERM).some((re) => re.test(prev));
+    const valueNext = /\d/.test(cur) && !termCount(cur) && !findRanges(cur).length;
+    const underNights = /\d+\s*gece[a-z']*\s+(?:alti|asagi|ve uzeri|uzeri|ustu)/.test(prev);
+    if (
+      (keyword && !/\d/.test(prev) && valueNext) ||
+      (underNights && !keyword && TERM.cleaning.test(cur) && !/\d\s*gece/.test(cur))
+    )
+      out[out.length - 1] = `${out.at(-1) ?? ""} ${line}`;
+    else out.push(line);
+  }
+  return out;
+}
 const termCount = (line: string) => Object.values(TERM).filter((re) => re.test(line)).length;
 
 const iso = (y: number, m: number, d: number) =>
@@ -319,7 +337,7 @@ export function parsePriceMessage(
   text: string,
   options: { today: string; currency?: Currency; year?: number | undefined },
 ): MessageResult {
-  const lines = text.split(/\r?\n/).map(strip);
+  const lines = joinWrapped(text.split(/\r?\n/).map(strip));
   const terms: MessageTerms = {};
   const notes: string[] = [];
   const errors: string[] = [];
@@ -394,6 +412,12 @@ export function parsePriceMessage(
     const raw = rawLine.replace(/[*|]/g, " ").replace(/\s+/g, " ").trim();
     const line = clean(rawLine);
     if (!/[a-z\d]/.test(line)) continue;
+    // Fotoğraf okuyucusu emin olamadığı rakama ? koyar: o satır girilmez, kullanıcı düzeltir.
+    if (/[\d.,]\?|\?[.,]?\d/.test(line)) {
+      unread.push([...open.map((o) => o.raw), raw].filter(Boolean).join(" "));
+      open = [];
+      continue;
+    }
 
     let found = findRanges(line);
     const priced = found.length > 0 && TERM.minimum.test(line) && termCount(line) === 1;
@@ -435,7 +459,10 @@ export function parsePriceMessage(
         month = null;
         continue;
       }
-      const heading = unitsOf(line);
+      // Yalnız gerçek fiyat başlığı: "7 gece altı kabul edilmez" gibi bir not bütün fiyatları haftalık yapmasın.
+      const units = unitsOf(line.replace(/\b7\s*(?:gece|gun)(?!lik)[a-z']*/g, " "));
+      const heading =
+        /fiyat|ucret|tarih|donem|\btl\b/.test(line) || line.split(" ").length <= 2 ? units : [];
       if (heading.length && !findAmounts(line.replace(/20[2-9]\d/g, " ")).length) {
         general = heading;
         // Başlık fiyatlardan sonra yazılmışsa ("fiyatlar haftalıktır") öncekiler için de geçerlidir.

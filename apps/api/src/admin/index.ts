@@ -64,16 +64,18 @@ export function createAdminApi(services: AdminServices) {
     menuRoutes(),
     sharedListsRoutes(),
   ];
+  const limit = (maxSize: number) =>
+    bodyLimit({
+      maxSize,
+      onError: () => {
+        throw new AppError("VALIDATION_FAILED", "İstek gövdesi çok büyük.");
+      },
+    });
+  const jsonLimit = limit(64 * 1024);
+  const photoLimit = limit(2 * 1024 * 1024);
   const app = new Hono<AppEnv>()
     .use(attachServices(services))
-    .use(
-      bodyLimit({
-        maxSize: 64 * 1024,
-        onError: () => {
-          throw new AppError("VALIDATION_FAILED", "İstek gövdesi çok büyük.");
-        },
-      }),
-    )
+    .use((c, next) => (c.req.path.endsWith("/prices/read-photo") ? photoLimit : jsonLimit)(c, next))
     .use(csrfGuard(services.adminOrigin));
   for (const router of routers) app.route(router.prefix.replace(/^\/admin\/v1/, ""), router.app);
   const routes: RouteSpec[] = routers.flatMap((r) => r.specs);

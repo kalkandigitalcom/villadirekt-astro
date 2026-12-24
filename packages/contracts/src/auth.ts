@@ -48,6 +48,8 @@ export const MeSchema = z.object({
   siteUrl: z.string().nullable().optional(),
   /** Paneldeki konum haritasının uydu katmanı anahtarı (ArcGIS); yoksa uydu görünümü kapalı. */
   mapSatelliteKey: z.string().nullable().optional(),
+  /** Fotoğraftan fiyat okuma açık mı (sunucuda anahtar tanımlı). */
+  photoReader: z.boolean().optional(),
 });
 export type Me = z.infer<typeof MeSchema>;
 

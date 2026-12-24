@@ -37,6 +37,7 @@ services:
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Villa Direkt}
       MAIL_ADMIN_NOTIFY_TO: ${MAIL_ADMIN_NOTIFY_TO:-}
       MAIL_WORKER_ENABLED: "true"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       TOTP_ISSUER: ${TOTP_ISSUER:-Villa Direkt Panel}
     depends_on:
       redis:

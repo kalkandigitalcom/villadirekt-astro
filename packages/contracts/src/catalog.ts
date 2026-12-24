@@ -316,6 +316,13 @@ export const PriceBulkSchema = z.object({
     .max(100),
   mode: z.enum(["strict", "overwrite"]).default("strict"),
 });
+/** Fiyat listesinin fotoğrafı (tarayıcıda küçültülmüş JPEG, base64). Yanıt: { text }. */
+export const PricePhotoSchema = z.object({
+  data: z
+    .string()
+    .max(1_900_000, "Fotoğraf çok büyük")
+    .regex(/^\/9j\/[A-Za-z0-9+/]+=*$/, "Geçersiz fotoğraf"),
+});
 export const PriceUpdateSchema = z.object({
   ...nightRange,
   nightlyAmount: AmountSchema,

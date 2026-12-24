@@ -2,6 +2,7 @@ import {
   DiscountInputSchema,
   PriceBulkSchema,
   PriceInputSchema,
+  PricePhotoSchema,
   PriceQuerySchema,
   PriceUpdateSchema,
   RangeSchema,
@@ -33,6 +34,8 @@ import { bumpCache } from "../http/cache.ts";
 import type { AppEnv } from "../http/context.ts";
 import { withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
+import { consume, LIMITS } from "../auth/rate-limit.ts";
+import { readPhotoText } from "../integrations/photo-text.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
 import { access, AdminRouter } from "./router.ts";
 import { parseRange, toPriceRule, villaOr404 } from "./villas-routes.ts";
@@ -345,6 +348,18 @@ export function pricesRoutes(): AdminRouter {
     });
     await bumpCache(redis, `villa:${villaId}`, "villas");
     return c.json(await overview(c, villaId), 201);
+  });
+
+  /** Fiyat listesi fotoğrafındaki yazıyı metne döker; hiçbir şey kaydetmez. */
+  r.on("POST", "/:id/prices/read-photo", access.permission("prices.create"), async (c) => {
+    const { db, redis, http, integrations } = c.get("services");
+    const villaId = uuidParam(c, "id");
+    const { data } = await parseBody(c, PricePhotoSchema);
+    await villaOr404(db, villaId);
+    if (!integrations.geminiKey) throw new AppError("CONFLICT", "Fotoğraf okuma açık değil.");
+    await consume(redis, LIMITS.photoRead(c.get("auth").userId));
+    const text = await readPhotoText(http, integrations.geminiKey, { mime: "image/jpeg", data });
+    return c.json({ text });
   });
 
   /** Birden çok dönem tek işlemde: çakışma veya hata olursa hiçbiri yazılmaz. */
