@@ -5,6 +5,7 @@ import {
   UserRolesRequestSchema,
   UserUpdateRequestSchema,
   type UserDetail,
+  type UserInvite,
   type UserSummary,
 } from "@villa/contracts";
 import {
@@ -16,6 +17,7 @@ import {
   type AuthzDecision,
 } from "@villa/domain";
 import {
+  mailOutbox,
   rolePermissions,
   roles,
   sessions,
@@ -27,7 +29,7 @@ import {
 } from "@villa/db/schema";
 import { and, asc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Context } from "hono";
-import { computeAuthorization } from "../auth/authorization.ts";
+import { computeAuthorization, coversAuthorization } from "../auth/authorization.ts";
 import { enqueueAuthMail } from "../auth/mail.ts";
 import { audit } from "../http/audit.ts";
 import type { AppEnv } from "../http/context.ts";
@@ -140,6 +142,7 @@ async function issueToken(
   tx: Tx,
   user: { id: string; email: string; fullName: string },
   purpose: "invite" | "password_reset",
+  options: { createdBy?: string; mail?: boolean } = {},
 ) {
   const services = c.get("services");
   const now = services.now();
@@ -161,20 +164,50 @@ async function issueToken(
     userId: user.id,
     purpose,
     tokenHash: sha256Hex(token),
+    createdByUserId: options.createdBy ?? null,
     expiresAt,
     createdAt: now,
   });
   const path = purpose === "invite" ? "davet" : "sifre-sifirla";
-  await enqueueAuthMail(tx, {
-    template: purpose === "invite" ? "auth.invite" : "auth.password_reset",
-    to: user.email,
-    userId: user.id,
-    payload: {
-      fullName: user.fullName,
-      link: `${services.adminOrigin}/${path}#${token}`,
-      expiresAt: expiresAt.toISOString(),
-    },
+  const template = purpose === "invite" ? "auth.invite" : "auth.password_reset";
+  const link = `${services.adminOrigin}/${path}#${token}`;
+  // Bekleyen eski mailin bağlantısı artık geçersiz: sonradan gidip kullanıcıyı yanıltmasın.
+  await tx
+    .delete(mailOutbox)
+    .where(
+      and(
+        eq(mailOutbox.entityType, "users"),
+        eq(mailOutbox.entityId, user.id),
+        eq(mailOutbox.template, template),
+        inArray(mailOutbox.status, ["pending", "failed"]),
+      ),
+    );
+  if (options.mail !== false)
+    await enqueueAuthMail(tx, {
+      template,
+      to: user.email,
+      userId: user.id,
+      payload: { fullName: user.fullName, link, expiresAt: expiresAt.toISOString() },
+    });
+  return { link, expiresAt: expiresAt.toISOString() };
+}
+
+/**
+ * Davet: bağlantı daveti yapana da döner (WhatsApp vb. ile iletebilsin). Mail sağlayıcısı bağlı değilse
+ * kuyruğa yazılmaz: mail açıldığında süresi dolmuş davet gitmesin. Daveti yapan kaydedilir; kabul anında
+ * hesabın yetkisi onunkini aşıyorsa bağlantı reddedilir (bkz. `setPasswordWithToken`).
+ */
+async function issueInvite(
+  c: Context<AppEnv>,
+  tx: Tx,
+  user: { id: string; email: string; fullName: string },
+): Promise<UserInvite> {
+  const emailed = c.get("services").mailer.name !== "paused";
+  const issued = await issueToken(c, tx, user, "invite", {
+    createdBy: c.get("auth").userId,
+    mail: emailed,
   });
+  return { ...issued, emailed };
 }
 
 async function assertEmailFree(c: Context<AppEnv>, email: string, exceptId?: string) {
@@ -237,7 +270,7 @@ export function usersRoutes(): AdminRouter {
     c.json(await detail(c, uuidParam(c, "id"))),
   );
 
-  /** Davet: kullanıcı e-postadaki bağlantıyla şifresini belirler, ilk girişte 2FA kurar. */
+  /** Davet: kullanıcı e-postadaki veya elden iletilen bağlantıyla şifresini belirler, ilk girişte 2FA kurar. */
   r.on("POST", "/", access.permission("users.create"), async (c) => {
     const { db } = c.get("services");
     const auth = c.get("auth");
@@ -246,7 +279,7 @@ export function usersRoutes(): AdminRouter {
     const roleRows = await rolesByIds(c, input.roleIds);
     for (const role of roleRows) enforce(canChangeUserRole(auth.authz, "(yeni)", role));
 
-    const id = await withActor(db, auth.userId, async (tx) => {
+    const { id, invite } = await withActor(db, auth.userId, async (tx) => {
       const created = single(
         await tx
           .insert(users)
@@ -255,10 +288,9 @@ export function usersRoutes(): AdminRouter {
       );
       for (const role of roleRows)
         await tx.insert(userRoles).values({ userId: created.id, roleId: role.id });
-      await issueToken(c, tx, created, "invite");
-      return created.id;
+      return { id: created.id, invite: await issueInvite(c, tx, created) };
     });
-    return c.json(await detail(c, id), 201);
+    return c.json({ ...(await detail(c, id)), invite }, 201);
   });
 
   r.on("PATCH", "/:id", access.permission("users.update"), async (c) => {
@@ -304,7 +336,14 @@ export function usersRoutes(): AdminRouter {
     const auth = c.get("auth");
     const id = uuidParam(c, "id");
     guardAccount(c, await loadTarget(db, id), "delete");
-    await withActor(db, auth.userId, (tx) => tx.delete(users).where(eq(users.id, id)));
+    await withActor(db, auth.userId, async (tx) => {
+      // Silinen kişinin gönderdiği, henüz kullanılmamış davet bağlantıları da geçersiz olur.
+      await tx
+        .update(userTokens)
+        .set({ usedAt: c.get("services").now() })
+        .where(and(eq(userTokens.createdByUserId, id), isNull(userTokens.usedAt)));
+      await tx.delete(users).where(eq(users.id, id));
+    });
     return c.body(null, 204);
   });
 
@@ -413,8 +452,12 @@ export function usersRoutes(): AdminRouter {
     const row = await loadTarget(db, id);
     if (!row.invitationPending || !row.isActive)
       throw new AppError("CONFLICT", "Bu kullanıcı daveti zaten kabul etmiş veya pasif.");
-    await withActor(db, auth.userId, async (tx) => {
-      await issueToken(c, tx, row, "invite");
+    // Bağlantıyı gören kişi hesabı açabilir: kendisinden yetkili bir hesap için bağlantı alamaz.
+    const { authz } = await computeAuthorization(db, id, true, c.get("services").now());
+    if (!coversAuthorization(auth.authz, authz))
+      enforce({ ok: false, reason: authz.isSuperAdmin ? "SUPER_ADMIN_ONLY" : "ESCALATION" });
+    const invite = await withActor(db, auth.userId, async (tx) => {
+      const issued = await issueInvite(c, tx, row);
       await audit(tx, c, {
         action: "user.invite.resent",
         actorId: auth.userId,
@@ -422,8 +465,9 @@ export function usersRoutes(): AdminRouter {
         entityId: id,
         entityTitle: row.email,
       });
+      return issued;
     });
-    return c.body(null, 202);
+    return c.json(invite);
   });
 
   r.on("POST", "/:id/password-reset", access.permission("users.reset_credentials"), async (c) => {

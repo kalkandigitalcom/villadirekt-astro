@@ -36,6 +36,15 @@ export const UserDetailSchema = UserSummarySchema.extend({
 });
 export type UserDetail = z.infer<typeof UserDetailSchema>;
 
+/** Davet: bağlantı yalnız bu yanıtta görünür (veritabanında hash'i durur). `emailed`: e-posta da kuyruğa yazıldı mı. */
+export const UserInviteSchema = z.object({
+  link: z.string(),
+  expiresAt: z.string(),
+  emailed: z.boolean(),
+});
+export type UserInvite = z.infer<typeof UserInviteSchema>;
+export type UserCreateResponse = UserDetail & { invite: UserInvite };
+
 export const UserListQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   status: z.enum(["active", "inactive", "all"]).default("active"),

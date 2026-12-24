@@ -14,7 +14,11 @@ import {
 import { sessions, siteSettings, totpRecoveryCodes, userTokens, users } from "@villa/db/schema";
 import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { Context } from "hono";
-import { loadAuthorization } from "../auth/authorization.ts";
+import {
+  computeAuthorization,
+  coversAuthorization,
+  loadAuthorization,
+} from "../auth/authorization.ts";
 import {
   endChallenge,
   failChallenge,
@@ -177,7 +181,12 @@ async function setPasswordWithToken(c: Context<AppEnv>, purpose: "invite" | "pas
   const { token, newPassword } = await parseBody(c, TokenPasswordRequestSchema);
   const now = services.now();
   const [row] = await services.db
-    .select({ id: userTokens.id, userId: users.id, email: users.email })
+    .select({
+      id: userTokens.id,
+      userId: users.id,
+      email: users.email,
+      createdBy: userTokens.createdByUserId,
+    })
     .from(userTokens)
     .innerJoin(users, eq(users.id, userTokens.userId))
     .where(
@@ -190,6 +199,22 @@ async function setPasswordWithToken(c: Context<AppEnv>, purpose: "invite" | "pas
       ),
     );
   if (!row) throw invalidLink();
+  // Daveti yapan bağlantıyı görmüştür. Hesaba sonradan onunkini aşan yetki verildiyse (veya daveti yapan
+  // pasife alındıysa) o bağlantıyla hesap açılamaz; yetkili biri yeni davet oluşturur.
+  if (purpose === "invite" && row.createdBy) {
+    const [inviter] = await services.db
+      .select({ isActive: users.isActive })
+      .from(users)
+      .where(eq(users.id, row.createdBy));
+    const actor = await computeAuthorization(
+      services.db,
+      row.createdBy,
+      inviter?.isActive ?? false,
+      now,
+    );
+    const target = await computeAuthorization(services.db, row.userId, true, now);
+    if (!coversAuthorization(actor.authz, target.authz)) throw invalidLink();
+  }
   assertPasswordPolicy(newPassword, row.email);
   const passwordHash = await hashPassword(newPassword);
 

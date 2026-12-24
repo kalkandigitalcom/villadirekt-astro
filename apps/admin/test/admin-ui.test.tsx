@@ -65,6 +65,55 @@ describe("kullanıcılar", () => {
   });
 });
 
+describe("davet", () => {
+  const invite = (emailed: boolean) => ({
+    link: "https://panel.test/davet#gizli-kod",
+    expiresAt: "2026-12-27T10:00:00Z",
+    emailed,
+  });
+  const detail = (o: object = {}) => ({
+    ...user(2, { invitationPending: true, totpEnabled: false, ...o }),
+    createdAt: "2026-01-01T00:00:00Z",
+    overrides: [],
+    effectivePermissions: [],
+  });
+
+  it("bekleyen davet: bağlantı oluşturulur; WhatsApp ve e-posta metni bağlantıyı eksiksiz taşır", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me([...ALL, "users.view", "users.create", "users.reset_credentials"]) },
+      "GET /users/*": { body: detail() },
+      "POST /users/*/invite": { body: invite(false) },
+    });
+    renderAt(`/kullanicilar/${U(2)}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Davet bağlantısı oluştur" }));
+    expect(((await screen.findByLabelText("Davet bağlantısı")) as HTMLInputElement).value).toBe(
+      invite(false).link,
+    );
+    expect(calls.some((c) => c.path === `/users/${U(2)}/invite`)).toBe(true);
+    expect(screen.getByText(/E-posta gönderimi henüz açık değil/)).toBeTruthy();
+    const wa = screen.getByRole("link", { name: "WhatsApp ile gönder" }) as HTMLAnchorElement;
+    expect(new URL(wa.href).searchParams.get("text")).toContain(invite(false).link);
+    const mail = screen.getByRole("link", { name: /Kendi e-postanızla/ }) as HTMLAnchorElement;
+    expect(decodeURIComponent(mail.href)).toContain(invite(false).link);
+    // Şifresi olmayan hesapta şifre sıfırlama anlamsız.
+    expect(screen.queryByRole("button", { name: "Şifre sıfırlama gönder" })).toBeNull();
+  });
+
+  it("yeni davet: oluşturunca bağlantı aynı pencerede gösterilir", async () => {
+    mockApi({
+      "GET /me": { body: me([...ALL, "users.view", "users.create"]) },
+      "GET /users": { body: [] },
+      "GET /roles": { body: [] },
+      "POST /users": { status: 201, body: { ...detail(), invite: invite(true) } },
+    });
+    renderAt("/kullanicilar");
+    fireEvent.click(await screen.findByRole("button", { name: "Kullanıcı davet et" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Davet oluştur" }));
+    expect(await screen.findByLabelText("Davet bağlantısı")).toBeTruthy();
+    expect(screen.getByText(/e-postayla da gönderiliyor/)).toBeTruthy();
+  });
+});
+
 describe("roller", () => {
   it("rol kartları: sistem/tüm izin rozetleri, sayılar; kullanıcısı olan rol silinemez", async () => {
     mockApi({

@@ -51,6 +51,15 @@ export async function loadAuthorization(
   return authz;
 }
 
+/** `actor`, `target`ın tüm yetkilerine sahip mi? (Super Admin'i yalnız Super Admin karşılar.) */
+export function coversAuthorization(
+  actor: EffectiveAuthorization,
+  target: EffectiveAuthorization,
+): boolean {
+  if (actor.isSuperAdmin) return true;
+  return !target.isSuperAdmin && [...target.permissions].every((p) => actor.permissions.has(p));
+}
+
 /** Rol ve ek izin/kısıtlama kayıtlarından etkin izinleri hesaplar (önbelleksiz). */
 export async function computeAuthorization(
   db: Database,

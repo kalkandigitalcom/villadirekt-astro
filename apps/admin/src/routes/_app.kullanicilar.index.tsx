@@ -1,4 +1,4 @@
-import type { Role, UserSummary } from "@villa/contracts";
+import type { Role, UserCreateResponse, UserSummary } from "@villa/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -9,6 +9,7 @@ import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
 import { Badge, Button, Checkbox, Modal, TextField } from "../components/ui.tsx";
 import { initials } from "../features/inquiries.tsx";
+import { InviteShare } from "../features/users/invite.tsx";
 import { get, post, qs } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
@@ -184,11 +185,28 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const roles = useRoles();
   const [f, setF] = useState({ email: "", fullName: "", roleIds: [] as string[] });
-  const m = useAction(() => post<{ id: string }>("/users", f), {
-    success: "Davet e-postası gönderildi.",
+  const m = useAction(() => post<UserCreateResponse>("/users", f), {
+    success: "Kullanıcı eklendi.",
     invalidate: [["users"]],
-    onSuccess: (u) => void navigate({ to: "/kullanicilar/$id", params: { id: u.id } }),
   });
+  if (m.data) {
+    const user = m.data;
+    const open = () => void navigate({ to: "/kullanicilar/$id", params: { id: user.id } });
+    return (
+      <Modal
+        open
+        title="Davet hazır"
+        onClose={open}
+        footer={
+          <Button variant="primary" onClick={open}>
+            Bitti
+          </Button>
+        }
+      >
+        <InviteShare invite={user.invite} fullName={user.fullName} email={user.email} />
+      </Modal>
+    );
+  }
   return (
     <Modal
       open
@@ -198,7 +216,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
         <>
           <Button onClick={onClose}>Vazgeç</Button>
           <Button variant="primary" busy={m.isPending} onClick={() => m.mutate(undefined)}>
-            Davet gönder
+            Davet oluştur
           </Button>
         </>
       }

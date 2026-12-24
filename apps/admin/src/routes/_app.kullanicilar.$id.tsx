@@ -18,6 +18,7 @@ import {
   TextField,
 } from "../components/ui.tsx";
 import { initials } from "../features/inquiries.tsx";
+import { InviteCard } from "../features/users/invite.tsx";
 import { del, get, patch, post, put } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
@@ -57,7 +58,6 @@ function UserPage() {
     "Kullanıcı pasife alındı; oturumları kapatıldı.",
   );
   const activate = useUserAction(id, "/activate", "Kullanıcı aktifleştirildi.");
-  const resend = useUserAction(id, "/invite", "Davet yeniden gönderildi.");
   const reset = useUserAction(id, "/password-reset", "Şifre sıfırlama bağlantısı gönderildi.");
   const mfa = useUserAction(id, "/mfa-reset", "2FA sıfırlandı; oturumlar kapatıldı.");
   const revoke = useUserAction(id, "/sessions/revoke", "Tüm oturumlar kapatıldı.");
@@ -117,6 +117,9 @@ function UserPage() {
                 )
               }
             />
+            {u.invitationPending && u.isActive && can("users.create") ? (
+              <InviteCard user={u} />
+            ) : null}
             <div className="grid grid-2">
               <Card title="Hesap ve güvenlik">
                 <ul className="sec-list" aria-label="Güvenlik durumu">
@@ -151,42 +154,29 @@ function UserPage() {
                     ["Oluşturma", formatDateTime(u.createdAt)],
                   ]}
                 />
-                {!self && can("users.reset_credentials", "users.create") ? (
+                {!self && !u.invitationPending && can("users.reset_credentials") ? (
                   <div className="row sec-actions">
-                    {u.invitationPending && can("users.create") ? (
-                      <Button
-                        size="sm"
-                        busy={resend.isPending}
-                        onClick={() => resend.mutate(undefined)}
-                      >
-                        Daveti yeniden gönder
-                      </Button>
-                    ) : null}
-                    {can("users.reset_credentials") ? (
-                      <>
-                        <Button
-                          size="sm"
-                          busy={reset.isPending}
-                          onClick={() => reset.mutate(undefined)}
-                        >
-                          Şifre sıfırlama gönder
-                        </Button>
-                        <Button
-                          size="sm"
-                          busy={mfa.isPending}
-                          onClick={() => confirm("2FA sıfırlansın mı?") && mfa.mutate(undefined)}
-                        >
-                          2FA sıfırla
-                        </Button>
-                        <Button
-                          size="sm"
-                          busy={revoke.isPending}
-                          onClick={() => revoke.mutate(undefined)}
-                        >
-                          Oturumları kapat
-                        </Button>
-                      </>
-                    ) : null}
+                    <Button
+                      size="sm"
+                      busy={reset.isPending}
+                      onClick={() => reset.mutate(undefined)}
+                    >
+                      Şifre sıfırlama gönder
+                    </Button>
+                    <Button
+                      size="sm"
+                      busy={mfa.isPending}
+                      onClick={() => confirm("2FA sıfırlansın mı?") && mfa.mutate(undefined)}
+                    >
+                      2FA sıfırla
+                    </Button>
+                    <Button
+                      size="sm"
+                      busy={revoke.isPending}
+                      onClick={() => revoke.mutate(undefined)}
+                    >
+                      Oturumları kapat
+                    </Button>
                   </div>
                 ) : null}
               </Card>
