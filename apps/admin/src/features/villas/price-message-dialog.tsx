@@ -4,8 +4,8 @@ import { Button, Checkbox, Modal, SelectField } from "../../components/ui.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { ApiError, errorMessage, post, put } from "../../lib/api.ts";
 import { useCan, useMe } from "../../lib/auth.ts";
-import { todayIso } from "../../lib/dates.ts";
-import { formatDate, formatMoneyShort, minorToAmount } from "../../lib/format.ts";
+import { rangeTr, todayIso } from "../../lib/dates.ts";
+import { formatMoneyShort, minorToAmount } from "../../lib/format.ts";
 import { photoToJpeg } from "../../lib/photo.ts";
 import { villaSaveBody } from "./general-form.tsx";
 import { overlapping, type PriceRow } from "./price-calendar.tsx";
@@ -432,9 +432,7 @@ export function MessagePricesDialog({
               <tbody>
                 {r.periods.map((p) => (
                   <tr key={p.firstNight}>
-                    <td>
-                      {formatDate(p.firstNight)} – {formatDate(p.lastNight)}
-                    </td>
+                    <td>{rangeTr(p.firstNight, p.lastNight)}</td>
                     <td>{p.nights}</td>
                     <td>
                       {formatMoneyShort(p.nightlyMinor, p.currency)}

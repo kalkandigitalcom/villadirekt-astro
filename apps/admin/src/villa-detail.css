@@ -324,6 +324,15 @@
   padding: 16px 20px 0;
   border-bottom: 0;
 }
+.vd .pc-row-range {
+  flex-wrap: wrap;
+  font-size: 1.1rem;
+}
+.vd .pc-row-range small {
+  color: var(--kd-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
 .vd .room-card-body {
   padding: 14px 20px 20px;
 }
@@ -846,5 +855,25 @@
   .pm-out {
     max-height: none;
     overflow: visible;
+  }
+}
+
+/* Dönem kartı: başlık uzun olsa da Düzenle/Sil yan yana kalır */
+.vd .room-card-head > .row {
+  flex: none;
+  flex-wrap: nowrap;
+}
+@media (max-width: 640px) {
+  .vd .pc-row-range {
+    display: block;
+    font-size: 1rem;
+  }
+  .vd .pc-row-range .pc-sw {
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .vd .pc-row-range small {
+    display: block;
   }
 }

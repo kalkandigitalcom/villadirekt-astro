@@ -15,7 +15,7 @@ import {
 import { villaSaveBody } from "./general-form.tsx";
 import { MessagePricesDialog } from "./price-message-dialog.tsx";
 import type { VillaDetail } from "./types.ts";
-import { isIsoDate } from "../../lib/dates.ts";
+import { isIsoDate, rangeTr } from "../../lib/dates.ts";
 import { useAction } from "../../lib/mutation.ts";
 import {
   type DiscountRow,
@@ -260,7 +260,8 @@ export function VillaPrices({
                     <div className="room-card-head">
                       <h4 className="pc-row-range">
                         <i className={`pc-sw ${priceTone(i)}`} aria-hidden />
-                        {i + 1}. Dönem
+                        {rangeTr(p.firstNight, p.lastNight)}
+                        <small>{i + 1}. Dönem</small>
                       </h4>
                       <span className="row">
                         {can("prices.update") ? (
@@ -331,7 +332,8 @@ export function VillaPrices({
                     <div className="room-card-head">
                       <h4 className="pc-row-range">
                         <i className="pc-sw pc-sw-disc" aria-hidden />
-                        {i + 1}. İndirim
+                        {rangeTr(d.firstNight, d.lastNight)}
+                        <small>{i + 1}. İndirim</small>
                       </h4>
                       {can("prices.delete") ? (
                         <Button

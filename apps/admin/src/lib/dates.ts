@@ -107,6 +107,16 @@ export function longTr(iso: string) {
 export function shortTr(iso: string, withYear = false) {
   return `${Number(iso.slice(8, 10))} ${MONTHS_TR_SHORT[monthIndex(iso)]}${withYear ? ` ${iso.slice(0, 4)}` : ""}`;
 }
+/** Dönemin yazıyla okunuşu: "15 – 30 Nisan 2027", "15 Haziran – 15 Eylül 2027", "31 Aralık 2027". */
+export function rangeTr(first: string, last: string): string {
+  const day = (iso: string) => String(Number(iso.slice(8, 10)));
+  const month = (iso: string) => MONTHS_TR[monthIndex(iso)] ?? "";
+  const end = `${day(last)} ${month(last)} ${last.slice(0, 4)}`;
+  if (first === last) return end;
+  if (first.slice(0, 7) === last.slice(0, 7)) return `${day(first)} – ${end}`;
+  const sameYear = first.slice(0, 4) === last.slice(0, 4);
+  return `${day(first)} ${month(first)}${sameYear ? "" : ` ${first.slice(0, 4)}`} – ${end}`;
+}
 export const monthTitle = (month: string) => `${MONTHS_TR[monthIndex(month)]} ${yearOf(month)}`;
 
 /**

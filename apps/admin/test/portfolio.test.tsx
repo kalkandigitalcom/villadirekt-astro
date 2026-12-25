@@ -379,7 +379,7 @@ describe("villa detayı", () => {
           "2027\n1-14 Haziran 6.500 TL\n15-30 Haziran 8.500 TL\nminumum 3 gece\n7 gece altı temizlik ücreti 4.000₺\n8 kişilik",
       },
     });
-    expect(screen.getByText("01.06.2027 – 14.06.2027")).toBeTruthy();
+    expect(screen.getByText("1 – 14 Haziran 2027")).toBeTruthy();
     expect(screen.getByText("₺4.000, 7 geceden itibaren ücretsiz")).toBeTruthy();
     expect(screen.getByText("8 kişilik")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: /Minimum konaklama/ }));
