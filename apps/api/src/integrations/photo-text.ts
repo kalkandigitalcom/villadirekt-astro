@@ -92,7 +92,7 @@ export async function readPhotoText(
     if (res.status === 401 || res.status === 403 || /api key/i.test(reply.error?.message ?? ""))
       throw new AppError(
         "CONFLICT",
-        "Google anahtarı geçersiz. Coolify'daki GEMINI_API_KEY'i kontrol edin.",
+        "Google anahtarı geçersiz. Yeni bir anahtar alıp yazılımcınıza iletin.",
       );
   }
   if (last === 429)

@@ -331,6 +331,12 @@ describe("villa detayı", () => {
     });
     renderAt(`/villalar/${ID}?tab=fiyatlar`);
     fireEvent.click(await screen.findByRole("button", { name: "Mesajdan gir" }));
+    // Anahtar tanımlı değil: düğme yine görünür, nasıl açılacağını anlatır.
+    expect(screen.queryByRole("link", { name: "Google AI Studio" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Fotoğraf ekle" }));
+    expect(screen.getByRole("link", { name: "Google AI Studio" }).getAttribute("href")).toBe(
+      "https://aistudio.google.com/apikey",
+    );
     fireEvent.change(screen.getByLabelText("Mesaj"), {
       target: {
         value:

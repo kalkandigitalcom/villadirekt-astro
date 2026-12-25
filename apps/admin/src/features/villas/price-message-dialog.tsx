@@ -117,11 +117,16 @@ export function MessagePricesDialog({
   const [photo, setPhoto] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [setup, setSetup] = useState(false); // anahtar yokken: nasıl açılacağı
   useEffect(() => () => void (photo && URL.revokeObjectURL(photo)), [photo]);
 
   /** Fotoğraftaki yazı mesaj kutusuna eklenir; gerisi yazılmış mesajla aynıdır. */
   const readPhoto = async (file: File | null | undefined) => {
     if (!file || reading) return;
+    if (!photoOn) {
+      setSetup(true);
+      return;
+    }
     setPhotoError(null);
     let data: string;
     try {
@@ -145,7 +150,7 @@ export function MessagePricesDialog({
     }
   };
   const imageIn = (d: DataTransfer | null) =>
-    photoOn ? [...(d?.files ?? [])].find((f) => f.type.startsWith("image/")) : undefined;
+    [...(d?.files ?? [])].find((f) => f.type.startsWith("image/"));
 
   const today = todayIso();
   const r = useMemo(
@@ -222,7 +227,7 @@ export function MessagePricesDialog({
       <div className="pm">
         <div
           className="pm-in"
-          onDragOver={(e) => photoOn && e.preventDefault()}
+          onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             const file = imageIn(e.dataTransfer);
             if (!file) return;
@@ -238,11 +243,14 @@ export function MessagePricesDialog({
         >
           <div className="pm-head">
             <label htmlFor="pm-text">Mesaj</label>
-            {photoOn ? (
-              <Button size="sm" busy={reading} onClick={() => picker.current?.click()}>
-                {reading ? "Fotoğraf okunuyor…" : photo ? "Başka fotoğraf" : "Fotoğraf ekle"}
-              </Button>
-            ) : null}
+            <Button
+              size="sm"
+              busy={reading}
+              {...(photoOn ? {} : { "aria-expanded": setup })}
+              onClick={() => (photoOn ? picker.current?.click() : setSetup(!setup))}
+            >
+              {reading ? "Fotoğraf okunuyor…" : photo ? "Başka fotoğraf" : "Fotoğraf ekle"}
+            </Button>
             <input
               ref={picker}
               type="file"
@@ -255,6 +263,27 @@ export function MessagePricesDialog({
               }}
             />
           </div>
+          {setup && !photoOn ? (
+            <div className="alert alert-info pm-setup" role="status">
+              <strong>Fotoğraf okuma henüz açık değil</strong>
+              <p>Google&apos;dan ücretsiz bir anahtar almanız gerekiyor. Bir kez yapılır:</p>
+              <ol>
+                <li>
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Google AI Studio
+                  </a>
+                  &apos;ya Google hesabınızla girin veya kaydolun.
+                </li>
+                <li>“Create API key” deyip anahtarı kopyalayın. Kart eklemeyin.</li>
+                <li>Anahtarı yazılımcınıza iletin, fotoğraf okumayı o açar.</li>
+              </ol>
+              <p>Anahtar şifre gibidir, yazılımcınızdan başkasına vermeyin.</p>
+            </div>
+          ) : null}
           {photoError ? (
             <div className="alert alert-error" role="alert">
               {photoError}

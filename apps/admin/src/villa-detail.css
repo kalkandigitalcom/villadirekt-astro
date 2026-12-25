@@ -698,6 +698,20 @@
   gap: 12px;
   min-height: 32px;
 }
+.pm-setup {
+  display: block;
+  font-size: 0.92rem;
+}
+.pm-setup p {
+  margin: 6px 0;
+}
+.pm-setup ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.pm-setup li {
+  margin: 4px 0;
+}
 .pm-photo {
   display: block;
   overflow: hidden;
@@ -721,6 +735,9 @@
   border-radius: 14px;
   line-height: 1.6;
   resize: none;
+}
+.pm-setup ~ textarea {
+  min-height: 150px;
 }
 .pm-photo ~ textarea {
   min-height: 220px;
