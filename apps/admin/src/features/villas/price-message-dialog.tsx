@@ -362,7 +362,7 @@ export function MessagePricesDialog({
           <label htmlFor="pm-text">{photo ? "Okunan yazı" : "Ya da mesajı yapıştırın"}</label>
           <textarea
             id="pm-text"
-            autoFocus
+            data-autofocus
             spellCheck={false}
             placeholder={
               "Mal sahibinin mesajını olduğu gibi yapıştırın.\n\n15 – 30 Nisan  3.500 TL\n1 – 14 Mayıs  4.500 TL\nminimum 3 gece\n7 gece altı temizlik 4.000 TL\ndepozito 5 bin\nkomisyon %20"

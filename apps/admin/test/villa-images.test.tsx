@@ -294,6 +294,7 @@ describe("Drive linkinden fotoğraf aktarma", () => {
     );
     renderAt(`/villalar/${ID}?tab=gorseller`);
     fireEvent.click(await screen.findByRole("button", { name: BUTTON }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Google Drive linki"));
     fireEvent.paste(screen.getByLabelText("Google Drive linki"), {
       clipboardData: { getData: () => ` ${LINK}\n` },
     });

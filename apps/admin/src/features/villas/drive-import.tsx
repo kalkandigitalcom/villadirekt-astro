@@ -200,7 +200,7 @@ export function DriveImportDialog({
             label="Google Drive linki"
             placeholder="https://drive.google.com/drive/folders/…"
             value={url}
-            autoFocus
+            data-autofocus
             inputMode="url"
             autoComplete="off"
             disabled={running}

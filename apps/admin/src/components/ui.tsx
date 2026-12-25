@@ -265,8 +265,11 @@ export function Modal({
     if (!open || !d) return;
     const opener = document.activeElement as HTMLElement | null;
     if (!d.open) {
+      // React `autoFocus`u pencere açılmadan uygular; showModal ise odağı ilk düğmeye (kapat) verir.
+      const wanted = d.querySelector<HTMLElement>("[data-autofocus]");
       if (typeof d.showModal === "function") d.showModal();
       else d.setAttribute("open", "");
+      wanted?.focus();
     }
     // Kapanış/kaldırılışta odak açan öğeye döner (koşullu render'da da çalışır).
     return () => {
