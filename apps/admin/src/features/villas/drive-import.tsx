@@ -4,15 +4,10 @@ import { Icon } from "../../components/icon.tsx";
 import { Button, Modal, TextField } from "../../components/ui.tsx";
 import { errorMessage, post } from "../../lib/api.ts";
 import { useMe } from "../../lib/auth.ts";
-import { PaidPromo, type LockedText } from "./paid-promo.tsx";
+import { DRIVE_LOCKED, DriveDemo } from "./paid-features.tsx";
+import { PaidPromo } from "./paid-promo.tsx";
 import { uploadImage } from "./upload-image.ts";
 import { isZip, previewOf, readZips, type ZipPhotos } from "./zip-photos.ts";
-
-export const DRIVE_LOCKED: LockedText = {
-  what: "Ev sahibinin Google Drive linkini ya da ZIP dosyasını vererek bütün fotoğrafları tek seferde villaya eklersiniz.",
-  meanwhile: "Bu sırada fotoğrafları bilgisayarınızdan yüklemeye devam edebilirsiniz.",
-  ask: "Merhaba, villa panelindeki Drive linkinden ve ZIP’ten fotoğraf aktarma özelliğini açtırmak istiyorum.",
-};
 
 export function DrivePromo({ onOpen }: { onOpen: () => void }) {
   return (
@@ -25,19 +20,7 @@ export function DrivePromo({ onOpen }: { onOpen: () => void }) {
       onOpen={onOpen}
       locked={DRIVE_LOCKED}
     >
-      <div className="drv-link">
-        <span>drive.google.com/…/villa</span>
-        <span>fotograflar.zip</span>
-      </div>
-      <div className="drv-grid">
-        {["#7cc4f5", "#f6c667", "#8fd6a8", "#f3a683", "#a9b8ff", "#6fd3d0"].map((tint) => (
-          <svg key={tint} viewBox="0 0 48 36">
-            <rect width="48" height="36" rx="6" fill={tint} />
-            <circle cx="36" cy="10" r="4" fill="#fff" />
-            <path d="M4 32 17 16l9 10 6-6 12 12z" fill="#fff" opacity=".85" />
-          </svg>
-        ))}
-      </div>
+      <DriveDemo />
     </PaidPromo>
   );
 }

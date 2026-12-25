@@ -5,6 +5,7 @@ import { EmptyState, QueryView } from "../../components/states.tsx";
 import { Button, Card, Checkbox, Modal, SelectField, TextField } from "../../components/ui.tsx";
 import { del, get, post, put } from "../../lib/api.ts";
 import { useCan } from "../../lib/auth.ts";
+import { PRICE_LOCKED, PriceDemo } from "./paid-features.tsx";
 import { PaidPromo } from "./paid-promo.tsx";
 import {
   amountToMinor,
@@ -194,13 +195,6 @@ function currenciesOf(prices: PriceRow[]) {
   return { main, latest };
 }
 
-/** Tanıtımdaki örnek: solda gelen mesaj satırı, sağda ondan çıkan dönem. */
-const PROMO_ROWS = [
-  ["1-15 haziran 8.000", "1 – 15 Haziran", "₺8.000"],
-  ["16-30 haziran 9.500", "16 – 30 Haziran", "₺9.500"],
-  ["temmuz ağustos 12.000", "1 Temmuz – 31 Ağustos", "₺12.000"],
-] as const;
-
 /** Mesajdan / fotoğraftan fiyat girişini anlatan alan; örnek yalnız görseldir. */
 function MessagePromo({ onOpen }: { onOpen: () => void }) {
   return (
@@ -211,24 +205,9 @@ function MessagePromo({ onOpen }: { onOpen: () => void }) {
       button="Mesajdan veya fotoğraftan gir"
       icon="M4 5.5h16v10.5H11l-4.5 3.5V16H4z M8 9.2h8 M8 12.3h5"
       onOpen={onOpen}
-      locked={{
-        what: "Ev sahibinin mesajını yapıştırarak ya da fiyat listesinin fotoğrafını yükleyerek bütün dönemleri tek seferde girersiniz.",
-        meanwhile: "Bu sırada fiyatları “Dönem ekle” ile girmeye devam edebilirsiniz.",
-        ask: "Merhaba, villa panelindeki mesajdan ve fotoğraftan fiyat girme özelliğini açtırmak istiyorum.",
-      }}
+      locked={PRICE_LOCKED}
     >
-      <div className="mp-msg">
-        {PROMO_ROWS.map(([line]) => (
-          <span key={line}>{line}</span>
-        ))}
-      </div>
-      <div className="mp-out">
-        {PROMO_ROWS.map(([line, range, price]) => (
-          <span key={line}>
-            {range} <b>{price}</b>
-          </span>
-        ))}
-      </div>
+      <PriceDemo />
     </PaidPromo>
   );
 }

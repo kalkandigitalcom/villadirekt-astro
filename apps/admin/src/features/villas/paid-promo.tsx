@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
 import { Button, Modal } from "../../components/ui.tsx";
 import { useMe } from "../../lib/auth.ts";
+import "../../paid.css";
 
 export interface LockedText {
   /** Özelliğin ne yaptığı. */

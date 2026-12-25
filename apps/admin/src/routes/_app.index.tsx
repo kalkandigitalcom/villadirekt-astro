@@ -19,6 +19,7 @@ import {
   upcomingMovements,
   type Movement,
 } from "../features/dashboard/data.ts";
+import { Offers } from "../features/dashboard/offers.tsx";
 import type { AuditEvent, Dashboard, StayRow } from "../features/dashboard/types.ts";
 import { CountUp, DashEmpty, Icons, MoreLink } from "../features/dashboard/widgets.tsx";
 import { useVillaOptions, villaLabel } from "../features/reservations/hooks.ts";
@@ -100,6 +101,7 @@ function DashboardPage() {
         <div className="dh">
           <Hero d={q.data} name={firstName(me?.user.fullName)} tonight={tonight} />
           <Today d={q.data} />
+          <Offers />
           {q.data.reservations ? (
             <Section
               title="Önümüzdeki 30 gece"
