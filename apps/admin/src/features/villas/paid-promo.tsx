@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Button, Modal } from "../../components/ui.tsx";
 import { useMe } from "../../lib/auth.ts";
 
-interface LockedText {
+export interface LockedText {
   /** Özelliğin ne yaptığı. */
   what: string;
   /** Kilitliyken işin nasıl yapılacağı. */
@@ -88,7 +88,7 @@ export function PaidPromo({
 }
 
 /** Özellik kapalıyken: ne olduğu ve nasıl açtırılacağı. */
-function LockedDialog({
+export function LockedDialog({
   text,
   whatsapp,
   onClose,

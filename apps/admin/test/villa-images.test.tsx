@@ -273,7 +273,7 @@ describe("Drive linkinden fotoğraf aktarma", () => {
     ...more,
   });
   const LINK = "https://drive.google.com/drive/folders/1HUIg8qmexSvNcs?usp=sharing";
-  const BUTTON = "Drive linkinden aktar";
+  const BUTTON = "Drive linki veya ZIP’ten aktar";
 
   it("link yapıştırılınca liste gelir; seçilenler sırayla aktarılır, olmayanın nedeni yazar", async () => {
     let n = 0;
@@ -336,5 +336,26 @@ describe("Drive linkinden fotoğraf aktarma", () => {
     fireEvent.change(screen.getByLabelText("Google Drive linki"), { target: { value: LINK } });
     fireEvent.click(screen.getByRole("button", { name: "Fotoğrafları getir" }));
     expect(await screen.findByText("Bu bağlantı açılamadı.")).toBeTruthy();
+  });
+
+  it("fotoğraf alanına bırakılan ZIP pencereyi açar; kilitliyse ücretli olduğu yazar", async () => {
+    const zip = new File(["bozuk"], "villa.zip", { type: "application/zip" });
+    const drop = async () => {
+      const zone = (await screen.findByText("Görselleri buraya sürükleyip bırakın")).closest(
+        ".dropzone",
+      )!;
+      fireEvent.drop(zone, { dataTransfer: { types: ["Files"], files: [zip] } });
+    };
+    const calls = mockApi(base({ allowed: false, enabled: false, ready: true, whatsapp: null }));
+    renderAt(`/villalar/${ID}?tab=gorseller`);
+    await drop();
+    expect(await screen.findByText("Bu özellik ücretlidir")).toBeTruthy();
+    cleanup();
+    mockApi(base());
+    renderAt(`/villalar/${ID}?tab=gorseller`);
+    await drop();
+    expect(await screen.findByLabelText("Google Drive linki")).toBeTruthy();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 });

@@ -1076,7 +1076,11 @@ const PAID_FEATURES = [
     title: "Mesajdan ve fotoğraftan fiyat girişi",
     where: "Villa → Fiyatlar",
   },
-  { key: "driveImport", title: "Drive linkinden fotoğraf aktarma", where: "Villa → Görseller" },
+  {
+    key: "driveImport",
+    title: "Drive linkinden ve ZIP’ten fotoğraf aktarma",
+    where: "Villa → Görseller",
+  },
 ] as const;
 
 /** Ücretli özelliklerin kilitleri. Sunucu da yalnız Super Admin'e izin verir. */

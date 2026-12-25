@@ -13,7 +13,7 @@ type Feature = "priceImport" | "driveImport";
 
 const CLOSED: Record<Feature, string> = {
   priceImport: "Mesajdan ve fotoğraftan fiyat girişi bu panelde açık değil.",
-  driveImport: "Drive'dan fotoğraf aktarma bu panelde açık değil.",
+  driveImport: "Drive linkinden fotoğraf aktarma bu panelde açık değil.",
 };
 
 export async function paidFeatures(db: Db | Tx): Promise<PaidFeatures> {

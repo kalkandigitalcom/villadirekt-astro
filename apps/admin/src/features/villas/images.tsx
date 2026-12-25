@@ -3,14 +3,16 @@ import { EmptyState } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Badge, Button, Card, Modal, TextField } from "../../components/ui.tsx";
 import { del, errorMessage, patch, post, put } from "../../lib/api.ts";
-import { useCan } from "../../lib/auth.ts";
+import { useCan, useMe } from "../../lib/auth.ts";
 import { useAction } from "../../lib/mutation.ts";
-import { putToStorage } from "../../lib/upload.ts";
-import { DriveImportDialog, DrivePromo } from "./drive-import.tsx";
+import { DRIVE_LOCKED, DriveImportDialog, DrivePromo } from "./drive-import.tsx";
 import type { VillaImage } from "./types.ts";
+import { LockedDialog } from "./paid-promo.tsx";
+import { uploadImage } from "./upload-image.ts";
+import { isZip } from "./zip-photos.ts";
 import { Icon } from "../../components/icon.tsx";
 
-const ACCEPT = "image/jpeg,image/png,image/webp,image/avif";
+const ACCEPT = "image/jpeg,image/png,image/webp,image/avif,.zip";
 const MAX_BYTES = 25 * 1024 * 1024;
 const MAX_IMAGES = 80;
 /** Galeri içi sürükleme türü: dosya bırakma (yükleme) ile karışmasın. */
@@ -93,9 +95,8 @@ export function VillaImages({
     ...opts,
   });
 
-  const upload = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const list = [...files];
+  const upload = async (list: File[]) => {
+    if (!list.length) return;
     let failed = 0;
     setFailedCount(0);
     setUploading(list.map((f) => ({ name: f.name, state: "bekliyor" })));
@@ -105,19 +106,11 @@ export function VillaImages({
       try {
         if (file.size > MAX_BYTES) throw new Error("Dosya 25 MB'tan büyük.");
         mark("yükleniyor");
-        const { imageId, upload: target } = await post<{
-          imageId: string;
-          upload: { url: string; method: string; headers: Record<string, string> };
-        }>(`/villas/${villaId}/images/uploads`, { contentType: file.type, byteSize: file.size });
-        try {
-          await putToStorage(target, file);
-        } catch (err) {
+        await uploadImage(villaId, file, {
+          onStored: () => mark("işleniyor"),
           // Kayıt silinmez (otomatik silme yok); kartı hemen "yüklenemedi" gösterilir, admin siler.
-          setFailedIds((f) => new Set(f).add(imageId));
-          throw err;
-        }
-        mark("işleniyor");
-        await post(`/villas/${villaId}/images/${imageId}/complete`);
+          onLost: (imageId) => setFailedIds((f) => new Set(f).add(imageId)),
+        });
         mark("tamam");
       } catch (err) {
         failed += 1;
@@ -127,7 +120,6 @@ export function VillaImages({
     }
     setFailedCount(failed);
     onChanged();
-    if (input.current) input.current.value = "";
   };
 
   const reorder = (ids: string[]) => {
@@ -195,16 +187,36 @@ export function VillaImages({
     onChanged();
   };
 
-  const [drive, setDrive] = useState(false);
+  const paid = useMe().data?.driveImport;
+  const [drive, setDrive] = useState<{ zips?: File[] } | null>(null);
+  const [locked, setLocked] = useState(false);
+  /** Fotoğraf alanına bırakılan ZIP, ücretli aktarma penceresini açar; yanındaki fotoğraflar yine yüklenir. */
+  const receive = (files: File[]) => {
+    const zips = files.filter(isZip);
+    const rest = files.filter((f) => !isZip(f));
+    if (zips.length) {
+      if (paid?.allowed) setDrive({ zips });
+      else setLocked(true);
+    }
+    void upload(rest);
+  };
   return (
     <div className="stack">
-      {can("media.create") ? <DrivePromo onOpen={() => setDrive(true)} /> : null}
+      {can("media.create") ? <DrivePromo onOpen={() => setDrive({})} /> : null}
       {drive ? (
         <DriveImportDialog
           villaId={villaId}
           room={MAX_IMAGES - images.filter((i) => i.status !== "failed").length}
-          onClose={() => setDrive(false)}
+          zips={drive.zips}
+          onClose={() => setDrive(null)}
           onChanged={onChanged}
+        />
+      ) : null}
+      {locked ? (
+        <LockedDialog
+          text={DRIVE_LOCKED}
+          whatsapp={paid?.whatsapp ?? null}
+          onClose={() => setLocked(false)}
         />
       ) : null}
       <Card
@@ -218,7 +230,11 @@ export function VillaImages({
                 accept={ACCEPT}
                 multiple
                 hidden
-                onChange={(e) => void upload(e.target.files)}
+                onChange={(e) => {
+                  const chosen = [...(e.target.files ?? [])];
+                  e.target.value = "";
+                  receive(chosen);
+                }}
                 aria-label="Görsel seç"
               />
               <Button size="sm" variant="primary" onClick={() => input.current?.click()}>
@@ -256,7 +272,7 @@ export function VillaImages({
             onDrop={(e) => {
               e.preventDefault();
               setDragging(false);
-              if (e.dataTransfer.files.length) void upload(e.dataTransfer.files);
+              receive([...e.dataTransfer.files]);
             }}
           >
             <span className="dropzone-icon" aria-hidden>
@@ -264,7 +280,7 @@ export function VillaImages({
             </span>
             <p>
               <strong>Görselleri buraya sürükleyip bırakın</strong>
-              <span>JPEG, PNG, WebP veya AVIF · dosya başına en fazla 25 MB</span>
+              <span>JPEG, PNG, WebP, AVIF veya ZIP · fotoğraf başına en fazla 25 MB</span>
             </p>
             <Button size="sm" onClick={() => input.current?.click()}>
               Dosya seç

@@ -4,25 +4,30 @@ import { Icon } from "../../components/icon.tsx";
 import { Button, Modal, TextField } from "../../components/ui.tsx";
 import { errorMessage, post } from "../../lib/api.ts";
 import { useMe } from "../../lib/auth.ts";
-import { PaidPromo } from "./paid-promo.tsx";
+import { PaidPromo, type LockedText } from "./paid-promo.tsx";
+import { uploadImage } from "./upload-image.ts";
+import { isZip, previewOf, readZips, type ZipPhotos } from "./zip-photos.ts";
+
+export const DRIVE_LOCKED: LockedText = {
+  what: "Ev sahibinin Google Drive linkini ya da ZIP dosyasını vererek bütün fotoğrafları tek seferde villaya eklersiniz.",
+  meanwhile: "Bu sırada fotoğrafları bilgisayarınızdan yüklemeye devam edebilirsiniz.",
+  ask: "Merhaba, villa panelindeki Drive linkinden ve ZIP’ten fotoğraf aktarma özelliğini açtırmak istiyorum.",
+};
 
 export function DrivePromo({ onOpen }: { onOpen: () => void }) {
   return (
     <PaidPromo
       feature="driveImport"
-      title="Fotoğrafları indirip yüklemeyin"
-      text="Ev sahibinin gönderdiği Google Drive linkini yapıştırın. İstediğiniz fotoğrafları seçin; küçültülüp villaya kendiliğinden eklenir."
-      button="Drive linkinden aktar"
+      title="Fotoğrafları tek tek yüklemeyin"
+      text="Ev sahibinin Google Drive linkini yapıştırın ya da gönderdiği ZIP dosyasını açmadan bırakın. İstediğiniz fotoğrafları seçin; küçültülüp villaya kendiliğinden eklenir."
+      button="Drive linki veya ZIP’ten aktar"
       icon="M3.5 6.5h6l2 2.5h9V19h-17z M12 11.5v5 M9.8 14.5l2.2 2.2 2.2-2.2"
       onOpen={onOpen}
-      locked={{
-        what: "Ev sahibinin Google Drive linkini yapıştırarak bütün fotoğrafları tek seferde villaya eklersiniz.",
-        meanwhile: "Bu sırada fotoğrafları bilgisayarınızdan yüklemeye devam edebilirsiniz.",
-        ask: "Merhaba, villa panelindeki Drive linkinden fotoğraf aktarma özelliğini açtırmak istiyorum.",
-      }}
+      locked={DRIVE_LOCKED}
     >
       <div className="drv-link">
         <span>drive.google.com/…/villa</span>
+        <span>fotograflar.zip</span>
       </div>
       <div className="drv-grid">
         {["#7cc4f5", "#f6c667", "#8fd6a8", "#f3a683", "#a9b8ff", "#6fd3d0"].map((tint) => (
@@ -40,18 +45,22 @@ export function DrivePromo({ onOpen }: { onOpen: () => void }) {
 type State = "wait" | "run" | "done" | { error: string };
 
 /**
- * Link → seçim → aktarma. Fotoğraflar sunucuda tek tek indirilir (sıra korunur); biri olmazsa diğerleri sürer.
+ * Link veya ZIP → seçim → aktarma. Drive fotoğraflarını sunucu indirir; ZIP tarayıcıda okunur ve içindekiler elle
+ * yüklenen fotoğraflar gibi gönderilir. Sıra korunur; biri olmazsa diğerleri sürer.
  * Aktarma bu pencereden yürür: sayfa kapanırsa kalanlar aktarılmaz, o ana kadarkiler durur.
  */
 export function DriveImportDialog({
   villaId,
   room,
+  zips,
   onClose,
   onChanged,
 }: {
   villaId: string;
   /** Villaya daha kaç fotoğraf eklenebilir. */
   room: number;
+  /** Pencere bırakılan ZIP'le açıldıysa. */
+  zips?: File[] | undefined;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -75,14 +84,66 @@ export function DriveImportDialog({
     return () => window.removeEventListener("beforeunload", warn);
   }, [running]);
 
+  /** ZIP'ten gelen fotoğrafların dosyaları (kimlik → dosya). Drive'dan gelenler burada yoktur. */
+  const files = useRef<ZipPhotos["files"]>(new Map());
+  const urls = useRef<string[]>([]);
+  /** Artar: eski listenin küçük resimleri artık üretilmez. */
+  const round = useRef(0);
+  const clear = () => {
+    round.current++;
+    for (const u of urls.current) URL.revokeObjectURL(u);
+    urls.current = [];
+    files.current = new Map();
+  };
+  useEffect(() => clear, []);
+
+  /** Küçük resimler tek tek çıkarılır; seçim onları beklemez. Çok küçük fotoğraf bu sırada anlaşılır. */
+  const preview = async (found: DriveList) => {
+    const mine = round.current;
+    for (const p of found.photos) {
+      const file = files.current.get(p.fileId);
+      if (p.issue || !file) continue;
+      const result = await previewOf(file);
+      if (mine !== round.current) {
+        if (result.thumb) URL.revokeObjectURL(result.thumb);
+        return;
+      }
+      if (result.thumb) urls.current.push(result.thumb);
+      setList(
+        (l) =>
+          l && {
+            ...l,
+            photos: l.photos.map((x) => (x.fileId === p.fileId ? { ...x, ...result } : x)),
+          },
+      );
+    }
+  };
   const fetchList = async (link: string) => {
-    if (!link.trim() || loading) return;
+    if (!link.trim()) return;
+    await load(() => post<DriveList>(`/villas/${villaId}/images/drive/list`, { url: link }));
+  };
+  const openZips = async (dropped: File[]) => {
+    const list = dropped.filter(isZip);
+    if (!list.length) {
+      setError("Bu bir ZIP dosyası değil.");
+      return;
+    }
+    setUrl("");
+    await load(async () => {
+      const found = await readZips(list);
+      files.current = found.files;
+      return found.list;
+    });
+  };
+  const load = async (get: () => Promise<DriveList>) => {
+    if (loading || running) return;
+    clear();
     setLoading(true);
     setError(null);
     setList(null);
     setStates({});
     try {
-      const found = await post<DriveList>(`/villas/${villaId}/images/drive/list`, { url: link });
+      const found = await get();
       setList(found);
       setPicked(
         new Set(
@@ -92,6 +153,7 @@ export function DriveImportDialog({
             .map((p) => p.fileId),
         ),
       );
+      void preview(found);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -119,10 +181,13 @@ export function DriveImportDialog({
       if (stop.current) break;
       mark(p.fileId, "run");
       try {
-        await post(`/villas/${villaId}/images/drive/import`, {
-          fileId: p.fileId,
-          resourceKey: p.resourceKey,
-        });
+        const file = files.current.get(p.fileId);
+        if (file) await uploadImage(villaId, await file());
+        else
+          await post(`/villas/${villaId}/images/drive/import`, {
+            fileId: p.fileId,
+            resourceKey: p.resourceKey,
+          });
         mark(p.fileId, "done");
       } catch (err) {
         mark(p.fileId, { error: errorMessage(err) });
@@ -133,6 +198,40 @@ export function DriveImportDialog({
     setStopping(false);
     onChanged();
   };
+  // ZIP pencerenin neresine bırakılırsa bırakılsın alınır; durdurulmazsa tarayıcı dosyayı kendisi açar.
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const latest = useRef(openZips);
+  latest.current = openZips;
+  useEffect(() => {
+    const hasFile = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+    const over = (e: DragEvent) => {
+      if (!hasFile(e)) return;
+      e.preventDefault();
+      setDragging(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDragging(false);
+    };
+    const dropped = (e: DragEvent) => {
+      setDragging(false);
+      if (!hasFile(e) || !e.dataTransfer) return;
+      e.preventDefault();
+      void latest.current([...e.dataTransfer.files]);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", dropped);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", dropped);
+    };
+  }, []);
+  useEffect(() => {
+    if (zips?.length) void latest.current(zips);
+  }, [zips]);
+
   const toggle = (id: string) =>
     setPicked((s) => {
       const next = new Set(s);
@@ -144,7 +243,7 @@ export function DriveImportDialog({
     <Modal
       open
       wide
-      title="Drive linkinden fotoğraf aktar"
+      title="Drive linki veya ZIP’ten fotoğraf aktar"
       onClose={() => (running ? undefined : onClose())}
       footer={
         running ? (
@@ -186,7 +285,8 @@ export function DriveImportDialog({
       <div className="di">
         {!ready ? (
           <div className="alert alert-warning">
-            Google Drive anahtarı henüz girilmemiş, aktarma çalışmaz. Yazılımcınıza iletin.
+            Google Drive anahtarı henüz girilmemiş, link çalışmaz. Yazılımcınıza iletin. ZIP ile
+            aktarabilirsiniz.
           </div>
         ) : null}
         <form
@@ -228,10 +328,51 @@ export function DriveImportDialog({
             {error}
           </div>
         ) : null}
-        {!list && !error ? (
-          <p className="di-help">
-            Klasörün paylaşım ayarı “Bağlantıya sahip olan herkes” olmalı. Fotoğraflar
-            bilgisayarınıza inmez.
+        <input
+          ref={picker}
+          type="file"
+          accept=".zip,application/zip,application/x-zip-compressed"
+          multiple
+          hidden
+          aria-label="ZIP dosyası"
+          onChange={(e) => {
+            const chosen = [...(e.target.files ?? [])];
+            e.target.value = "";
+            if (chosen.length) void openZips(chosen);
+          }}
+        />
+        {!list && !loading ? (
+          <>
+            <p className="di-help">
+              Klasörün paylaşım ayarı “Bağlantıya sahip olan herkes” olmalı.
+            </p>
+            <button
+              type="button"
+              className={`pm-drop${dragging ? " is-over" : ""}`}
+              onClick={() => picker.current?.click()}
+            >
+              <svg viewBox="0 0 72 60" width="72" height="60" fill="none" aria-hidden>
+                <g className="pm-drop-back">
+                  <rect x="25" y="7" width="34" height="42" rx="6" />
+                </g>
+                <g className="pm-drop-front">
+                  <rect x="12" y="8" width="34" height="44" rx="6" />
+                  <path d="M29 9v3M29 17v3M29 25v3M25 34h8v9h-8z" />
+                </g>
+              </svg>
+              <span className="pm-drop-text">
+                <strong>{dragging ? "Bırakın, açalım" : "ZIP dosyası bırakın"}</strong>
+                <span className="pm-mouse">
+                  Açmadan buraya sürükleyin ya da tıklayıp seçin. Birden fazla olabilir.
+                </span>
+                <span className="pm-touch">Dokunup seçin. Birden fazla olabilir.</span>
+              </span>
+            </button>
+          </>
+        ) : null}
+        {loading && !url ? (
+          <p className="di-help" role="status">
+            ZIP okunuyor…
           </p>
         ) : null}
         {list ? (
@@ -299,7 +440,7 @@ export function DriveImportDialog({
                 })}
               </ul>
             ) : (
-              <p className="di-help">Bu klasörde fotoğraf yok.</p>
+              <p className="di-help">Burada fotoğraf yok.</p>
             )}
           </>
         ) : null}

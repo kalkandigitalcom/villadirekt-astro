@@ -1363,7 +1363,11 @@
 
 /* Drive tanıtımı: link gider, fotoğraflar gelir */
 .drv-link {
-  padding: 16px 14px;
+  display: grid;
+  gap: 8px;
+}
+.drv-link span {
+  padding: 14px;
   border-radius: 14px;
   background: #fff;
   color: #14329a;
