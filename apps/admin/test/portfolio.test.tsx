@@ -235,7 +235,7 @@ describe("villa detayı", () => {
     expect(screen.queryByText("Kaydedilmemiş değişiklikler var")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /^Yayın/ }));
     expect(await screen.findByText("Kaydedilmemiş değişiklikler var")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Kaydetmeden geç" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Kaydetmeden geç" }));
     expect(await screen.findByText("Yayın kontrolü")).toBeTruthy();
   });
 
@@ -367,7 +367,7 @@ describe("villa detayı", () => {
       [`POST /villas/${ID}/prices/bulk`]: { status: 201, body: {} },
     });
     renderAt(`/villalar/${ID}?tab=fiyatlar`);
-    fireEvent.click(await screen.findByRole("button", { name: "Mesajdan gir" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mesajdan veya fotoğraftan gir" }));
     // Google anahtarı yokken de fotoğraf eklenir (tarayıcıdaki okuyucu); daha iyisi için tarif durur.
     expect(screen.getByRole("button", { name: "Fotoğraf ekle" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Google AI Studio" }).getAttribute("href")).toBe(

@@ -193,6 +193,54 @@ function currenciesOf(prices: PriceRow[]) {
   return { main, latest };
 }
 
+/** Tanıtımdaki örnek: solda gelen mesaj satırı, sağda ondan çıkan dönem. */
+const PROMO_ROWS = [
+  ["1-15 haziran 8.000", "1 – 15 Haziran", "₺8.000"],
+  ["16-30 haziran 9.500", "16 – 30 Haziran", "₺9.500"],
+  ["temmuz ağustos 12.000", "1 Temmuz – 31 Ağustos", "₺12.000"],
+] as const;
+
+/** Mesajdan / fotoğraftan fiyat girişini anlatan alan; örnek yalnız görseldir. */
+function MessagePromo({ onOpen }: { onOpen: () => void }) {
+  return (
+    <section className="mp" aria-labelledby="mp-title">
+      <div className="mp-text">
+        <h3 id="mp-title">Fiyatları tek tek yazmayın</h3>
+        <p>
+          Ev sahibinden gelen fiyat mesajını yapıştırın ya da fiyat listesinin fotoğrafını yükleyin.
+          Tarihler ve fiyatlar kendiliğinden dolar; siz kontrol edip kaydedersiniz.
+        </p>
+        <button type="button" className="mp-btn" onClick={onOpen}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden>
+            <path
+              d="M4 5.5h16v10.5H11l-4.5 3.5V16H4z M8 9.2h8 M8 12.3h5"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          Mesajdan veya fotoğraftan gir
+        </button>
+      </div>
+      <div className="mp-demo" aria-hidden>
+        <div className="mp-msg">
+          {PROMO_ROWS.map(([line]) => (
+            <span key={line}>{line}</span>
+          ))}
+        </div>
+        <div className="mp-out">
+          {PROMO_ROWS.map(([line, range, price]) => (
+            <span key={line}>
+              {range} <b>{price}</b>
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function VillaPrices({
   villaId,
   villa,
@@ -228,19 +276,15 @@ export function VillaPrices({
       {(o) => (
         <div className="stack">
           <PriceTimeline overview={o} currency={currenciesOf(o.prices).main} />
+          {can("prices.create") ? <MessagePromo onOpen={() => setMessage(true)} /> : null}
           <Card
             title="Fiyat dönemleri"
             actions={
               <>
                 {can("prices.create") ? (
-                  <>
-                    <Button size="sm" variant="primary" onClick={() => setMessage(true)}>
-                      Mesajdan gir
-                    </Button>
-                    <Button size="sm" onClick={() => setEdit("new")}>
-                      Dönem ekle
-                    </Button>
-                  </>
+                  <Button size="sm" onClick={() => setEdit("new")}>
+                    Dönem ekle
+                  </Button>
                 ) : null}
                 {can("prices.delete") && o.prices.length > 1 ? (
                   <Button size="sm" onClick={() => setClearing(true)}>
@@ -252,8 +296,7 @@ export function VillaPrices({
           >
             {o.prices.length === 0 ? (
               <EmptyState title="Fiyat dönemi yok">
-                Mal sahibinin gönderdiği fiyat mesajını olduğu gibi yapıştırabilirsiniz: “Mesajdan
-                gir”.
+                Yukarıdan ev sahibinin mesajını yapıştırın ya da “Dönem ekle” ile tek tek girin.
               </EmptyState>
             ) : (
               <div className="stack">

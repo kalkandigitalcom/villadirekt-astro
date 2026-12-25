@@ -237,7 +237,7 @@ export function MessagePricesDialog({
     <Modal
       open
       wide
-      title="Mesajdan fiyat gir"
+      title="Mesajdan veya fotoğraftan fiyat gir"
       onClose={onClose}
       footer={
         <>
