@@ -81,9 +81,7 @@ function PriceTimeline({ overview: o, currency }: { overview: Overview; currency
         <div className="price-cover-head">
           <div>
             <p className="pv-title">Önümüzdeki 12 ay</p>
-            <p className="muted price-cover-range">
-              {formatDate(o.coverage.from)} – {formatDate(o.coverage.to)}
-            </p>
+            <p className="muted price-cover-range">{rangeTr(o.coverage.from, o.coverage.to)}</p>
           </div>
           <dl className="price-stats">
             <div>
@@ -121,7 +119,7 @@ function PriceTimeline({ overview: o, currency }: { overview: Overview; currency
               <span
                 key={r.id}
                 className="lane-price"
-                title={`${formatDate(r.firstNight)} – ${formatDate(r.lastNight)}: ${formatMoney(r.nightlyMinor, r.currency)}`}
+                title={`${rangeTr(r.firstNight, r.lastNight)}: ${formatMoney(r.nightlyMinor, r.currency)}`}
                 style={{
                   left: pct(a),
                   width: pct(b - a),
@@ -163,10 +161,14 @@ function PriceTimeline({ overview: o, currency }: { overview: Overview; currency
         </ul>
         {o.coverage.unpriced.length ? (
           <div className="alert alert-warning">
-            Fiyatsız geceler ({formatDate(o.coverage.from)} – {formatDate(o.coverage.to)}):{" "}
-            {o.coverage.unpriced
-              .map((u) => `${formatDate(u.firstNight)}–${formatDate(u.lastNight)} (${u.nights})`)
-              .join(", ")}
+            <strong>Fiyatsız geceler</strong>
+            <ul className="pc-unpriced">
+              {o.coverage.unpriced.map((u) => (
+                <li key={u.firstNight}>
+                  {rangeTr(u.firstNight, u.lastNight)} <small>{u.nights} gece</small>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : (
           <div className="alert alert-info">Önümüzdeki 12 ayın tüm geceleri fiyatlı.</div>
@@ -414,9 +416,7 @@ export function VillaPrices({
 /** Kayıtlı dönemlerle kesişme bilgisi (yalnız bilgilendirme; karar sunucuda, mantık değişmez). */
 function OverlapNote({ clash, text }: { clash: Period[]; text: string }) {
   if (!clash.length) return null;
-  const list = clash
-    .map((c) => `${formatDate(c.firstNight)} – ${formatDate(c.lastNight)}`)
-    .join(", ");
+  const list = clash.map((c) => rangeTr(c.firstNight, c.lastNight)).join(", ");
   return (
     <div className="alert alert-warning pc-overlap" role="status">
       {text.replace("{n}", String(clash.length))} {list}
@@ -916,8 +916,8 @@ function ClearPricesDialog({
       }
     >
       <p>
-        {formatDate(firstNight)} – {formatDate(lastNight)} arasındaki {prices.length} fiyat dönemi
-        silinir. Bu işlem geri alınamaz.
+        {rangeTr(firstNight, lastNight)} arasındaki {prices.length} fiyat dönemi silinir. Bu işlem
+        geri alınamaz.
       </p>
       <p>
         İndirimler, temizlik ücreti, depozito ve diğer şartlar kalır.

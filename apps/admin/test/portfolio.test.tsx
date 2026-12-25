@@ -1172,7 +1172,7 @@ describe("fiyat dönemi takviminde kayıtlı dönemler", () => {
     // başka dönemle kesişince bilgilendirme (karar sunucuda; düzenlemede reddedilir)
     fireEvent.change(from, { target: { value: "05.01.2027" } });
     expect(within(dlg).getByRole("status").textContent).toMatch(
-      /kayıtlı 1 fiyat dönemiyle çakışıyor; kayıt reddedilir, diğer dönemler değişmez: 01\.01\.2027 – 10\.01\.2027/,
+      /kayıtlı 1 fiyat dönemiyle çakışıyor; kayıt reddedilir, diğer dönemler değişmez: 1 – 10 Ocak 2027/,
     );
     fireEvent.change(from, { target: { value: "15.01.2027" } });
     fireEvent.keyDown(from, { key: "Escape" });
@@ -1196,7 +1196,7 @@ describe("fiyat dönemi takviminde kayıtlı dönemler", () => {
     fireEvent.change(within(dlg).getByLabelText("İlk gece"), { target: { value: "08.01.2027" } });
     fireEvent.change(within(dlg).getByLabelText("Son gece"), { target: { value: "12.01.2027" } });
     expect(within(dlg).getByRole("status").textContent).toContain(
-      "kayıtlı 2 fiyat dönemiyle çakışıyor; kayıt reddedilir, diğer dönemler değişmez: 01.01.2027 – 10.01.2027, 11.01.2027 – 31.01.2027",
+      "kayıtlı 2 fiyat dönemiyle çakışıyor; kayıt reddedilir, diğer dönemler değişmez: 1 – 10 Ocak 2027, 11 – 31 Ocak 2027",
     );
     fireEvent.change(within(dlg).getByLabelText("Mevcut dönemlerle çakışırsa"), {
       target: { value: "overwrite" },
@@ -1235,7 +1235,7 @@ describe("fiyat dönemi takviminde kayıtlı dönemler", () => {
     fireEvent.change(from, { target: { value: "24.01.2027" } });
     fireEvent.change(within(dlg).getByLabelText("Son gece"), { target: { value: "28.01.2027" } });
     expect(within(dlg).getByRole("status").textContent).toContain(
-      "kayıtlı 1 indirimle çakışıyor; kayıt reddedilir, mevcut indirimler değişmez: 20.01.2027 – 25.01.2027",
+      "kayıtlı 1 indirimle çakışıyor; kayıt reddedilir, mevcut indirimler değişmez: 20 – 25 Ocak 2027",
     );
     from.focus();
     await waitFor(() => expect(from.getAttribute("aria-expanded")).toBe("true"));

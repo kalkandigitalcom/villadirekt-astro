@@ -877,3 +877,15 @@
     display: block;
   }
 }
+
+.vd .pc-unpriced {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.vd .pc-unpriced small {
+  margin-left: 6px;
+  color: var(--kd-muted);
+}
