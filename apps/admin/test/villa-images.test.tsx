@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { moveId, moveSelected } from "../src/features/villas/images.tsx";
 import { me, mockApi, renderAt } from "./harness.tsx";
@@ -255,5 +255,85 @@ describe("villa görselleri ve taslak uyarısı", () => {
       expect(el.textContent).toContain("Görsel yüklenmedi");
       expect(el.textContent).not.toContain("Failed to fetch");
     }
+  });
+});
+
+describe("Drive linkinden fotoğraf aktarma", () => {
+  const photo = (n: number, issue: string | null = null) => ({
+    fileId: `dosya-${n}-0000000`,
+    resourceKey: null,
+    name: `IMG_${n}.jpg`,
+    bytes: 1,
+    thumb: null,
+    issue,
+  });
+  const base = (driveImport = me().driveImport, more = {}) => ({
+    "GET /me": { body: { ...me(["villas.view", "media.create", "media.update"]), driveImport } },
+    [`GET /villas/${ID}`]: { body: villa() },
+    ...more,
+  });
+  const LINK = "https://drive.google.com/drive/folders/1HUIg8qmexSvNcs?usp=sharing";
+  const BUTTON = "Drive linkinden aktar";
+
+  it("link yapıştırılınca liste gelir; seçilenler sırayla aktarılır, olmayanın nedeni yazar", async () => {
+    let n = 0;
+    const calls = mockApi(
+      base(undefined, {
+        [`POST /villas/${ID}/images/drive/list`]: {
+          body: {
+            folder: "Villa In Love Yeni",
+            skipped: 1,
+            photos: [photo(1), photo(2), photo(3, "25 MB'tan büyük."), photo(4)],
+          },
+        },
+        [`POST /villas/${ID}/images/drive/import`]: async () =>
+          ++n === 2
+            ? { status: 409, body: { error: { code: "CONFLICT", message: "Olmadı.", issues: [] } } }
+            : { status: 201, body: {} },
+      }),
+    );
+    renderAt(`/villalar/${ID}?tab=gorseller`);
+    fireEvent.click(await screen.findByRole("button", { name: BUTTON }));
+    fireEvent.paste(screen.getByLabelText("Google Drive linki"), {
+      clipboardData: { getData: () => ` ${LINK}\n` },
+    });
+    expect(await screen.findByText("Villa In Love Yeni")).toBeTruthy();
+    expect(screen.getByText(/1 video\/belge atlandı/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /IMG_1/ }));
+    expect((screen.getByRole("checkbox", { name: /IMG_3/ }) as HTMLInputElement).disabled).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "2 fotoğrafı aktar" }));
+    // Olmayan yeniden denenir, olan ikinci kez aktarılmaz.
+    fireEvent.click(await screen.findByRole("button", { name: "Kalan 1 fotoğrafı aktar" }));
+    expect(await screen.findByText(/2 fotoğraf villaya eklendi/)).toBeTruthy();
+    const sent = calls.filter((c) => c.path.endsWith("/drive/import")).map((c) => c.body);
+    expect(sent).toEqual([2, 4, 4].map((x) => ({ fileId: photo(x).fileId, resourceKey: null })));
+  });
+
+  it("kilitliyse pencere açılmaz; anahtar yoksa söylenir; bağlantı hatası görünür", async () => {
+    mockApi(base({ allowed: false, enabled: false, ready: true, whatsapp: "905321234567" }));
+    renderAt(`/villalar/${ID}?tab=gorseller`);
+    fireEvent.click(await screen.findByRole("button", { name: BUTTON }));
+    expect(screen.getByText("Bu özellik ücretlidir")).toBeTruthy();
+    expect(screen.queryByLabelText("Google Drive linki")).toBeNull();
+    cleanup();
+    mockApi(
+      base(
+        { allowed: true, enabled: true, ready: false, whatsapp: null },
+        {
+          [`POST /villas/${ID}/images/drive/list`]: {
+            status: 409,
+            body: { error: { code: "CONFLICT", message: "Bu bağlantı açılamadı.", issues: [] } },
+          },
+        },
+      ),
+    );
+    renderAt(`/villalar/${ID}?tab=gorseller`);
+    fireEvent.click(await screen.findByRole("button", { name: BUTTON }));
+    expect(screen.getByText(/anahtarı henüz girilmemiş/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Google Drive linki"), { target: { value: LINK } });
+    fireEvent.click(screen.getByRole("button", { name: "Fotoğrafları getir" }));
+    expect(await screen.findByText("Bu bağlantı açılamadı.")).toBeTruthy();
   });
 });

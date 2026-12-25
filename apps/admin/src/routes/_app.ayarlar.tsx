@@ -5,11 +5,7 @@ import { z } from "zod";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
-import {
-  DEFAULT_FEATURE_ICON_STYLE,
-  FEATURE_ICONS,
-  type PriceImportSettings,
-} from "@villa/contracts";
+import { DEFAULT_FEATURE_ICON_STYLE, FEATURE_ICONS, type PaidFeatures } from "@villa/contracts";
 import {
   Badge,
   Button,
@@ -1074,49 +1070,74 @@ interface Rate {
   manual: boolean;
 }
 
-/** Ücretli özelliklerin kilidi. Sunucu da yalnız Super Admin'e izin verir. */
+const PAID_FEATURES = [
+  {
+    key: "priceImport",
+    title: "Mesajdan ve fotoğraftan fiyat girişi",
+    where: "Villa → Fiyatlar",
+  },
+  { key: "driveImport", title: "Drive linkinden fotoğraf aktarma", where: "Villa → Görseller" },
+] as const;
+
+/** Ücretli özelliklerin kilitleri. Sunucu da yalnız Super Admin'e izin verir. */
 function PaidFeaturesTab() {
   const q = useQuery({
-    queryKey: ["settings", "price-import"],
-    queryFn: () => get<PriceImportSettings>("/settings/price-import"),
+    queryKey: ["settings", "paid-features"],
+    queryFn: () => get<PaidFeatures>("/settings/paid-features"),
   });
   return (
-    <QueryView query={q}>
-      {(d) => <PriceImportForm key={`${d.enabled}-${d.whatsapp}`} data={d} />}
-    </QueryView>
+    <QueryView query={q}>{(d) => <PaidFeaturesForm key={JSON.stringify(d)} data={d} />}</QueryView>
   );
 }
 
-function PriceImportForm({ data }: { data: PriceImportSettings }) {
-  const [enabled, setEnabled] = useState(data.enabled);
+function PaidFeaturesForm({ data }: { data: PaidFeatures }) {
+  const driveReady = useMe().data?.driveImport?.ready ?? false;
+  const [on, setOn] = useState({
+    priceImport: data.priceImport,
+    driveImport: data.driveImport,
+  });
   const [whatsapp, setWhatsapp] = useState(data.whatsapp ? `+${data.whatsapp}` : "");
-  const save = useAction(
-    () => put<PriceImportSettings>("/settings/price-import", { enabled, whatsapp }),
-    {
-      success: enabled ? "Kaydedildi. Özellik açık." : "Kaydedildi. Özellik kilitli.",
-      invalidate: [["settings", "price-import"], ["me"]],
-    },
-  );
+  const save = useAction(() => put<PaidFeatures>("/settings/paid-features", { ...on, whatsapp }), {
+    success: "Kaydedildi.",
+    invalidate: [["settings", "paid-features"], ["me"]],
+  });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save.mutate(undefined);
   };
   return (
     <form onSubmit={submit}>
-      <Card
-        title="Mesajdan ve fotoğraftan fiyat girişi"
-        actions={
-          <Badge tone={data.enabled ? "success" : "warning"}>
-            {data.enabled ? "Açık" : "Kilitli"}
-          </Badge>
-        }
-      >
+      <Card title="Ücretli özellikler">
         <div className="stack">
           <p>
             Kilitliyken diğer kullanıcılar tanıtımı görür, düğmeye basınca özelliğin ücretli olduğu
             yazar. Super Admin hesapları kilitliyken de kullanabilir.
           </p>
-          <Checkbox label="Panel kullanıcılarına aç" checked={enabled} onChange={setEnabled} />
+          {PAID_FEATURES.map((f) => (
+            <div key={f.key} className="paid-row">
+              <div>
+                <strong>{f.title}</strong>{" "}
+                <Badge tone={data[f.key] ? "success" : "warning"}>
+                  {data[f.key] ? "Açık" : "Kilitli"}
+                </Badge>
+                <small>{f.where}</small>
+                {f.key === "driveImport" && !driveReady ? (
+                  <small className="paid-warn">
+                    Google anahtarı henüz girilmedi (GOOGLE_DRIVE_API_KEY). Girilene kadar çalışmaz.
+                  </small>
+                ) : null}
+              </div>
+              <Checkbox
+                label={
+                  <>
+                    Kullanıcılara aç<span className="sr-only">: {f.title}</span>
+                  </>
+                }
+                checked={on[f.key]}
+                onChange={(v) => setOn((x) => ({ ...x, [f.key]: v }))}
+              />
+            </div>
+          ))}
           <TextField
             label="Kilit ekranında görünecek WhatsApp numarası"
             value={whatsapp}

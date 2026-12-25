@@ -33,9 +33,12 @@ export function whatsappDigits(raw: string): string {
   return /^5\d{9}$/.test(d) ? `90${d}` : d;
 }
 
-/** Ücretli "mesajdan / fotoğraftan fiyat" özelliğinin anahtarı (yalnız Super Admin). */
-export const PriceImportSettingsSchema = z.strictObject({
-  enabled: z.boolean(),
+/** Ücretli özelliklerin kilitleri (yalnız Super Admin). `whatsapp` kilit ekranlarında görünür. */
+export const PaidFeaturesSchema = z.strictObject({
+  /** Mesajdan / fotoğraftan fiyat girişi. */
+  priceImport: z.boolean(),
+  /** Google Drive linkinden fotoğraf aktarma. */
+  driveImport: z.boolean(),
   whatsapp: z
     .string()
     .trim()
@@ -44,7 +47,7 @@ export const PriceImportSettingsSchema = z.strictObject({
     .refine((v) => v === null || /^[1-9]\d{9,14}$/.test(v), "WhatsApp numarası geçersiz")
     .nullable(),
 });
-export type PriceImportSettings = z.infer<typeof PriceImportSettingsSchema>;
+export type PaidFeatures = z.infer<typeof PaidFeaturesSchema>;
 
 export const SiteSettingsSchema = z.object({
   /** İyimser eşzamanlılık: okunan `updatedAt` aynen geri gönderilir. */

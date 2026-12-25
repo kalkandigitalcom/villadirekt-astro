@@ -62,6 +62,16 @@ export const LIMITS = {
     max: 40,
     windowSeconds: 3600,
   }),
+  driveList: (userId: string): Limit => ({
+    key: `drive:list:u:${userId}`,
+    max: 60,
+    windowSeconds: 3600,
+  }),
+  driveImport: (userId: string): Limit => ({
+    key: `drive:get:u:${userId}`,
+    max: 600,
+    windowSeconds: 3600,
+  }),
   passwordChange: (userId: string): Limit => ({
     key: `pwd:u:${userId}`,
     max: 5,

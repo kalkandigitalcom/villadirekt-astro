@@ -61,6 +61,7 @@ export const me = (permissions: string[] = ALL) => ({
   isSuperAdmin: false,
   permissions,
   authzVersion: 1,
+  driveImport: { allowed: true, enabled: true, ready: true, whatsapp: null as string | null },
   priceImport: { allowed: true, enabled: true, whatsapp: null as string | null },
 });
 

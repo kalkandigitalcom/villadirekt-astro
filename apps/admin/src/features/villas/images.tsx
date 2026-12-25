@@ -6,11 +6,13 @@ import { del, errorMessage, patch, post, put } from "../../lib/api.ts";
 import { useCan } from "../../lib/auth.ts";
 import { useAction } from "../../lib/mutation.ts";
 import { putToStorage } from "../../lib/upload.ts";
+import { DriveImportDialog, DrivePromo } from "./drive-import.tsx";
 import type { VillaImage } from "./types.ts";
 import { Icon } from "../../components/icon.tsx";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/avif";
 const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_IMAGES = 80;
 /** Galeri içi sürükleme türü: dosya bırakma (yükleme) ile karışmasın. */
 const DRAG_TYPE = "application/x-villa-image";
 
@@ -193,306 +195,324 @@ export function VillaImages({
     onChanged();
   };
 
+  const [drive, setDrive] = useState(false);
   return (
-    <Card
-      title={`Görseller (${images.length})`}
-      actions={
-        can("media.create") ? (
-          <>
-            <input
-              ref={input}
-              type="file"
-              accept={ACCEPT}
-              multiple
-              hidden
-              onChange={(e) => void upload(e.target.files)}
-              aria-label="Görsel seç"
-            />
-            <Button size="sm" variant="primary" onClick={() => input.current?.click()}>
-              Görsel yükle
-            </Button>
-          </>
-        ) : null
-      }
-    >
-      <div className="gallery-stats" aria-label="Görsel durumu">
-        <span>
-          <b>{ready}</b> hazır
-        </span>
-        {images.length - ready ? (
-          <span>
-            <b>{images.length - ready}</b> işlenen / hatalı
-          </span>
-        ) : null}
-        <span>
-          Kapak: <b>{images.some((i) => i.isCover) ? "seçili" : "yok"}</b>
-        </span>
-        <span>
-          Alt metni eksik: <b>{images.filter((i) => !i.alts["tr"]).length}</b>
-        </span>
-      </div>
-      {can("media.create") ? (
-        <div
-          className={`dropzone ${dragging ? "is-over" : ""}`}
-          onDragOver={(e) => {
-            if (e.dataTransfer.types.includes(DRAG_TYPE)) return;
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            if (e.dataTransfer.files.length) void upload(e.dataTransfer.files);
-          }}
-        >
-          <span className="dropzone-icon" aria-hidden>
-            <Icon name="upload" size={28} />
-          </span>
-          <p>
-            <strong>Görselleri buraya sürükleyip bırakın</strong>
-            <span>JPEG, PNG, WebP veya AVIF · dosya başına en fazla 25 MB</span>
-          </p>
-          <Button size="sm" onClick={() => input.current?.click()}>
-            Dosya seç
-          </Button>
-        </div>
-      ) : null}
-      {failedCount > 0 ? (
-        <div className="alert alert-error" role="alert">
-          {failedCount} görsel yüklenemedi.{" "}
-          {ready === 0
-            ? "Villada hazır görsel olmadığı için villa yayına alınamaz ve taslakta kalır."
-            : "Diğer görseller etkilenmedi."}{" "}
-          Ayrıntı yukarıdaki bildirimde ve listede; yüklenemeyen kayıtları silip yeniden deneyin.
-        </div>
-      ) : null}
-      {images.some(abandoned) ? (
-        <div className="alert alert-warning" role="status">
-          Yarım kalmış yükleme var: dosya depoya ulaşmadı. Bu kayıtlar otomatik silinmez; “Sil” ile
-          kaldırıp görseli yeniden yükleyin.
-        </div>
-      ) : null}
-      {uploading.length ? (
-        <ul className="upload-list" aria-live="polite">
-          {uploading.map((u) => (
-            <li
-              key={u.name}
-              className={`up-${u.state.startsWith("hata") ? "err" : u.state === "tamam" ? "ok" : "run"}`}
-            >
-              <span className="up-name">{u.name}</span>
-              <span className="up-state">{u.state}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {images.length === 0 ? (
-        <EmptyState title="Görsel yok">
-          Yayın için en az bir hazır görsel ve kapak gerekir.
-        </EmptyState>
-      ) : (
-        <>
-          {can("media.delete") || can("media.update") ? (
-            <div className="g-toolbar">
-              {can("media.delete") ? (
-                <>
-                  <label className="g-selall">
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      ref={(el) => {
-                        if (el) el.indeterminate = selected.size > 0 && !allSelected;
-                      }}
-                      onChange={() =>
-                        setSelected(allSelected ? new Set() : new Set(images.map((i) => i.id)))
-                      }
-                    />
-                    Tümünü seç
-                  </label>
-                  <span className="muted" aria-live="polite">
-                    {selected.size} / {images.length} seçili
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={selected.size === 0 || bulkBusy}
-                    onClick={() => void removeSelected()}
-                  >
-                    {bulkBusy
-                      ? "Siliniyor…"
-                      : allSelected
-                        ? `Tümünü sil (${selected.size})`
-                        : `Seçilenleri sil${selected.size ? ` (${selected.size})` : ""}`}
-                  </Button>
-                </>
-              ) : null}
-              {can("media.update") && selected.size > 0 && !allSelected ? (
-                <span className="g-move" role="group" aria-label="Seçilenleri taşı">
-                  <span className="muted">Taşı:</span>
-                  <Button size="sm" onClick={() => moveSel(1)}>
-                    Başa
-                  </Button>
-                  <Button size="sm" onClick={() => moveSel(images.length)}>
-                    Sona
-                  </Button>
-                  <input
-                    type="number"
-                    className="g-pos"
-                    min={1}
-                    max={images.length}
-                    inputMode="numeric"
-                    aria-label="Hedef sıra"
-                    value={targetPos}
-                    aria-invalid={posValid ? undefined : true}
-                    onChange={(e) => setTargetPos(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && posValid) {
-                        e.preventDefault();
-                        moveSel(posNum);
-                      }
-                    }}
-                  />
-                  <Button size="sm" disabled={!posValid} onClick={() => moveSel(posNum)}>
-                    . sıraya taşı
-                  </Button>
-                </span>
-              ) : null}
-              {selected.size > 0 ? (
-                <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-                  Seçimi kaldır
-                </Button>
-              ) : null}
-              {can("media.update") && images.length > 1 ? (
-                <span className="g-hint muted">Sıralamak için görselleri sürükleyip bırakın.</span>
-              ) : null}
-            </div>
-          ) : null}
-          <ol className="gallery">
-            {shown.map((img, idx) => {
-              const src = img.variants.find((v) => v.width <= 640)?.url ?? img.variants[0]?.url;
-              const sortable = can("media.update") && shown.length > 1;
-              return (
-                <li
-                  key={img.id}
-                  className={`g-item ${img.isCover ? "is-cover" : ""} ${dragId === img.id ? "is-dragging" : ""} ${overId === img.id && dragId !== img.id ? "is-over" : ""} ${selected.has(img.id) ? "is-selected" : ""}`}
-                  draggable={sortable}
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = "move";
-                    e.dataTransfer.setData(DRAG_TYPE, img.id);
-                    setDragId(img.id);
-                  }}
-                  onDragEnd={() => {
-                    setDragId(null);
-                    setOverId(null);
-                  }}
-                  onDragOver={(e) => {
-                    if (!dragId) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "move";
-                    if (overId !== img.id) setOverId(img.id);
-                  }}
-                  onDrop={(e) => {
-                    if (!dragId) return;
-                    e.preventDefault();
-                    dropOn(img.id);
-                  }}
-                >
-                  <figure className="g-fig">
-                    <span className="g-order" aria-label={`Sıra ${idx + 1}`}>
-                      {idx + 1}
-                    </span>
-                    {can("media.delete") ? (
-                      <input
-                        type="checkbox"
-                        className="g-check"
-                        aria-label={`${idx + 1}. görseli seç`}
-                        checked={selected.has(img.id)}
-                        onChange={() => toggle(img.id)}
-                      />
-                    ) : null}
-                    {src ? (
-                      <img src={src} alt={img.alts["tr"] ?? ""} loading="lazy" />
-                    ) : (
-                      <div className="g-placeholder">
-                        {img.status === "failed"
-                          ? "Hata"
-                          : abandoned(img)
-                            ? "Yüklenemedi"
-                            : "İşleniyor"}
-                      </div>
-                    )}
-                    <figcaption className="g-meta">
-                      {img.status === "ready" && !img.alts["tr"] ? (
-                        <Badge tone="warning">Alt metin yok</Badge>
-                      ) : null}
-                      {img.isCover ? <Badge tone="success">Kapak</Badge> : null}
-                      {img.status !== "ready" ? (
-                        <Badge
-                          tone={img.status === "failed" || abandoned(img) ? "danger" : "warning"}
-                        >
-                          {img.status === "failed"
-                            ? (img.errorMessage ?? "Hata")
-                            : abandoned(img)
-                              ? "Yarım kalmış yükleme"
-                              : "İşleniyor"}
-                        </Badge>
-                      ) : null}
-                      {can("media.update") ? (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label="Sola taşı"
-                            disabled={idx === 0}
-                            onClick={() => move(idx, -1)}
-                          >
-                            <Icon name="chevron-left" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label="Sağa taşı"
-                            disabled={idx === shown.length - 1}
-                            onClick={() => move(idx, 1)}
-                          >
-                            <Icon name="chevron-right" />
-                          </Button>
-                          {!img.isCover && img.status === "ready" ? (
-                            <Button size="sm" variant="ghost" onClick={() => cover.mutate(img.id)}>
-                              Kapak yap
-                            </Button>
-                          ) : null}
-                          <Button size="sm" variant="ghost" onClick={() => setAltFor(img)}>
-                            Alt metin
-                          </Button>
-                        </>
-                      ) : null}
-                      {can("media.delete") ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => confirm("Görsel silinsin mi?") && remove.mutate(img.id)}
-                        >
-                          Sil
-                        </Button>
-                      ) : null}
-                    </figcaption>
-                  </figure>
-                </li>
-              );
-            })}
-          </ol>
-        </>
-      )}
-      {altFor ? (
-        <AltDialog
+    <div className="stack">
+      {can("media.create") ? <DrivePromo onOpen={() => setDrive(true)} /> : null}
+      {drive ? (
+        <DriveImportDialog
           villaId={villaId}
-          image={altFor}
-          onClose={() => setAltFor(null)}
-          onSaved={onChanged}
+          room={MAX_IMAGES - images.filter((i) => i.status !== "failed").length}
+          onClose={() => setDrive(false)}
+          onChanged={onChanged}
         />
       ) : null}
-    </Card>
+      <Card
+        title={`Görseller (${images.length})`}
+        actions={
+          can("media.create") ? (
+            <>
+              <input
+                ref={input}
+                type="file"
+                accept={ACCEPT}
+                multiple
+                hidden
+                onChange={(e) => void upload(e.target.files)}
+                aria-label="Görsel seç"
+              />
+              <Button size="sm" variant="primary" onClick={() => input.current?.click()}>
+                Görsel yükle
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        <div className="gallery-stats" aria-label="Görsel durumu">
+          <span>
+            <b>{ready}</b> hazır
+          </span>
+          {images.length - ready ? (
+            <span>
+              <b>{images.length - ready}</b> işlenen / hatalı
+            </span>
+          ) : null}
+          <span>
+            Kapak: <b>{images.some((i) => i.isCover) ? "seçili" : "yok"}</b>
+          </span>
+          <span>
+            Alt metni eksik: <b>{images.filter((i) => !i.alts["tr"]).length}</b>
+          </span>
+        </div>
+        {can("media.create") ? (
+          <div
+            className={`dropzone ${dragging ? "is-over" : ""}`}
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes(DRAG_TYPE)) return;
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              if (e.dataTransfer.files.length) void upload(e.dataTransfer.files);
+            }}
+          >
+            <span className="dropzone-icon" aria-hidden>
+              <Icon name="upload" size={28} />
+            </span>
+            <p>
+              <strong>Görselleri buraya sürükleyip bırakın</strong>
+              <span>JPEG, PNG, WebP veya AVIF · dosya başına en fazla 25 MB</span>
+            </p>
+            <Button size="sm" onClick={() => input.current?.click()}>
+              Dosya seç
+            </Button>
+          </div>
+        ) : null}
+        {failedCount > 0 ? (
+          <div className="alert alert-error" role="alert">
+            {failedCount} görsel yüklenemedi.{" "}
+            {ready === 0
+              ? "Villada hazır görsel olmadığı için villa yayına alınamaz ve taslakta kalır."
+              : "Diğer görseller etkilenmedi."}{" "}
+            Ayrıntı yukarıdaki bildirimde ve listede; yüklenemeyen kayıtları silip yeniden deneyin.
+          </div>
+        ) : null}
+        {images.some(abandoned) ? (
+          <div className="alert alert-warning" role="status">
+            Yarım kalmış yükleme var: dosya depoya ulaşmadı. Bu kayıtlar otomatik silinmez; “Sil”
+            ile kaldırıp görseli yeniden yükleyin.
+          </div>
+        ) : null}
+        {uploading.length ? (
+          <ul className="upload-list" aria-live="polite">
+            {uploading.map((u) => (
+              <li
+                key={u.name}
+                className={`up-${u.state.startsWith("hata") ? "err" : u.state === "tamam" ? "ok" : "run"}`}
+              >
+                <span className="up-name">{u.name}</span>
+                <span className="up-state">{u.state}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {images.length === 0 ? (
+          <EmptyState title="Görsel yok">
+            Yayın için en az bir hazır görsel ve kapak gerekir.
+          </EmptyState>
+        ) : (
+          <>
+            {can("media.delete") || can("media.update") ? (
+              <div className="g-toolbar">
+                {can("media.delete") ? (
+                  <>
+                    <label className="g-selall">
+                      <input
+                        type="checkbox"
+                        checked={allSelected}
+                        ref={(el) => {
+                          if (el) el.indeterminate = selected.size > 0 && !allSelected;
+                        }}
+                        onChange={() =>
+                          setSelected(allSelected ? new Set() : new Set(images.map((i) => i.id)))
+                        }
+                      />
+                      Tümünü seç
+                    </label>
+                    <span className="muted" aria-live="polite">
+                      {selected.size} / {images.length} seçili
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={selected.size === 0 || bulkBusy}
+                      onClick={() => void removeSelected()}
+                    >
+                      {bulkBusy
+                        ? "Siliniyor…"
+                        : allSelected
+                          ? `Tümünü sil (${selected.size})`
+                          : `Seçilenleri sil${selected.size ? ` (${selected.size})` : ""}`}
+                    </Button>
+                  </>
+                ) : null}
+                {can("media.update") && selected.size > 0 && !allSelected ? (
+                  <span className="g-move" role="group" aria-label="Seçilenleri taşı">
+                    <span className="muted">Taşı:</span>
+                    <Button size="sm" onClick={() => moveSel(1)}>
+                      Başa
+                    </Button>
+                    <Button size="sm" onClick={() => moveSel(images.length)}>
+                      Sona
+                    </Button>
+                    <input
+                      type="number"
+                      className="g-pos"
+                      min={1}
+                      max={images.length}
+                      inputMode="numeric"
+                      aria-label="Hedef sıra"
+                      value={targetPos}
+                      aria-invalid={posValid ? undefined : true}
+                      onChange={(e) => setTargetPos(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && posValid) {
+                          e.preventDefault();
+                          moveSel(posNum);
+                        }
+                      }}
+                    />
+                    <Button size="sm" disabled={!posValid} onClick={() => moveSel(posNum)}>
+                      . sıraya taşı
+                    </Button>
+                  </span>
+                ) : null}
+                {selected.size > 0 ? (
+                  <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                    Seçimi kaldır
+                  </Button>
+                ) : null}
+                {can("media.update") && images.length > 1 ? (
+                  <span className="g-hint muted">
+                    Sıralamak için görselleri sürükleyip bırakın.
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            <ol className="gallery">
+              {shown.map((img, idx) => {
+                const src = img.variants.find((v) => v.width <= 640)?.url ?? img.variants[0]?.url;
+                const sortable = can("media.update") && shown.length > 1;
+                return (
+                  <li
+                    key={img.id}
+                    className={`g-item ${img.isCover ? "is-cover" : ""} ${dragId === img.id ? "is-dragging" : ""} ${overId === img.id && dragId !== img.id ? "is-over" : ""} ${selected.has(img.id) ? "is-selected" : ""}`}
+                    draggable={sortable}
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData(DRAG_TYPE, img.id);
+                      setDragId(img.id);
+                    }}
+                    onDragEnd={() => {
+                      setDragId(null);
+                      setOverId(null);
+                    }}
+                    onDragOver={(e) => {
+                      if (!dragId) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (overId !== img.id) setOverId(img.id);
+                    }}
+                    onDrop={(e) => {
+                      if (!dragId) return;
+                      e.preventDefault();
+                      dropOn(img.id);
+                    }}
+                  >
+                    <figure className="g-fig">
+                      <span className="g-order" aria-label={`Sıra ${idx + 1}`}>
+                        {idx + 1}
+                      </span>
+                      {can("media.delete") ? (
+                        <input
+                          type="checkbox"
+                          className="g-check"
+                          aria-label={`${idx + 1}. görseli seç`}
+                          checked={selected.has(img.id)}
+                          onChange={() => toggle(img.id)}
+                        />
+                      ) : null}
+                      {src ? (
+                        <img src={src} alt={img.alts["tr"] ?? ""} loading="lazy" />
+                      ) : (
+                        <div className="g-placeholder">
+                          {img.status === "failed"
+                            ? "Hata"
+                            : abandoned(img)
+                              ? "Yüklenemedi"
+                              : "İşleniyor"}
+                        </div>
+                      )}
+                      <figcaption className="g-meta">
+                        {img.status === "ready" && !img.alts["tr"] ? (
+                          <Badge tone="warning">Alt metin yok</Badge>
+                        ) : null}
+                        {img.isCover ? <Badge tone="success">Kapak</Badge> : null}
+                        {img.status !== "ready" ? (
+                          <Badge
+                            tone={img.status === "failed" || abandoned(img) ? "danger" : "warning"}
+                          >
+                            {img.status === "failed"
+                              ? (img.errorMessage ?? "Hata")
+                              : abandoned(img)
+                                ? "Yarım kalmış yükleme"
+                                : "İşleniyor"}
+                          </Badge>
+                        ) : null}
+                        {can("media.update") ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label="Sola taşı"
+                              disabled={idx === 0}
+                              onClick={() => move(idx, -1)}
+                            >
+                              <Icon name="chevron-left" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label="Sağa taşı"
+                              disabled={idx === shown.length - 1}
+                              onClick={() => move(idx, 1)}
+                            >
+                              <Icon name="chevron-right" />
+                            </Button>
+                            {!img.isCover && img.status === "ready" ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => cover.mutate(img.id)}
+                              >
+                                Kapak yap
+                              </Button>
+                            ) : null}
+                            <Button size="sm" variant="ghost" onClick={() => setAltFor(img)}>
+                              Alt metin
+                            </Button>
+                          </>
+                        ) : null}
+                        {can("media.delete") ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => confirm("Görsel silinsin mi?") && remove.mutate(img.id)}
+                          >
+                            Sil
+                          </Button>
+                        ) : null}
+                      </figcaption>
+                    </figure>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
+        {altFor ? (
+          <AltDialog
+            villaId={villaId}
+            image={altFor}
+            onClose={() => setAltFor(null)}
+            onSaved={onChanged}
+          />
+        ) : null}
+      </Card>
+    </div>
   );
 }
 

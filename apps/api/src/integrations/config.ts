@@ -18,6 +18,8 @@ export interface IntegrationConfig {
   mapSatelliteKey?: string | null;
   /** Fotoğraftan fiyat okuma (Google Gemini ücretsiz kota). Yalnız sunucuda kalır; yoksa özellik kapalı. */
   geminiKey?: string | null;
+  /** Herkese açık Drive klasöründen fotoğraf aktarma. Yalnız sunucuda kalır; yoksa özellik çalışmaz. */
+  driveKey?: string | null;
 }
 
 export const emptyIntegrations = (): IntegrationConfig => ({

@@ -4,7 +4,7 @@ import {
   LocaleUpdateSchema,
   PaymentMethodSchema,
   PaymentMethodUpdateSchema,
-  PriceImportSettingsSchema,
+  PaidFeaturesSchema,
   SiteImagesSchema,
   SiteSettingsSchema,
   type AssetPurpose,
@@ -33,7 +33,7 @@ import { parseBody, uuidParam } from "../http/validate.ts";
 import { assertAttachable, assetViews, releaseAssets, replacedAssets } from "./assets.ts";
 import { assertTranslationLocales, localeSettings } from "./content.ts";
 import { flushStorageDeletions } from "./media-routes.ts";
-import { priceImportSettings } from "./price-import.ts";
+import { paidFeatures } from "./paid-features.ts";
 import { access, AdminRouter } from "./router.ts";
 
 /**
@@ -129,21 +129,23 @@ export function settingsRoutes(): AdminRouter {
     c.json(await settingsView(c.get("services").db)),
   );
 
-  /** Ücretli özellik anahtarı: yalnız Super Admin görür ve değiştirir (izinle verilemez). */
-  r.on("GET", "/price-import", access.superAdmin, async (c) =>
-    c.json(await priceImportSettings(c.get("services").db)),
+  /** Ücretli özelliklerin kilitleri: yalnız Super Admin görür ve değiştirir (izinle verilemez). */
+  r.on("GET", "/paid-features", access.superAdmin, async (c) =>
+    c.json(await paidFeatures(c.get("services").db)),
   );
-  r.on("PUT", "/price-import", access.superAdmin, async (c) => {
+  r.on("PUT", "/paid-features", access.superAdmin, async (c) => {
     const { db } = c.get("services");
     const auth = c.get("auth");
-    const input = await parseBody(c, PriceImportSettingsSchema);
+    const input = await parseBody(c, PaidFeaturesSchema);
     await withActor(db, auth.userId, async (tx) => {
-      const before = await priceImportSettings(tx);
-      await tx
-        .update(siteSettings)
-        .set({ priceImportEnabled: input.enabled, priceImportWhatsapp: input.whatsapp });
+      const before = await paidFeatures(tx);
+      await tx.update(siteSettings).set({
+        priceImportEnabled: input.priceImport,
+        driveImportEnabled: input.driveImport,
+        priceImportWhatsapp: input.whatsapp,
+      });
       await audit(tx, c, {
-        action: "settings.price_import",
+        action: "settings.paid_features",
         actorId: auth.userId,
         entityType: "site_settings",
         entityId: "1",
@@ -151,7 +153,7 @@ export function settingsRoutes(): AdminRouter {
         after: input,
       });
     });
-    return c.json(await priceImportSettings(db));
+    return c.json(await paidFeatures(db));
   });
 
   /** Site görselleri (logo, alt bilgi logosu, varsayılan paylaşım görseli, vitrin, filigran) — ADR 0016. */

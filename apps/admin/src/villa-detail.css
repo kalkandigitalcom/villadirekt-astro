@@ -1360,3 +1360,196 @@
     box-shadow: 0 0 0 14px rgb(15 122 65 / 0);
   }
 }
+
+/* Drive tanıtımı: link gider, fotoğraflar gelir */
+.drv-link {
+  padding: 16px 14px;
+  border-radius: 14px;
+  background: #fff;
+  color: #14329a;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.drv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.drv-grid svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drv-grid svg {
+    animation: mp-land 7s 3 both;
+  }
+  .mp:hover .drv-grid svg {
+    animation-name: mp-land-again;
+  }
+  .drv-grid svg:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  .drv-grid svg:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+  .drv-grid svg:nth-child(4) {
+    animation-delay: 0.6s;
+  }
+  .drv-grid svg:nth-child(5) {
+    animation-delay: 0.8s;
+  }
+  .drv-grid svg:nth-child(6) {
+    animation-delay: 1s;
+  }
+}
+
+/* Drive'dan aktarma penceresi */
+.di {
+  display: grid;
+  gap: 16px;
+}
+.di-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.di-help {
+  margin: 0;
+  color: var(--kd-muted);
+}
+.di-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.di-head h3 {
+  margin: 0;
+  font: 700 1.25rem / 1.2 var(--font-display);
+  letter-spacing: -0.025em;
+}
+.di-head .btn {
+  margin-left: auto;
+}
+.di-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+.di-item label {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--kd-raise);
+  cursor: pointer;
+}
+.di-item img,
+.di-noimg {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  color: var(--kd-muted);
+}
+.di-item:not(.is-on) img {
+  opacity: 0.45;
+}
+.di-item.is-on label {
+  outline: 3px solid var(--kd-blue-text);
+}
+.di-item input {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 22px;
+  height: 22px;
+}
+.di-item label:has(input:focus-visible) {
+  outline: 3px solid var(--kd-text);
+  outline-offset: 2px;
+}
+.di-name {
+  display: block;
+  overflow: hidden;
+  padding: 7px 10px 8px;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.di-why {
+  display: block;
+  padding: 0 10px 9px;
+  color: var(--kd-danger);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.di-item.is-off label {
+  cursor: default;
+}
+.di-item.is-wait img {
+  opacity: 0.55;
+}
+.di-item.is-done label {
+  outline-color: #12824a;
+}
+.di-item.is-done input {
+  display: none;
+}
+.di-state {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #12824a;
+  color: #fff;
+}
+.di-progress {
+  position: relative;
+  flex: 1;
+  padding-bottom: 10px;
+  font-weight: 600;
+}
+.di-progress::after,
+.di-progress i {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--kd-line-strong);
+}
+.di-progress i {
+  z-index: 1;
+  background: var(--kd-blue-text);
+  transform-origin: left;
+  transition: transform 0.4s ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .di-item.is-run label {
+    animation: di-run 1s ease-in-out infinite alternate;
+  }
+}
+@keyframes di-run {
+  to {
+    outline-color: color-mix(in srgb, var(--kd-blue-text) 25%, transparent);
+  }
+}
+@media (max-width: 640px) {
+  .di-link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .di-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

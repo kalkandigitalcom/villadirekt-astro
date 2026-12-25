@@ -51,7 +51,7 @@ import {
 } from "../security/password.ts";
 import { base32Encode, generateTotpSecret, otpauthUri, verifyTotp } from "../security/totp.ts";
 import { assetViews } from "./assets.ts";
-import { priceImportSettings } from "./price-import.ts";
+import { paidFeaturesFor } from "./paid-features.ts";
 import { access, AdminRouter } from "./router.ts";
 
 export const ACCOUNT_POLICY = {
@@ -620,7 +620,7 @@ export function meRoutes(): AdminRouter {
 
   r.on("GET", "/", access.session, async (c) => {
     const auth = c.get("auth");
-    const priceImport = await priceImportSettings(c.get("services").db);
+    const paid = await paidFeaturesFor(c.get("services"), auth.authz);
     return c.json({
       ...meOf(
         { id: auth.userId, email: auth.email, fullName: auth.fullName },
@@ -630,7 +630,7 @@ export function meRoutes(): AdminRouter {
       siteUrl: c.get("services").integrations.publicSiteOrigin,
       mapSatelliteKey: c.get("services").integrations.mapSatelliteKey ?? null,
       photoReader: Boolean(c.get("services").integrations.geminiKey),
-      priceImport: { ...priceImport, allowed: auth.authz.isSuperAdmin || priceImport.enabled },
+      ...paid,
     });
   });
 

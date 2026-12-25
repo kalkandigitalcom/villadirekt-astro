@@ -99,6 +99,16 @@ const EnvSchema = z
       .max(500)
       .optional()
       .transform((v) => v || undefined),
+    /**
+     * Herkese açık Google Drive klasörlerini okumak için API anahtarı (isteğe bağlı, ücretsiz; Google Cloud'da
+     * yalnız Drive API'ye kısıtlanmalı). Sunucudan çıkmaz; boşsa Drive'dan fotoğraf aktarma çalışmaz.
+     */
+    GOOGLE_DRIVE_API_KEY: z
+      .string()
+      .trim()
+      .max(500)
+      .optional()
+      .transform((v) => v || undefined),
     /** Public sitenin origin'i (misafire giden rezervasyon/voucher bağlantıları). */
     PUBLIC_SITE_ORIGIN: z
       .url({ protocol: /^https?$/ })

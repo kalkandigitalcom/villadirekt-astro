@@ -410,25 +410,169 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
       for (const u of [editor, admin]) {
         expect((await bulk(u, "5000")).status).toBe(403);
         expect(await mine(u)).toEqual({ allowed: false, enabled: false, whatsapp: null });
-        const on = { enabled: true, whatsapp: null };
-        expect((await u.client.put("/settings/price-import", on)).status).toBe(403);
-        expect((await u.client.get("/settings/price-import")).status).toBe(403);
+        const on = { priceImport: true, driveImport: true, whatsapp: null };
+        expect((await u.client.put("/settings/paid-features", on)).status).toBe(403);
+        expect((await u.client.get("/settings/paid-features")).status).toBe(403);
       }
       const photo = await admin.client.post(`/villas/${v.id}/prices/read-photo`, { data: "x" });
       expect(await photo.text()).toContain("açık değil");
       await expectStatus(await bulk(root, "5000"), 201);
       const set = (enabled: boolean, whatsapp: string | null) =>
-        root.client.put("/settings/price-import", { enabled, whatsapp });
+        root.client.put("/settings/paid-features", {
+          priceImport: enabled,
+          driveImport: false,
+          whatsapp,
+        });
       expect((await set(false, "123")).status).toBe(400);
       expect(await json(await expectStatus(await set(true, "0532 123 45 67"), 200))).toEqual({
-        enabled: true,
+        priceImport: true,
+        driveImport: false,
         whatsapp: "905321234567",
       });
       expect(await mine(admin)).toMatchObject({ allowed: true, whatsapp: "905321234567" });
       await expectStatus(await bulk(admin, "6000"), 201);
       await expectStatus(await set(false, ""), 200);
       expect((await bulk(admin, "7000")).status).toBe(403);
-      expect(await auditActions(env, "settings.price_import")).toHaveLength(2);
+      expect(await auditActions(env, "settings.paid_features")).toHaveLength(2);
+    });
+
+    describe("Drive'dan fotoğraf aktarma", () => {
+      const DRIVE = "https://www.googleapis.com/drive/v3/files";
+      const FOLDER = "application/vnd.google-apps.folder";
+      const id = (n: string) => `drive-${n}-0000000000`;
+      const json200 = (body: object) => ({ body: JSON.stringify(body) });
+      const refuse = (status: number, reason: string) => ({
+        status,
+        body: JSON.stringify({ error: { message: reason, errors: [{ reason }] } }),
+      });
+      const photo = (n: string, more: object = {}) => ({
+        id: id(n),
+        name: `${n}.jpg`,
+        mimeType: "image/jpeg",
+        size: "5000000",
+        thumbnailLink: "https://lh3.googleusercontent.com/drive-storage/x=s220",
+        imageMediaMetadata: { width: 4000, height: 3000 },
+        ...more,
+      });
+      const link = `https://drive.google.com/drive/folders/${id("kok")}?usp=sharing&resourcekey=0-abc`;
+      const list = (u: LoggedIn, villaId: string, url = link) =>
+        u.client.post(`/villas/${villaId}/images/drive/list`, { url });
+      const take = (u: LoggedIn, villaId: string, fileId: string) =>
+        u.client.post(`/villas/${villaId}/images/drive/import`, { fileId });
+      const lastError = async (res: Response) =>
+        (await json<{ error: { message: string } }>(res)).error.message;
+      let v: { id: string };
+      beforeAll(async () => {
+        await ensureSession(env, root);
+        v = await createVilla(root, "Drive Villa", region);
+      });
+      beforeEach(() => {
+        env.services.integrations.driveKey = "gizli-drive";
+        env.routes[`${DRIVE}/${id("kok")}`] = () =>
+          json200({ id: id("kok"), name: "Villa In Love Yeni", mimeType: FOLDER });
+      });
+      afterEach(() => {
+        env.services.integrations.driveKey = null;
+        for (const k of Object.keys(env.routes))
+          if (k.startsWith(DRIVE)) Reflect.deleteProperty(env.routes, k);
+      });
+
+      it("klasörü ve alt klasörü listeler; uygun olmayanın nedenini yazar; anahtar yalnız başlıkta", async () => {
+        env.routes[`${DRIVE}?`] = (_req, url) => {
+          const q = url.searchParams.get("q")!;
+          if (q.includes(id("alt"))) return json200({ files: [photo("havuz")] });
+          if (url.searchParams.get("pageToken"))
+            return json200({ files: [photo("iki", { size: "30000000" })] });
+          return json200({
+            nextPageToken: "s2",
+            files: [
+              photo("bir"),
+              { id: id("alt"), name: "Havuz", mimeType: FOLDER, resourceKey: "0-alt" },
+              { id: id("video"), name: "v.mp4", mimeType: "video/mp4" },
+              photo("iphone", { mimeType: "image/heif", thumbnailLink: "https://kotu.example/x" }),
+            ],
+          });
+        };
+        const res = await json<{
+          folder: string;
+          skipped: number;
+          photos: { name: string; issue: string | null; thumb: string | null }[];
+        }>(await expectStatus(await list(root, v.id), 200));
+        expect(res).toMatchObject({ folder: "Villa In Love Yeni", skipped: 1 });
+        expect(res.photos.map((p) => [p.name, p.issue])).toEqual([
+          ["bir.jpg", null],
+          ["iphone.jpg", "iPhone biçimi (HEIC). JPG olarak isteyin."],
+          ["iki.jpg", "25 MB'tan büyük."],
+          ["havuz.jpg", null],
+        ]);
+        expect(res.photos[0]!.thumb).toBe("https://lh3.googleusercontent.com/drive-storage/x=s320");
+        expect(res.photos[1]!.thumb).toBeNull();
+        const calls = env.http.calls.filter((x) => x.url.startsWith(DRIVE)).slice(-4);
+        expect(calls.every((x) => !x.url.includes("gizli"))).toBe(true);
+        expect(calls[0]!.request.headers).toMatchObject({
+          "x-goog-api-key": "gizli-drive",
+          "x-goog-drive-resource-keys": `${id("kok")}/0-abc`,
+        });
+        expect(calls[3]!.request.headers).toMatchObject({
+          "x-goog-drive-resource-keys": `${id("alt")}/0-alt`,
+        });
+      });
+
+      it("seçilen fotoğraf indirilir, elle yüklenen gibi işlenir; indirilemeyen yarım kayıt bırakmaz", async () => {
+        const jpeg = await sampleJpeg();
+        env.routes[`${DRIVE}/${id("bir")}`] = () => ({
+          body: jpeg,
+          headers: { "content-type": "image/jpeg" },
+        });
+        const img = await json<Image>(await expectStatus(await take(root, v.id, id("bir")), 201));
+        expect(img).toMatchObject({ status: "ready", isCover: true });
+        expect(img.variants.length).toBeGreaterThan(1);
+        env.routes[`${DRIVE}/${id("iki")}`] = () => refuse(403, "downloadQuotaExceeded");
+        expect(await lastError(await take(root, v.id, id("iki")))).toContain("çok indirilmiş");
+        env.routes[`${DRIVE}/${id("iki")}`] = () => ({
+          body: "<html>",
+          headers: { "content-type": "text/html" },
+        });
+        expect((await take(root, v.id, id("iki"))).status).toBe(400);
+        env.routes[`${DRIVE}/${id("iki")}`] = () => ({ body: Buffer.alloc(26 * 1024 * 1024) });
+        expect(await lastError(await take(root, v.id, id("iki")))).toContain("25 MB");
+        expect(await images(v.id)).toHaveLength(1);
+      });
+
+      it("yabancı adres, kapalı klasör ve bozuk anahtar anlaşılır hata verir; yabancı adrese istek gitmez", async () => {
+        const before = env.http.calls.length;
+        for (const url of [
+          "https://evil.example/drive/folders/1HUIg8qmexSvNcs",
+          "https://drive.google.com.evil.example/drive/folders/1HUIg8qmexSvNcs",
+          "https://drive.google.com/drive/my-drive",
+          "merhaba",
+        ])
+          expect((await list(root, v.id, url)).status).toBe(400);
+        expect(env.http.calls.length).toBe(before);
+        env.routes[`${DRIVE}/${id("kok")}`] = () => refuse(404, "notFound");
+        expect(await lastError(await list(root, v.id))).toContain("Bağlantıya sahip olan herkes");
+        env.routes[`${DRIVE}/${id("kok")}`] = () => refuse(403, "accessNotConfigured");
+        expect(await lastError(await list(root, v.id))).toContain("anahtarı çalışmıyor");
+        env.services.integrations.driveKey = null;
+        expect(await lastError(await list(root, v.id))).toContain("henüz girilmemiş");
+        expect(await json(await root.client.get("/me"))).toMatchObject({
+          driveImport: { allowed: true, enabled: false, ready: false },
+        });
+      });
+
+      it("kilitliyken yalnız Super Admin kullanır; fiyat kilidinden bağımsızdır", async () => {
+        const admin = await inviteUser(env, root.client, "drive-admin@example.com", ["admin"]);
+        env.routes[`${DRIVE}?`] = () => json200({ files: [] });
+        const set = (priceImport: boolean, driveImport: boolean) =>
+          root.client.put("/settings/paid-features", { priceImport, driveImport, whatsapp: null });
+        await expectStatus(await set(true, false), 200);
+        expect((await list(admin, v.id)).status).toBe(403);
+        expect((await take(admin, v.id, id("bir"))).status).toBe(403);
+        await expectStatus(await set(false, true), 200);
+        await expectStatus(await list(admin, v.id), 200);
+        expect((await list(viewer, v.id)).status).toBe(403);
+        await expectStatus(await set(false, false), 200);
+      });
     });
 
     describe("fotoğraftan okuma", () => {

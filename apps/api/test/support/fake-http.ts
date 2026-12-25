@@ -5,7 +5,7 @@ import {
   type HttpRequest,
 } from "../../src/integrations/http.ts";
 
-type Reply = { status?: number; body?: string; headers?: Record<string, string> };
+type Reply = { status?: number; body?: string | Buffer; headers?: Record<string, string> };
 
 /** Testler için: tanımlı URL'lere sabit yanıt veren istemci; çağrıları kaydeder. */
 export function fakeHttp(
@@ -22,14 +22,15 @@ export function fakeHttp(
     const route = routes[key];
     if (!route) throw new HttpError("network");
     const r = await route(request, url);
-    const body = r.body ?? "";
-    if (Buffer.byteLength(body) > (request.maxBytes ?? 2 * 1024 * 1024))
+    const body = Buffer.from(r.body ?? "");
+    if (body.length > (request.maxBytes ?? 2 * 1024 * 1024))
       throw new HttpError("too_large", r.status ?? 200);
     return {
       status: r.status ?? 200,
       headers: new Headers(r.headers ?? {}),
       url: url.toString(),
-      text: () => body,
+      text: () => body.toString("utf8"),
+      bytes: () => body,
     };
   };
   return Object.assign(client, { calls });

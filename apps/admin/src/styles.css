@@ -9953,3 +9953,22 @@ input.g-pos {
   max-width: 340px;
   margin-bottom: 12px;
 }
+
+/* Ayarlar → Ücretli özellikler */
+.paid-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--kd-line);
+}
+.paid-row small {
+  display: block;
+  margin-top: 3px;
+  color: var(--kd-muted);
+}
+.paid-row .paid-warn {
+  color: var(--kd-danger);
+}

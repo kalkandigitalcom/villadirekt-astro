@@ -280,6 +280,32 @@ export const VillaListQuerySchema = z.object({
 
 /* ───────────── Görseller ───────────── */
 
+/** Drive klasör (veya tek fotoğraf) bağlantısı; ayrıştırma sunucuda. */
+export const DriveListSchema = z.strictObject({ url: z.string().trim().min(1).max(500) });
+export const DriveImportSchema = z.strictObject({
+  fileId: z.string().regex(/^[\w-]{10,120}$/),
+  resourceKey: z
+    .string()
+    .regex(/^[\w-]{1,120}$/)
+    .nullable()
+    .default(null),
+});
+export interface DrivePhoto {
+  fileId: string;
+  resourceKey: string | null;
+  name: string;
+  bytes: number;
+  thumb: string | null;
+  /** Aktarılamıyorsa nedeni. */
+  issue: string | null;
+}
+export interface DriveList {
+  folder: string;
+  photos: DrivePhoto[];
+  /** Fotoğraf olmayan (video, belge) dosya sayısı. */
+  skipped: number;
+}
+
 export const ImageUploadRequestSchema = z.object({
   contentType: z.string().max(100),
   byteSize: z.number().int().min(1),

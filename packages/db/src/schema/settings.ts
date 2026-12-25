@@ -56,6 +56,9 @@ export const siteSettings = pgTable(
      * kullanıcılara kilitlidir ve panel bu WhatsApp numarasını (yalnız rakam, ülke koduyla) gösterir.
      */
     priceImportEnabled: boolean().notNull().default(false),
+    /** Ücretli özellik: Google Drive linkinden fotoğraf aktarma. */
+    driveImportEnabled: boolean().notNull().default(false),
+    /** Bütün ücretli özelliklerin kilit ekranında görünen numara. */
     priceImportWhatsapp: text(),
     contactEmail: text(),
     contactPhone: text(),

@@ -47,6 +47,7 @@ export interface HttpResponse {
   /** Son URL (yönlendirmelerden sonra). */
   url: string;
   text(): string;
+  bytes(): Buffer;
 }
 
 /** Testlerde sahte uygulama verilir; üretimde `createSafeHttp()`. */
@@ -189,12 +190,12 @@ export function createSafeHttp(options: { userAgent: string; lookup?: LookupFn }
         continue;
       }
       const body = await readLimited(res, maxBytes, signal);
-      const text = body.toString("utf8");
       return {
         status: res.status,
         headers: res.headers as unknown as Headers,
         url: url.toString(),
-        text: () => text,
+        text: () => body.toString("utf8"),
+        bytes: () => body,
       };
     }
   };

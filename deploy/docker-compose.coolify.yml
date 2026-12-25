@@ -38,6 +38,7 @@ services:
       MAIL_ADMIN_NOTIFY_TO: ${MAIL_ADMIN_NOTIFY_TO:-}
       MAIL_WORKER_ENABLED: "true"
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_DRIVE_API_KEY: ${GOOGLE_DRIVE_API_KEY:-}
       TOTP_ISSUER: ${TOTP_ISSUER:-Villa Direkt Panel}
     depends_on:
       redis:
