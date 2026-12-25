@@ -25,6 +25,9 @@
     "@tiptap/starter-kit": "catalog:",
     "leaflet": "catalog:",
     "qrcode": "catalog:",
+    "@tesseract.js-data/tur": "catalog:",
+    "tesseract.js": "catalog:",
+    "tesseract.js-core": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

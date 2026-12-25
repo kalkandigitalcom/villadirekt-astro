@@ -276,4 +276,23 @@ temizlik ücreti: 4.000 TL`;
         "2027-06-01 2027-06-15 6500 TRY",
       ]);
   });
+
+  it("okunamayan gün veya şart tahmin edilmez", () => {
+    const t = `Haftalık Fiyatlar
+Tarih Aralığı Haftalık Fiyat
+? - 14 Mayıs | 31.500 TL
+? - ? Mayıs | 31.500 TL
+1 - 14 Haziran | 45.500 TL
+Minimum kiralama
+süresi ? gece
+7 gece altı rezervasyonlarda
+temizlik ücreti 4.000 TL`;
+    const r = read(t);
+    expect(rows(t)).toEqual(["2027-06-01 2027-06-14 6500 TRY"]);
+    expect(r.terms).toEqual({
+      cleaningFee: { minor: 400_000, currency: "TRY" },
+      cleaningWaivedFromNights: 7,
+    });
+    expect(r.unread).toHaveLength(3);
+  });
 });

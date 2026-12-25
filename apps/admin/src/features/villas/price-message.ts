@@ -297,6 +297,7 @@ function readTerm(line: string, t: MessageTerms, fallback: Currency): boolean {
   }
   return false;
 }
+const UNDER_NIGHTS = /\d+\s*gece[a-z']*\s+(?:alti|asagi|ve uzeri|uzeri|ustu)/;
 /** Defterde iki satıra bölünmüş not: "Minimum kiralama / süresi: 3 gece", "7 gece altı … / temizlik ücreti: 4.000". */
 function joinWrapped(lines: string[]): string[] {
   const out: string[] = [];
@@ -304,10 +305,10 @@ function joinWrapped(lines: string[]): string[] {
     const prev = clean(out.at(-1) ?? "");
     const cur = clean(line);
     const keyword = Object.values(TERM).some((re) => re.test(prev));
-    const valueNext = /\d/.test(cur) && !termCount(cur) && !findRanges(cur).length;
-    const underNights = /\d+\s*gece[a-z']*\s+(?:alti|asagi|ve uzeri|uzeri|ustu)/.test(prev);
+    const valueNext = /[\d?]/.test(cur) && !termCount(cur) && !findRanges(cur).length;
+    const underNights = UNDER_NIGHTS.test(prev);
     if (
-      (keyword && !/\d/.test(prev) && valueNext) ||
+      (keyword && !/[\d?]/.test(prev) && valueNext && !UNDER_NIGHTS.test(cur)) ||
       (underNights && !keyword && TERM.cleaning.test(cur) && !/\d\s*gece/.test(cur))
     )
       out[out.length - 1] = `${out.at(-1) ?? ""} ${line}`;
@@ -413,7 +414,7 @@ export function parsePriceMessage(
     const line = clean(rawLine);
     if (!/[a-z\d]/.test(line)) continue;
     // Fotoğraf okuyucusu emin olamadığı rakama ? koyar: o satır girilmez, kullanıcı düzeltir.
-    if (/[\d.,]\?|\?[.,]?\d/.test(line)) {
+    if (/[\d.,]\?|\?[.,]?\d|\?\s*-|-\s*\?/.test(line)) {
       unread.push([...open.map((o) => o.raw), raw].filter(Boolean).join(" "));
       open = [];
       continue;

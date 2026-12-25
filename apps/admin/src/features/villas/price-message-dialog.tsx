@@ -117,17 +117,21 @@ export function MessagePricesDialog({
   const [photo, setPhoto] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [setup, setSetup] = useState(false); // anahtar yokken: nasıl açılacağı
+  /** Fotoğrafı kim okudu: google (anahtar varsa) veya tarayıcıdaki ücretsiz okuyucu. */
+  const [reader, setReader] = useState<"google" | "local" | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [checked, setChecked] = useState(false);
   useEffect(() => () => void (photo && URL.revokeObjectURL(photo)), [photo]);
 
-  /** Fotoğraftaki yazı mesaj kutusuna eklenir; gerisi yazılmış mesajla aynıdır. */
+  /**
+   * Fotoğraftaki yazı mesaj kutusuna eklenir; gerisi yazılmış mesajla aynıdır. Google anahtarı varsa o okur, yoksa
+   * veya Google okuyamazsa tarayıcıdaki okuyucu devreye girer.
+   */
   const readPhoto = async (file: File | null | undefined) => {
     if (!file || reading) return;
-    if (!photoOn) {
-      setSetup(true);
-      return;
-    }
     setPhotoError(null);
+    setChecked(false);
+    setProgress(0);
     let data: string;
     try {
       data = await photoToJpeg(file);
@@ -139,12 +143,36 @@ export function MessagePricesDialog({
     }
     setPhoto(URL.createObjectURL(file));
     setReading(true);
-    try {
-      const res = await post<{ text: string }>(`/villas/${villa.id}/prices/read-photo`, { data });
-      setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${res.text}` : res.text));
+    const add = (found: string, by: "google" | "local") => {
+      setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${found}` : found));
+      setReader(by);
       setFailed(null);
-    } catch (err) {
-      setPhotoError(errorMessage(err));
+    };
+    let why = "";
+    try {
+      if (photoOn)
+        try {
+          const res = await post<{ text: string }>(`/villas/${villa.id}/prices/read-photo`, {
+            data,
+          });
+          add(res.text, "google");
+          return;
+        } catch (err) {
+          why = errorMessage(err);
+        }
+      const { readPhotoLocally } = await import("../../lib/photo-ocr.ts");
+      const found = await readPhotoLocally(file, setProgress);
+      if (found) {
+        add(found, "local");
+        if (why) setPhotoError(`${why} Bu fotoğrafı ücretsiz okuyucu okudu.`);
+      } else
+        setPhotoError(
+          "Fotoğrafta okunabilir yazı bulunamadı. Daha yakından ve aydınlık bir fotoğraf deneyin.",
+        );
+    } catch {
+      setPhotoError(
+        `${why ? `${why} ` : ""}Fotoğraf okuyucu açılamadı. Sayfayı yenileyip yeniden deneyin.`,
+      );
     } finally {
       setReading(false);
     }
@@ -164,7 +192,8 @@ export function MessagePricesDialog({
     r.periods.flatMap((p) => overlapping(prices, p.firstNight, p.lastNight).map((x) => x.id)),
   ).size;
   const canReplace = can("prices.update");
-  const blocked = r.errors.length > 0 || (replaced > 0 && !canReplace);
+  const mustCheck = reader === "local" && !checked;
+  const blocked = mustCheck || r.errors.length > 0 || (replaced > 0 && !canReplace);
   const nothing = r.periods.length === 0 && chosen.length === 0;
   const label = [
     r.periods.length ? `${r.periods.length} dönem` : null,
@@ -243,13 +272,14 @@ export function MessagePricesDialog({
         >
           <div className="pm-head">
             <label htmlFor="pm-text">Mesaj</label>
-            <Button
-              size="sm"
-              busy={reading}
-              {...(photoOn ? {} : { "aria-expanded": setup })}
-              onClick={() => (photoOn ? picker.current?.click() : setSetup(!setup))}
-            >
-              {reading ? "Fotoğraf okunuyor…" : photo ? "Başka fotoğraf" : "Fotoğraf ekle"}
+            <Button size="sm" busy={reading} onClick={() => picker.current?.click()}>
+              {reading
+                ? progress
+                  ? `Okunuyor %${Math.round(progress * 100)}`
+                  : "Fotoğraf okunuyor…"
+                : photo
+                  ? "Başka fotoğraf"
+                  : "Fotoğraf ekle"}
             </Button>
             <input
               ref={picker}
@@ -263,27 +293,6 @@ export function MessagePricesDialog({
               }}
             />
           </div>
-          {setup && !photoOn ? (
-            <div className="alert alert-info pm-setup" role="status">
-              <strong>Fotoğraf okuma henüz açık değil</strong>
-              <p>Google&apos;dan ücretsiz bir anahtar almanız gerekiyor. Bir kez yapılır:</p>
-              <ol>
-                <li>
-                  <a
-                    href="https://aistudio.google.com/apikey"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Google AI Studio
-                  </a>
-                  &apos;ya Google hesabınızla girin veya kaydolun.
-                </li>
-                <li>“Create API key” deyip anahtarı kopyalayın. Kart eklemeyin.</li>
-                <li>Anahtarı yazılımcınıza iletin, fotoğraf okumayı o açar.</li>
-              </ol>
-              <p>Anahtar şifre gibidir, yazılımcınızdan başkasına vermeyin.</p>
-            </div>
-          ) : null}
           {photoError ? (
             <div className="alert alert-error" role="alert">
               {photoError}
@@ -304,6 +313,7 @@ export function MessagePricesDialog({
             value={text}
             onChange={(e) => {
               setText(e.target.value);
+              if (!e.target.value.trim()) setReader(null);
               setFailed(null);
             }}
           />
@@ -312,6 +322,27 @@ export function MessagePricesDialog({
               ? "Rakamları fotoğrafla karşılaştırın. Okunamayan rakamın yerinde ? durur, doğrusunu yazın."
               : "Yanlış okunan bir şey varsa mesajı burada düzeltin, sonuç hemen değişir."}
           </p>
+          {!photoOn ? (
+            <details className="pm-setup">
+              <summary>El yazısını daha iyi okutmak ister misiniz?</summary>
+              <p>Google&apos;dan ücretsiz bir anahtar almanız gerekiyor. Bir kez yapılır:</p>
+              <ol>
+                <li>
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Google AI Studio
+                  </a>
+                  &apos;ya Google hesabınızla girin veya kaydolun.
+                </li>
+                <li>“Create API key” deyip anahtarı kopyalayın. Kart eklemeyin.</li>
+                <li>Anahtarı yazılımcınıza iletin, fotoğraf okumayı o açar.</li>
+              </ol>
+              <p>Anahtar şifre gibidir, yazılımcınızdan başkasına vermeyin.</p>
+            </details>
+          ) : null}
           {photoOn && !photo ? (
             <p className="field-hint">
               Fotoğraf, yazısı okunsun diye Google&apos;a gönderilir ve panelde saklanmaz. Ücretsiz
@@ -354,6 +385,15 @@ export function MessagePricesDialog({
                 label: String(y),
               }))}
             />
+          ) : null}
+          {reader === "local" ? (
+            <div className="alert alert-warning">
+              <span>
+                <strong>Rakamları fotoğrafla tek tek karşılaştırın.</strong> Ücretsiz okuyucu el
+                yazısında yanılabilir; emin olamadığı yere ? koyar.
+                <Checkbox checked={checked} onChange={setChecked} label="Karşılaştırdım, doğru" />
+              </span>
+            </div>
           ) : null}
           {terms.length ? (
             <fieldset className="pm-terms">

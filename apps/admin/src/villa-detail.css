@@ -699,11 +699,17 @@
   min-height: 32px;
 }
 .pm-setup {
-  display: block;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
+  color: var(--kd-muted);
+}
+.pm-setup summary {
+  width: fit-content;
+  color: var(--kd-blue-text);
+  font-weight: 600;
+  cursor: pointer;
 }
 .pm-setup p {
-  margin: 6px 0;
+  margin: 8px 0;
 }
 .pm-setup ol {
   margin: 0;
@@ -711,6 +717,10 @@
 }
 .pm-setup li {
   margin: 4px 0;
+}
+.pm-out .alert .checkbox {
+  margin-top: 8px;
+  font-weight: 650;
 }
 .pm-photo {
   display: block;
@@ -735,9 +745,6 @@
   border-radius: 14px;
   line-height: 1.6;
   resize: none;
-}
-.pm-setup ~ textarea {
-  min-height: 150px;
 }
 .pm-photo ~ textarea {
   min-height: 220px;
