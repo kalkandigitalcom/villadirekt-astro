@@ -209,7 +209,7 @@ function LockedDialog({ whatsapp, onClose }: { whatsapp: string | null; onClose:
           <Button onClick={onClose}>Kapat</Button>
           {whatsapp ? (
             <a
-              className="btn btn-primary btn-md"
+              className="btn btn-primary btn-md lk-wa"
               href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(UNLOCK_TEXT)}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -220,6 +220,17 @@ function LockedDialog({ whatsapp, onClose }: { whatsapp: string | null; onClose:
         </>
       }
     >
+      <svg className="lk" viewBox="0 0 64 72" width="84" height="94" fill="none" aria-hidden>
+        <path
+          className="lk-arc"
+          d="M18 34V22a14 14 0 0 1 28 0v12"
+          stroke="#10205c"
+          strokeWidth="7"
+          strokeLinecap="round"
+        />
+        <rect x="8" y="32" width="48" height="36" rx="10" fill="#10205c" />
+        <path d="M32 46v9" stroke="#ffc53d" strokeWidth="6" strokeLinecap="round" />
+      </svg>
       <p>
         Ev sahibinin mesajını yapıştırarak ya da fiyat listesinin fotoğrafını yükleyerek bütün
         dönemleri tek seferde girersiniz.
