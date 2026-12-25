@@ -180,6 +180,46 @@ export function MessagePricesDialog({
   const imageIn = (d: DataTransfer | null) =>
     [...(d?.files ?? [])].find((f) => f.type.startsWith("image/"));
 
+  /**
+   * Dosya pencerenin neresine bırakılırsa bırakılsın alınır. Olay burada durdurulmazsa tarayıcı fotoğrafı sayfanın
+   * yerine açar ve yazılanlar gider.
+   */
+  const [dragging, setDragging] = useState(false);
+  const drop = useRef((_: DataTransfer) => {});
+  drop.current = (d) => {
+    const files = [...d.files];
+    const file = files.find((f) => f.type.startsWith("image/")) ?? files[0];
+    if (!file || reading || busy) return;
+    void readPhoto(file);
+    if (files.length > 1)
+      setPhotoError("Fotoğraflar tek tek okunur. İlki alındı, diğerini bu bitince ekleyin.");
+  };
+  useEffect(() => {
+    const hasFile = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+    const over = (e: DragEvent) => {
+      if (!hasFile(e)) return;
+      e.preventDefault();
+      setDragging(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDragging(false);
+    };
+    const dropped = (e: DragEvent) => {
+      setDragging(false);
+      if (!hasFile(e) || !e.dataTransfer) return;
+      e.preventDefault();
+      drop.current(e.dataTransfer);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", dropped);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", dropped);
+    };
+  }, []);
+
   const today = todayIso();
   const r = useMemo(
     () => parsePriceMessage(text, { today, currency: currency as Currency, year }),
@@ -256,13 +296,6 @@ export function MessagePricesDialog({
       <div className="pm">
         <div
           className="pm-in"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            const file = imageIn(e.dataTransfer);
-            if (!file) return;
-            e.preventDefault();
-            void readPhoto(file);
-          }}
           onPaste={(e) => {
             const file = imageIn(e.clipboardData);
             if (!file) return;
@@ -270,39 +303,63 @@ export function MessagePricesDialog({
             void readPhoto(file);
           }}
         >
-          <div className="pm-head">
-            <label htmlFor="pm-text">Mesaj</label>
-            <Button size="sm" busy={reading} onClick={() => picker.current?.click()}>
-              {reading
-                ? progress
-                  ? `Okunuyor %${Math.round(progress * 100)}`
-                  : "Fotoğraf okunuyor…"
-                : photo
-                  ? "Başka fotoğraf"
-                  : "Fotoğraf ekle"}
-            </Button>
-            <input
-              ref={picker}
-              type="file"
-              accept="image/*"
-              hidden
-              aria-label="Fiyat listesi fotoğrafı"
-              onChange={(e) => {
-                void readPhoto(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </div>
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-label="Fiyat listesi fotoğrafı"
+            onChange={(e) => {
+              void readPhoto(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          {photo ? (
+            <div className={`pm-shot${reading ? " is-reading" : ""}${dragging ? " is-over" : ""}`}>
+              <a href={photo} target="_blank" rel="noopener" className="pm-photo" title="Büyüt">
+                <img src={photo} alt="Yüklenen fiyat listesi" />
+              </a>
+              {reading ? (
+                <div className="pm-reading" role="status">
+                  <span>Fotoğraf okunuyor{progress ? ` %${Math.round(progress * 100)}` : "…"}</span>
+                  <i style={{ transform: `scaleX(${Math.max(progress, 0.04)})` }} aria-hidden />
+                </div>
+              ) : (
+                <Button size="sm" onClick={() => picker.current?.click()}>
+                  {dragging ? "Bırakın, bunu okuyalım" : "Başka fotoğraf"}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={`pm-drop${dragging ? " is-over" : ""}`}
+              onClick={() => picker.current?.click()}
+            >
+              <svg viewBox="0 0 72 60" width="72" height="60" fill="none" aria-hidden>
+                <g className="pm-drop-back">
+                  <rect x="25" y="7" width="34" height="42" rx="6" />
+                  <path d="M33 18h18M33 26h18M33 34h11" />
+                </g>
+                <g className="pm-drop-front">
+                  <rect x="9" y="12" width="38" height="38" rx="7" />
+                  <circle cx="21" cy="24" r="4" />
+                  <path d="m10 44 11-10 8 7 6-5 11 9" />
+                </g>
+              </svg>
+              <span className="pm-drop-text">
+                <strong>{dragging ? "Bırakın, okuyalım" : "Fotoğraf ekleyin"}</strong>
+                <span className="pm-mouse">Buraya sürükleyip bırakın ya da tıklayıp seçin</span>
+                <span className="pm-touch">Kamerayla çekin ya da galeriden seçin</span>
+              </span>
+            </button>
+          )}
           {photoError ? (
             <div className="alert alert-error" role="alert">
               {photoError}
             </div>
           ) : null}
-          {photo ? (
-            <a href={photo} target="_blank" rel="noopener" className="pm-photo" title="Büyüt">
-              <img src={photo} alt="Yüklenen fiyat listesi" />
-            </a>
-          ) : null}
+          <label htmlFor="pm-text">{photo ? "Okunan yazı" : "Ya da mesajı yapıştırın"}</label>
           <textarea
             id="pm-text"
             autoFocus

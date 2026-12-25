@@ -353,6 +353,32 @@ describe("villa detayı", () => {
     );
   });
 
+  it("fotoğraf pencerenin herhangi bir yerine bırakılınca alınır, tarayıcı dosyayı açmaz", async () => {
+    mockApi({
+      ...base(),
+      [`GET /villas/${ID}/prices`]: {
+        body: {
+          prices: [],
+          discounts: [],
+          coverage: { from: "2027-01-01", to: "2027-12-31", unpriced: [] },
+        },
+      },
+    });
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    fireEvent.click(await screen.findByRole("button", { name: "Mesajdan veya fotoğraftan gir" }));
+    const dataTransfer = { types: ["Files"], files: [new File(["x"], "liste.png")] };
+    expect(fireEvent.dragOver(document.body, { dataTransfer })).toBe(false);
+    expect(screen.getByText("Bırakın, okuyalım")).toBeTruthy();
+    expect(fireEvent.drop(document.body, { dataTransfer })).toBe(false);
+    expect(screen.queryByText("Bırakın, okuyalım")).toBeNull();
+    // Test ortamı fotoğraf açamaz: dosyanın okuyucuya ulaştığı hatadan anlaşılır.
+    expect(await screen.findByText(/Bu dosya açılamadı/)).toBeTruthy();
+    // Yazı sürüklemeye karışılmaz.
+    expect(fireEvent.dragOver(document.body, { dataTransfer: { types: ["text/plain"] } })).toBe(
+      true,
+    );
+  });
+
   it("mesajdan fiyat kilitliyse giriş açılmaz; ücretli olduğu ve WhatsApp bağlantısı görünür", async () => {
     const prices = {
       body: {
@@ -371,7 +397,7 @@ describe("villa detayı", () => {
     renderAt(`/villalar/${ID}?tab=fiyatlar`);
     fireEvent.click(await screen.findByRole("button", { name }));
     expect(screen.getByText("Bu özellik ücretlidir")).toBeTruthy();
-    expect(screen.queryByLabelText("Mesaj")).toBeNull();
+    expect(screen.queryByLabelText("Ya da mesajı yapıştırın")).toBeNull();
     expect(screen.queryByText("Kilidi yönet")).toBeNull();
     expect(screen.getByRole("link", { name: /WhatsApp/ }).getAttribute("href")).toContain(
       "https://wa.me/905321234567?text=",
@@ -387,7 +413,7 @@ describe("villa detayı", () => {
     renderAt(`/villalar/${ID}?tab=fiyatlar`);
     expect(await screen.findByText("Kilidi yönet")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name }));
-    expect(screen.getByLabelText("Mesaj")).toBeTruthy();
+    expect(screen.getByLabelText("Ya da mesajı yapıştırın")).toBeTruthy();
   });
 
   it("fiyatlar: mesajdan giriş okunanı gösterir, şartları ve dönemleri birlikte kaydeder", async () => {
@@ -406,11 +432,11 @@ describe("villa detayı", () => {
     renderAt(`/villalar/${ID}?tab=fiyatlar`);
     fireEvent.click(await screen.findByRole("button", { name: "Mesajdan veya fotoğraftan gir" }));
     // Google anahtarı yokken de fotoğraf eklenir (tarayıcıdaki okuyucu); daha iyisi için tarif durur.
-    expect(screen.getByRole("button", { name: "Fotoğraf ekle" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Fotoğraf ekleyin/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Google AI Studio" }).getAttribute("href")).toBe(
       "https://aistudio.google.com/apikey",
     );
-    fireEvent.change(screen.getByLabelText("Mesaj"), {
+    fireEvent.change(screen.getByLabelText("Ya da mesajı yapıştırın"), {
       target: {
         value:
           "2027\n1-14 Haziran 6.500 TL\n15-30 Haziran 8.500 TL\nminumum 3 gece\n7 gece altı temizlik ücreti 4.000₺\n8 kişilik",
@@ -434,7 +460,7 @@ describe("villa detayı", () => {
         { firstNight: "2027-06-15", lastNight: "2027-06-30", nightlyAmount: "8500.00" },
       ],
     });
-    await waitFor(() => expect(screen.queryByLabelText("Mesaj")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Ya da mesajı yapıştırın")).toBeNull());
   });
 
   it("fiyatlar: 12 aylık kapsama özeti (dönem sayısı, en düşük/en yüksek, fiyatsız gece)", async () => {
