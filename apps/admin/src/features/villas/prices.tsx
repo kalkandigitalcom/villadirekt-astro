@@ -208,6 +208,7 @@ export function VillaPrices({
   const [edit, setEdit] = useState<PriceRow | "new" | null>(null);
   const [discount, setDiscount] = useState(false);
   const [message, setMessage] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const inv = [
     ["prices", villaId],
     ["villa", villaId],
@@ -228,16 +229,23 @@ export function VillaPrices({
           <Card
             title="Fiyat dönemleri"
             actions={
-              can("prices.create") ? (
-                <>
-                  <Button size="sm" variant="primary" onClick={() => setMessage(true)}>
-                    Mesajdan gir
+              <>
+                {can("prices.create") ? (
+                  <>
+                    <Button size="sm" variant="primary" onClick={() => setMessage(true)}>
+                      Mesajdan gir
+                    </Button>
+                    <Button size="sm" onClick={() => setEdit("new")}>
+                      Dönem ekle
+                    </Button>
+                  </>
+                ) : null}
+                {can("prices.delete") && o.prices.length > 1 ? (
+                  <Button size="sm" onClick={() => setClearing(true)}>
+                    Hepsini sil
                   </Button>
-                  <Button size="sm" onClick={() => setEdit("new")}>
-                    Dönem ekle
-                  </Button>
-                </>
-              ) : null
+                ) : null}
+              </>
             }
           >
             {o.prices.length === 0 ? (
@@ -364,6 +372,9 @@ export function VillaPrices({
             )}
           </Card>
           <ExtraFeesCard key={villa.revision} villa={villa} onSaved={onVillaSaved} />
+          {clearing ? (
+            <ClearPricesDialog villa={villa} prices={o.prices} onClose={() => setClearing(false)} />
+          ) : null}
           {message ? (
             <MessagePricesDialog
               villa={villa}
@@ -861,5 +872,55 @@ function ExtraFeesCard({
         {!editable ? <p className="field-hint">Düzenleme yetkiniz yok.</p> : null}
       </div>
     </Card>
+  );
+}
+
+/** Villanın bütün fiyat dönemlerini siler. Geri alınamadığı için ne silineceği yazılı onaylatılır. */
+function ClearPricesDialog({
+  villa,
+  prices,
+  onClose,
+}: {
+  villa: VillaDetail;
+  prices: PriceRow[];
+  onClose: () => void;
+}) {
+  const firstNight = prices.map((p) => p.firstNight).sort()[0] ?? "";
+  const lastNight =
+    prices
+      .map((p) => p.lastNight)
+      .sort()
+      .at(-1) ?? "";
+  const m = useAction(() => post(`/villas/${villa.id}/prices/clear`, { firstNight, lastNight }), {
+    success: "Bütün fiyat dönemleri silindi.",
+    invalidate: [
+      ["prices", villa.id],
+      ["villa", villa.id],
+    ],
+    onSuccess: onClose,
+  });
+  return (
+    <Modal
+      open
+      title="Bütün fiyatlar silinsin mi?"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="danger" busy={m.isPending} onClick={() => m.mutate(undefined)}>
+            {prices.length} dönemi sil
+          </Button>
+        </>
+      }
+    >
+      <p>
+        {formatDate(firstNight)} – {formatDate(lastNight)} arasındaki {prices.length} fiyat dönemi
+        silinir. Bu işlem geri alınamaz.
+      </p>
+      <p>
+        İndirimler, temizlik ücreti, depozito ve diğer şartlar kalır.
+        {villa.isActive ? " Villa yayında: yeni fiyat girene kadar sitede fiyatsız görünür." : ""}
+      </p>
+    </Modal>
   );
 }

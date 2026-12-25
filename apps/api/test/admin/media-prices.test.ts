@@ -1,5 +1,11 @@
-import { mediaAssets, siteSettings, storageDeletions, villaImages } from "@villa/db/schema";
-import { eq } from "drizzle-orm";
+import {
+  auditEvents,
+  mediaAssets,
+  siteSettings,
+  storageDeletions,
+  villaImages,
+} from "@villa/db/schema";
+import { and, eq } from "drizzle-orm";
 import { shortCode, storageKeys } from "@villa/domain";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -369,6 +375,16 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
         ["2027-05-15", "2027-05-19", 750_000],
         ["2027-05-20", "2027-05-31", 450_000],
       ]);
+      // Hepsini sil: ilk geceden son geceye temizlenir, silinenler etkinlik kaydında kalır.
+      const all = { firstNight: "2027-04-01", lastNight: "2027-05-31" };
+      expect((await viewer.client.post(`/villas/${v.id}/prices/clear`, all)).status).toBe(403);
+      await expectStatus(await root.client.post(`/villas/${v.id}/prices/clear`, all), 200);
+      expect(await list()).toEqual([]);
+      const [log] = await env.database.db
+        .select()
+        .from(auditEvents)
+        .where(and(eq(auditEvents.entityId, v.id), eq(auditEvents.action, "price.clear")));
+      expect(log?.before).toHaveLength(6);
       // Gönderilen dönemler kendi aralarında çakışamaz; yetkisiz kullanıcı giremez.
       expect(
         (await bulk([p("2028-01-01", "2028-01-10", "1"), p("2028-01-10", "2028-01-12", "2")]))

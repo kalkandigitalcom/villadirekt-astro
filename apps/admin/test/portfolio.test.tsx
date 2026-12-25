@@ -316,6 +316,43 @@ describe("villa detayı", () => {
     );
   });
 
+  it("fiyatlar: hepsini sil önce sorar, sonra ilk geceden son geceye temizler", async () => {
+    const price = (id: string, firstNight: string, lastNight: string) => ({
+      id,
+      firstNight,
+      lastNight,
+      checkOut: lastNight,
+      nights: 30,
+      nightlyMinor: 500_000,
+      currency: "TRY",
+    });
+    const calls = mockApi({
+      ...base(),
+      [`GET /villas/${ID}/prices`]: {
+        body: {
+          prices: [
+            price("p2", "2027-07-01", "2027-07-31"),
+            price("p1", "2027-05-01", "2027-05-31"),
+          ],
+          discounts: [],
+          coverage: { from: "2027-01-01", to: "2027-12-31", unpriced: [] },
+        },
+      },
+      [`POST /villas/${ID}/prices/clear`]: { body: {} },
+    });
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    fireEvent.click(await screen.findByRole("button", { name: "Hepsini sil" }));
+    expect(screen.getByText(/2 fiyat dönemi silinir/)).toBeTruthy();
+    expect(calls.some((c) => c.path.endsWith("/clear"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "2 dönemi sil" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path.endsWith("/clear"))?.body).toEqual({
+        firstNight: "2027-05-01",
+        lastNight: "2027-07-31",
+      }),
+    );
+  });
+
   it("fiyatlar: mesajdan giriş okunanı gösterir, şartları ve dönemleri birlikte kaydeder", async () => {
     const calls = mockApi({
       ...base({ commissionRateBp: 1500 }),

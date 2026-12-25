@@ -502,6 +502,8 @@ export function pricesRoutes(): AdminRouter {
         actorId: auth.userId,
         entityType: "villas",
         entityId: villaId,
+        // Silinen fiyatlar kayıtta kalır (toplu silme geri alınamaz).
+        before: existing.filter((p) => overlaps(p.period, period)).map(presentPrice),
         after: display(period),
       });
     });
