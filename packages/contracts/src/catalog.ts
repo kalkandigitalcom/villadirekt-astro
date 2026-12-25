@@ -267,6 +267,52 @@ export const VillaSaveSchema = z.object({
 });
 export type VillaSave = z.infer<typeof VillaSaveSchema>;
 
+/**
+ * Villa bilgilerinden açıklama yazdırma: formdaki (kaydedilmemiş olabilir) bilgiler gönderilir, yazı döner,
+ * hiçbir şey kaydedilmez.
+ */
+export const VillaTextSchema = z.strictObject({
+  ...VillaSaveSchema.pick({
+    regionId: true,
+    maxGuests: true,
+    bedrooms: true,
+    bathrooms: true,
+    bedroomLayout: true,
+    bathroomLayout: true,
+    checkInTime: true,
+    checkOutTime: true,
+    typeIds: true,
+    featureIds: true,
+    ruleIds: true,
+    inclusionIds: true,
+    pools: true,
+    distances: true,
+  }).shape,
+  title: z.string().trim().min(1, "Önce villanın başlığını yazın").max(200),
+  locales: z
+    .array(z.enum(["de", "tr", "en"]))
+    .min(1)
+    .max(3),
+  length: z.enum(["short", "long"]),
+  /** "Başka türlü yaz" her basışta artar. */
+  variant: z.number().int().min(0).max(9999),
+});
+export interface VillaTextResult {
+  texts: {
+    locale: "de" | "tr" | "en";
+    /** Dilin başlığı boşsa kullanılacak villa adı. */
+    title: string;
+    sections: { heading: string | null; text: string }[];
+    html: string;
+    seoTitle: string;
+    seoDescription: string;
+  }[];
+  /** Girilirse yazıyı zenginleştirecek bilgiler. */
+  missing: string[];
+  /** Kayıtlı eski yazıda geçen ama panelde işaretli olmayan bilgiler. */
+  hints: string[];
+}
+
 export const VillaListQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   /** Alt bölgeler dahil. */

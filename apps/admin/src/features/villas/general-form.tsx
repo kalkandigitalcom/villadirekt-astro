@@ -1,3 +1,4 @@
+import type { VillaTextResult } from "@villa/contracts";
 import { SEARCH_FROM } from "../../components/search-select.tsx";
 import { searchKey } from "../../lib/search.ts";
 import { RichEditor } from "../../components/rich-editor-lazy.tsx";
@@ -25,6 +26,7 @@ import {
   useRegions,
   type CatalogPath,
 } from "./hooks.ts";
+import { TextWriter, type VillaTextFacts } from "./text-writer.tsx";
 import type { VillaDetail } from "./types.ts";
 import { DistancesEditor, parseDistanceValue, type DistanceRow } from "./distances-editor.tsx";
 import {
@@ -269,6 +271,61 @@ export function VillaGeneralForm({
     });
   const enabledLocales = (locales.data?.items ?? []).filter((l) => l.isEnabled).map((l) => l.code);
   const canEdit = can("villas.update");
+  /** Yazı, formda o an duran (kaydedilmemiş olabilir) bilgilerden kurulur. Eksik veya geçersiz alan gönderilmez. */
+  const writerFacts = (): VillaTextFacts => {
+    const count = (n: number | string | null) => (Number(n) >= 1 ? Math.trunc(Number(n)) : null);
+    const metre = (n: number | string | null) => (Number(n) > 0 ? Number(n) : null);
+    const main = locales.data?.defaultLocale ?? "tr";
+    return {
+      title: (tr(main)?.title || v.translations.find((t) => t.title.trim())?.title || "").trim(),
+      regionId: v.regionId,
+      maxGuests: count(v.maxGuests),
+      bedrooms: count(v.bedrooms),
+      bathrooms: count(v.bathrooms),
+      bedroomLayout: roomsPayload("bed", v.bedroomRows.filter(validCount)),
+      bathroomLayout: roomsPayload("bath", v.bathroomRows.filter(validCount)),
+      checkInTime: v.checkInTime || null,
+      checkOutTime: v.checkOutTime || null,
+      typeIds: v.typeIds,
+      featureIds: v.featureIds,
+      ruleIds: v.ruleIds,
+      inclusionIds: v.inclusionIds,
+      pools: v.pools.map((p) => ({
+        ...p,
+        widthM: metre(p.widthM),
+        lengthM: metre(p.lengthM),
+        depthM: metre(p.depthM),
+      })),
+      distances: v.distances.flatMap((d) => {
+        const value = parseDistanceValue(d.value);
+        return d.placeId && value !== null ? [{ placeId: d.placeId, value, unit: d.unit }] : [];
+      }),
+    };
+  };
+  const oldTexts = Object.fromEntries(
+    v.translations.flatMap((t) => (t.description ? [[t.locale, t.description]] : [])),
+  );
+  /** Yazılar kutulara konur, kaydedilmez. Başlığı boş dile villanın adı yazılır (başlıksız dil kaydedilmez). */
+  const putTexts = (texts: VillaTextResult["texts"], seo: boolean) =>
+    setV((x) => {
+      const translations = [...x.translations];
+      for (const t of texts) {
+        const i = translations.findIndex((y) => y.locale === t.locale);
+        const old = translations[i];
+        const next = {
+          locale: t.locale,
+          title: old?.title.trim() ? old.title : t.title,
+          slug: old?.slug ?? "",
+          badge: old?.badge ?? null,
+          description: t.html,
+          seoTitle: seo ? t.seoTitle : (old?.seoTitle ?? null),
+          seoDescription: seo ? t.seoDescription : (old?.seoDescription ?? null),
+        };
+        if (old) translations[i] = next;
+        else translations.push(next);
+      }
+      return { ...x, translations };
+    });
   const err = (k: string) => fieldErrors[k];
   const intOrNull = (s: string | number | null) => (s === "" || s === null ? null : Number(s));
   const defaultLocale = locales.data?.defaultLocale ?? "tr";
@@ -526,6 +583,12 @@ export function VillaGeneralForm({
                 {defaultLocale ? ` (${defaultLocale.toUpperCase()})` : ""}. Diğer dillerin
                 açıklaması İçerik adımında.
               </p>
+              <TextWriter
+                facts={writerFacts}
+                locales={enabledLocales}
+                old={oldTexts}
+                onUse={putTexts}
+              />
               <RichEditor
                 label="Açıklama"
                 value={tr(defaultLocale)?.description ?? ""}
@@ -781,6 +844,12 @@ export function VillaGeneralForm({
         ) : step === "icerik" ? (
           <section className="rfw-sec">
             <div className="stack">
+              <TextWriter
+                facts={writerFacts}
+                locales={enabledLocales}
+                old={oldTexts}
+                onUse={putTexts}
+              />
               {enabledLocales.map((locale) => (
                 <fieldset
                   key={locale}

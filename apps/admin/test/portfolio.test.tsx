@@ -239,6 +239,68 @@ describe("villa detayı", () => {
     expect(await screen.findByText("Yayın kontrolü")).toBeTruthy();
   });
 
+  it("açıklama yazma: yazılar seçilen dillerin kutularına konur, Kaydet'e basmadan gönderilmez", async () => {
+    const text = (locale: string, body: string) => ({
+      locale,
+      title: "Villa Defne",
+      sections: [{ heading: "Havuz", text: body }],
+      html: `<h3>Havuz</h3><p>${body}</p>`,
+      seoTitle: `${locale} başlık`,
+      seoDescription: `${locale} özet`,
+    });
+    const calls = mockApi({
+      ...base(),
+      "GET /settings/locales": {
+        body: {
+          defaultLocale: "tr",
+          items: ["tr", "de", "en"].map((code, sortOrder) => ({
+            code,
+            isEnabled: true,
+            sortOrder,
+          })),
+        },
+      },
+      [`POST /villas/${ID}/write-text`]: {
+        body: {
+          texts: [
+            text("tr", "Türkçe yazı"),
+            text("de", "Deutscher Text"),
+            text("en", "English text"),
+          ],
+          missing: ["Havuz ölçüsü"],
+          hints: ["Jakuzi"],
+        },
+      },
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Açıklamayı yaz" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Türkçe yazı")).toBeTruthy();
+    expect(within(dialog).getByText("Havuz ölçüsü")).toBeTruthy();
+    expect(within(dialog).getByText(/Jakuzi/)).toBeTruthy();
+    const sent = () => calls.filter((c) => c.method === "POST").map((c) => c.body);
+    expect(sent()[0]).toMatchObject({ title: "Villa Defne", length: "long", variant: 0 });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Başka türlü yaz" }));
+    await waitFor(() => expect(sent()[1]).toMatchObject({ variant: 1 }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "İngilizce" }));
+    const use = await within(dialog).findByRole("button", { name: "2 dili kullan" });
+    await waitFor(() => expect((use as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(use);
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const { translations } = calls.find((c) => c.method === "PUT")!.body as {
+      translations: { locale: string; title: string; description: string; seoTitle: string }[];
+    };
+    expect(translations.map((t) => t.locale).sort()).toEqual(["de", "tr"]);
+    expect(translations.find((t) => t.locale === "de")).toMatchObject({
+      title: "Villa Defne",
+      seoTitle: "de başlık",
+      description: "<h3>Havuz</h3><p>Deutscher Text</p>",
+    });
+  });
+
   it("1. adım Temel bilgiler: iç ad, bölge, mülk sahibi, kapasite, yatak odası, banyo, açıklama, villa tipleri", async () => {
     const calls = mockApi({
       ...base(),

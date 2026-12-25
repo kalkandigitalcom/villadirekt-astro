@@ -436,6 +436,50 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
       expect(await auditActions(env, "settings.paid_features")).toHaveLength(2);
     });
 
+    it("açıklama yazma: formdaki bilgiden üç dilde yazar, kaydetmez; yetki ister", async () => {
+      const v = await createVilla(root, "Yazı Villa", region);
+      const body = {
+        title: "Villa Yazı",
+        regionId: region,
+        maxGuests: 4,
+        bedrooms: 2,
+        bathrooms: null,
+        bedroomLayout: null,
+        bathroomLayout: null,
+        checkInTime: "16:00",
+        checkOutTime: null,
+        typeIds: [],
+        featureIds: [],
+        ruleIds: [],
+        inclusionIds: [],
+        pools: [{ kind: "main", widthM: 4, lengthM: 8, depthM: null, sheltered: true }],
+        distances: [],
+        locales: ["de", "tr"],
+        length: "long",
+        variant: 0,
+      };
+      const write = (u: LoggedIn, more: object = {}) =>
+        u.client.post(`/villas/${v.id}/write-text`, { ...body, ...more });
+      const res = await json<{
+        texts: { locale: string; html: string; seoTitle: string }[];
+        missing: string[];
+      }>(await expectStatus(await write(root), 200));
+      expect(res.texts.map((t) => t.locale)).toEqual(["de", "tr"]);
+      expect(res.texts[0]!.html).toContain("8 × 4 m");
+      expect(res.texts[1]!.html).toContain("Kalkan'da");
+      expect(res.texts[0]!.seoTitle).toContain("Kalkan");
+      expect(res.missing.join()).toContain("Özellikler");
+      const after = await json<{ translations: { description: string | null }[] }>(
+        await root.client.get(`/villas/${v.id}`),
+      );
+      expect(after.translations.every((t) => !t.description)).toBe(true);
+      expect((await write(root, { title: " " })).status).toBe(400);
+      expect((await write(root, { locales: ["ru"] })).status).toBe(400);
+      const admin = await inviteUser(env, root.client, "yazi-admin@example.com", ["admin"]);
+      await expectStatus(await write(admin), 200);
+      expect((await write(viewer)).status).toBe(403);
+    });
+
     describe("Drive'dan fotoğraf aktarma", () => {
       const DRIVE = "https://www.googleapis.com/drive/v3/files";
       const FOLDER = "application/vnd.google-apps.folder";
@@ -564,7 +608,11 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
         const admin = await inviteUser(env, root.client, "drive-admin@example.com", ["admin"]);
         env.routes[`${DRIVE}?`] = () => json200({ files: [] });
         const set = (priceImport: boolean, driveImport: boolean) =>
-          root.client.put("/settings/paid-features", { priceImport, driveImport, whatsapp: null });
+          root.client.put("/settings/paid-features", {
+            priceImport,
+            driveImport,
+            whatsapp: null,
+          });
         await expectStatus(await set(true, false), 200);
         expect((await list(admin, v.id)).status).toBe(403);
         expect((await take(admin, v.id, id("bir"))).status).toBe(403);

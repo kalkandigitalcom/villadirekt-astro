@@ -15,6 +15,7 @@ import type { RouteSpec } from "./router.ts";
 import { usersRoutes } from "./users-routes.ts";
 import { catalogRoutes, ownersRoutes } from "./catalog-routes.ts";
 import { driveRoutes } from "./drive-routes.ts";
+import { villaTextRoutes } from "./villa-text-routes.ts";
 import { mediaRoutes } from "./media-routes.ts";
 import { pricesRoutes } from "./prices-routes.ts";
 import { regionsRoutes } from "./regions-routes.ts";
@@ -44,6 +45,7 @@ export function createAdminApi(services: AdminServices) {
     villasRoutes(),
     mediaRoutes(),
     driveRoutes(),
+    villaTextRoutes(),
     pricesRoutes(),
     villaCalendarRoutes(),
     calendarRoutes(),
