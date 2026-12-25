@@ -353,6 +353,43 @@ describe("villa detayı", () => {
     );
   });
 
+  it("mesajdan fiyat kilitliyse giriş açılmaz; ücretli olduğu ve WhatsApp bağlantısı görünür", async () => {
+    const prices = {
+      body: {
+        prices: [],
+        discounts: [],
+        coverage: { from: "2027-01-01", to: "2027-12-31", unpriced: [] },
+      },
+    };
+    const locked = (whatsapp: string | null, allowed = false) => ({
+      ...base(),
+      "GET /me": { body: { ...me(P6), priceImport: { allowed, enabled: false, whatsapp } } },
+      [`GET /villas/${ID}/prices`]: prices,
+    });
+    const name = "Mesajdan veya fotoğraftan gir";
+    mockApi(locked("905321234567"));
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    fireEvent.click(await screen.findByRole("button", { name }));
+    expect(screen.getByText("Bu özellik ücretlidir")).toBeTruthy();
+    expect(screen.queryByLabelText("Mesaj")).toBeNull();
+    expect(screen.queryByText("Kilidi yönet")).toBeNull();
+    expect(screen.getByRole("link", { name: /WhatsApp/ }).getAttribute("href")).toContain(
+      "https://wa.me/905321234567?text=",
+    );
+    cleanup();
+    mockApi(locked(null));
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    fireEvent.click(await screen.findByRole("button", { name }));
+    expect(screen.getByText(/yazılımcınıza iletin/)).toBeTruthy();
+    cleanup();
+    // Super Admin kilitliyken de kullanır ve kilidi görür.
+    mockApi(locked(null, true));
+    renderAt(`/villalar/${ID}?tab=fiyatlar`);
+    expect(await screen.findByText("Kilidi yönet")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByLabelText("Mesaj")).toBeTruthy();
+  });
+
   it("fiyatlar: mesajdan giriş okunanı gösterir, şartları ve dönemleri birlikte kaydeder", async () => {
     const calls = mockApi({
       ...base({ commissionRateBp: 1500 }),

@@ -61,6 +61,7 @@ export const me = (permissions: string[] = ALL) => ({
   isSuperAdmin: false,
   permissions,
   authzVersion: 1,
+  priceImport: { allowed: true, enabled: true, whatsapp: null as string | null },
 });
 
 export const apiError = (

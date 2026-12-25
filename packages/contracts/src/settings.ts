@@ -25,6 +25,27 @@ export const SiteSettingsTranslationSchema = z.object({
 /** Google Tag Manager kapsayıcı kimliği: yalnız harf/rakam (betiğe güvenle yerleşir). */
 export const GTM_ID = /^GTM-[A-Z0-9]{4,15}$/;
 
+/** "0532 123 45 67", "+90 532…", "0049…" → "905321234567" (wa.me biçimi: ülke kodu, yalnız rakam). */
+export function whatsappDigits(raw: string): string {
+  const d = raw.replace(/\D/g, "");
+  if (d.startsWith("00")) return d.slice(2);
+  if (/^0\d{10}$/.test(d)) return `9${d}`;
+  return /^5\d{9}$/.test(d) ? `90${d}` : d;
+}
+
+/** Ücretli "mesajdan / fotoğraftan fiyat" özelliğinin anahtarı (yalnız Super Admin). */
+export const PriceImportSettingsSchema = z.strictObject({
+  enabled: z.boolean(),
+  whatsapp: z
+    .string()
+    .trim()
+    .max(30)
+    .transform((v) => whatsappDigits(v) || null)
+    .refine((v) => v === null || /^[1-9]\d{9,14}$/.test(v), "WhatsApp numarası geçersiz")
+    .nullable(),
+});
+export type PriceImportSettings = z.infer<typeof PriceImportSettingsSchema>;
+
 export const SiteSettingsSchema = z.object({
   /** İyimser eşzamanlılık: okunan `updatedAt` aynen geri gönderilir. */
   expectedUpdatedAt: z.iso.datetime({ offset: true }),

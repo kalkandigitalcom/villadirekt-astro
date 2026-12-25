@@ -2,9 +2,10 @@ import { DateRangeField } from "../../components/date-picker.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { EmptyState, QueryView } from "../../components/states.tsx";
+import { Link } from "@tanstack/react-router";
 import { Button, Card, Checkbox, Modal, SelectField, TextField } from "../../components/ui.tsx";
 import { del, get, post, put } from "../../lib/api.ts";
-import { useCan } from "../../lib/auth.ts";
+import { useCan, useMe } from "../../lib/auth.ts";
 import {
   amountToMinor,
   formatDate,
@@ -193,6 +194,46 @@ function currenciesOf(prices: PriceRow[]) {
   return { main, latest };
 }
 
+const UNLOCK_TEXT =
+  "Merhaba, villa panelindeki mesajdan ve fotoğraftan fiyat girme özelliğini açtırmak istiyorum.";
+
+/** Özellik kapalıyken: ne olduğu ve nasıl açtırılacağı. */
+function LockedDialog({ whatsapp, onClose }: { whatsapp: string | null; onClose: () => void }) {
+  return (
+    <Modal
+      open
+      title="Bu özellik ücretlidir"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Kapat</Button>
+          {whatsapp ? (
+            <a
+              className="btn btn-primary btn-md"
+              href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(UNLOCK_TEXT)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              WhatsApp’tan yazın
+            </a>
+          ) : null}
+        </>
+      }
+    >
+      <p>
+        Ev sahibinin mesajını yapıştırarak ya da fiyat listesinin fotoğrafını yükleyerek bütün
+        dönemleri tek seferde girersiniz.
+      </p>
+      <p>
+        {whatsapp
+          ? "Panelinizde açtırmak için bize yazın."
+          : "Panelinizde açtırmak için yazılımcınıza iletin."}{" "}
+        Bu sırada fiyatları “Dönem ekle” ile girmeye devam edebilirsiniz.
+      </p>
+    </Modal>
+  );
+}
+
 /** Tanıtımdaki örnek: solda gelen mesaj satırı, sağda ondan çıkan dönem. */
 const PROMO_ROWS = [
   ["1-15 haziran 8.000", "1 – 15 Haziran", "₺8.000"],
@@ -202,42 +243,69 @@ const PROMO_ROWS = [
 
 /** Mesajdan / fotoğraftan fiyat girişini anlatan alan; örnek yalnız görseldir. */
 function MessagePromo({ onOpen }: { onOpen: () => void }) {
+  const me = useMe().data;
+  const allowed = me?.priceImport?.allowed ?? false;
+  const [locked, setLocked] = useState(false);
   return (
-    <section className="mp" aria-labelledby="mp-title">
-      <div className="mp-text">
-        <h3 id="mp-title">Fiyatları tek tek yazmayın</h3>
-        <p>
-          Ev sahibinden gelen fiyat mesajını yapıştırın ya da fiyat listesinin fotoğrafını yükleyin.
-          Tarihler ve fiyatlar kendiliğinden dolar; siz kontrol edip kaydedersiniz.
-        </p>
-        <button type="button" className="mp-btn" onClick={onOpen}>
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden>
-            <path
-              d="M4 5.5h16v10.5H11l-4.5 3.5V16H4z M8 9.2h8 M8 12.3h5"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Mesajdan veya fotoğraftan gir
-        </button>
-      </div>
-      <div className="mp-demo" aria-hidden>
-        <div className="mp-msg">
-          {PROMO_ROWS.map(([line]) => (
-            <span key={line}>{line}</span>
-          ))}
+    <>
+      <section className="mp" aria-labelledby="mp-title">
+        <div className="mp-text">
+          <h3 id="mp-title">Fiyatları tek tek yazmayın</h3>
+          <p>
+            Ev sahibinden gelen fiyat mesajını yapıştırın ya da fiyat listesinin fotoğrafını
+            yükleyin. Tarihler ve fiyatlar kendiliğinden dolar; siz kontrol edip kaydedersiniz.
+          </p>
+          <button
+            type="button"
+            className="mp-btn"
+            onClick={allowed ? onOpen : () => setLocked(true)}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden>
+              <path
+                d={
+                  allowed
+                    ? "M4 5.5h16v10.5H11l-4.5 3.5V16H4z M8 9.2h8 M8 12.3h5"
+                    : "M5.5 10.5h13V20h-13z M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3 M12 14.2v2.2"
+                }
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Mesajdan veya fotoğraftan gir
+          </button>
+          {allowed && !me?.priceImport?.enabled ? (
+            <p className="mp-note">
+              Müşterilere kilitli, yalnız siz kullanabilirsiniz.{" "}
+              <Link to="/ayarlar" search={{ tab: "ucretli" }}>
+                Kilidi yönet
+              </Link>
+            </p>
+          ) : null}
         </div>
-        <div className="mp-out">
-          {PROMO_ROWS.map(([line, range, price]) => (
-            <span key={line}>
-              {range} <b>{price}</b>
-            </span>
-          ))}
+        <div className="mp-demo" aria-hidden>
+          <div className="mp-msg">
+            {PROMO_ROWS.map(([line]) => (
+              <span key={line}>{line}</span>
+            ))}
+          </div>
+          <div className="mp-out">
+            {PROMO_ROWS.map(([line, range, price]) => (
+              <span key={line}>
+                {range} <b>{price}</b>
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+      {locked ? (
+        <LockedDialog
+          whatsapp={me?.priceImport?.whatsapp ?? null}
+          onClose={() => setLocked(false)}
+        />
+      ) : null}
+    </>
   );
 }
 

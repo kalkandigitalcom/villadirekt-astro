@@ -50,6 +50,10 @@ export const MeSchema = z.object({
   mapSatelliteKey: z.string().nullable().optional(),
   /** Fotoğraftan fiyat okuma açık mı (sunucuda anahtar tanımlı). */
   photoReader: z.boolean().optional(),
+  /** Mesajdan / fotoğraftan fiyat: `allowed` bu kullanıcı kullanabilir, `enabled` herkese açık. */
+  priceImport: z
+    .object({ allowed: z.boolean(), enabled: z.boolean(), whatsapp: z.string().nullable() })
+    .optional(),
 });
 export type Me = z.infer<typeof MeSchema>;
 

@@ -22,7 +22,8 @@ function ProfilePage() {
   const [codes, setCodes] = useState<string[] | null>(null);
   const saveName = useAction(() => patch<Me>("/me", { fullName: name }), {
     success: "Adınız güncellendi.",
-    onSuccess: (m) => qc.setQueryData(ME_KEY, m),
+    // Yanıtta yalnız GET /me'de gelen alanlar yok; eskileri korunur.
+    onSuccess: (m) => qc.setQueryData<Me | null>(ME_KEY, (old) => ({ ...old, ...m })),
   });
   const changePw = useAction(() => post("/me/password", pw), {
     success: "Şifre değiştirildi; diğer oturumlar kapatıldı.",

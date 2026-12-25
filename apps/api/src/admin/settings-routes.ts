@@ -4,6 +4,7 @@ import {
   LocaleUpdateSchema,
   PaymentMethodSchema,
   PaymentMethodUpdateSchema,
+  PriceImportSettingsSchema,
   SiteImagesSchema,
   SiteSettingsSchema,
   type AssetPurpose,
@@ -32,6 +33,7 @@ import { parseBody, uuidParam } from "../http/validate.ts";
 import { assertAttachable, assetViews, releaseAssets, replacedAssets } from "./assets.ts";
 import { assertTranslationLocales, localeSettings } from "./content.ts";
 import { flushStorageDeletions } from "./media-routes.ts";
+import { priceImportSettings } from "./price-import.ts";
 import { access, AdminRouter } from "./router.ts";
 
 /**
@@ -126,6 +128,31 @@ export function settingsRoutes(): AdminRouter {
   r.on("GET", "/", access.permission("settings.view"), async (c) =>
     c.json(await settingsView(c.get("services").db)),
   );
+
+  /** Ücretli özellik anahtarı: yalnız Super Admin görür ve değiştirir (izinle verilemez). */
+  r.on("GET", "/price-import", access.superAdmin, async (c) =>
+    c.json(await priceImportSettings(c.get("services").db)),
+  );
+  r.on("PUT", "/price-import", access.superAdmin, async (c) => {
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const input = await parseBody(c, PriceImportSettingsSchema);
+    await withActor(db, auth.userId, async (tx) => {
+      const before = await priceImportSettings(tx);
+      await tx
+        .update(siteSettings)
+        .set({ priceImportEnabled: input.enabled, priceImportWhatsapp: input.whatsapp });
+      await audit(tx, c, {
+        action: "settings.price_import",
+        actorId: auth.userId,
+        entityType: "site_settings",
+        entityId: "1",
+        before,
+        after: input,
+      });
+    });
+    return c.json(await priceImportSettings(db));
+  });
 
   /** Site görselleri (logo, alt bilgi logosu, varsayılan paylaşım görseli, vitrin, filigran) — ADR 0016. */
   r.on("GET", "/images", access.permission("settings.view"), async (c) => {

@@ -395,6 +395,42 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
       ).toBe(403);
     });
 
+    it("mesajdan / fotoğraftan fiyat: kapalıyken yalnız Super Admin kullanır; anahtarı yalnız o çevirir", async () => {
+      const v = await createVilla(root, "Kilit Villa", region);
+      const bulk = (u: LoggedIn, nightlyAmount: string) =>
+        u.client.post(`/villas/${v.id}/prices/bulk`, {
+          mode: "overwrite",
+          periods: [
+            { firstNight: "2027-06-01", lastNight: "2027-06-10", nightlyAmount, currency: "TRY" },
+          ],
+        });
+      const mine = async (u: LoggedIn) =>
+        (await json<{ priceImport: object }>(await u.client.get("/me"))).priceImport;
+      const admin = await inviteUser(env, root.client, "admin-kilit@example.com", ["admin"]);
+      for (const u of [editor, admin]) {
+        expect((await bulk(u, "5000")).status).toBe(403);
+        expect(await mine(u)).toEqual({ allowed: false, enabled: false, whatsapp: null });
+        const on = { enabled: true, whatsapp: null };
+        expect((await u.client.put("/settings/price-import", on)).status).toBe(403);
+        expect((await u.client.get("/settings/price-import")).status).toBe(403);
+      }
+      const photo = await admin.client.post(`/villas/${v.id}/prices/read-photo`, { data: "x" });
+      expect(await photo.text()).toContain("açık değil");
+      await expectStatus(await bulk(root, "5000"), 201);
+      const set = (enabled: boolean, whatsapp: string | null) =>
+        root.client.put("/settings/price-import", { enabled, whatsapp });
+      expect((await set(false, "123")).status).toBe(400);
+      expect(await json(await expectStatus(await set(true, "0532 123 45 67"), 200))).toEqual({
+        enabled: true,
+        whatsapp: "905321234567",
+      });
+      expect(await mine(admin)).toMatchObject({ allowed: true, whatsapp: "905321234567" });
+      await expectStatus(await bulk(admin, "6000"), 201);
+      await expectStatus(await set(false, ""), 200);
+      expect((await bulk(admin, "7000")).status).toBe(403);
+      expect(await auditActions(env, "settings.price_import")).toHaveLength(2);
+    });
+
     describe("fotoğraftan okuma", () => {
       const GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models/";
       const data = `/9j/${"A".repeat(80_000)}==`;

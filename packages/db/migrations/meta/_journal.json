@@ -211,6 +211,13 @@
       "when": 1798065198862,
       "tag": "0029_admin_logo_light",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798186263567,
+      "tag": "0030_price_import",
+      "breakpoints": true
     }
   ]
 }

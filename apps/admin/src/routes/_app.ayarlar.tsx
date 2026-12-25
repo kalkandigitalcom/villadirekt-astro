@@ -5,7 +5,11 @@ import { z } from "zod";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
-import { DEFAULT_FEATURE_ICON_STYLE, FEATURE_ICONS } from "@villa/contracts";
+import {
+  DEFAULT_FEATURE_ICON_STYLE,
+  FEATURE_ICONS,
+  type PriceImportSettings,
+} from "@villa/contracts";
 import {
   Badge,
   Button,
@@ -22,21 +26,24 @@ import type { PaymentMethodOption } from "../features/reservations/types.ts";
 import { AssetPicker, type AssetView } from "../features/content/asset-picker.tsx";
 import { useLocales } from "../features/villas/hooks.ts";
 import { ApiError, del, get, patch, post, put } from "../lib/api.ts";
-import { useCan } from "../lib/auth.ts";
+import { useCan, useMe } from "../lib/auth.ts";
 import { formatDateTime, PAYMENT_METHOD } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
 import { BRANDING_KEY } from "../components/brand-mark.tsx";
 
-type Tab = "genel" | "logo" | "gorseller" | "diller" | "odeme" | "hesaplar" | "kurlar";
+type Tab = "genel" | "logo" | "gorseller" | "diller" | "odeme" | "hesaplar" | "kurlar" | "ucretli";
 export const Route = createFileRoute("/_app/ayarlar")({
   validateSearch: z.object({
-    tab: z.enum(["genel", "logo", "gorseller", "diller", "odeme", "hesaplar", "kurlar"]).optional(),
+    tab: z
+      .enum(["genel", "logo", "gorseller", "diller", "odeme", "hesaplar", "kurlar", "ucretli"])
+      .optional(),
   }),
   component: guarded(["settings.view", "payments.view"], SettingsPage),
 });
 
 function SettingsPage() {
   const can = useCan();
+  const superAdmin = useMe().data?.isSuperAdmin ?? false;
   const navigate = Route.useNavigate();
   const fallback: Tab = can("settings.view") ? "genel" : "odeme";
   const { tab = fallback } = Route.useSearch();
@@ -49,7 +56,7 @@ function SettingsPage() {
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Ayar bölümleri">
           <div className="tabs settings-tabs" role="tablist" aria-orientation="vertical">
-            {SECTIONS.filter((x) => x.visible(can)).map((x) => (
+            {SECTIONS.filter((x) => x.visible(can, superAdmin)).map((x) => (
               <button
                 key={x.value}
                 type="button"
@@ -97,6 +104,7 @@ function SettingsPage() {
             </RequirePermission>
           ) : null}
           {tab === "kurlar" ? <RatesTab /> : null}
+          {tab === "ucretli" && superAdmin ? <PaidFeaturesTab /> : null}
         </div>
       </div>
     </RequirePermission>
@@ -107,7 +115,7 @@ const SECTIONS: {
   value: Tab;
   label: string;
   desc: string;
-  visible: (can: ReturnType<typeof useCan>) => boolean;
+  visible: (can: ReturnType<typeof useCan>, superAdmin: boolean) => boolean;
 }[] = [
   {
     value: "genel",
@@ -150,6 +158,12 @@ const SECTIONS: {
     label: "Döviz kurları",
     desc: "TCMB ve elle girilen kurlar",
     visible: (c) => c("settings.view", "reservations.view"),
+  },
+  {
+    value: "ucretli",
+    label: "Ücretli özellikler",
+    desc: "Yalnız Super Admin görür ve açar",
+    visible: (_c, superAdmin) => superAdmin,
   },
 ];
 
@@ -1058,6 +1072,69 @@ interface Rate {
   tcmbRate: string | null;
   tcmbFetchedAt: string | null;
   manual: boolean;
+}
+
+/** Ücretli özelliklerin kilidi. Sunucu da yalnız Super Admin'e izin verir. */
+function PaidFeaturesTab() {
+  const q = useQuery({
+    queryKey: ["settings", "price-import"],
+    queryFn: () => get<PriceImportSettings>("/settings/price-import"),
+  });
+  return (
+    <QueryView query={q}>
+      {(d) => <PriceImportForm key={`${d.enabled}-${d.whatsapp}`} data={d} />}
+    </QueryView>
+  );
+}
+
+function PriceImportForm({ data }: { data: PriceImportSettings }) {
+  const [enabled, setEnabled] = useState(data.enabled);
+  const [whatsapp, setWhatsapp] = useState(data.whatsapp ? `+${data.whatsapp}` : "");
+  const save = useAction(
+    () => put<PriceImportSettings>("/settings/price-import", { enabled, whatsapp }),
+    {
+      success: enabled ? "Kaydedildi. Özellik açık." : "Kaydedildi. Özellik kilitli.",
+      invalidate: [["settings", "price-import"], ["me"]],
+    },
+  );
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate(undefined);
+  };
+  return (
+    <form onSubmit={submit}>
+      <Card
+        title="Mesajdan ve fotoğraftan fiyat girişi"
+        actions={
+          <Badge tone={data.enabled ? "success" : "warning"}>
+            {data.enabled ? "Açık" : "Kilitli"}
+          </Badge>
+        }
+      >
+        <div className="stack">
+          <p>
+            Kilitliyken diğer kullanıcılar tanıtımı görür, düğmeye basınca özelliğin ücretli olduğu
+            yazar. Super Admin hesapları kilitliyken de kullanabilir.
+          </p>
+          <Checkbox label="Panel kullanıcılarına aç" checked={enabled} onChange={setEnabled} />
+          <TextField
+            label="Kilit ekranında görünecek WhatsApp numarası"
+            value={whatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)}
+            inputMode="tel"
+            placeholder="+90 532 123 45 67"
+            error={save.fieldErrors["whatsapp"]}
+            hint="Boş bırakırsanız “yazılımcınıza iletin” yazar."
+          />
+          <div>
+            <Button type="submit" variant="primary" busy={save.isPending}>
+              Kaydet
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </form>
+  );
 }
 
 /** Kurlar: manuel kur aktifken TCMB görevi etkin kuru değiştirmez; manuel kaldırılınca son TCMB kuruna dönülür. */

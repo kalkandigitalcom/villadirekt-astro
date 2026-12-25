@@ -51,6 +51,12 @@ export const siteSettings = pgTable(
     adminIconAssetId: assetRef(),
     /** Paylaşımlarda (Open Graph) varsayılan görsel. */
     defaultOgImageAssetId: assetRef(),
+    /**
+     * Ücretli özellik: mesajdan / fotoğraftan fiyat girişi. Yalnız Super Admin açar; kapalıyken diğer
+     * kullanıcılara kilitlidir ve panel bu WhatsApp numarasını (yalnız rakam, ülke koduyla) gösterir.
+     */
+    priceImportEnabled: boolean().notNull().default(false),
+    priceImportWhatsapp: text(),
     contactEmail: text(),
     contactPhone: text(),
     contactAddress: text(),

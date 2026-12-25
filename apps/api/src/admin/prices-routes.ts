@@ -37,6 +37,7 @@ import { AppError } from "../http/errors.ts";
 import { consume, LIMITS } from "../auth/rate-limit.ts";
 import { readPhotoText } from "../integrations/photo-text.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
+import { assertPriceImport } from "./price-import.ts";
 import { access, AdminRouter } from "./router.ts";
 import { parseRange, toPriceRule, villaOr404 } from "./villas-routes.ts";
 
@@ -354,6 +355,7 @@ export function pricesRoutes(): AdminRouter {
   r.on("POST", "/:id/prices/read-photo", access.permission("prices.create"), async (c) => {
     const { db, redis, http, integrations } = c.get("services");
     const villaId = uuidParam(c, "id");
+    await assertPriceImport(db, c.get("auth").authz);
     const { data } = await parseBody(c, PricePhotoSchema);
     await villaOr404(db, villaId);
     if (!integrations.geminiKey) throw new AppError("CONFLICT", "Fotoğraf okuma açık değil.");
@@ -367,6 +369,7 @@ export function pricesRoutes(): AdminRouter {
     const { db, redis } = c.get("services");
     const auth = c.get("auth");
     const villaId = uuidParam(c, "id");
+    await assertPriceImport(db, auth.authz);
     const input = await parseBody(c, PriceBulkSchema);
     const items = input.periods.map((p, i) => ({
       id: `new-${i}`,
