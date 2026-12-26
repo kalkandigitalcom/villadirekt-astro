@@ -283,6 +283,21 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
       })();
     </script>
     <script>
+      // Villa kartındaki takvim düğmesi: takvim penceresini açar (kod ilk basışta yüklenir). JS yoksa veya
+      // yüklenemezse bağlantı villa sayfasının rezervasyon bölümüne gider. Sonradan eklenen kartlarda da çalışır.
+      document.addEventListener("click", (e) => {
+        const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[data-card-cal]") : null;
+        if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (a.getAttribute("aria-busy") === "true") return;
+        a.setAttribute("aria-busy", "true");
+        import("../islands/CardCalendar.tsx")
+          .then((m) => m.openCardCalendar(a))
+          .catch(() => location.assign(a.href))
+          .finally(() => a.removeAttribute("aria-busy"));
+      });
+    </script>
+    <script>
       // Başlık araması: büyüteç (JS yoksa arama sayfasına gider) bu pencereyi açar; villa adıyla anlık sonuç.
       // Metinler pencerenin data-t özniteliğinden (JSON); CSP için satır içi değişken yok.
       import { formatDisplay, pageRates, storedCurrency } from "../lib/currency.ts";

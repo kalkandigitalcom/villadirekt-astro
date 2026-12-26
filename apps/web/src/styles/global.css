@@ -5935,3 +5935,27 @@ html.sx-lock {
   flex-shrink: 0;
   vertical-align: -0.18em;
 }
+
+/* Karttan açılan takvim: veri gelene kadar pencere zıplamasın. */
+.cc-cal-wait {
+  height: 380px;
+  border-radius: 18px;
+  background: #f1f3f6;
+}
+.cc-cal .bk-dlg-head h2 {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cc-cal[open] {
+    animation: cc-cal-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .vcard-act[aria-busy="true"] svg {
+    animation: vcard-heart 0.6s ease infinite;
+  }
+}
+@keyframes cc-cal-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+}

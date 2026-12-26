@@ -1,16 +1,11 @@
 import { Icon } from "./Icon.tsx";
-import {
-  addDays,
-  compareDates,
-  startOfMonth,
-  type CalendarDate,
-  type StayProblem,
-} from "@villa/domain";
+import { addDays, compareDates, startOfMonth, type CalendarDate } from "@villa/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Availability, Quote } from "../lib/api.ts";
 import { fill, formatShortDate, t } from "../lib/i18n.ts";
 import { useCurrency } from "./useCurrency.ts";
 import { Calendar } from "./booking/Calendar.tsx";
+import { problemMessage } from "./booking/messages.ts";
 import { QuoteDetails } from "./booking/QuoteDetails.tsx";
 import { initialSelection, selectDay, toStayCalendar, type Selection } from "./booking/model.ts";
 
@@ -45,27 +40,6 @@ type Load<T> =
   | { state: "loading" }
   | { state: "error"; message: string }
   | { state: "ok"; data: T };
-
-function problemMessage(
-  problem: StayProblem,
-  L: ReturnType<typeof t>,
-  minNights: number,
-  maxNights: number,
-): string {
-  switch (problem) {
-    case "MIN_STAY":
-      return fill(L.minNightsHint, { n: minNights });
-    case "ORPHAN_GAP_BEFORE":
-    case "ORPHAN_GAP_AFTER":
-      return L.orphanHint;
-    case "UNPRICED":
-      return L.noPriceHint;
-    case "TOO_LONG":
-      return fill(L.tooLongHint, { n: maxNights });
-    default:
-      return L.bookedHint;
-  }
-}
 
 export default function BookingWidget(props: Props) {
   const { locale, villaId, maxGuests, minNights, bookingPath, villaSlug, initial } = props;

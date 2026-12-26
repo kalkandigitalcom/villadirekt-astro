@@ -27,9 +27,9 @@ const { villa, locale, priority = false, query = "", favorite = true, dates = nu
 const L = t(locale);
 const region = villa.parentRegionName && villa.regionName ? `${villa.parentRegionName}/${villa.regionName}` : villa.regionName;
 const facts = [
+  { n: villa.maxGuests, short: L.cardGuests, full: L.guests, icon: "M12 11.8a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2ZM7.2 19v-.6a4.8 4.8 0 0 1 9.6 0v.6M5 11a1.9 1.9 0 1 0 0-3.8A1.9 1.9 0 0 0 5 11ZM1.5 16.5a3.5 3.5 0 0 1 3.5-3M19 11a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8ZM22.5 16.5a3.5 3.5 0 0 0-3.5-3" },
   { n: villa.bedrooms, short: L.cardBedrooms, full: L.bedrooms, icon: "M3 18.5V13a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5.5M3 16h18M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M8 11V9.5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1V11" },
   { n: villa.bathrooms, short: L.cardBathrooms, full: L.bathrooms, icon: "M2.5 12h19v1.5a5 5 0 0 1-5 5h-9a5 5 0 0 1-5-5ZM5 12V5.8a2.3 2.3 0 0 1 4.5-.7M7.7 7.6a2 2 0 0 1 3.9-.9M7 18.5l-.8 2M17 18.5l.8 2" },
-  { n: villa.maxGuests, short: L.cardGuests, full: L.guests, icon: "M12 11.8a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2ZM7.2 19v-.6a4.8 4.8 0 0 1 9.6 0v.6M5 11a1.9 1.9 0 1 0 0-3.8A1.9 1.9 0 0 0 5 11ZM1.5 16.5a3.5 3.5 0 0 1 3.5-3M19 11a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8ZM22.5 16.5a3.5 3.5 0 0 0-3.5-3" },
 ].filter((f) => f.n);
 const href = query ? `${villa.path}?${query}` : villa.path;
 const stay = !flexible && "stay" in villa ? villa.stay : null;
@@ -71,7 +71,7 @@ const stayNote = stay ? `${L.stayTotal} · ${stay.nights} ${L.nights}${stay.clea
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.9 3.6 4.5 7.1 4.5c2.1 0 3.6 1.2 4.9 2.9 1.3-1.7 2.8-2.9 4.9-2.9 3.5 0 5.6 3.4 4.4 6.6-1.8 4.8-9.3 9.4-9.3 9.4Z" /></svg>
         </button>
       )}
-      <a class="vcard-act" href={`${href}#rezervasyon`} aria-label={`${L.availabilityCalendar}: ${villa.title}`} title={L.availabilityCalendar}>
+      <a class="vcard-act" data-card-cal={villa.id} data-title={villa.title} href={`${href}#rezervasyon`} aria-label={`${L.availabilityCalendar}: ${villa.title}`} title={L.availabilityCalendar}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5ZM4 10h16M8.5 3v4M15.5 3v4" /></svg>
       </a>
     </div>

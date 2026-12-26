@@ -82,7 +82,7 @@ const tr = {
   cardReviews: "{n} yorum",
   cardFrom: "den başlayan gecelik fiyatlarla",
   /** Kartta kısa yazılır; ekran okuyucuya tam adı okunur. */
-  cardBedrooms: "Y.Odası",
+  cardBedrooms: "Oda",
   cardBathrooms: "Banyo",
   cardGuests: "Kişi",
   cardReviewsShort: "{n} Yorum",
