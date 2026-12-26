@@ -16,12 +16,14 @@ import {
   buildRegionTree,
   isCovered,
   isPartial,
+  matchRegions,
   normalizeSelection,
   orderedSelection,
   toggleRegion,
   type FlatRegion,
   type RegionNode,
 } from "../../lib/region-tree.ts";
+import { moveRow, RegionPanel } from "./RegionPanel.tsx";
 
 /**
  * Arama çubuğu seçicileri: alana basınca açılan küçük pencere (tarayıcının tarih/seçim kutusu yerine).
@@ -244,7 +246,10 @@ interface ListProps {
   variant?: "bar" | "form";
 }
 
-/** Çoklu bölge (alt bölgeler girintili; üst bölge altlarını kapsar). */
+/**
+ * Çoklu bölge. Çubukta alan açılınca kendisi arama kutusu olur (yazdıkça liste süzülür); formda arama kutusu
+ * pencerenin içindedir. Üst bölge altlarını kapsar.
+ */
 export function RegionPicker({
   locale,
   regions,
@@ -255,6 +260,27 @@ export function RegionPicker({
   const id = useId();
   const pop = usePopover();
   const r = useRegionSelection(regions, selected);
+  const nodes = useMemo(
+    () => regions.flatMap((x) => r.tree.bySlug.get(x.slug) ?? []),
+    [regions, r.tree],
+  );
+  const [query, setQuery] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
+  const { open, button } = pop;
+  // Açılınca yazmaya hazır (dokunmatikte klavye listeyi örtmesin diye kendiliğinden odaklanmaz); kapanınca
+  // odak alana döner ve arama temizlenir.
+  useEffect(() => {
+    if (open) {
+      const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+      if (!touch) input.current?.focus({ preventScroll: true });
+    } else if (wasOpen.current) {
+      setQuery("");
+      if (document.activeElement === document.body) button.current?.focus({ preventScroll: true });
+    }
+    wasOpen.current = open;
+  }, [open, button]);
   const names = r.slugs.map((s) => r.tree.bySlug.get(s)?.name ?? s);
   const summary =
     names.length === 0
@@ -262,33 +288,66 @@ export function RegionPicker({
       : names.length === 1 || (names.length === 2 && names.join(", ").length <= 22)
         ? names.join(", ")
         : fill(L.regionsMore, { name: names[0] ?? "", n: names.length - 1 });
+  const search = (
+    <input
+      ref={input}
+      type="text"
+      className={summary ? "rp-input has-sel" : "rp-input"}
+      autoComplete="off"
+      spellCheck={false}
+      maxLength={60}
+      value={query}
+      placeholder={summary ?? L.whereTo}
+      aria-label={L.rpSearch}
+      aria-controls={`${id}-pop`}
+      onChange={(e) => setQuery(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          // Enter formu göndermez: yazılan bölgenin ilk eşleşmesini seçer.
+          e.preventDefault();
+          const first = query.trim() ? matchRegions(nodes, query)[0] : undefined;
+          if (first && !isCovered(first, r.sel)) r.toggle(first);
+          if (first) pop.setOpen(false);
+        } else moveRow(e, panel.current);
+      }}
+    />
+  );
   return (
     <div className={`pk pk-${variant}`} ref={pop.root}>
       <input type="hidden" name="region" value={r.slugs.join(",")} disabled={!r.slugs.length} />
-      <FieldButton
-        className="sb-field"
-        icon={PIN}
-        label={L.destination}
-        value={summary}
-        placeholder={variant === "form" ? L.anyRegion : L.whereTo}
-        popId={`${id}-pop`}
-        open={pop.open}
-        onToggle={() => pop.setOpen(!pop.open)}
-        buttonRef={pop.button}
-        variant={variant}
-      />
-      {pop.open ? (
-        <div
-          className="pk-pop pk-regions pk-tree"
-          id={`${id}-pop`}
-          role="dialog"
-          aria-label={L.destination}
-        >
-          {regions.length === 0 ? (
-            <p className="pk-empty">{L.pickEmpty}</p>
-          ) : (
-            <RegionTreeList locale={locale} roots={r.tree.roots} sel={r.sel} onToggle={r.toggle} />
-          )}
+      {open && variant === "bar" ? (
+        <div className="sb-field rp-field">
+          {PIN}
+          <span className="sb-text">
+            <span className="sb-label">{L.destination}</span>
+            {search}
+          </span>
+        </div>
+      ) : (
+        <FieldButton
+          className="sb-field"
+          icon={PIN}
+          label={L.destination}
+          value={summary}
+          placeholder={variant === "form" ? L.anyRegion : L.whereTo}
+          popId={`${id}-pop`}
+          open={open}
+          onToggle={() => pop.setOpen(!open)}
+          buttonRef={button}
+          variant={variant}
+        />
+      )}
+      {open ? (
+        <div className="pk-pop rp-pop" id={`${id}-pop`} role="dialog" aria-label={L.destination}>
+          {variant === "form" ? <div className="rp-formsearch">{search}</div> : null}
+          <RegionPanel
+            locale={locale}
+            nodes={nodes}
+            sel={r.sel}
+            query={query}
+            onToggle={r.toggle}
+            panelRef={panel}
+          />
           <div className="pk-foot">
             <button type="button" className="link-btn" disabled={!r.slugs.length} onClick={r.clear}>
               {L.clear}

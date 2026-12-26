@@ -3,6 +3,7 @@ import {
   buildRegionTree,
   isCovered,
   isPartial,
+  matchRegions,
   normalizeSelection,
   orderedSelection,
   toggleRegion,
@@ -22,6 +23,16 @@ const pick = (...s: string[]) =>
   s.reduce((sel, x) => toggleRegion(node(x), sel), new Set<string>());
 
 describe("bölge ağacı", () => {
+  it("arama: harf farkı gözetmez; adı eşleşen önce, sonra üst bölgesi eşleşenler; boşta villası çok olan önce", () => {
+    const nodes = flat.map((r) => node(r.slug));
+    const slugs = (q: string) => matchRegions(nodes, q).map((n) => n.slug);
+    expect(slugs("ISLAM")).toEqual(["islamlar", "yukari"]);
+    expect(slugs("kalkan")).toEqual(["kalkan", "islamlar", "yukari", "kiziltas"]);
+    expect(slugs("bodrum")).toEqual([]);
+    const counted = buildRegionTree(flat.map((r, i) => ({ ...r, villaCount: i })));
+    const all = flat.map((r) => counted.bySlug.get(r.slug)!);
+    expect(matchRegions(all, "")[0]?.slug).toBe("kas");
+  });
   it("düz listeden ağaç (derinliğe göre)", () => {
     expect(tree.roots.map((r) => r.slug)).toEqual(["kalkan", "kas"]);
     expect(node("kalkan").children.map((c) => c.slug)).toEqual(["islamlar", "kiziltas"]);

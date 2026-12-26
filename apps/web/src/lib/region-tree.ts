@@ -107,3 +107,29 @@ export function normalizeSelection(
   }
   return sel;
 }
+
+/** Türkçe harf farkı gözetmeden karşılaştırma ("uzumlu" → "Üzümlü", "ISLAMLAR" → "İslamlar"). */
+const fold = (s: string) =>
+  s.toLocaleLowerCase("tr").replaceAll("ı", "i").normalize("NFD").replace(/\p{M}/gu, "");
+
+/**
+ * Bölge araması. Boş aramada hepsi, villası çok olan önce. Arama varken: adı böyle başlayan, sonra adında geçen,
+ * sonra üst bölgesinin adında geçen; eşitlikte villası çok olan önce.
+ */
+export function matchRegions(nodes: readonly RegionNode[], query: string): RegionNode[] {
+  const q = fold(query.trim());
+  const rank = (n: RegionNode) => {
+    if (!q) return 0;
+    const name = fold(n.name);
+    if (name.startsWith(q)) return 0;
+    if (name.includes(q)) return 1;
+    return ancestors(n).some((a) => fold(a.name).includes(q)) ? 2 : null;
+  };
+  return nodes
+    .flatMap((node) => {
+      const r = rank(node);
+      return r === null ? [] : [{ node, r }];
+    })
+    .sort((a, b) => a.r - b.r || (b.node.count ?? 0) - (a.node.count ?? 0))
+    .map((x) => x.node);
+}

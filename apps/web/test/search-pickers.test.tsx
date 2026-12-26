@@ -19,29 +19,47 @@ const regions = [
 const hidden = (c: HTMLElement, name: string) =>
   c.querySelector<HTMLInputElement>(`input[type=hidden][name=${name}]`)!;
 
-describe("RegionPicker (bölge ağacı)", () => {
-  it("üst bölge altlarını kapsar; alt bölge açılıp seçilir; Esc kapatır", () => {
+describe("RegionPicker", () => {
+  it("üst bölge altlarını kapsar; alana yazınca süzülür; Esc kapatır ve odak alana döner", () => {
     const { container } = render(<RegionPicker locale="tr" regions={regions} />);
     const field = screen.getByRole("button", { name: /Bölge/ });
     expect(field.textContent).toContain("Nereye?");
     expect(hidden(container, "region").disabled).toBe(true);
     fireEvent.click(field);
-    // Alt bölgeler kapalı başlar; açılır.
-    expect(screen.queryByLabelText("Kızıltaş")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Kalkan alt bölgelerini göster" }));
+    const input = screen.getByRole("textbox", { name: "Bölge ara" });
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: "KIZIL" } });
+    expect(screen.queryByLabelText("Kalkan")).toBeNull();
     fireEvent.click(screen.getByLabelText("Kızıltaş"));
+    fireEvent.change(input, { target: { value: "" } });
     const kalkan = screen.getByLabelText("Kalkan") as HTMLInputElement;
     expect(kalkan.indeterminate).toBe(true);
     fireEvent.click(screen.getByLabelText("Kaş"));
     expect(hidden(container, "region")).toMatchObject({ value: "kiziltas,kas", disabled: false });
-    expect(field.textContent).toContain("Kızıltaş, Kaş");
-    // Üst bölge seçilince alt seçimi kalkar, alt işaretli görünür.
     fireEvent.click(kalkan);
     expect(hidden(container, "region").value).toBe("kalkan,kas");
     expect((screen.getByLabelText("Kızıltaş") as HTMLInputElement).checked).toBe(true);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(field);
+    const back = screen.getByRole("button", { name: /Bölge/ });
+    expect(document.activeElement).toBe(back);
+    expect(back.textContent).toContain("Kalkan, Kaş");
+  });
+
+  it("sekmeler düzeye göre süzer; Enter ilk eşleşmeyi seçip kapatır, bulunamazsa söyler", () => {
+    const { container } = render(<RegionPicker locale="tr" regions={regions} />);
+    fireEvent.click(screen.getByRole("button", { name: /Bölge/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Mahalleler" }));
+    expect(screen.queryByLabelText("Kaş")).toBeNull();
+    expect(screen.getByLabelText("Kızıltaş")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "İlçeler" })).toBeNull();
+    const input = screen.getByRole("textbox", { name: "Bölge ara" });
+    fireEvent.change(input, { target: { value: "bodrum" } });
+    expect(screen.getByText(/bodrum.*bulunamadı/)).toBeTruthy();
+    fireEvent.change(input, { target: { value: "kas" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(hidden(container, "region").value).toBe("kas");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("adresteki seçim yüklenir; üstü seçili alt ve bilinmeyen atılır; Temizle boşaltır", () => {
