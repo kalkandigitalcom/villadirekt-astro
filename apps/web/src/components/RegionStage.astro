@@ -1,0 +1,84 @@
+---
+import "../styles/region-stage.css";
+import type { Home } from "../lib/api.ts";
+import { formatPrice } from "../lib/currency.ts";
+import { localeTag, t } from "../lib/i18n.ts";
+import Img from "./Img.astro";
+/**
+ * Anasayfa "Popüler bölgeler" sahnesi: tek büyük fotoğraf, solda dev bölge adları, sağ altta seçili bölgenin bilgi
+ * kartı. Ada gelince (veya klavyeyle odaklanınca) yeni fotoğraf, güneş gibi büyüyen sarı bir daireyle açılır.
+ * Ad ve düğme bölge sayfasına gider. JS yoksa ilk bölge açık kalır; telefonda yana kayan kartlara dönüşür.
+ */
+interface Props {
+  regions: NonNullable<Home["regions"]>;
+  locale: string;
+}
+const { regions, locale } = Astro.props;
+const L = t(locale);
+const money = (minor: number) => formatPrice(minor, localeTag(locale), Astro.locals.display);
+const size = regions.length === 1 ? "is-one" : regions.length <= 3 ? "is-few" : "is-many";
+---
+
+<ul class={`rs ${size}`} data-region-stage>
+  {regions.map((r, i) => (
+    <li class={i === 0 ? "rs-item is-on" : "rs-item"}>
+      <div class="rs-photo" aria-hidden="true">
+        <span class="rs-sun"></span>
+        {r.image && <Img image={r.image} sizes="(max-width: 800px) 88vw, 1180px" alt="" />}
+      </div>
+      <h3 class="rs-name"><a href={r.path}>{r.name}</a></h3>
+      <div class="rs-card">
+        {r.about && <p class="rs-about">{r.about}</p>}
+        <dl>
+          <div><dt>{L.villaUnit}</dt><dd>{r.villaCount.toLocaleString(locale)}</dd></div>
+          {r.fromNightlyMinor !== null && <div><dt>{L.nightlyFrom}</dt><dd data-try={r.fromNightlyMinor}>{money(r.fromNightlyMinor)}</dd></div>}
+        </dl>
+        <a class="rs-go" href={r.path}>
+          {L.regionVillas.replace("{name}", r.name)}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </a>
+      </div>
+    </li>
+  ))}
+</ul>
+
+<script>
+  for (const stage of document.querySelectorAll<HTMLElement>("[data-region-stage]")) {
+    const items = [...stage.querySelectorAll<HTMLElement>(".rs-item")];
+    let timer = 0;
+    // Sahne henüz görünmüyorsa ilk açılış, üçte biri ekrana girene kadar bekler.
+    if (stage.getBoundingClientRect().top > innerHeight) {
+      stage.classList.add("is-waiting");
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          stage.classList.remove("is-waiting");
+          io.disconnect();
+        },
+        { threshold: 0.33 },
+      );
+      io.observe(stage);
+    }
+    const open = (item: HTMLElement) => {
+      if (item.classList.contains("is-on")) return;
+      // Daire, seçilen adın bulunduğu yerden büyür.
+      const box = stage.getBoundingClientRect();
+      const name = item.querySelector(".rs-name")!.getBoundingClientRect();
+      stage.style.setProperty("--y", `${Math.round(name.top + name.height / 2 - box.top)}px`);
+      for (const other of items) {
+        other.classList.toggle("was-on", other.classList.contains("is-on"));
+        other.classList.toggle("is-on", other === item);
+      }
+    };
+    for (const item of items) {
+      const link = item.querySelector<HTMLElement>(".rs-name a")!;
+      // Karta giderken üstünden geçilen adlar açılmasın diye kısa bekleme.
+      link.addEventListener("pointerenter", (e) => {
+        clearTimeout(timer);
+        if (e.pointerType === "mouse") timer = window.setTimeout(() => open(item), 110);
+      });
+      link.addEventListener("pointerleave", () => clearTimeout(timer));
+      link.addEventListener("focus", () => open(item));
+    }
+  }
+</script>

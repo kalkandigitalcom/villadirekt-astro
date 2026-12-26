@@ -1,0 +1,314 @@
+/* Anasayfa "Popüler bölgeler" sahnesi */
+.rs {
+  --x: 200px;
+  --y: 50%;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 620px;
+  margin: 0;
+  padding: 48px 56px;
+  overflow: hidden;
+  border-radius: 32px;
+  background: var(--deep);
+  list-style: none;
+}
+.rs-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  visibility: hidden;
+}
+.rs-item.was-on .rs-photo {
+  z-index: -2;
+  visibility: visible;
+}
+.rs-item.is-on .rs-photo {
+  z-index: -1;
+  visibility: visible;
+}
+.rs-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rs-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgb(15 47 74 / 0.86),
+    rgb(15 47 74 / 0.42) 42%,
+    transparent 72%
+  );
+}
+.rs-sun {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  clip-path: circle(0 at var(--x) var(--y));
+}
+.rs-name {
+  margin: 0;
+  font-size: clamp(3rem, 5.4vw, 4.4rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+.is-one .rs-name {
+  font-size: clamp(5rem, 13vw, 10.5rem);
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+}
+.is-few .rs-name {
+  font-size: clamp(4rem, 8.4vw, 7rem);
+  letter-spacing: -0.055em;
+}
+.rs-name a {
+  display: flex;
+  align-items: center;
+  padding: 0.07em 0;
+  color: rgb(255 255 255 / 0.72);
+  text-decoration: none;
+}
+.rs-item.is-on .rs-name a {
+  color: #fff;
+}
+/* Seçili adın önünde küçük güneş durur, ad ona yer açar. */
+.rs-name a::before {
+  content: "";
+  flex: none;
+  width: 0.34em;
+  height: 0.34em;
+  margin-right: -0.34em;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: scale(0);
+}
+.rs-item.is-on .rs-name a::before {
+  margin-right: 0.26em;
+  transform: none;
+}
+.is-one .rs-name a::before {
+  display: none;
+}
+.rs-name a:focus-visible {
+  border-radius: 12px;
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+.rs-card {
+  position: absolute;
+  right: 32px;
+  bottom: 32px;
+  width: 340px;
+  padding: 26px;
+  border-radius: 24px;
+  background: #fff;
+  color: var(--muted);
+  visibility: hidden;
+}
+.rs-item.is-on .rs-card {
+  visibility: visible;
+}
+.rs-about {
+  margin: 0 0 18px;
+}
+.rs-card dl {
+  display: flex;
+  gap: 32px;
+  margin: 0 0 22px;
+}
+.rs-card dl div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.rs-card dd {
+  margin: 0;
+  color: var(--deep);
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.rs-go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.rs-go:hover {
+  background: var(--accent-strong);
+}
+.rs-go svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Telefon ve tablet: her bölge kendi kartı, yana kayar. */
+@media (max-width: 800px) {
+  .rs {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 14px;
+    min-height: 0;
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    border-radius: 0;
+    background: none;
+    scroll-padding: 16px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .rs::-webkit-scrollbar {
+    display: none;
+  }
+  .rs-item {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex: 0 0 86%;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 500px;
+    padding: 14px;
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--deep);
+    scroll-snap-align: start;
+  }
+  .is-one .rs-item {
+    flex-basis: 100%;
+  }
+  .rs-item .rs-photo {
+    z-index: -1;
+    visibility: visible;
+  }
+  .rs-photo::after {
+    background: linear-gradient(
+      180deg,
+      transparent 8%,
+      rgb(15 47 74 / 0.72) 42%,
+      rgb(15 47 74 / 0.92) 80%
+    );
+  }
+  .rs .rs-name {
+    padding: 0 8px 14px;
+    font-size: clamp(2.8rem, 15vw, 4.4rem);
+    letter-spacing: -0.05em;
+    overflow-wrap: anywhere;
+  }
+  .rs .rs-name a {
+    color: #fff;
+  }
+  .rs .rs-name a::before {
+    display: none;
+  }
+  .rs-item .rs-card {
+    position: static;
+    width: auto;
+    padding: 20px;
+    border-radius: 20px;
+    visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rs-go svg {
+    transition: transform 0.3s ease;
+  }
+  .rs-go:hover svg {
+    transform: translateX(4px);
+  }
+  @media (min-width: 801px) {
+    .rs-name a {
+      transition: color 0.35s ease;
+    }
+    .rs-name a::before {
+      transition:
+        margin 0.55s cubic-bezier(0.2, 0.9, 0.2, 1),
+        transform 0.55s cubic-bezier(0.3, 1.5, 0.5, 1);
+    }
+    /* Önce sarı daire, hemen ardından içinden fotoğraf açılır: kenarda güneş halkası kalır. */
+    .rs-item.is-on .rs-sun {
+      animation: rs-open 1s cubic-bezier(0.55, 0.05, 0.25, 1) both;
+    }
+    .rs-item.is-on .rs-photo img {
+      animation:
+        rs-open 1s 0.055s cubic-bezier(0.55, 0.05, 0.25, 1) both,
+        rs-drift 16s 0.13s ease-out both;
+    }
+    .rs-item.is-on .rs-photo::after {
+      animation: rs-fade 0.7s 0.35s ease both;
+    }
+    .rs-item.is-on .rs-card {
+      animation: rs-rise 0.6s 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    /* İlk bölge, ziyaretçi sahneye gelince açılır (sınıfı betik ekler). */
+    .rs.is-waiting .rs-item *,
+    .rs.is-waiting .rs-item *::after {
+      animation-play-state: paused !important;
+    }
+    /* Sahne ekrana girerken kenarlardan açılır. */
+    @supports (animation-timeline: view()) {
+      .rs {
+        animation: rs-widen linear both;
+        animation-timeline: view();
+        animation-range: entry 10% entry 90%;
+      }
+    }
+  }
+}
+@keyframes rs-open {
+  from {
+    clip-path: circle(0 at var(--x) var(--y));
+  }
+  to {
+    clip-path: circle(150% at var(--x) var(--y));
+  }
+}
+@keyframes rs-drift {
+  from {
+    transform: scale(1.09);
+  }
+}
+@keyframes rs-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rs-rise {
+  from {
+    transform: translateY(28px);
+    opacity: 0;
+  }
+}
+@keyframes rs-widen {
+  from {
+    clip-path: inset(8% 9% 0 round 60px);
+  }
+  to {
+    clip-path: inset(0 round 32px);
+  }
+}
