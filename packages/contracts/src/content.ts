@@ -209,3 +209,29 @@ export const SharedVillaListSaveSchema = z.object({
   /** Boşsa süresiz (iptal edilene kadar). */
   expiresAt: isoDateTime.nullable().default(null),
 });
+
+/** Anasayfadaki "Villalar" bölümü: otomatik (sıra numarası) ya da elle seçim. */
+export const HOMEPAGE_VILLAS_MAX = 24;
+export const HomepageVillasSchema = z.strictObject({
+  mode: z.enum(["auto", "manual"]),
+  /** Gösterilecek sırayla. */
+  villaIds: z
+    .array(z.uuid())
+    .max(HOMEPAGE_VILLAS_MAX, `En çok ${HOMEPAGE_VILLAS_MAX} villa seçilebilir`)
+    .refine((ids) => new Set(ids).size === ids.length, "Aynı villa iki kez seçilemez"),
+});
+export interface HomepageVilla {
+  id: string;
+  title: string;
+  regionName: string | null;
+  coverUrl: string | null;
+  /** Sitede neden görünmediği; görünüyorsa null. */
+  hidden: "draft" | "deleted" | "region" | null;
+  /** Başlığı olmayan açık diller (o dilin anasayfasında çıkmaz). */
+  missingLocales: string[];
+}
+export interface HomepageVillasView {
+  mode: "auto" | "manual";
+  items: HomepageVilla[];
+  max: number;
+}

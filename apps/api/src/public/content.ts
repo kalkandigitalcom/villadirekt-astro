@@ -38,6 +38,7 @@ import {
   faqs,
   faqTranslations,
   villaReviews,
+  homepageCollections,
 } from "@villa/db/schema";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import type { Hono, Context } from "hono";
@@ -309,6 +310,26 @@ export async function villaCards(
     discount: discounts.get(r.id) ?? null,
     rating: r.reviewCount > 0 ? { average: r.reviewAverage ?? 0, count: r.reviewCount } : null,
   }));
+}
+
+/**
+ * Anasayfadaki "Villalar": panelde elle seçim açıksa yalnız seçilenler, seçildiği sırayla (yayında olmayan veya bu
+ * dilde başlığı bulunmayan villa yine gösterilmez); kapalıysa sıra numarasına göre ilk 12.
+ */
+async function homepageVillas(services: Services, locale: string): Promise<VillaCard[]> {
+  const [settings] = await services.db
+    .select({ manual: siteSettings.homepageVillasManual })
+    .from(siteSettings);
+  if (!settings?.manual) return villaCards(services, locale, undefined, { limit: 12 });
+  const chosen = await services.db
+    .select({ id: homepageCollections.villaId })
+    .from(homepageCollections)
+    .where(eq(homepageCollections.isActive, true))
+    .orderBy(asc(homepageCollections.sortOrder), asc(homepageCollections.villaId));
+  if (chosen.length === 0) return [];
+  const ids = chosen.map((c) => c.id);
+  const cards = await villaCards(services, locale, inArray(villas.id, ids), { limit: ids.length });
+  return cards.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
 
 /** Anasayfadaki "İndirimli villalar": yaklaşan indirimi olanlar, tarihi en yakın olan önce (en çok 12). */
@@ -734,7 +755,7 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               villaCount: r.villaIds.length,
               fromNightlyMinor: minPrice(r.villaIds),
             })),
-            villas: await villaCards(services, locale, undefined, { limit: 12 }),
+            villas: await homepageVillas(services, locale),
             deals: await discountedVillas(services, locale),
             posts: (await blogList(services, locale, { page: 1, perPage: 3 })).items,
             // Sık sorulan sorular: yayındaki ve bu dilde çevirisi olanlar, admin sırasıyla.

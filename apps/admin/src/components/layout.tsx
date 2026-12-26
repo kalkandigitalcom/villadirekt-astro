@@ -36,6 +36,7 @@ export const NAV: {
     group: "Portföy",
     items: [
       { to: "/villalar", label: "Villalar", perms: ["villas.view"] },
+      { to: "/ana-sayfa-villalari", label: "Ana sayfa villaları", perms: ["content.view"] },
       { to: "/bolgeler", label: "Bölgeler", perms: ["regions.view"] },
       { to: "/katalog", label: "Katalog", perms: ["catalog.view"] },
       { to: "/sahipler", label: "Mülk sahipleri", perms: ["owners.view"] },

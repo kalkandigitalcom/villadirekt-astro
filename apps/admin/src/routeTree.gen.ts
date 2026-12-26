@@ -15,6 +15,7 @@ import { Route as GirisRouteImport } from './routes/giris'
 import { Route as SifreSifirlaRouteImport } from './routes/sifre-sifirla'
 import { Route as SifremiUnuttumRouteImport } from './routes/sifremi-unuttum'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppAnaSayfaVillalariRouteImport } from './routes/_app.ana-sayfa-villalari'
 import { Route as AppAyarlarRouteImport } from './routes/_app.ayarlar'
 import { Route as AppBolgelerRouteImport } from './routes/_app.bolgeler'
 import { Route as AppDenetimRouteImport } from './routes/_app.denetim'
@@ -78,6 +79,11 @@ const SifremiUnuttumRoute = SifremiUnuttumRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAnaSayfaVillalariRoute = AppAnaSayfaVillalariRouteImport.update({
+  id: '/ana-sayfa-villalari',
+  path: '/ana-sayfa-villalari',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAyarlarRoute = AppAyarlarRouteImport.update({
@@ -265,6 +271,7 @@ export interface FileRoutesByFullPath {
   '/giris': typeof GirisRoute
   '/sifre-sifirla': typeof SifreSifirlaRoute
   '/sifremi-unuttum': typeof SifremiUnuttumRoute
+  '/ana-sayfa-villalari': typeof AppAnaSayfaVillalariRoute
   '/ayarlar': typeof AppAyarlarRoute
   '/bolgeler': typeof AppBolgelerRoute
   '/denetim': typeof AppDenetimRoute
@@ -306,6 +313,7 @@ export interface FileRoutesByTo {
   '/giris': typeof GirisRoute
   '/sifre-sifirla': typeof SifreSifirlaRoute
   '/sifremi-unuttum': typeof SifremiUnuttumRoute
+  '/ana-sayfa-villalari': typeof AppAnaSayfaVillalariRoute
   '/ayarlar': typeof AppAyarlarRoute
   '/bolgeler': typeof AppBolgelerRoute
   '/denetim': typeof AppDenetimRoute
@@ -350,6 +358,7 @@ export interface FileRoutesById {
   '/giris': typeof GirisRoute
   '/sifre-sifirla': typeof SifreSifirlaRoute
   '/sifremi-unuttum': typeof SifremiUnuttumRoute
+  '/_app/ana-sayfa-villalari': typeof AppAnaSayfaVillalariRoute
   '/_app/ayarlar': typeof AppAyarlarRoute
   '/_app/bolgeler': typeof AppBolgelerRoute
   '/_app/denetim': typeof AppDenetimRoute
@@ -395,6 +404,7 @@ export interface FileRouteTypes {
     | '/giris'
     | '/sifre-sifirla'
     | '/sifremi-unuttum'
+    | '/ana-sayfa-villalari'
     | '/ayarlar'
     | '/bolgeler'
     | '/denetim'
@@ -436,6 +446,7 @@ export interface FileRouteTypes {
     | '/giris'
     | '/sifre-sifirla'
     | '/sifremi-unuttum'
+    | '/ana-sayfa-villalari'
     | '/ayarlar'
     | '/bolgeler'
     | '/denetim'
@@ -479,6 +490,7 @@ export interface FileRouteTypes {
     | '/giris'
     | '/sifre-sifirla'
     | '/sifremi-unuttum'
+    | '/_app/ana-sayfa-villalari'
     | '/_app/ayarlar'
     | '/_app/bolgeler'
     | '/_app/denetim'
@@ -567,6 +579,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ana-sayfa-villalari': {
+      id: '/_app/ana-sayfa-villalari'
+      path: '/ana-sayfa-villalari'
+      fullPath: '/ana-sayfa-villalari'
+      preLoaderRoute: typeof AppAnaSayfaVillalariRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/ayarlar': {
@@ -818,6 +837,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppAnaSayfaVillalariRoute: typeof AppAnaSayfaVillalariRoute
   AppAyarlarRoute: typeof AppAyarlarRoute
   AppBolgelerRoute: typeof AppBolgelerRoute
   AppDenetimRoute: typeof AppDenetimRoute
@@ -857,6 +877,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAnaSayfaVillalariRoute: AppAnaSayfaVillalariRoute,
   AppAyarlarRoute: AppAyarlarRoute,
   AppBolgelerRoute: AppBolgelerRoute,
   AppDenetimRoute: AppDenetimRoute,

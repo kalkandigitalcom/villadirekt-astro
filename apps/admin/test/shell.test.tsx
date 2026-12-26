@@ -22,7 +22,7 @@ describe("kabuk", () => {
     renderAt("/rezervasyonlar");
     const nav = await screen.findByRole("navigation", { name: "Ana menü" });
     const all = NAV.flatMap((g) => g.items);
-    expect(all).toHaveLength(25);
+    expect(all).toHaveLength(26);
     for (const i of all) {
       const link = within(nav).getByRole("link", { name: i.label });
       expect(link.getAttribute("href")).toBe(i.to);

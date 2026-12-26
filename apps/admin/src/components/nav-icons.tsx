@@ -17,6 +17,7 @@ const PATHS: Record<string, string> = {
   "/villalar": "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6",
   "/bolgeler":
     "M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  "/ana-sayfa-villalari": "M3 10.5L12 3l9 7.5M5 9v11h5M12 13.5l1.6 3.2 3.5.5-2.5 2.5.6 3.5-3.2-1.7",
   "/katalog": "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z",
   "/sahipler":
     "M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",

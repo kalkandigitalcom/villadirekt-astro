@@ -15,6 +15,7 @@ import {
   createTestEnv,
   ensureSession,
   hasInfra,
+  inviteUser,
   type LoggedIn,
   type TestEnv,
 } from "./harness.ts";
@@ -614,5 +615,51 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
       nightlyMinor: 375_000,
       baseNightlyMinor: 500_000,
     });
+  });
+
+  it("anasayfa villaları: otomatik sıra numarasıyla; elle seçimde yalnız seçilenler, verilen sırayla", async () => {
+    type View = {
+      mode: string;
+      items: { id: string; title: string; hidden: string | null; missingLocales: string[] }[];
+    };
+    const home = async () =>
+      (await json<{ villas: Item[] }>(await expectStatus(await pub("/home/tr"), 200))).villas.map(
+        (v) => v.title,
+      );
+    const put = (mode: string, villaIds: string[]) =>
+      root.client.put("/homepage-villas", { mode, villaIds });
+    const auto = await home();
+    expect(auto.length).toBeGreaterThan(2);
+    const [kas, deniz, orman] = [ids["Kaş Villa"]!, ids["Deniz Villa"]!, ids["Orman Villa"]!];
+
+    // Otomatikken seçim saklanır ama siteyi değiştirmez.
+    await expectStatus(await put("auto", [orman]), 200);
+    expect(await home()).toEqual(auto);
+
+    const saved = await json<View>(await expectStatus(await put("manual", [kas, deniz]), 200));
+    expect(saved).toMatchObject({ mode: "manual", items: [{ id: kas }, { id: deniz }] });
+    expect(await home()).toEqual(["Kaş Villa", "Deniz Villa"]);
+    await expectStatus(await put("manual", [deniz, orman, kas]), 200);
+    expect(await home()).toEqual(["Deniz Villa", "Orman Villa", "Kaş Villa"]);
+
+    // Yayından kalkan villa sitede çıkmaz, panelde nedeni görünür.
+    await env.database.db.update(villas).set({ isActive: false }).where(eq(villas.id, orman));
+    await bumpCache(env.services.redis, "villas");
+    expect(await home()).toEqual(["Deniz Villa", "Kaş Villa"]);
+    const seen = await json<View>(await root.client.get("/homepage-villas"));
+    expect(seen.items.map((v) => v.hidden)).toEqual([null, "draft", null]);
+    await env.database.db.update(villas).set({ isActive: true }).where(eq(villas.id, orman));
+
+    // Boş seçim bölümü gizler; tekrar eden, bilinmeyen ve fazla villa reddedilir.
+    await expectStatus(await put("manual", []), 200);
+    expect(await home()).toEqual([]);
+    expect((await put("manual", [kas, kas])).status).toBe(400);
+    expect((await put("manual", ["00000000-0000-4000-8000-000000000000"])).status).toBe(409);
+    await expectStatus(await put("auto", []), 200);
+    expect(await home()).toEqual(auto);
+    const viewer = await inviteUser(env, root.client, "anasayfa-izle@example.com", ["viewer"]);
+    expect(
+      (await viewer.client.put("/homepage-villas", { mode: "auto", villaIds: [] })).status,
+    ).toBe(403);
   });
 });
