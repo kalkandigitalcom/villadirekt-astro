@@ -274,7 +274,8 @@
     @supports (animation-timeline: view()) {
       .rs {
         animation: rs-widen linear both;
-        animation-timeline: view();
+        --scroll-tl: view();
+        animation-timeline: var(--scroll-tl);
         animation-range: entry 10% entry 90%;
       }
     }

@@ -334,6 +334,9 @@
 }
 
 /* Liste sayfası */
+.ss-hero {
+  padding-top: 48px;
+}
 .ss-hero h1 {
   max-width: 16em;
   text-wrap: balance;
@@ -727,14 +730,15 @@
     }
     .gap:not(:hover) .gap-day:not(.is-busy) {
       animation: gap-open linear both;
-      animation-timeline: --strip;
-      animation-range: entry 0% entry 160%;
+      --scroll-tl: --strip;
+      animation-timeline: var(--scroll-tl);
+      animation-range: entry 0% cover 18%;
     }
     .gap:not(:hover) .gap-day:nth-child(4) {
-      animation-range: entry 40% entry 200%;
+      animation-range: entry 40% cover 23%;
     }
     .gap:not(:hover) .gap-day:nth-child(n + 5) {
-      animation-range: entry 80% entry 240%;
+      animation-range: entry 80% cover 28%;
     }
   }
 }

@@ -1,6 +1,7 @@
 ---
 import Icon from "./Icon.astro";
 import "../styles/global.css";
+import "../styles/header.css";
 import { sitePath } from "@villa/domain";
 import type { Site } from "../lib/api.ts";
 import { LOCALE_NAMES, localeTag, t } from "../lib/i18n.ts";
@@ -25,7 +26,11 @@ const favicons = site.favicon ?? [];
 const appleIcon = favicons.find((f) => f.size === 180) ?? favicons.find((f) => f.size >= 180) ?? null;
 // GTM yalnız geçerli kimlikle (API de doğrular); yoksa izleme ve çerez bandı çizilmez.
 const gtmId = site.analytics?.gtmId && GTM_ID.test(site.analytics.gtmId) ? site.analytics.gtmId : null;
-const menu = site.menu;
+// Bulunulan sayfanın menü öğesi: güneş onun altında durur (açılır menüde alt sayfa da sayılır).
+const here = Astro.url.pathname.replace(/\/$/, "");
+const isHere = (href: string | null | undefined) => !!href && href.split(/[?#]/)[0]!.replace(/\/$/, "") === here;
+const menu = site.menu.map((m) => ({ ...m, on: isHere(m.href) || m.children.some((ch) => isHere(ch.href)) }));
+const seaWave = "M0 10C50 0 100 0 150 10S250 20 300 10S400 0 450 10S550 20 600 10S700 0 750 10S850 20 900 10S1000 0 1050 10S1150 20 1200 10V40H0Z";
 const phone = site.contact.phone;
 const email = site.contact.email;
 // WhatsApp: iletişim telefonundan (yalnız rakamlar); telefon yoksa düğme gösterilmez.
@@ -97,7 +102,13 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
         </div>
       </div>
     </div>
-    <header class="site-header">
+    <header class="site-header" data-hd>
+      <div class="hd-sky" aria-hidden="true">
+        <span class="hd-sun"></span>
+        {[1, 2].map((n) => (
+          <svg class={`hd-sea-${n}`} viewBox="0 0 1200 40" preserveAspectRatio="none"><path d={seaWave} /></svg>
+        ))}
+      </div>
       <div class="container">
         <a class="brand" href={`/${locale}/`} aria-label={site.siteName ?? L.home}>
           {site.logo ? <Img image={site.logo} sizes="200px" priority alt={site.siteName ?? ""} /> : <span>{site.siteName ?? "Villa"}</span>}
@@ -106,17 +117,20 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
           <nav class="nav" aria-label={L.menu}>
             <ul>
               {menu.map((m) => (
-                <li>
+                <li data-hd-item data-on={m.on ? "" : undefined}>
                   {m.children.length > 0 ? (
-                    <details>
-                      <summary>{m.name}</summary>
-                      <ul>
-                        {m.href && <li><a href={m.href}>{m.name}</a></li>}
-                        {m.children.map((ch) => <li><a href={ch.href} {...(ch.external ? { rel: "noopener", target: "_blank" } : {})}>{ch.name}</a></li>)}
+                    <details name="hd-menu">
+                      <summary>
+                        {m.name}
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                      </summary>
+                      <ul class={m.children.length > 6 ? "is-wide" : undefined}>
+                        {m.href && <li class="hd-all"><a href={m.href}>{m.name}</a></li>}
+                        {m.children.map((ch) => <li><a href={ch.href} aria-current={isHere(ch.href) ? "page" : undefined} {...(ch.external ? { rel: "noopener", target: "_blank" } : {})}>{ch.name}</a></li>)}
                       </ul>
                     </details>
                   ) : (
-                    <a href={m.href ?? "#"} {...(m.external ? { rel: "noopener", target: "_blank" } : {})}>{m.name}</a>
+                    <a href={m.href ?? "#"} aria-current={m.on ? "page" : undefined} {...(m.external ? { rel: "noopener", target: "_blank" } : {})}>{m.name}</a>
                   )}
                 </li>
               ))}
@@ -139,20 +153,36 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
           )}
           <details class="menu-toggle">
             <summary aria-label={L.menu}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              <svg class="burger" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg>
             </summary>
-            <nav class="nav" aria-label={L.menu}>
+            <nav class="sheet" aria-label={L.menu}>
               <ul>
                 {menu.map((m) => (
                   <li>
-                    {m.href ? <a href={m.href}>{m.name}</a> : <span class="nav-label">{m.name}</span>}
-                    {m.children.length > 0 && (
-                      <ul>{m.children.map((ch) => <li><a href={ch.href}>{ch.name}</a></li>)}</ul>
+                    {m.children.length > 0 ? (
+                      <details name="sheet-menu">
+                        <summary>
+                          {m.name}
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                        </summary>
+                        <ul>
+                          {m.href && <li><a href={m.href}>{m.name}</a></li>}
+                          {m.children.map((ch) => <li><a href={ch.href}>{ch.name}</a></li>)}
+                        </ul>
+                      </details>
+                    ) : (
+                      <a href={m.href ?? "#"} aria-current={m.on ? "page" : undefined}>{m.name}</a>
                     )}
                   </li>
                 ))}
                 <li><a href={sitePath(locale, "reservation_check")}>{L.myBooking}</a></li>
               </ul>
+              {(phone || langLinks.length > 0) && (
+                <div class="sheet-foot">
+                  {phone && <a href={`tel:${phone.replace(/\s+/g, "")}`}>{phone}</a>}
+                  <span class="sheet-lang">{langLinks.map((l) => <a href={l.href} hreflang={l.locale} lang={l.locale} aria-current={l.locale === locale ? "page" : undefined}>{LOCALE_NAMES[l.locale] ?? l.locale.toUpperCase()}</a>)}</span>
+                </div>
+              )}
             </nav>
           </details>
         </div>
@@ -201,6 +231,64 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
         <a class="qs-all" href={sitePath(locale, "all_villas")}>{L.searchAllVillas} <Icon name="arrow-right" size={15} /></a>
       </form>
     </dialog>
+    <script>
+      // Üst menü: güneş, gösterilen öğenin (yoksa bulunulan sayfanın) altına kayıp denizden doğar; açılır menüler
+      // fareyle üstüne gelince de açılır, dışarı tıklama ve Esc ile kapanır. JS yoksa menüler tıklamayla çalışır.
+      (() => {
+        const hd = document.querySelector<HTMLElement>("[data-hd]");
+        if (!hd) return;
+        const items = [...hd.querySelectorAll<HTMLElement>("[data-hd-item]")];
+        const menus = items.flatMap((i) => i.querySelector("details") ?? []);
+        const current = items.find((i) => i.dataset["on"] !== undefined) ?? null;
+        const shine = (item: HTMLElement | null) => {
+          if (item) {
+            const label = (item.querySelector("summary") ?? item).getBoundingClientRect();
+            hd.style.setProperty("--sun-x", `${Math.round(label.left + label.width / 2 - hd.getBoundingClientRect().left)}px`);
+          }
+          hd.classList.toggle("is-sunny", !!item);
+        };
+        const rest = () => shine(items.find((i) => i.querySelector("details[open]")) ?? current);
+        const closeAll = (except?: Element) => menus.forEach((d) => d !== except && (d.open = false));
+        let timer = 0;
+        for (const item of items) {
+          const d = item.querySelector("details");
+          item.addEventListener("pointerenter", (e) => {
+            if (e.pointerType !== "mouse") return;
+            clearTimeout(timer);
+            shine(item);
+            closeAll(d ?? undefined);
+            if (d) d.open = true;
+          });
+          item.addEventListener("pointerleave", (e) => {
+            if (e.pointerType !== "mouse") return;
+            timer = window.setTimeout(() => {
+              closeAll();
+              rest();
+            }, 180);
+          });
+          item.addEventListener("focusin", () => shine(item));
+          item.addEventListener("focusout", rest);
+          // Fareyle zaten açılmış menüye tıklamak onu kapatmasın (klavye tıklamasında detail = 0).
+          d?.querySelector("summary")?.addEventListener("click", (e) => {
+            if (e.detail > 0 && d.open && item.matches(":hover") && matchMedia("(hover: hover)").matches) e.preventDefault();
+          });
+          d?.addEventListener("toggle", rest);
+        }
+        document.addEventListener("click", (e) => {
+          if (!(e.target instanceof Node) || !menus.some((d) => d.contains(e.target as Node))) closeAll();
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape") return;
+          const open = [...menus, hd.querySelector<HTMLDetailsElement>(".menu-toggle")!].find((d) => d.open);
+          if (!open) return;
+          open.open = false;
+          open.querySelector("summary")?.focus();
+        });
+        window.addEventListener("resize", rest);
+        document.fonts?.ready.then(rest).catch(() => {});
+        rest();
+      })();
+    </script>
     <script>
       // Favoriler (tarayıcıda): kalp düğmeleri ([data-fav-toggle]: kartlar, villa sayfası) ve üst menüdeki sayaç.
       // Sonradan eklenen kartlar (favoriler sayfası) favori olayıyla güncellenir.
