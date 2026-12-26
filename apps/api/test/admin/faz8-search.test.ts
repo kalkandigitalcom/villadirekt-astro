@@ -662,4 +662,51 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
       (await viewer.client.put("/homepage-villas", { mode: "auto", villaIds: [] })).status,
     ).toBe(403);
   });
+
+  it("indirimli villalar: adaylar yalnız indirimi olanlar; elle seçim sırası, indirimsizi gizler, en çok 12", async () => {
+    type View = { items: { id: string; hidden: string | null; discount: unknown }[] };
+    const home = async () =>
+      (await json<{ deals: Item[] }>(await expectStatus(await pub("/home/tr"), 200))).deals.map(
+        (v) => v.title,
+      );
+    const put = (mode: string, villaIds: string[]) =>
+      root.client.put("/homepage-villas/deals", { mode, villaIds });
+    const [kas, deniz, orman] = [ids["Kaş Villa"]!, ids["Deniz Villa"]!, ids["Orman Villa"]!];
+    await expectStatus(
+      await root.client.post(`/villas/${kas}/discounts`, {
+        firstNight: d(8, 1),
+        lastNight: d(8, 9),
+        kind: "percent",
+        percent: 10,
+      }),
+      201,
+    );
+    await bumpCache(env.services.redis, "villas");
+    const auto = await home();
+    expect(auto).toEqual(["Kaş Villa", "Deniz Villa"]);
+    const candidates = await json<View>(await root.client.get("/homepage-villas/deals/candidates"));
+    expect(candidates.items.map((v) => v.id)).toEqual([kas, deniz]);
+    expect(candidates.items[0]?.discount).toEqual({
+      firstNight: d(8, 1),
+      lastNight: d(8, 9),
+      percent: 10,
+    });
+
+    const saved = await json<View>(
+      await expectStatus(await put("manual", [deniz, orman, kas]), 200),
+    );
+    expect(saved.items.map((v) => v.hidden)).toEqual([null, "no_discount", null]);
+    expect(await home()).toEqual(["Deniz Villa", "Kaş Villa"]);
+    // "Villalar" bölümünün seçimi ayrıdır.
+    expect(await json(await root.client.get("/homepage-villas"))).toMatchObject({
+      mode: "auto",
+      items: [],
+    });
+    await expectStatus(await put("manual", []), 200);
+    expect(await home()).toEqual([]);
+    const many = Array.from({ length: 13 }, () => crypto.randomUUID());
+    expect((await put("manual", many)).status).toBe(400);
+    await expectStatus(await put("auto", []), 200);
+    expect(await home()).toEqual(auto);
+  });
 });

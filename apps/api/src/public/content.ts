@@ -38,6 +38,7 @@ import {
   faqs,
   faqTranslations,
   villaReviews,
+  discountCollections,
   homepageCollections,
 } from "@villa/db/schema";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
@@ -51,6 +52,7 @@ import {
   storedBathrooms,
   storedBedrooms,
   GTM_ID,
+  HOMEPAGE_DEALS_MAX,
 } from "@villa/contracts";
 import { plainExcerpt, richTextFromStored } from "../content/html.ts";
 import { cachedJson } from "../http/cache.ts";
@@ -332,8 +334,30 @@ async function homepageVillas(services: Services, locale: string): Promise<Villa
   return cards.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
 
-/** Anasayfadaki "İndirimli villalar": yaklaşan indirimi olanlar, tarihi en yakın olan önce (en çok 12). */
+/**
+ * Anasayfadaki "İndirimli villalar" (en çok 12): panelde elle seçim açıksa seçilenlerden yaklaşan indirimi olanlar,
+ * seçildiği sırayla; kapalıysa yaklaşan indirimi olan villalar, tarihi en yakın olan önce.
+ */
 async function discountedVillas(services: Services, locale: string): Promise<VillaCard[]> {
+  const [settings] = await services.db
+    .select({ manual: siteSettings.homepageDealsManual })
+    .from(siteSettings);
+  if (settings?.manual) {
+    const chosen = await services.db
+      .select({ id: discountCollections.villaId })
+      .from(discountCollections)
+      .where(eq(discountCollections.isActive, true))
+      .orderBy(asc(discountCollections.sortOrder), asc(discountCollections.villaId));
+    if (chosen.length === 0) return [];
+    const ids = chosen.map((c) => c.id);
+    const cards = await villaCards(services, locale, inArray(villas.id, ids), {
+      limit: ids.length,
+    });
+    return cards
+      .filter((v) => v.discount)
+      .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+      .slice(0, HOMEPAGE_DEALS_MAX);
+  }
   const discounts = await upcomingDiscounts(services);
   if (discounts.size === 0) return [];
   const cards = await villaCards(services, locale, inArray(villas.id, [...discounts.keys()]), {
@@ -343,7 +367,7 @@ async function discountedVillas(services: Services, locale: string): Promise<Vil
   return cards
     .filter((v) => v.discount)
     .sort((a, b) => start(a).localeCompare(start(b)))
-    .slice(0, 12);
+    .slice(0, HOMEPAGE_DEALS_MAX);
 }
 
 /**

@@ -232,6 +232,13 @@
       "when": 1798302436882,
       "tag": "0032_homepage_villas",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798303155731,
+      "tag": "0033_homepage_deals",
+      "breakpoints": true
     }
   ]
 }

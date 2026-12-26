@@ -60,6 +60,8 @@ export const siteSettings = pgTable(
     driveImportEnabled: boolean().notNull().default(false),
     /** Anasayfadaki "Villalar": true = yalnız elle seçilenler (`homepage_collections`), false = sıra numarasıyla. */
     homepageVillasManual: boolean().notNull().default(false),
+    /** Anasayfadaki "İndirimli villalar": true = yalnız elle seçilenler (`discount_collections`), false = tarihi en yakınlar. */
+    homepageDealsManual: boolean().notNull().default(false),
     /** Bütün ücretli özelliklerin kilit ekranında görünen numara. */
     priceImportWhatsapp: text(),
     contactEmail: text(),

@@ -2,21 +2,25 @@ import type { HomepageVilla, HomepageVillasView } from "@villa/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
+import { z } from "zod";
 import { Icon } from "../components/icon.tsx";
 import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { Badge, Button, TextField } from "../components/ui.tsx";
+import { Badge, Button, Tabs, TextField } from "../components/ui.tsx";
 import type { VillaRow } from "../features/villas/villa-list.tsx";
 import { get, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
+import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
 import "../homepage-villas.css";
 
 /**
- * Anasayfadaki "Villalar" bölümü: otomatik (sıra numarası) ya da elle seçim. Solda seçilenler (sürükleyerek veya
- * oklarla sıralanır), sağda yayındaki villalarda arama. Değişiklikler "Kaydet"e basınca siteye yansır.
+ * Anasayfadaki "Villalar" ve "İndirimli villalar" bölümleri (sekme): otomatik ya da elle seçim. Solda seçilenler
+ * (sürükleyerek veya oklarla sıralanır), sağda eklenebilecek villalar; indirimli bölümde yalnız yaklaşan indirimi
+ * olanlar listelenir. Değişiklikler "Kaydet"e basınca siteye yansır.
  */
 export const Route = createFileRoute("/_app/ana-sayfa-villalari")({
+  validateSearch: z.object({ bolum: z.enum(["indirimli"]).optional().catch(undefined) }),
   component: guarded(["content.view"], HomepageVillasPage),
 });
 
@@ -24,12 +28,36 @@ const HIDDEN = {
   draft: "Taslak, sitede görünmez",
   deleted: "Silinmiş, sitede görünmez",
   region: "Bölgesi pasif, sitede görünmez",
+  no_discount: "Yaklaşan indirimi yok, sitede görünmez",
 } as const;
 
+type Section = "villas" | "deals";
+const SECTIONS: Record<Section, { api: string; auto: string; manual: string; empty: string }> = {
+  villas: {
+    api: "/homepage-villas",
+    auto: "Yayındaki villalardan “Sıra” numarası en küçük 12 tanesi çıkar.",
+    manual: "Yalnız aşağıda seçtikleriniz, verdiğiniz sırayla çıkar.",
+    empty: "{texts.empty}",
+  },
+  deals: {
+    api: "/homepage-villas/deals",
+    auto: "İndirim tarihi en yakın olan 12 villa çıkar.",
+    manual:
+      "Yalnız aşağıda seçtikleriniz çıkar. İndirimi biten villa siteden kendiliğinden kalkar.",
+    empty:
+      "Yandaki listeden villa ekleyin. Seçim boş kalırsa “İndirimli villalar” bölümü sitede görünmez.",
+  },
+};
+
+const discountText = (d: NonNullable<HomepageVilla["discount"]>) =>
+  `${d.percent ? `%${d.percent} indirim` : "Özel fiyat"}: ${formatDate(d.firstNight)} – ${formatDate(d.lastNight)}`;
+
 function HomepageVillasPage() {
+  const section: Section = Route.useSearch().bolum ? "deals" : "villas";
+  const navigate = Route.useNavigate();
   const q = useQuery({
-    queryKey: ["homepage-villas"],
-    queryFn: () => get<HomepageVillasView>("/homepage-villas"),
+    queryKey: ["homepage-villas", section],
+    queryFn: () => get<HomepageVillasView>(SECTIONS[section].api),
     // Arka planda yenileme, kaydedilmemiş sıralamayı silmesin.
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -40,14 +68,29 @@ function HomepageVillasPage() {
     <>
       <PageHeader
         title="Ana sayfa villaları"
-        subtitle="Sitenin ana sayfasındaki “Villalar” bölümünde hangi villalar, hangi sırayla çıksın?"
+        subtitle="Sitenin ana sayfasında hangi villalar, hangi sırayla çıksın?"
       />
-      <QueryView query={q}>{(data) => <Editor key={q.dataUpdatedAt} initial={data} />}</QueryView>
+      <Tabs<Section>
+        value={section}
+        onChange={(v) =>
+          void navigate({ search: v === "deals" ? { bolum: "indirimli" as const } : {} })
+        }
+        tabs={[
+          { value: "villas", label: "Villalar" },
+          { value: "deals", label: "İndirimli villalar" },
+        ]}
+      />
+      <QueryView query={q}>
+        {(data) => (
+          <Editor key={`${section}:${q.dataUpdatedAt}`} section={section} initial={data} />
+        )}
+      </QueryView>
     </>
   );
 }
 
-function Editor({ initial }: { initial: HomepageVillasView }) {
+function Editor({ section, initial }: { section: Section; initial: HomepageVillasView }) {
+  const texts = SECTIONS[section];
   const canEdit = useCan()("content.update");
   const [mode, setMode] = useState(initial.mode);
   const [items, setItems] = useState(initial.items);
@@ -57,7 +100,7 @@ function Editor({ initial }: { initial: HomepageVillasView }) {
   const dirty = mode !== initial.mode || ids.join() !== initial.items.map((v) => v.id).join();
   const save = useAction(
     () =>
-      put<HomepageVillasView>("/homepage-villas", {
+      put<HomepageVillasView>(texts.api, {
         mode,
         // Bu arada silinen villa kayda engel olmasın.
         villaIds: items.filter((v) => v.hidden !== "deleted").map((v) => v.id),
@@ -86,8 +129,8 @@ function Editor({ initial }: { initial: HomepageVillasView }) {
         <legend className="sr-only">Villalar nasıl seçilsin?</legend>
         {(
           [
-            ["auto", "Otomatik", "Yayındaki villalardan “Sıra” numarası en küçük 12 tanesi çıkar."],
-            ["manual", "Ben seçeyim", "Yalnız aşağıda seçtikleriniz, verdiğiniz sırayla çıkar."],
+            ["auto", "Otomatik", texts.auto],
+            ["manual", "Ben seçeyim", texts.manual],
           ] as const
         ).map(([value, label, text]) => (
           <label key={value} className={mode === value ? "is-on" : undefined}>
@@ -154,6 +197,9 @@ function Editor({ initial }: { initial: HomepageVillasView }) {
                     <div className="hv-text">
                       <strong>{v.title}</strong>
                       <small>{v.regionName ?? "Bölge seçilmemiş"}</small>
+                      {v.discount ? (
+                        <small className="hv-deal">{discountText(v.discount)}</small>
+                      ) : null}
                       {v.hidden ? <Badge tone="danger">{HIDDEN[v.hidden]}</Badge> : null}
                       {!v.hidden && v.missingLocales.length ? (
                         <Badge tone="warning">
@@ -199,6 +245,7 @@ function Editor({ initial }: { initial: HomepageVillasView }) {
           </section>
           {canEdit ? (
             <Picker
+              section={section}
               chosen={new Set(ids)}
               full={full}
               max={initial.max}
@@ -232,13 +279,18 @@ const Photo = ({ url }: { url: string | null }) =>
     <span className="hv-photo" aria-hidden="true" />
   );
 
-/** Yayındaki villalarda arama; ekleyince soldaki listenin sonuna gelir. */
+/**
+ * Eklenebilecek villalar; ekleyince soldaki listenin sonuna gelir. Villalar: yayındakilerde sunucuda arama.
+ * İndirimliler: yaklaşan indirimi olanların tamamı gelir, ada göre burada süzülür.
+ */
 function Picker({
+  section,
   chosen,
   full,
   max,
   onAdd,
 }: {
+  section: Section;
   chosen: ReadonlySet<string>;
   full: boolean;
   max: number;
@@ -246,18 +298,42 @@ function Picker({
 }) {
   const [search, setSearch] = useState("");
   const term = useDeferredValue(search.trim());
-  const q = useQuery({
+  const villas = useQuery({
     queryKey: ["villas", "homepage-picker", term],
-    queryFn: () =>
-      get<{ items: VillaRow[]; total: number }>(
+    queryFn: async () => {
+      const page = await get<{ items: VillaRow[]; total: number }>(
         `/villas?${new URLSearchParams({ status: "active", limit: "20", ...(term ? { search: term } : {}) }).toString()}`,
-      ),
+      );
+      return {
+        total: page.total,
+        items: page.items.map((v): HomepageVilla => ({
+          id: v.id,
+          title: v.title ?? v.realTitle ?? "Adsız villa",
+          regionName: v.regionName,
+          coverUrl: v.coverUrl,
+          hidden: null,
+          missingLocales: [],
+        })),
+      };
+    },
     placeholderData: (prev) => prev,
+    enabled: section === "villas",
+  });
+  const deals = useQuery({
+    queryKey: ["homepage-villas", "deal-candidates"],
+    queryFn: () => get<{ items: HomepageVilla[] }>("/homepage-villas/deals/candidates"),
+    refetchOnMount: "always",
+    enabled: section === "deals",
+    select: ({ items }) => {
+      const needle = term.toLocaleLowerCase("tr");
+      const found = items.filter((v) => v.title.toLocaleLowerCase("tr").includes(needle));
+      return { items: found, total: found.length };
+    },
   });
   return (
     <section className="hv-panel" aria-labelledby="hv-add">
       <header>
-        <h2 id="hv-add">Villa ekle</h2>
+        <h2 id="hv-add">{section === "deals" ? "İndirimli villa ekle" : "Villa ekle"}</h2>
       </header>
       <TextField
         label="Villa ara"
@@ -270,48 +346,46 @@ function Picker({
         <p className="muted">En çok {max} villa seçilebilir. Eklemek için birini çıkarın.</p>
       ) : null}
       <QueryView
-        query={q}
+        query={section === "deals" ? deals : villas}
         isEmpty={(d) => d.items.length === 0}
         empty={
-          <EmptyState title="Villa bulunamadı">Yalnız yayındaki villalar listelenir.</EmptyState>
+          section === "deals" ? (
+            <EmptyState title={term ? "Villa bulunamadı" : "İndirimli villa yok"}>
+              Yalnız yayındaki ve yaklaşan indirimi olan villalar listelenir. İndirimi villanın
+              fiyatlar bölümünden girebilirsiniz.
+            </EmptyState>
+          ) : (
+            <EmptyState title="Villa bulunamadı">Yalnız yayındaki villalar listelenir.</EmptyState>
+          )
         }
       >
         {(d) => (
           <>
             <ul className="hv-list">
-              {d.items.map((v) => {
-                const title = v.title ?? v.realTitle ?? "Adsız villa";
-                return (
-                  <li key={v.id} className="hv-row">
-                    <Photo url={v.coverUrl} />
-                    <div className="hv-text">
-                      <strong>{title}</strong>
-                      <small>{v.regionName ?? "Bölge seçilmemiş"}</small>
-                    </div>
-                    {chosen.has(v.id) ? (
-                      <Badge tone="success">Eklendi</Badge>
-                    ) : (
-                      <Button
-                        size="sm"
-                        aria-label={`${title}: ekle`}
-                        disabled={full}
-                        onClick={() =>
-                          onAdd({
-                            id: v.id,
-                            title,
-                            regionName: v.regionName,
-                            coverUrl: v.coverUrl,
-                            hidden: null,
-                            missingLocales: [],
-                          })
-                        }
-                      >
-                        Ekle
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
+              {d.items.map((v) => (
+                <li key={v.id} className="hv-row">
+                  <Photo url={v.coverUrl} />
+                  <div className="hv-text">
+                    <strong>{v.title}</strong>
+                    <small>{v.regionName ?? "Bölge seçilmemiş"}</small>
+                    {v.discount ? (
+                      <small className="hv-deal">{discountText(v.discount)}</small>
+                    ) : null}
+                  </div>
+                  {chosen.has(v.id) ? (
+                    <Badge tone="success">Eklendi</Badge>
+                  ) : (
+                    <Button
+                      size="sm"
+                      aria-label={`${v.title}: ekle`}
+                      disabled={full}
+                      onClick={() => onAdd(v)}
+                    >
+                      Ekle
+                    </Button>
+                  )}
+                </li>
+              ))}
             </ul>
             {d.total > d.items.length ? (
               <p className="muted">

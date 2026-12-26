@@ -212,6 +212,8 @@ export const SharedVillaListSaveSchema = z.object({
 
 /** Anasayfadaki "Villalar" bölümü: otomatik (sıra numarası) ya da elle seçim. */
 export const HOMEPAGE_VILLAS_MAX = 24;
+/** "İndirimli villalar" bölümünde gösterilebilecek en çok villa (elle ve otomatik). */
+export const HOMEPAGE_DEALS_MAX = 12;
 export const HomepageVillasSchema = z.strictObject({
   mode: z.enum(["auto", "manual"]),
   /** Gösterilecek sırayla. */
@@ -226,9 +228,11 @@ export interface HomepageVilla {
   regionName: string | null;
   coverUrl: string | null;
   /** Sitede neden görünmediği; görünüyorsa null. */
-  hidden: "draft" | "deleted" | "region" | null;
+  hidden: "draft" | "deleted" | "region" | "no_discount" | null;
   /** Başlığı olmayan açık diller (o dilin anasayfasında çıkmaz). */
   missingLocales: string[];
+  /** Yalnız indirimli villalar bölümünde: gösterilecek indirim. */
+  discount?: { firstNight: string; lastNight: string; percent: number | null } | null;
 }
 export interface HomepageVillasView {
   mode: "auto" | "manual";

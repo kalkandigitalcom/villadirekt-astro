@@ -74,4 +74,32 @@ describe("Ana sayfa villaları", () => {
     expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
     expect(screen.queryByRole("button", { name: /yukarı taşı/ })).toBeNull();
   });
+
+  it("İndirimli villalar sekmesi: indirimi olanlar listelenir, kayıt kendi adresine gider", async () => {
+    const discount = { firstNight: "2027-05-01", lastNight: "2027-05-22", percent: 20 };
+    const calls = mockApi({
+      ...routes({ mode: "auto", items: [] }),
+      "GET /homepage-villas/deals": {
+        body: { max: 12, mode: "manual", items: [chosen(1, { hidden: "no_discount" })] },
+      },
+      "GET /homepage-villas/deals/candidates": {
+        body: { items: [chosen(2, { discount }), chosen(3, { discount })] },
+      },
+      "PUT /homepage-villas/deals": { body: { max: 12, mode: "manual", items: [] } },
+    });
+    renderAt("/ana-sayfa-villalari");
+    fireEvent.click(await screen.findByRole("tab", { name: "İndirimli villalar" }));
+    expect(await screen.findByText("Yaklaşan indirimi yok, sitede görünmez")).toBeTruthy();
+    expect((await screen.findAllByText(/^%20 indirim: /)).length).toBe(2);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "villa 3" } });
+    await waitFor(() => expect(screen.queryByText("Villa 2")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Villa 3: ekle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")).toMatchObject({
+        path: "/homepage-villas/deals",
+        body: { mode: "manual", villaIds: [id(1), id(3)] },
+      }),
+    );
+  });
 });
