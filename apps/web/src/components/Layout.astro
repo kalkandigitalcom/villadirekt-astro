@@ -8,6 +8,7 @@ import { LOCALE_NAMES, localeTag, t } from "../lib/i18n.ts";
 import { availableCurrencies, resolveDisplay } from "../lib/currency.ts";
 import Seo, { type SeoProps } from "./Seo.astro";
 import Img from "./Img.astro";
+import SiteFooter from "./SiteFooter.astro";
 import CookieConsent from "./CookieConsent.astro";
 import { GTM_ID } from "../lib/consent.ts";
 
@@ -20,7 +21,6 @@ const { site, seo } = Astro.props;
 const locale = site.locale;
 const L = t(locale);
 const langLinks = site.locales.length > 1 ? site.locales.map((l) => ({ locale: l, href: seo.alternates?.find((a) => a.locale === l)?.path ?? `/${l}/` })) : [];
-const year = new Date().getFullYear();
 // Adminden yüklenen sekme simgesi (kare WebP boyutları); yoksa varsayılan simge.
 const favicons = site.favicon ?? [];
 const appleIcon = favicons.find((f) => f.size === 180) ?? favicons.find((f) => f.size >= 180) ?? null;
@@ -191,28 +191,7 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
     <main id="main">
       <slot />
     </main>
-    <footer class="site-footer">
-      <div class="container">
-        <div>
-          {site.footerLogo ? <Img image={site.footerLogo} sizes="200px" alt={site.siteName ?? ""} /> : <strong>{site.siteName}</strong>}
-          {site.businessHours && <p>{site.businessHours}</p>}
-        </div>
-        {(site.contact.phone || site.contact.email || site.contact.address) && (
-          <address>
-            <strong>{L.contact}</strong><br />
-            {site.contact.phone && <><a href={`tel:${site.contact.phone.replace(/\s+/g, "")}`}>{site.contact.phone}</a><br /></>}
-            {site.contact.email && <><a href={`mailto:${site.contact.email}`}>{site.contact.email}</a><br /></>}
-            {site.contact.address}
-          </address>
-        )}
-        <nav class="footer-links" aria-label={L.contact}>
-          <a href={sitePath(site.locale, "contact")}>{L.contactTitle}</a>
-          <a href={sitePath(site.locale, "offer_request")}>{L.getOffer}</a>
-          {gtmId && <a href={site.legal.cookies?.path ?? "#"} data-cookie-settings hidden>{L.ccFooterLink}</a>}
-        </nav>
-        <p>{site.footerCopyright ?? `© ${year} ${site.siteName ?? ""}. ${L.footerRights}`}</p>
-      </div>
-    </footer>
+    <SiteFooter site={site} waHref={waHref} cookieLink={gtmId ? (site.legal.cookies?.path ?? "#") : null} />
 
     {gtmId && <CookieConsent locale={locale} gtmId={gtmId} policy={site.legal.cookies ?? site.legal.privacy} />}
     <dialog class="qs" aria-labelledby="qs-title" data-qs data-locale={locale} data-t={JSON.stringify({ hint: L.searchByNameHint, loading: L.searching, none: L.searchByNameNone, count: L.searchByNameCount, error: L.searchError, night: L.perNight })}>

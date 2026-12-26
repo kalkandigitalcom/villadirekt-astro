@@ -1,0 +1,99 @@
+---
+import { sitePath } from "@villa/domain";
+import "../styles/footer.css";
+import type { Site } from "../lib/api.ts";
+import { fill, t } from "../lib/i18n.ts";
+import Img from "./Img.astro";
+/**
+ * Alt bilgi: sayfanın sonunda güneş denize batar (kaydırdıkça alçalır), yansıması suya vurur. Altında davet
+ * (teklif formu, WhatsApp), üst menünün grupları, sayfalar, iletişim ve yasal bağlantılar.
+ */
+interface Props {
+  site: Site;
+  waHref: string | null;
+  /** Çerez tercihleri bağlantısı (izleme yoksa null). */
+  cookieLink: string | null;
+}
+const { site, waHref, cookieLink } = Astro.props;
+const { locale, contact } = site;
+const L = t(locale);
+const year = new Date().getFullYear();
+const logo = site.footerLogo ?? site.logo;
+const groups = site.menu.filter((m) => m.children.length > 0).slice(0, 2);
+const pages = [
+  ...site.menu.filter((m) => m.href && m.children.length === 0).map((m) => ({ name: m.name, href: m.href! })),
+  { name: L.myBooking, href: sitePath(locale, "reservation_check") },
+  { name: L.favorites, href: sitePath(locale, "favorites") },
+].filter((x, i, all) => all.findIndex((y) => y.href === x.href) === i);
+const legal = [site.legal.privacy, site.legal.terms, site.legal.cookies].filter((x, i, all) => !!x && all.findIndex((y) => y?.path === x.path) === i);
+// Panelde "© {year} {site_name}" gibi yazılmış olabilir.
+const copyright = site.footerCopyright
+  ? fill(site.footerCopyright, { year, site_name: site.siteName ?? "" })
+  : `© ${year} ${site.siteName ?? ""}. ${L.footerRights}`;
+const wave = "M0 40C100 0 200 0 300 40S500 80 600 40S800 0 900 40S1100 80 1200 40S1400 0 1500 40S1700 80 1800 40S2000 0 2100 40S2300 80 2400 40V140H0Z";
+---
+
+<footer class="site-footer">
+  <div class="ft-scene" aria-hidden="true">
+    <span class="ft-sun"></span>
+    {[1, 2, 3].map((n) => <svg class={`ft-sea-${n}`} viewBox="0 0 2400 140" preserveAspectRatio="none"><path d={wave} /></svg>)}
+  </div>
+  <div class="ft-deep">
+    <div class="ft-glints" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="container">
+      <div class="ft-cta">
+        <h2>{L.footerCta}</h2>
+        <p>{L.footerCtaLead}</p>
+        <div class="ft-btns">
+          <a class="ft-btn is-sun" href={sitePath(locale, "offer_request")}>
+            {L.getOffer}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          {waHref && <a class="ft-btn" href={waHref} rel="noopener" target="_blank">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.7Z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.2-1.8-1-1 .8a4 4 0 0 1-2.5-2.5l.8-1-1-1.8Z" /></svg>
+            {L.footerWhatsapp}
+          </a>}
+        </div>
+      </div>
+
+      <div class="ft-cols">
+        <div class="ft-brand">
+          <a href={sitePath(locale, "home")} aria-label={site.siteName ?? L.home}>
+            {logo ? <Img image={logo} sizes="200px" alt={site.siteName ?? ""} /> : <strong>{site.siteName}</strong>}
+          </a>
+          {site.businessHours && <div><h3>{L.footerHours}</h3><p class="ft-hours">{site.businessHours}</p></div>}
+        </div>
+        {groups.map((g) => (
+          <nav aria-label={g.name}>
+            <h3>{g.href ? <a href={g.href}>{g.name}</a> : g.name}</h3>
+            <ul>{g.children.slice(0, 7).map((ch) => <li><a href={ch.href}>{ch.name}</a></li>)}</ul>
+          </nav>
+        ))}
+        <nav aria-label={L.menu}>
+          <h3>{L.menu}</h3>
+          <ul>{pages.map((x) => <li><a href={x.href}>{x.name}</a></li>)}</ul>
+        </nav>
+        {(contact.phone || contact.email || contact.address) && (
+          <address>
+            <h3>{L.contact}</h3>
+            <ul>
+              {contact.phone && <li><a class="ft-phone" href={`tel:${contact.phone.replace(/\s+/g, "")}`}>{contact.phone}</a></li>}
+              {contact.email && <li><a href={`mailto:${contact.email}`}>{contact.email}</a></li>}
+              {contact.address && <li>{contact.address}</li>}
+            </ul>
+          </address>
+        )}
+      </div>
+
+      <div class="ft-end">
+        <p>{copyright}</p>
+        {(legal.length > 0 || cookieLink) && (
+          <ul>
+            {legal.map((x) => <li><a href={x!.path}>{x!.title}</a></li>)}
+            {cookieLink && <li><a href={cookieLink} data-cookie-settings hidden>{L.ccFooterLink}</a></li>}
+          </ul>
+        )}
+      </div>
+    </div>
+  </div>
+</footer>
