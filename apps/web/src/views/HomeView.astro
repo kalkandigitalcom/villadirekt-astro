@@ -76,6 +76,12 @@ const shade = `shade-${Math.round(Math.min(0.9, Math.max(0, hero.overlayOpacity 
       </div>
     </section>
   )}
+  {(data.deals?.length ?? 0) > 0 && (
+    <section class="section" aria-labelledby="deals">
+      <h2 id="deals">{L.dealsTitle}</h2>
+      <div class="grid vgrid">{data.deals!.map((v) => <VillaCard villa={v} locale={site.locale} />)}</div>
+    </section>
+  )}
   {data.villas.length > 0 && (
     <section class="section" aria-labelledby="villas">
       <h2 id="villas">{L.villas}</h2>

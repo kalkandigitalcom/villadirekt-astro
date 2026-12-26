@@ -137,6 +137,8 @@ export interface VillaCard {
   image: Img | null;
   /** "…'den başlayan" gecelik fiyat, TRY kuruş; fiyat yoksa null. */
   fromNightlyMinor: number | null;
+  /** En yakın indirim dönemi. Eski API'de olmayabilir. */
+  discount?: { firstNight: string; lastNight: string; percent: number | null } | null;
   /** Onaylı misafir yorumlarının ortalaması ve sayısı; yorum yoksa null. */
   rating?: { average: number; count: number } | null;
 }
@@ -176,6 +178,8 @@ export interface Home {
     fromNightlyMinor: number | null;
   }[];
   villas: VillaCard[];
+  /** İndirimi olan villalar (tarihi en yakın önce). Eski API'de olmayabilir. */
+  deals?: VillaCard[];
   /** Sık sorulan sorular (yayındaki, bu dilde çevirisi olan; admin sırasıyla). Düz metin. */
   faqs?: { question: string; answer: string }[];
   posts: PostCard[];
@@ -250,7 +254,12 @@ export interface Villa {
   /** "…'den başlayan" gecelik fiyat, TRY kuruş. */
   fromNightlyMinor: number | null;
   /** Dönem fiyatları (TRY kuruş/gece, indirim dahil; bugünden itibaren). Eski API'de olmayabilir. */
-  pricePeriods?: { firstNight: string; lastNight: string; nightlyMinor: number }[];
+  pricePeriods?: {
+    firstNight: string;
+    lastNight: string;
+    nightlyMinor: number;
+    baseNightlyMinor?: number;
+  }[];
   /** Güncel kurlar (1 birim = kaç TL); yalnız tanımlı olanlar. Eski API'de olmayabilir. */
   rates?: Partial<Record<"GBP" | "EUR" | "USD", number>>;
   /** Benzer villalar (en çok 3). Eski API'de olmayabilir. */
@@ -393,7 +402,12 @@ export interface Availability {
   unpriced: { checkIn: string; checkOut: string }[];
   rules: { minNights: number | null; orphanRuleEnabled: boolean; maxNights: number };
   /** Gecelik fiyat aralıkları (TRY kuruş, indirim dahil); eski API'de olmayabilir. */
-  nightly?: { checkIn: string; checkOut: string; nightlyMinor: number }[];
+  nightly?: {
+    checkIn: string;
+    checkOut: string;
+    nightlyMinor: number;
+    baseNightlyMinor?: number;
+  }[];
 }
 export interface QuoteView {
   currency: "TRY";

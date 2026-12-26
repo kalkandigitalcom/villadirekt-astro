@@ -374,6 +374,12 @@ const tr = {
   dayCheckOutPossible: "sonraki konaklamanın giriş günü, çıkış yapılabilir",
   legendBooked: "Dolu",
   legendPending: "Onay bekliyor",
+  dealPercent: "%{n} indirim",
+  dealSpecial: "Özel fiyat",
+  dealsTitle: "İndirimli villalar",
+  legendDeal: "İndirimli",
+  dayDeal: "indirimli",
+  dealTag: "−%{n}",
   dayPending: "onay bekleyen talep var, tarih açık; talep gönderebilirsiniz",
   legendSplitOut: "Çıkış günü · giriş yapılabilir",
   legendSplitIn: "Giriş günü · yalnız çıkış",
@@ -877,6 +883,12 @@ const en: Dict = {
   dayCheckOutPossible: "next stay arrives, check-out possible",
   legendBooked: "Booked",
   legendPending: "Awaiting confirmation",
+  dealPercent: "{n}% off",
+  dealSpecial: "Special price",
+  dealsTitle: "Villas on offer",
+  legendDeal: "Discounted",
+  dayDeal: "discounted",
+  dealTag: "−{n}%",
   dayPending: "a request is awaiting confirmation; dates are still open and you can send a request",
   legendSplitOut: "Check-out day · check-in possible",
   legendSplitIn: "Arrival day · check-out only",
@@ -1393,6 +1405,12 @@ const de: Dict = {
   dayCheckOutPossible: "Nächster Gast reist an, Abreise möglich",
   legendBooked: "Belegt",
   legendPending: "Wartet auf Bestätigung",
+  dealPercent: "{n} % Rabatt",
+  dealSpecial: "Sonderpreis",
+  dealsTitle: "Villen im Angebot",
+  legendDeal: "Reduziert",
+  dayDeal: "reduziert",
+  dealTag: "−{n} %",
   dayPending:
     "Eine Anfrage wartet auf Bestätigung; die Daten sind noch frei und Sie können eine Anfrage senden",
   legendSplitOut: "Abreisetag · Anreise möglich",
@@ -1579,6 +1597,22 @@ export function formatShortDate(iso: string, locale: string): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(date);
+}
+
+/** İndirim dönemi ("1–22 May"); bu yılın dışındaysa yılla ("1–22 May 2027"). */
+export function dealDates(first: string, last: string, locale: string, now = new Date()): string {
+  const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  const year = `${now.getUTCFullYear()}`;
+  const same = first.startsWith(year) && last.startsWith(year);
+  const fmt = new Intl.DateTimeFormat(localeTag(locale), {
+    day: "numeric",
+    month: "short",
+    ...(same ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  });
+  return first === last
+    ? fmt.format(at(first))
+    : fmt.formatRange(at(first), at(last)).replace(/\s*–\s*/u, "–");
 }
 
 /** "{n}" gibi yer tutucuları doldurur. */

@@ -58,7 +58,14 @@ import { single } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseQuery } from "../http/validate.ts";
 import { sha256Hex } from "../security/crypto.ts";
-import { fromNightlyPrices, publicRates, villaFees, villaPricePeriods } from "./prices.ts";
+import {
+  fromNightlyPrices,
+  publicRates,
+  upcomingDiscounts,
+  villaFees,
+  villaPricePeriods,
+  type UpcomingDiscount,
+} from "./prices.ts";
 
 /**
  * PUBLIC OKUMA UÇLARI (Faz 8, ADR 0016) — site sunucusu (Astro SSR) iç ağdan çağırır.
@@ -236,6 +243,8 @@ export interface VillaCard {
   image: PublicImage | null;
   /** "…'den başlayan" gecelik fiyat, TRY kuruş (bugünden sonra geçerli en düşük); fiyat yoksa null. */
   fromNightlyMinor: number | null;
+  /** En yakın indirim dönemi (bugün/sonrası, boş gecesi olan); yoksa null. */
+  discount: UpcomingDiscount | null;
   /** Onaylı misafir yorumlarının ortalaması (1 ondalık) ve sayısı; yorum yoksa null. */
   rating: { average: number; count: number } | null;
 }
@@ -279,10 +288,11 @@ export async function villaCards(
     .orderBy(...(opts.order ?? [asc(villas.sortOrder), asc(villas.id)]))
     .limit(opts.limit)
     .offset(opts.offset ?? 0);
-  const prices = await fromNightlyPrices(
-    services,
-    rows.map((r) => r.id),
-  );
+  const ids = rows.map((r) => r.id);
+  const [prices, discounts] = await Promise.all([
+    fromNightlyPrices(services, ids),
+    upcomingDiscounts(services, ids),
+  ]);
   return rows.map((r): VillaCard => ({
     id: r.id,
     title: r.title,
@@ -296,8 +306,23 @@ export async function villaCards(
     bathrooms: r.bathrooms,
     image: toImage(services.storage, r.cover, r.coverAlt ?? r.title),
     fromNightlyMinor: prices.get(r.id) ?? null,
+    discount: discounts.get(r.id) ?? null,
     rating: r.reviewCount > 0 ? { average: r.reviewAverage ?? 0, count: r.reviewCount } : null,
   }));
+}
+
+/** Anasayfadaki "İndirimli villalar": yaklaşan indirimi olanlar, tarihi en yakın olan önce (en çok 12). */
+async function discountedVillas(services: Services, locale: string): Promise<VillaCard[]> {
+  const discounts = await upcomingDiscounts(services);
+  if (discounts.size === 0) return [];
+  const cards = await villaCards(services, locale, inArray(villas.id, [...discounts.keys()]), {
+    limit: discounts.size,
+  });
+  const start = (v: VillaCard) => v.discount?.firstNight ?? "9999";
+  return cards
+    .filter((v) => v.discount)
+    .sort((a, b) => start(a).localeCompare(start(b)))
+    .slice(0, 12);
 }
 
 /**
@@ -710,6 +735,7 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               fromNightlyMinor: minPrice(r.villaIds),
             })),
             villas: await villaCards(services, locale, undefined, { limit: 12 }),
+            deals: await discountedVillas(services, locale),
             posts: (await blogList(services, locale, { page: 1, perPage: 3 })).items,
             // Sık sorulan sorular: yayındaki ve bu dilde çevirisi olanlar, admin sırasıyla.
             faqs: await services.db

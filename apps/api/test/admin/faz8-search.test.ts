@@ -539,4 +539,72 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
     await expectStatus(await root.client.patch(`/features/${featureId}`, { icon: null }), 200);
     expect((await detail()).featureItems[0]?.icon).toBe("bath");
   });
+
+  it("indirim: kartta en yakın dönem ve oran, anasayfada İndirimli villalar; tablo ve takvimde indirimsiz fiyat", async () => {
+    const id = ids["Deniz Villa"]!;
+    type Deal = { firstNight: string; lastNight: string; percent: number | null } | null;
+    type Card = Item & { discount: Deal };
+    const home = async () =>
+      json<{ deals: Card[] }>(await expectStatus(await pub("/home/tr"), 200));
+    const add = async (body: object) =>
+      expectStatus(await root.client.post(`/villas/${id}/discounts`, body), 201);
+    expect((await home()).deals).toEqual([]);
+
+    await add({ firstNight: d(9, 1), lastNight: d(9, 10), kind: "percent", percent: 20 });
+    // Fiyatı yükselten özel fiyat indirim sayılmaz.
+    await add({
+      firstNight: d(8, 1),
+      lastNight: d(8, 5),
+      kind: "fixed",
+      fixedAmount: "9000",
+      fixedCurrency: "TRY",
+    });
+    const sept = { firstNight: d(9, 1), lastNight: d(9, 10), percent: 20 };
+    const deals = (await home()).deals;
+    expect(deals.map((v) => [v.title, v.discount])).toEqual([["Deniz Villa", sept]]);
+    const list = (await search()).items as Card[];
+    expect(list.find((v) => v.id === id)?.discount).toEqual(sept);
+    expect(list.filter((v) => v.id !== id).every((v) => v.discount === null)).toBe(true);
+
+    const slug = list.find((v) => v.id === id)!.slug;
+    const detail = await json<{ pricePeriods: Record<string, unknown>[] }>(
+      await expectStatus(await pub(`/villas/tr/${slug}`), 200),
+    );
+    expect(detail.pricePeriods.filter((p) => p["baseNightlyMinor"])).toEqual([
+      {
+        firstNight: d(9, 1),
+        lastNight: d(9, 10),
+        nightlyMinor: 400_000,
+        baseNightlyMinor: 500_000,
+      },
+    ]);
+    const cal = await json<{ nightly: Record<string, unknown>[] }>(
+      await expectStatus(await pub(`/villas/${id}/availability`), 200),
+    );
+    expect(cal.nightly.filter((r) => r["baseNightlyMinor"])).toEqual([
+      { checkIn: d(9, 1), checkOut: d(9, 11), nightlyMinor: 400_000, baseNightlyMinor: 500_000 },
+    ]);
+
+    // Dönem tamamen dolunca gösterilmez; sıradaki indirime geçilir.
+    await add({
+      firstNight: d(10, 1),
+      lastNight: d(10, 3),
+      kind: "fixed",
+      fixedAmount: "3750",
+      fixedCurrency: "TRY",
+    });
+    await expectStatus(
+      await root.client.post(`/villas/${id}/blocks`, {
+        firstNight: d(9, 1),
+        lastNight: d(9, 10),
+      }),
+      201,
+    );
+    await bumpCache(env.services.redis, "villas");
+    expect((await home()).deals[0]?.discount).toEqual({
+      firstNight: d(10, 1),
+      lastNight: d(10, 3),
+      percent: 25,
+    });
+  });
 });

@@ -214,31 +214,49 @@ function groupByCurrency(items: readonly Money[]): Money[] {
   return [...groups.values()];
 }
 
+export interface NightlyPriceRange {
+  start: CalendarDate;
+  end: CalendarDate;
+  nightly: number;
+  base?: number;
+}
+
 /**
  * Takvim gösterimi için gecelik fiyatlar (indirim uygulanmış, hedef para biriminde), aynı fiyatlı ardışık
  * geceler tek aralıkta. Fiyatı olmayan ya da kuru tanımsız para birimindeki geceler atlanır (takvimde fiyatsız
  * görünür). Bilgi amaçlıdır: kesin tutar her zaman teklif ucunda hesaplanır.
+ * `base`: indirimsiz gecelik; yalnız indirim fiyatı DÜŞÜRÜYORSA bulunur (daha yüksek özel fiyat indirim değildir).
  */
 export function nightlyPriceRanges(
   window: DateRange,
   pricing: Pick<VillaPricing, "prices" | "discounts">,
   currency: Currency,
   rates: ExchangeRates,
-): { start: CalendarDate; end: CalendarDate; nightly: number }[] {
-  const out: { start: CalendarDate; end: CalendarDate; nightly: number }[] = [];
+): NightlyPriceRange[] {
+  const out: NightlyPriceRange[] = [];
   for (const night of eachNight(window)) {
     const rule = priceRuleFor(night, pricing.prices);
     if (!rule || rule.nightly.amount <= 0) continue;
     let amount: number;
+    let base: number | undefined;
     try {
       const final = applyDiscount(rule.nightly, discountRuleFor(night, pricing.discounts), rates);
       amount = convert(final, currency, rates).amount;
+      const before = convert(rule.nightly, currency, rates).amount;
+      if (before > amount) base = before;
     } catch {
       continue;
     }
     const last = out.at(-1);
-    if (last && last.end === night && last.nightly === amount) last.end = addDays(night, 1);
-    else out.push({ start: night, end: addDays(night, 1), nightly: amount });
+    if (last && last.end === night && last.nightly === amount && last.base === base)
+      last.end = addDays(night, 1);
+    else
+      out.push({
+        start: night,
+        end: addDays(night, 1),
+        nightly: amount,
+        ...(base === undefined ? {} : { base }),
+      });
   }
   return out;
 }

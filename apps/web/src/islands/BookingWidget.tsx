@@ -7,7 +7,13 @@ import { useCurrency } from "./useCurrency.ts";
 import { Calendar } from "./booking/Calendar.tsx";
 import { problemMessage } from "./booking/messages.ts";
 import { QuoteDetails } from "./booking/QuoteDetails.tsx";
-import { initialSelection, selectDay, toStayCalendar, type Selection } from "./booking/model.ts";
+import {
+  initialSelection,
+  selectDay,
+  toStayCalendar,
+  type Selection,
+  nightlyMaps,
+} from "./booking/model.ts";
 
 /**
  * VİLLA SAYFASI TAKVİM + CANLI TEKLİF ADASI (Faz 8.3, ADR 0016 §9)
@@ -121,23 +127,16 @@ export default function BookingWidget(props: Props) {
     };
   }, []);
   // Gecelik fiyat haritası (takvimde gün altı).
-  const nightly = useMemo(() => {
-    const map = new Map<string, number>();
-    if (availability.state !== "ok") return map;
-    for (const r of availability.data.nightly ?? [])
-      for (
-        let d = r.checkIn as CalendarDate;
-        compareDates(d, r.checkOut as CalendarDate) < 0;
-        d = addDays(d, 1)
-      )
-        map.set(d, r.nightlyMinor);
-    return map;
-  }, [availability]);
+  const { price: nightly, deals } = useMemo(
+    () => nightlyMaps(availability.state === "ok" ? availability.data.nightly : undefined),
+    [availability],
+  );
   const minNightly = useMemo(() => {
     let min: number | null = null;
     for (const v of nightly.values()) if (min === null || v < min) min = v;
     return min;
   }, [nightly]);
+  const isDeal = useCallback((day: CalendarDate) => deals.has(day), [deals]);
   const priceOf = useCallback(
     (day: CalendarDate) => {
       const v = nightly.get(day);
@@ -413,6 +412,7 @@ export default function BookingWidget(props: Props) {
                   onMonth={setMonth}
                   onSelect={onSelect}
                   priceOf={nightly.size ? priceOf : undefined}
+                  isDeal={isDeal}
                   hideLegend
                 />
               ) : null}
@@ -433,6 +433,11 @@ export default function BookingWidget(props: Props) {
                   {cal?.pending.length ? (
                     <li>
                       <span className="sw sw-pending" /> {L.legendPending}
+                    </li>
+                  ) : null}
+                  {deals.size ? (
+                    <li>
+                      <span className="sw sw-deal" /> {L.legendDeal}
                     </li>
                   ) : null}
                 </ul>

@@ -6158,3 +6158,63 @@ html.sx-lock {
   color: var(--text);
   opacity: 1;
 }
+
+/* İndirim: kartta fotoğrafın altında rozet, fiyat tablosunda eski fiyat + oran, takvimde işaretli gün */
+.vcard-deal {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  max-width: calc(100% - 28px);
+  padding: 8px 13px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.vcard-deal strong {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.vprices .is-deal td s {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.vprices td .vprices-tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+/* Mavi: sarı, takvimde "onay bekliyor" demek. */
+.cal-day.is-deal .cal-price {
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 700;
+}
+.sw-deal {
+  border-radius: 5px;
+  background: var(--brand);
+}
+@media (max-width: 600px) {
+  .vprices .is-deal td:last-child {
+    white-space: normal;
+  }
+  .vprices .is-deal td strong,
+  .vprices .is-deal td s {
+    white-space: nowrap;
+  }
+}

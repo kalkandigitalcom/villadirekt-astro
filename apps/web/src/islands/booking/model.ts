@@ -266,3 +266,17 @@ export function initialSelection(checkIn: string | null, checkOut: string | null
   if (a && b && compareDates(a, b) < 0) return { checkIn: a, checkOut: b };
   return { checkIn: null, checkOut: null };
 }
+
+/** Takvimde gün altındaki gecelik fiyatlar ve indirimli geceler (indirimsiz fiyatı bildirilenler). */
+export function nightlyMaps(ranges: Availability["nightly"]) {
+  const price = new Map<string, number>();
+  const deals = new Set<string>();
+  for (const r of ranges ?? []) {
+    const end = calendarDate(r.checkOut);
+    for (let d = calendarDate(r.checkIn); compareDates(d, end) < 0; d = addDays(d, 1)) {
+      price.set(d, r.nightlyMinor);
+      if (r.baseNightlyMinor) deals.add(d);
+    }
+  }
+  return { price, deals };
+}

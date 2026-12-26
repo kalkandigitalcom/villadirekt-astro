@@ -1,7 +1,7 @@
 ---
 import Icon from "../components/Icon.astro";
 import type { Villa } from "../lib/api.ts";
-import { localeTag, t } from "../lib/i18n.ts";
+import { fill, localeTag, t } from "../lib/i18n.ts";
 import { CATALOG_ICON_FALLBACK, DEFAULT_FEATURE_ICON_STYLE, featureIconFor, featureIconSvg } from "@villa/contracts";
 import Img from "../components/Img.astro";
 import VillaCard from "../components/VillaCard.astro";
@@ -317,9 +317,16 @@ const dirLinks = data.location
             </thead>
             <tbody>
               {pricePeriods.map((p) => (
-                <tr>
+                <tr class={p.baseNightlyMinor ? "is-deal" : undefined}>
                   <td>{p.firstNight === p.lastNight ? day(p.firstNight) : `${day(p.firstNight)} – ${day(p.lastNight)}`}</td>
-                  <td><strong data-try={p.nightlyMinor}>{money(p.nightlyMinor, locale)}</strong> <span>/ {L.perNight}</span></td>
+                  <td>
+                    {p.baseNightlyMinor && (
+                      <>
+                        <span class="vprices-tag">{fill(L.dealTag, { n: Math.round((1 - p.nightlyMinor / p.baseNightlyMinor) * 100) })}</span>
+                        <s data-try={p.baseNightlyMinor}>{money(p.baseNightlyMinor, locale)}</s>{" "}
+                      </>
+                    )}
+                    <strong data-try={p.nightlyMinor}>{money(p.nightlyMinor, locale)}</strong> <span>/ {L.perNight}</span></td>
                 </tr>
               ))}
             </tbody>

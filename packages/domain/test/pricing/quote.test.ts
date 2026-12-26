@@ -350,10 +350,29 @@ describe("nightlyPriceRanges (takvim gecelik fiyatları)", () => {
     );
     expect(out).toEqual([
       { start: "2026-06-01", end: "2026-06-02", nightly: 1_000_000 },
-      { start: "2026-06-02", end: "2026-06-03", nightly: 900_000 },
+      { start: "2026-06-02", end: "2026-06-03", nightly: 900_000, base: 1_000_000 },
       { start: "2026-06-03", end: "2026-06-04", nightly: 1_000_000 },
       { start: "2026-06-05", end: "2026-06-08", nightly: 330_000 },
     ]);
+  });
+
+  it("fiyatı yükselten özel fiyat indirim sayılmaz (base yok)", () => {
+    const out = nightlyPriceRanges(
+      r("2026-06-01", "2026-06-03"),
+      {
+        prices: [price("2026-06-01", "2026-06-03", 10000)],
+        discounts: [
+          {
+            kind: "fixed",
+            period: r("2026-06-01", "2026-06-02"),
+            nightly: { amount: 1_200_000, currency: "TRY" },
+          },
+        ],
+      },
+      "TRY",
+      rates,
+    );
+    expect(out[0]).toEqual({ start: "2026-06-01", end: "2026-06-02", nightly: 1_200_000 });
   });
 
   it("kuru tanımsız para birimindeki geceyi atlar", () => {

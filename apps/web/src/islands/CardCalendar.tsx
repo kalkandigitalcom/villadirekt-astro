@@ -5,7 +5,13 @@ import type { Availability, Quote } from "../lib/api.ts";
 import { fill, formatShortDate, t } from "../lib/i18n.ts";
 import { Calendar } from "./booking/Calendar.tsx";
 import { problemMessage } from "./booking/messages.ts";
-import { initialSelection, selectDay, toStayCalendar, type Selection } from "./booking/model.ts";
+import {
+  initialSelection,
+  selectDay,
+  toStayCalendar,
+  type Selection,
+  nightlyMaps,
+} from "./booking/model.ts";
 import { QuoteDetails } from "./booking/QuoteDetails.tsx";
 import { Icon } from "./Icon.tsx";
 import { useCurrency } from "./useCurrency.ts";
@@ -101,17 +107,8 @@ export function CardCalendar(props: Props) {
     setFocus(start);
   }, [cal, month, selection.checkIn]);
 
-  const nightly = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const r of data?.nightly ?? [])
-      for (
-        let d = r.checkIn as CalendarDate;
-        compareDates(d, r.checkOut as CalendarDate) < 0;
-        d = addDays(d, 1)
-      )
-        map.set(d, r.nightlyMinor);
-    return map;
-  }, [data]);
+  const { price: nightly, deals } = useMemo(() => nightlyMaps(data?.nightly), [data]);
+  const isDeal = useCallback((day: CalendarDate) => deals.has(day), [deals]);
   const priceOf = useCallback(
     (day: CalendarDate) => {
       const v = nightly.get(day);
@@ -288,6 +285,7 @@ export function CardCalendar(props: Props) {
                 onMonth={setMonth}
                 onSelect={onSelect}
                 priceOf={nightly.size ? priceOf : undefined}
+                isDeal={isDeal}
                 hideLegend
               />
             ) : failed ? null : (
@@ -307,6 +305,11 @@ export function CardCalendar(props: Props) {
                 {cal?.pending.length ? (
                   <li>
                     <span className="sw sw-pending" /> {L.legendPending}
+                  </li>
+                ) : null}
+                {deals.size ? (
+                  <li>
+                    <span className="sw sw-deal" /> {L.legendDeal}
                   </li>
                 ) : null}
               </ul>

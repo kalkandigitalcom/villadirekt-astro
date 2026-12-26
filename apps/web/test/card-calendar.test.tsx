@@ -10,6 +10,15 @@ const availability = {
   today: "2027-06-01",
   busy: [{ checkIn: "2027-06-10", checkOut: "2027-06-15" }],
   unpriced: [],
+  nightly: [
+    { checkIn: "2027-06-01", checkOut: "2027-06-20", nightlyMinor: 500_000 },
+    {
+      checkIn: "2027-06-20",
+      checkOut: "2027-06-22",
+      nightlyMinor: 400_000,
+      baseNightlyMinor: 500_000,
+    },
+  ],
   rules: { minNights: 3, orphanRuleEnabled: false, maxNights: 30 },
 };
 let status = 200;
@@ -113,6 +122,15 @@ describe("karttan açılan takvim", () => {
     expect((await day("2027-07-05")).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Kapat" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("indirimli geceler işaretli ve adında okunur", async () => {
+    await open();
+    const deal = await day("2027-06-21");
+    expect(deal.className).toContain("is-deal");
+    expect(deal.getAttribute("aria-label")).toContain("indirimli");
+    expect((await day("2027-06-18")).className).not.toContain("is-deal");
+    expect(screen.getByText("İndirimli")).toBeTruthy();
   });
 
   it("takvim alınamazsa uyarı ve yeniden dene", async () => {

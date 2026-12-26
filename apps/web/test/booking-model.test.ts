@@ -1,3 +1,4 @@
+import { dealDates } from "../src/lib/i18n.ts";
 import { describe, expect, it } from "vitest";
 import { calendarDate as d } from "@villa/domain";
 import type { Availability } from "../src/lib/api.ts";
@@ -314,5 +315,14 @@ describe("onay bekleyen talep (sarı) takvimi kapatmaz", () => {
       problem: null,
       selection: { checkIn: "2027-06-19", checkOut: "2027-06-23" },
     });
+  });
+});
+
+describe("dealDates (karttaki indirim tarihi)", () => {
+  const now = new Date("2026-12-26T00:00:00Z");
+  it("bu yıl yılsız, başka yıl yılla; tek gece tek tarih", () => {
+    expect(dealDates("2026-12-28", "2026-12-30", "tr", now)).toMatch(/^28.30 Ara$/);
+    expect(dealDates("2027-05-01", "2027-05-22", "tr", now)).toMatch(/^1.22 May 2027$/);
+    expect(dealDates("2027-05-01", "2027-05-01", "tr", now)).toBe("1 May 2027");
   });
 });

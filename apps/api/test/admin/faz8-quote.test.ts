@@ -186,7 +186,7 @@ describe.skipIf(!hasInfra)("Faz 8.3 — müsaitlik takvimi ve canlı teklif", ()
     expect(a.nightly).toEqual([
       { checkIn: d(6, 1), checkOut: d(7, 1), nightlyMinor: 400_000 },
       { checkIn: d(7, 1), checkOut: d(7, 20), nightlyMinor: 600_000 },
-      { checkIn: d(7, 20), checkOut: d(7, 25), nightlyMinor: 540_000 },
+      { checkIn: d(7, 20), checkOut: d(7, 25), nightlyMinor: 540_000, baseNightlyMinor: 600_000 },
       { checkIn: d(7, 25), checkOut: d(8, 1), nightlyMinor: 600_000 },
     ]);
     expect(a.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);

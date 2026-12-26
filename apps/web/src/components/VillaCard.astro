@@ -2,7 +2,7 @@
 import { sitePath } from "@villa/domain";
 import Icon from "./Icon.astro";
 import type { SearchItem, VillaCard } from "../lib/api.ts";
-import { localeTag, t } from "../lib/i18n.ts";
+import { dealDates, fill, localeTag, t } from "../lib/i18n.ts";
 import Img from "./Img.astro";
 import { formatPrice } from "../lib/currency.ts";
 /** TL kuruş → sitenin ana para birimi (sunucu çıktısı; ziyaretçi seçimi tarayıcıda `data-try` ile uygulanır). */
@@ -41,6 +41,8 @@ const before = stay?.totalBeforeDiscountMinor && stay.totalBeforeDiscountMinor >
 // "{amount} indirimli": tutar ayrı öğede (para birimi çevirisi için işaretli).
 const savingsMinor = before && stay ? before - stay.totalMinor : null;
 const [savePre = "", savePost = ""] = L.cardSavings.split("{amount}");
+// Tarihli/esnek aramada indirim zaten fiyatın yanında; rozet yalnız tarihsiz kartta.
+const deal = !stay && !flexible ? (villa.discount ?? null) : null;
 const ratingText = villa.rating ? new Intl.NumberFormat(localeTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(villa.rating.average) : "";
 const stayNote = stay ? `${L.stayTotal} · ${stay.nights} ${L.nights}${stay.cleaningMinor ? L.cardCleaningIncluded : ""}` : "";
 ---
@@ -54,6 +56,12 @@ const stayNote = stay ? `${L.stayTotal} · ${stay.nights} ${L.nights}${stay.clea
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z" /></svg>
         <span aria-hidden="true">{ratingText} <span class="vcard-count">({L.cardReviewsShort.replace("{n}", String(villa.rating.count))})</span></span>
         <span class="sr-only">{L.reviewStarsAria.replace("{n}", ratingText)}, {L.cardReviews.replace("{n}", String(villa.rating.count))}</span>
+      </span>
+    )}
+    {deal && (
+      <span class="vcard-deal">
+        <strong>{deal.percent ? fill(L.dealPercent, { n: deal.percent }) : L.dealSpecial}</strong>
+        <span>{dealDates(deal.firstNight, deal.lastNight, locale)}</span>
       </span>
     )}
   </div>

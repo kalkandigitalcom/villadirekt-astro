@@ -172,6 +172,8 @@ export function createPublicApi(services: AdminServices) {
         checkIn: r.start,
         checkOut: r.end,
         nightlyMinor: r.nightly,
+        // İndirimli gecelerde indirimsiz fiyat (takvimde işaretlemek için).
+        ...(r.base === undefined ? {} : { baseNightlyMinor: r.base }),
       })),
       rules: {
         minNights: villa.minimumStayNights,
