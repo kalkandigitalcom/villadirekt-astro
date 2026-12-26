@@ -13,6 +13,6 @@ const L = t(locale);
   {data.note && <p class="prose">{data.note}</p>}
   {data.expiresAt && <p class="muted">{L.validUntil}: {formatDate(data.expiresAt, locale)}</p>}
   <section class="section">
-    {data.villas.length === 0 ? <p class="empty">{L.noVillas}</p> : <div class="grid">{data.villas.map((v) => <VillaCard villa={v} locale={locale} />)}</div>}
+    {data.villas.length === 0 ? <p class="empty">{L.noVillas}</p> : <div class="grid vgrid">{data.villas.map((v) => <VillaCard villa={v} locale={locale} favorite={false} />)}</div>}
   </section>
 </div>

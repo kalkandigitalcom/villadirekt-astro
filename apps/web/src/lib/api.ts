@@ -129,6 +129,8 @@ export interface VillaCard {
   path: string;
   badge: string | null;
   regionName: string | null;
+  /** Bir üst bölge; eski API'de olmayabilir. */
+  parentRegionName?: string | null;
   maxGuests: number | null;
   bedrooms: number | null;
   bathrooms: number | null;

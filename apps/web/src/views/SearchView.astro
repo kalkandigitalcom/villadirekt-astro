@@ -130,7 +130,7 @@ const pills = [
             </div>
             {a.checkIn && <p class="muted small">{L.stayTotalNote}</p>}
             <div class="grid vgrid sx-grid">
-              {result.items.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2} query={toVilla} variant="photo" dates={dates} />)}
+              {result.items.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2} query={toVilla} dates={dates} />)}
             </div>
             {pages > 1 && (
               <nav class="sx-pages" aria-label={L.page}>
@@ -150,7 +150,7 @@ const pills = [
             <p class="muted">{L.sxFlexBody}</p>
             <p class="sx-flexcount"><strong class="tnum">{flexCount}</strong> {L.sxFlexCount}</p>
             <div class="grid vgrid sx-grid">
-              {flexible.map((v) => <VillaCard villa={v} locale={locale} query={toVilla} variant="photo" flexible />)}
+              {flexible.map((v) => <VillaCard villa={v} locale={locale} query={toVilla} flexible />)}
             </div>
           </section>
         )}

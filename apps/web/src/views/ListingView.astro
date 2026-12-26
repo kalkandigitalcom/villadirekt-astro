@@ -95,7 +95,7 @@ const paras = data.description ? data.description.split(/\n{2,}/) : [];
     ) : (
       <>
         <div class="grid vgrid sx-grid">
-          {data.villas.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2} variant="photo" />)}
+          {data.villas.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2} />)}
         </div>
         {pages > 1 && (
           <nav class="sx-pages" aria-label={L.page}>

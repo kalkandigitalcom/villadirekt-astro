@@ -420,7 +420,7 @@ const dirLinks = data.location
   {similar.length > 0 && (
     <section class="section vsimilar" aria-labelledby="benzer-villalar">
       <h2 id="benzer-villalar">{L.similarVillas}</h2>
-      <div class="grid vgrid">{similar.map((v) => <VillaCard villa={v} locale={locale} variant="photo" />)}</div>
+      <div class="grid vgrid">{similar.map((v) => <VillaCard villa={v} locale={locale} />)}</div>
     </section>
   )}
 </div>

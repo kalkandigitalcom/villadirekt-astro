@@ -1730,12 +1730,6 @@ main {
 .result-count {
   margin: 0 0 6px;
 }
-.card .price {
-  margin: 4px 0 0;
-}
-.card .price strong {
-  font-size: 1.05rem;
-}
 .empty .btn {
   margin-top: 8px;
 }
@@ -2607,157 +2601,341 @@ main {
   }
 }
 
-/* Anasayfa villa kartı: tam görsel, bilgiler alttaki koyu geçişin üstünde */
 .vgrid {
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 28px;
 }
+/* Villa kartı: üstte fotoğraf, altta bilgiler. Kartın tamamı villaya gider (başlık bağlantısı kartı kaplar). */
 .vcard {
   position: relative;
-  aspect-ratio: 4 / 5;
-  border-radius: 18px;
-  overflow: hidden;
-  background: #1e3a4a;
-  color: #fff;
-  isolation: isolate;
-  box-shadow: 0 10px 30px rgb(15 20 30 / 0.12);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px rgb(20 35 60 / 0.05),
+    0 6px 20px rgb(20 35 60 / 0.07);
 }
-.vcard > img {
-  position: absolute;
-  inset: 0;
+.vcard-media {
+  position: relative;
+  aspect-ratio: 5 / 4;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #d9e3ea;
+  isolation: isolate;
+}
+.vcard-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  z-index: -2;
-  transition: transform 0.5s ease;
 }
-.vcard::after {
-  content: "";
+.vcard-badge,
+.vcard-rating {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(
-    180deg,
-    rgb(0 0 0 / 0.08) 0%,
-    rgb(0 0 0 / 0) 35%,
-    rgb(10 25 60 / 0.55) 62%,
-    rgb(10 25 60 / 0.88) 100%
-  );
-}
-.vcard:hover > img {
-  transform: scale(1.04);
+  top: 14px;
+  line-height: 1.2;
 }
 .vcard-badge {
-  position: absolute;
-  top: 18px;
-  left: 18px;
-  max-width: calc(100% - 36px);
-  padding: 7px 14px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.95rem;
-  line-height: 1.2;
-  white-space: nowrap;
+  left: 14px;
+  max-width: calc(100% - 28px);
+  padding: 9px 14px;
   overflow: hidden;
+  border-radius: 11px;
+  background: #22385a;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.vcard-body {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 22px 26px 22px;
+.vcard-badge:has(+ .vcard-rating) {
+  max-width: calc(100% - 172px);
 }
-.vcard-region {
+.vcard-rating {
+  right: 14px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 1rem;
-  opacity: 0.92;
+  gap: 5px;
+  padding: 7px 11px 7px 9px;
+  border-radius: 999px;
+  background: #fff;
+  color: #38424f;
+  font-size: 0.9rem;
+  font-weight: 500;
 }
 .vcard svg {
-  width: 18px;
-  height: 18px;
+  flex: none;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.vcard .vcard-rating svg {
+  width: 17px;
+  height: 17px;
+  fill: #f7b924;
+  stroke: none;
+}
+.vcard-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 18px 20px 20px;
+}
+.vcard-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+}
+.vcard-region {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #3d4856;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.vcard-region svg {
+  color: #2f6fb5;
+}
+/* Kalp ve takvim: kartı kaplayan bağlantının üstünde durur. */
+.vcard-act {
+  position: relative;
+  z-index: 2;
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f3f6;
+  color: #66758a;
+  cursor: pointer;
+}
+.vcard-act[hidden] {
+  display: none;
+}
+.vcard-act:hover {
+  background: #e2eaf7;
+  color: #2759b0;
+}
+.vcard-fav[aria-pressed="true"] {
+  background: #fdebec;
+  color: #e5484d;
+}
+.vcard-fav[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 .vcard h3 {
-  margin: 4px 0 14px;
-  font-size: clamp(1.35rem, 2vw, 1.7rem);
+  margin: 10px 0 8px;
+  font-size: 1.5rem;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .vcard h3 a {
-  color: #fff;
+  color: #121a28;
   text-decoration: none;
 }
-/* Tüm kart tıklanır. */
 .vcard h3 a::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 1;
+  border-radius: 24px;
 }
 .vcard h3 a:focus-visible {
   outline: none;
 }
-.vcard:has(h3 a:focus-visible) {
+.vcard h3 a:focus-visible::after {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
+}
+.vcard-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #465263;
+  font-size: 0.95rem;
+}
+.vcard-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.vcard-facts li:not(:last-child)::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin: 0 9px 0 5px;
+  border-radius: 50%;
+  background: #a9b3c0;
+}
+.vcard-facts svg {
+  color: #18202c;
 }
 .vcard-foot {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 14px;
-  border-top: 1px solid rgb(255 255 255 / 0.28);
-}
-.vcard-facts {
-  display: flex;
-  gap: 18px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 1.05rem;
-}
-.vcard-facts li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  margin-top: auto;
+  padding-top: 18px;
 }
 .vcard-price {
-  margin: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  text-align: right;
-  line-height: 1.15;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+  color: #5b6777;
+  font-size: 0.88rem;
+  line-height: 1.3;
 }
 .vcard-price strong {
-  font-size: 1.75rem;
+  color: #121a28;
+  font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: #ffb27a;
+  line-height: 1.15;
 }
-.vcard-price span {
-  font-size: 0.95rem;
-  opacity: 0.92;
+.vcard-price .flex-badge {
+  font-size: 0.78rem;
+}
+.vcard-dates {
+  color: #2759b0;
+  font-weight: 600;
+}
+.vcard-save {
+  color: #b42318;
+  font-weight: 700;
+}
+.vcard-go {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 13px;
+  background: #3f72cf;
+  color: #fff;
+}
+.vcard-go svg {
+  grid-area: 1 / 1;
+  width: 24px;
+  height: 24px;
+  stroke-width: 2;
+}
+.vcard-go svg:last-child {
+  transform: translateX(-46px);
+}
+.vcard:hover .vcard-go {
+  background: #2a59b3;
+}
+/* Dar kart: simgeler gider, bilgiler tek satırda kalır. */
+@container (max-width: 310px) {
+  .vcard-facts {
+    font-size: 0.88rem;
+  }
+  .vcard-facts svg,
+  .vcard-count {
+    display: none;
+  }
+  .vcard-facts li:not(:last-child)::after {
+    margin: 0 7px 0 2px;
+  }
 }
 @media (max-width: 600px) {
   .vgrid {
     grid-template-columns: 1fr;
     gap: 20px;
   }
-  .vcard-body {
-    padding: 18px 20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vcard {
+    transition:
+      transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.35s ease;
+  }
+  .vcard-media img {
+    transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .vcard-act,
+  .vcard-go {
+    transition:
+      background 0.2s ease,
+      color 0.2s ease;
+  }
+  .vcard-go svg {
+    transition: transform 0.4s cubic-bezier(0.3, 0.8, 0.3, 1);
+  }
+  .vcard-act:active svg {
+    transform: scale(0.8);
+  }
+  .vcard-fav[aria-pressed="true"]:hover svg {
+    animation: vcard-heart 0.45s ease;
+  }
+  @media (hover: hover) {
+    .vcard:hover {
+      transform: translateY(-6px);
+      box-shadow:
+        0 0 0 1px rgb(20 35 60 / 0.05),
+        0 22px 44px rgb(20 35 60 / 0.16);
+    }
+    /* Kart yükselince alttaki boşlukta imleç kartın dışında kalıp titremesin. */
+    .vcard:hover::before {
+      content: "";
+      position: absolute;
+      inset: 100% 0 -6px;
+    }
+    .vcard:hover .vcard-media img {
+      transform: scale(1.07);
+    }
+    .vcard:hover .vcard-go svg:first-child {
+      transform: translateX(46px);
+    }
+    .vcard:hover .vcard-go svg:last-child {
+      transform: none;
+    }
+  }
+  /* Kaydırdıkça kart yerine oturur (destekleyen tarayıcıda; diğerlerinde kart sabit görünür). */
+  @supports (animation-timeline: view()) {
+    .vgrid .vcard {
+      animation: vcard-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+@keyframes vcard-in {
+  from {
+    opacity: 0.35;
+    translate: 0 46px;
+    scale: 0.96;
+  }
+}
+@keyframes vcard-heart {
+  35% {
+    transform: scale(1.35);
+  }
+  65% {
+    transform: scale(0.9);
   }
 }
 
@@ -4607,24 +4785,8 @@ html.lb-open {
 }
 .sx-grid {
   margin-top: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 24px;
-}
-/* Tarihli/esnek kartta fiyat bloğu olanakların altında, tam genişlikte. */
-.vcard-foot--stay,
-.sx-grid .vcard-foot {
-  flex-wrap: wrap;
-}
-.vcard-foot--stay .vcard-price,
-.sx-grid .vcard-price {
-  flex: 1 1 100%;
-}
-.vcard-foot--stay .vcard-price span,
-.sx-grid .vcard-price span {
-  font-size: 0.85rem;
-}
-.sx-grid .vcard-price strong {
-  font-size: 1.5rem;
 }
 .sx-pages {
   display: flex;
@@ -4717,24 +4879,6 @@ html.lb-open {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-.vcard-price .flex-badge {
-  font-size: 0.78rem;
-  opacity: 1;
-}
-.vcard-dates {
-  font-size: 0.85rem;
-}
-.vcard-price s.vcard-before {
-  font-size: 0.95rem;
-  opacity: 0.75;
-}
-.vcard-save {
-  color: #ffd0b0;
-  font-weight: 700;
-}
-.card .vcard-save {
-  color: #b42318;
 }
 @media (max-width: 900px) {
   .sx {
@@ -5010,58 +5154,6 @@ html.sx-lock {
 }
 
 /* ───────────── Favoriler ───────────── */
-/* Kart üstündeki kalp: tüm kartı kaplayan bağlantının üstünde. */
-.vcard-fav {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 2;
-  display: inline-grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  border: 1px solid rgb(255 255 255 / 0.5);
-  border-radius: 50%;
-  background: rgb(20 24 28 / 0.32);
-  backdrop-filter: blur(6px);
-  color: #fff;
-  cursor: pointer;
-  transition:
-    transform 0.15s ease,
-    background 0.15s ease;
-}
-.vcard-fav:hover {
-  background: rgb(20 24 28 / 0.5);
-  transform: scale(1.06);
-}
-.vcard-fav:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
-}
-.vcard .vcard-fav svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2;
-}
-.vcard .vcard-fav[aria-pressed="true"] {
-  background: #fff;
-  border-color: #fff;
-}
-.vcard .vcard-fav[aria-pressed="true"] svg {
-  fill: #e5484d;
-  stroke: #e5484d;
-}
-/* Rozet varsa kalbin altına taşmasın. */
-.vcard-badge {
-  max-width: calc(100% - 92px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .vcard-fav {
-    transition: none;
-  }
-}
-
 /* Üst menüdeki favori bağlantısı ve sayaç. */
 .fav-link {
   position: relative;
@@ -5372,29 +5464,6 @@ html.sx-lock {
 .vhero-meta .vhero-rating span {
   padding: 0;
   border: 0;
-}
-
-.vcard-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-.vcard-rating {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.95rem;
-}
-.vcard .vcard-rating svg {
-  width: 16px;
-  height: 16px;
-  fill: #f5b301;
-  stroke: none;
-}
-.vcard-rating > span:not(.sr-only) {
-  opacity: 0.85;
 }
 
 .vreviews {

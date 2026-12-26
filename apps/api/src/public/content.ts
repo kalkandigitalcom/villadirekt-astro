@@ -228,6 +228,8 @@ export interface VillaCard {
   path: string;
   badge: string | null;
   regionName: string | null;
+  /** Bir üst bölgenin adı ("Kalkan / Çayköy"); üst bölge yoksa null. */
+  parentRegionName: string | null;
   maxGuests: number | null;
   bedrooms: number | null;
   bathrooms: number | null;
@@ -256,6 +258,9 @@ export async function villaCards(
       regionName: sql<
         string | null
       >`(SELECT t.name FROM region_translations t WHERE t.region_id = ${villas.regionId} AND t.locale = ${locale})`,
+      parentRegionName: sql<
+        string | null
+      >`(SELECT t.name FROM regions r JOIN region_translations t ON t.region_id = r.parent_id AND t.locale = ${locale} WHERE r.id = ${villas.regionId})`,
       cover: sql<unknown>`(SELECT i.variants FROM villa_images i WHERE i.villa_id = ${villas.id} AND i.is_cover AND i.status = 'ready')`,
       coverAlt: sql<
         string | null
@@ -285,6 +290,7 @@ export async function villaCards(
     path: sitePath(locale, "villa", r.slug),
     badge: r.badge,
     regionName: r.regionName,
+    parentRegionName: r.parentRegionName,
     maxGuests: r.maxGuests,
     bedrooms: r.bedrooms,
     bathrooms: r.bathrooms,
