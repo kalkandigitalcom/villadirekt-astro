@@ -13,6 +13,9 @@
   --accent-strong: #ffe14a;
   --accent-ink: #0f2f4a;
   --deep: #0f2f4a;
+  /* İndirim: yeşil zemin/yazı; eski fiyatın çizgisi kırmızı. */
+  --deal: #15803d;
+  --old-price: #e02424;
   --deep-hover: #0b2438;
   --focus: #17699f;
   --mist: #e4f1f9;
@@ -6171,8 +6174,8 @@ html.sx-lock {
   max-width: calc(100% - 28px);
   padding: 8px 13px;
   border-radius: 11px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--deal);
+  color: #fff;
   font-size: 0.88rem;
   font-weight: 500;
   line-height: 1.25;
@@ -6192,22 +6195,21 @@ html.sx-lock {
   margin-right: 8px;
   padding: 2px 8px;
   border-radius: 7px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--deal);
+  color: #fff;
   font-size: 0.82rem;
   font-weight: 700;
 }
-/* Mavi: sarı, takvimde "onay bekliyor" demek. */
 .cal-day.is-deal .cal-price {
   padding: 2px 4px;
   border-radius: 5px;
-  background: var(--brand);
+  background: var(--deal);
   color: #fff;
   font-weight: 700;
 }
 .sw-deal {
   border-radius: 5px;
-  background: var(--brand);
+  background: var(--deal);
 }
 @media (max-width: 600px) {
   .vprices .is-deal td:last-child {
@@ -6217,4 +6219,16 @@ html.sx-lock {
   .vprices .is-deal td s {
     white-space: nowrap;
   }
+}
+.vcard-price .vcard-before,
+.vprices td s,
+.qd-rows del,
+.quote-lines del {
+  text-decoration: line-through 2px var(--old-price);
+}
+.vcard-price .vcard-save,
+.qd-rows .is-save,
+.quote-lines .is-save {
+  color: var(--deal);
+  font-weight: 700;
 }

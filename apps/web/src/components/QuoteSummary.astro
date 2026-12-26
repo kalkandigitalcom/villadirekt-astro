@@ -32,7 +32,7 @@ const tpl = (text: string, vals: Record<string, number>) =>
     <dl class="quote-sum">
       <dt>{L.accommodation} ({q.nights} {L.nights})</dt>
       <dd data-try={v.accommodationMinor}>{money(v.accommodationMinor, locale)}</dd>
-      {v.discountMinor > 0 && <><dt>{L.discount}</dt><dd>−<span data-try={v.discountMinor}>{money(v.discountMinor, locale)}</span></dd></>}
+      {v.discountMinor > 0 && <><dt class="is-save">{L.discount}</dt><dd class="is-save">−<span data-try={v.discountMinor}>{money(v.discountMinor, locale)}</span></dd></>}
       {v.cleaningMinor > 0 && <><dt>{L.cleaning}</dt><dd data-try={v.cleaningMinor}>{money(v.cleaningMinor, locale)}</dd></>}
       {v.poolHeatingMinor > 0 && <><dt>{L.poolHeating}</dt><dd data-try={v.poolHeatingMinor}>{money(v.poolHeatingMinor, locale)}</dd></>}
       <dt class="quote-total">{L.total}</dt>

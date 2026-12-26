@@ -33,8 +33,8 @@ export function QuoteDetails({ quote: q, locale }: { quote: Quote; locale: strin
           ))}
           {view.discountMinor > 0 ? (
             <div>
-              <dt>{L.discount}</dt>
-              <dd>−{money(view.discountMinor)}</dd>
+              <dt className="is-save">{L.discount}</dt>
+              <dd className="is-save">−{money(view.discountMinor)}</dd>
             </div>
           ) : null}
           {view.cleaningMinor > 0 ? (
