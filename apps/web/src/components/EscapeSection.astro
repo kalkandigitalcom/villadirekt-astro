@@ -1,0 +1,155 @@
+---
+import { sitePath } from "@villa/domain";
+import "../styles/short-stays.css";
+import type { Img as ImgType, ShortStays } from "../lib/api.ts";
+import { fill, formatDate, t } from "../lib/i18n.ts";
+import { pickNights } from "../lib/pick-nights.ts";
+import { monthName, monthNumber, shortStaysPath } from "../lib/short-stays.ts";
+import Img from "./Img.astro";
+/**
+ * Anasayfa: solda gelecek sezon daveti (gece tonlu villa fotoğrafı, güneşin yörüngesi), sağda "Kısa bir kaçamak mı?"
+ * seçicisi. Ay ve gece seçilince villa sayısı ve düğmenin adresi yerinde değişir (tüm sayılar sayfayla gelir).
+ * Hiç boş dönem yoksa seçici gösterilmez, sezon daveti tam genişliğe yayılır.
+ */
+interface Props {
+  data: ShortStays | null;
+  locale: string;
+  today: string;
+  image: ImgType | null;
+  hasDeals: boolean;
+}
+const { data, locale, today, image, hasDeals } = Astro.props;
+const L = t(locale);
+// Eylülden sonra sıradaki sezon gelecek yılındır.
+const year = Number(today.slice(0, 4)) + (monthNumber(today) >= 9 ? 1 : 0);
+const months = (data?.months ?? []).map((m) => ({
+  iso: m.month,
+  name: monthName(m.month, locale),
+  full: monthName(m.month, locale, true),
+  year: m.month.slice(0, 4),
+  nights: m.nights.map((n) => ({ ...n, href: shortStaysPath(locale, monthNumber(m.month), n.nights) })),
+  open: m.nights.some((n) => n.villas > 0),
+}));
+const current = months.find((m) => m.open);
+const nights = current ? pickNights(current.nights, 3) : null;
+const chosen = current?.nights.find((n) => n.nights === nights);
+const villas = (n: number) => (n === 1 ? L.ssVillaOne : fill(L.ssVillaMany, { n }));
+const see = (n: number) => (n === 1 ? L.ssSeeOne : fill(L.ssSeeMany, { n }));
+---
+
+<div class="container">
+  <section class={current ? "esc" : "esc is-solo"}>
+    <div class="esc-season">
+      {image && <Img image={image} sizes={current ? "(max-width: 900px) 100vw, 600px" : "(max-width: 1180px) 100vw, 1180px"} alt="" />}
+      <svg class="esc-orbit" viewBox="0 0 400 400" aria-hidden="true">
+        <circle cx="200" cy="200" r="196" />
+        <circle class="is-dashed" cx="200" cy="200" r="138" />
+        <g class="esc-sun"><circle cx="200" cy="4" r="13" /></g>
+      </svg>
+      <div class="esc-season-body">
+        <span class="esc-pill">{fill(L.ssSeason, { y: year })}</span>
+        <h2>{fill(L.ssSeasonTitle, { y: year })}</h2>
+        <p>{L.ssSeasonBody}</p>
+        <div class="esc-actions">
+          <a class="esc-btn is-sun" href={sitePath(locale, "all_villas")}>
+            {L.ssSeasonCta}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          {hasDeals && <a class="esc-btn is-line" href="#deals">{L.ssDealsCta}</a>}
+        </div>
+      </div>
+    </div>
+
+    {current && chosen && (
+      <form
+        class="esc-pick"
+        data-escape={JSON.stringify(months.map((m) => ({ iso: m.iso, full: m.full, nights: m.nights })))}
+        data-t={JSON.stringify({ one: L.ssVillaOne, many: L.ssVillaMany, seeOne: L.ssSeeOne, seeMany: L.ssSeeMany, none: L.ssNone, summary: L.ssSummary })}
+      >
+        <div class="esc-head">
+          <span class="esc-moon" data-moon={nights} aria-hidden="true"><i></i></span>
+          <div>
+            <h2>{L.ssAsk}</h2>
+            <p>{L.ssAskLead}</p>
+          </div>
+        </div>
+        <fieldset>
+          <legend>{L.ssWhichMonth}</legend>
+          <div class="esc-opts is-months">
+            {months.map((m) => (
+              <label>
+                <input type="radio" name="esc-month" value={m.iso} checked={m.iso === current.iso} disabled={!m.open} />
+                <span><strong>{m.name}</strong><small>{m.year}</small></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>{L.ssHowMany}</legend>
+          <div class="esc-opts is-nights">
+            {current.nights.map((n) => (
+              <label>
+                <input type="radio" name="esc-nights" value={n.nights} checked={n.nights === nights} disabled={n.villas === 0} />
+                <span><strong>{fill(L.ssNight, { n: n.nights })}</strong><small data-count>{n.villas ? villas(n.villas) : L.ssNone}</small></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div class="esc-foot">
+          <p aria-live="polite"><strong data-villas>{villas(chosen.villas)}</strong> <span data-summary>{fill(L.ssSummary, { month: current.full, n: chosen.nights })}</span></p>
+          <a class="esc-btn is-brand" data-go href={chosen.href}>
+            <span data-see>{see(chosen.villas)}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+        </div>
+        <p class="esc-note">{fill(L.ssNote, { date: formatDate(data!.asOf, locale) })}</p>
+      </form>
+    )}
+  </section>
+</div>
+
+<script>
+  import { pickNights } from "../lib/pick-nights.ts";
+  type Month = { iso: string; full: string; nights: { nights: number; villas: number; href: string }[] };
+  for (const form of document.querySelectorAll<HTMLFormElement>("[data-escape]")) {
+    const months = JSON.parse(form.dataset["escape"]!) as Month[];
+    const T = JSON.parse(form.dataset["t"]!) as Record<"one" | "many" | "seeOne" | "seeMany" | "none" | "summary", string>;
+    const radios = (name: string) => [...form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
+    const [monthInputs, nightInputs] = [radios("esc-month"), radios("esc-nights")];
+    const set = (sel: string, text: string) => (form.querySelector(sel)!.textContent = text);
+    const villas = (n: number) => (n === 1 ? T.one : T.many.replace("{n}", String(n)));
+    let wanted = Number(nightInputs.find((i) => i.checked)?.value ?? 3);
+    const update = () => {
+      const month = months.find((m) => m.iso === monthInputs.find((i) => i.checked)?.value);
+      if (!month) return;
+      const n = pickNights(month.nights, wanted);
+      for (const input of nightInputs) {
+        const count = month.nights.find((x) => String(x.nights) === input.value)?.villas ?? 0;
+        input.disabled = count === 0;
+        input.checked = input.value === String(n);
+        input.parentElement!.querySelector("[data-count]")!.textContent = count ? villas(count) : T.none;
+      }
+      const hit = month.nights.find((x) => x.nights === n);
+      if (!hit) return;
+      set("[data-villas]", villas(hit.villas));
+      set("[data-summary]", T.summary.replace("{month}", month.full).replace("{n}", String(hit.nights)));
+      set("[data-see]", hit.villas === 1 ? T.seeOne : T.seeMany.replace("{n}", String(hit.villas)));
+      form.querySelector<HTMLAnchorElement>("[data-go]")!.href = hit.href;
+      form.querySelector<HTMLElement>("[data-moon]")!.dataset["moon"] = String(hit.nights);
+    };
+    form.addEventListener("change", (e) => {
+      const input = e.target as HTMLInputElement;
+      if (input.name === "esc-nights") wanted = Number(input.value);
+      update();
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      form.querySelector<HTMLAnchorElement>("[data-go]")!.click();
+    });
+    // Geri dönünce tarayıcının hatırladığı seçim sayılarla uyuşsun.
+    addEventListener("pageshow", () => {
+      wanted = Number(nightInputs.find((i) => i.checked)?.value ?? wanted);
+      update();
+    });
+  }
+</script>

@@ -22,7 +22,11 @@ describe("eski site adresleri", () => {
     ["/blog", "/de/blog"],
     ["/blog/yazi", "/de/blog/yazi"],
     ["/p/hakkimizda", "/de/hakkimizda"],
-    ["/kurzaufenthalte/2027-05/3", "/de/villen"],
+    ["/kurzaufenthalte/2027-05/3", "/de/kurzaufenthalte/mai/3"],
+    ["/kurzaufenthalte", "/de/kurzaufenthalte"],
+    ["/de/kisa-sureli-tarihler/haziran/2", "/de/kurzaufenthalte/juni/2"],
+    ["/en/short-stays/subat/4", "/en/short-stays/february/4"],
+    ["/tr/kisa-sureli-tarihler/olmayan/9", "/tr/kisa-sureli-tarihler"],
     // Daha eski Türkçe bölüm adlı DE/EN adresleri
     ["/kiralik-villalar", "/de/villen"],
     ["/iletisim", "/de/kontakt"],

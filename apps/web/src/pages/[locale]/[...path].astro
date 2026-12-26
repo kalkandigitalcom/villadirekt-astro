@@ -2,9 +2,10 @@
 import { BUSINESS_TIME_ZONE, sitePath, todayIn } from "@villa/domain";
 import Layout from "../../components/Layout.astro";
 import type { SeoProps } from "../../components/Seo.astro";
-import type { BlogList, BookingRequestData, Home, Listing, Page, Post, SearchData, SearchFilters, SharedFavorites, SharedList, Site, Villa } from "../../lib/api.ts";
+import type { BlogList, BookingRequestData, Home, Listing, Page, Post, SearchData, SearchFilters, SharedFavorites, SharedList, ShortStays, ShortStaysData, Site, Villa } from "../../lib/api.ts";
 import { apiGet } from "../../lib/api.ts";
-import { t } from "../../lib/i18n.ts";
+import { fill, t } from "../../lib/i18n.ts";
+import { monthName, monthNumber, shortStaysPath } from "../../lib/short-stays.ts";
 import { env } from "../../lib/env.ts";
 import { cacheHeader, initialStay, loadPage } from "../../lib/load.ts";
 import HomeView from "../../views/HomeView.astro";
@@ -17,6 +18,7 @@ import SharedListView from "../../views/SharedListView.astro";
 import FavoritesView from "../../views/FavoritesView.astro";
 import SharedFavoritesView from "../../views/SharedFavoritesView.astro";
 import CheckView from "../../views/CheckView.astro";
+import ShortStaysView from "../../views/ShortStaysView.astro";
 import SearchView from "../../views/SearchView.astro";
 import BookingRequestView from "../../views/BookingRequestView.astro";
 import ContactView from "../../views/ContactView.astro";
@@ -55,6 +57,7 @@ const crumbLd = (items: { name: string; path: string }[]) => ({
 let seo: Omit<SeoProps, "siteName" | "defaultLocale" | "locale"> | null = null;
 let categories: { name: string; path: string }[] = [];
 let homeFilters: SearchFilters | null = null;
+let shortStays: ShortStays | null = null;
 const today = todayIn(BUSINESS_TIME_ZONE, new Date());
 if (site && view.kind !== "unavailable") {
   const d = loaded.data;
@@ -64,7 +67,11 @@ if (site && view.kind !== "unavailable") {
   switch (view.kind) {
     case "home": {
       const home = d as Home;
-      homeFilters = await apiGet<SearchFilters>(`/search/${site.locale}/filters`);
+      [homeFilters, shortStays] = await Promise.all([
+        apiGet<SearchFilters>(`/search/${site.locale}/filters`),
+        // Ek bölüm: alınamazsa anasayfa onsuz açılır.
+        apiGet<ShortStays>(`/short-stays/${site.locale}`).catch(() => null),
+      ]);
       seo = {
         title: site.seo.title ?? site.hero.title ?? site.siteName ?? "Villa",
         description: site.seo.description ?? site.hero.subtitle,
@@ -226,6 +233,24 @@ if (site && view.kind !== "unavailable") {
       };
       break;
     }
+    case "short_stays": {
+      const { result } = d as ShortStaysData;
+      const { month, nights, region, type, guests } = result.applied;
+      const m = month ? monthNumber(month) : undefined;
+      const base = shortStaysPath(site.locale, m, nights ?? undefined);
+      const filtered = Boolean(region || type || guests);
+      const title = month && nights ? fill(L.ssPageTitle, { month: monthName(month, site.locale, true), n: nights }) : L.ssTitle;
+      seo = {
+        title: title + pageSuffix,
+        description: L.ssIntro,
+        path: pathWithPage(base),
+        alternates: filtered || (loaded.page ?? 1) > 1 ? [] : site.locales.map((l) => ({ locale: l, path: shortStaysPath(l, m, nights ?? undefined) })),
+        noindex: filtered || result.total === 0,
+        image: site.pageHeroBackground ?? site.seo.image,
+        jsonLd: [crumbLd([{ name: L.home, path: sitePath(site.locale, "home") }, { name: L.ssTitle, path: shortStaysPath(site.locale) }, ...(month && nights ? [{ name: title, path: base }] : [])])],
+      };
+      break;
+    }
     case "contact":
       seo = {
         title: L.contactTitle,
@@ -268,7 +293,8 @@ if (site && view.kind !== "unavailable") {
   <UnavailableView />
 ) : (
   <Layout site={site} seo={seo}>
-    {view.kind === "home" && <HomeView site={site} data={loaded.data as Home} filters={homeFilters} today={today} />}
+    {view.kind === "home" && <HomeView site={site} data={loaded.data as Home} filters={homeFilters} today={today} shortStays={shortStays} />}
+    {view.kind === "short_stays" && <ShortStaysView data={loaded.data as ShortStaysData} locale={site.locale} cover={site.pageHeroBackground} />}
     {view.kind === "search" && <SearchView data={loaded.data as SearchData} locale={site.locale} today={today} />}
     {view.kind === "all_villas" && <SearchView data={loaded.data as SearchData} locale={site.locale} today={today} mode="all" all={site.allVillas} cover={site.pageHeroBackground} />}
     {view.kind === "page" && <PageView data={loaded.data as Page} />}

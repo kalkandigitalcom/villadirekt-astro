@@ -321,6 +321,32 @@ export interface SearchItem extends VillaCard {
     nightlyAverageMinor: number;
   } | null;
 }
+/** Kısa süreli tarihler: bir boşluk = bir kart (fiyat o tarihlerin toplamı). */
+export interface ShortStayItem extends VillaCard {
+  stay: NonNullable<SearchItem["stay"]>;
+  checkIn: string;
+  checkOut: string;
+}
+export interface ShortStays {
+  asOf: string;
+  /** Bugünün ayından başlayan aylar; gece sayısına göre AYRI villa sayısı. */
+  months: { month: string; nights: { nights: number; villas: number }[] }[];
+  items: ShortStayItem[];
+  total: number;
+  page: number;
+  perPage: number;
+  applied: {
+    month: string | null;
+    nights: number | null;
+    region: string | null;
+    type: string | null;
+    guests: number | null;
+  };
+}
+export interface ShortStaysData {
+  result: ShortStays;
+  filters: SearchFilters;
+}
 export interface SearchApplied {
   checkIn: string | null;
   checkOut: string | null;

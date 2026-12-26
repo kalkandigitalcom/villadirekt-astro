@@ -1,4 +1,5 @@
 import { routeSegments } from "@villa/domain";
+import { parseMonth, parseNights } from "./short-stays.ts";
 
 /**
  * Dile göre yerelleştirilmiş adres → görünüm. Dosya tabanlı rotalar bölüm adlarını dile göre değiştiremediği
@@ -16,6 +17,7 @@ export type View =
   | { kind: "reservation_check" }
   | { kind: "search" }
   | { kind: "all_villas" }
+  | { kind: "short_stays"; month: number | null; nights: number | null }
   | { kind: "booking_request" }
   | { kind: "contact" }
   | { kind: "offer_request" }
@@ -56,6 +58,14 @@ export function resolveView(locale: string, path: string | undefined): View {
   if (parts.length === 1 && a === s.reservation_check) return { kind: "reservation_check" };
   if (parts.length === 1 && a === s.search) return { kind: "search" };
   if (parts.length === 1 && a === s.all_villas) return { kind: "all_villas" };
+  if (a === s.short_stays) {
+    if (parts.length === 1) return { kind: "short_stays", month: null, nights: null };
+    const month = parseMonth(b);
+    const nights = parseNights(c);
+    return parts.length === 3 && month && nights
+      ? { kind: "short_stays", month, nights }
+      : { kind: "not_found" };
+  }
   if (parts.length === 1 && a === s.booking_request) return { kind: "booking_request" };
   if (parts.length === 1 && a === s.contact) return { kind: "contact" };
   if (parts.length === 1 && a === s.offer_request) return { kind: "offer_request" };

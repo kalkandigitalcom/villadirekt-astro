@@ -1,3 +1,4 @@
+import { parseMonth, parseNights, shortStaysPath } from "./short-stays.ts";
 import { sitePath, type RouteKind } from "@villa/domain";
 
 /**
@@ -64,7 +65,7 @@ const ROUTES: readonly Route[] = [
   { segments: { tr: "p", de: "p", en: "p" }, key: true, to: "page" },
   { segments: { tr: "v", de: "v", en: "v" }, key: true, to: "private_villa" },
 ];
-/** Kısa boşluk sayfaları (/kurzaufenthalte/<ay>/<gece>) yeni sitede yok: tüm villalar. */
+/** Kısa süreli tarihler: eski adres (/kurzaufenthalte/<ay>/<gece>) dilin güncel adresine gider. */
 const SHORT_STAYS = new Set(["kisa-sureli-tarihler", "kurzaufenthalte", "short-stays"]);
 
 /** Yalnız eski sitede bulunan arama alanları; yeni adreste görülürse eski bağlantıdır. */
@@ -121,7 +122,14 @@ export function legacyRedirect(url: URL): string | null {
   const rest = prefixed ? parts.slice(1) : parts;
   if (rest.length === 0) return null;
 
-  if (SHORT_STAYS.has(rest[0] ?? "")) return sitePath(locale, "all_villas");
+  if (SHORT_STAYS.has(rest[0] ?? "")) {
+    const to = shortStaysPath(
+      locale,
+      parseMonth(rest[1]) ?? undefined,
+      parseNights(rest[2]) ?? undefined,
+    );
+    return to === `/${parts.join("/")}` ? null : to;
+  }
 
   for (const lang of new Set<Locale>([locale, "tr"])) {
     for (const r of ROUTES) {

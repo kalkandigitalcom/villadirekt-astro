@@ -84,3 +84,16 @@ export const PublicSearchQuerySchema = z.object({
     .catch(SEARCH_PER_PAGE),
 });
 export type PublicSearchQuery = z.infer<typeof PublicSearchQuerySchema>;
+
+/** Kısa süreli tarihler (`GET /public/v1/short-stays/:locale`): ay + gece sayısı ve arama sayfasıyla aynı süzgeçler. */
+export const PublicShortStaysQuerySchema = PublicSearchQuerySchema.pick({
+  region: true,
+  type: true,
+  guests: true,
+  page: true,
+}).extend({
+  /** 1–12; yılı sunucu bulur (bugünden sonraki ilk o ay). */
+  month: optional(z.coerce.number().int().min(1).max(12)),
+  nights: optional(z.coerce.number().int().min(2).max(6)),
+});
+export type PublicShortStaysQuery = z.infer<typeof PublicShortStaysQuerySchema>;

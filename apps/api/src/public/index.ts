@@ -29,6 +29,7 @@ import {
 } from "@villa/db/schema";
 import { legalPages, registerPublicContent, villaVisible } from "./content.ts";
 import { registerPublicSearch } from "./search.ts";
+import { registerPublicShortStays } from "./short-stays.ts";
 import { registerPublicFavorites } from "./favorites.ts";
 import { createShareLink, resolveShareToken } from "../reservations/share.ts";
 import { sha256Hex } from "../security/crypto.ts";
@@ -646,6 +647,7 @@ export function createPublicApi(services: AdminServices) {
 
   registerPublicContent(app);
   registerPublicSearch(app);
+  registerPublicShortStays(app);
   registerPublicFavorites(app);
 
   return { app };

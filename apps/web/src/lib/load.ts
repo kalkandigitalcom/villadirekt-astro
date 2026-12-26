@@ -14,6 +14,8 @@ import {
   type SearchFilters,
   type SearchResult,
   type SharedFavorites,
+  type ShortStays,
+  type ShortStaysData,
   type SharedList,
   type Site,
   type Villa,
@@ -200,6 +202,32 @@ export async function loadPage(
           site,
           view,
           data: { result, filters } satisfies SearchData,
+          page,
+        };
+      }
+      case "short_stays": {
+        // Süzgeçler (bölge, tip, kişi) sorguda; ay ve gece adreste. Geçersiz değeri API yok sayar.
+        const qs = new URLSearchParams();
+        for (const k of ["region", "type", "guests"]) {
+          const v = url.searchParams.get(k);
+          if (v) qs.set(k, v);
+        }
+        if (view.month) qs.set("month", String(view.month));
+        if (view.nights) qs.set("nights", String(view.nights));
+        if (page !== null) qs.set("page", String(page));
+        const [result, filters] = await Promise.all([
+          apiGet<ShortStays>(`/short-stays/${locale}?${qs.toString()}`, { ip }),
+          apiGet<SearchFilters>(`/search/${locale}/filters`),
+        ]);
+        if (!result || !filters || page === null) return notFound(site);
+        if (page > 1 && (page - 1) * result.perPage >= result.total) return notFound(site);
+        return {
+          kind: "render",
+          status: 200,
+          cache: "public",
+          site,
+          view,
+          data: { result, filters } satisfies ShortStaysData,
           page,
         };
       }

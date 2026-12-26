@@ -709,4 +709,69 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
     await expectStatus(await put("auto", []), 200);
     expect(await home()).toEqual(auto);
   });
+
+  it("kısa süreli tarihler: iki dolu tarih arası 2–6 gece; toplam fiyat aramayla aynı, süzgeç ve sayılar", async () => {
+    type Stay = Item & { checkIn: string; checkOut: string };
+    type Page = {
+      total: number;
+      months: { month: string; nights: { nights: number; villas: number }[] }[];
+      items: Stay[];
+      applied: { month: string | null };
+    };
+    const get = async (qs = "") => {
+      await bumpCache(env.services.redis, "short-gaps");
+      return json<Page>(await expectStatus(await pub(`/short-stays/tr${qs}`), 200));
+    };
+    const block = async (title: string, firstNight: string, lastNight: string) =>
+      expectStatus(
+        await root.client.post(`/villas/${ids[title]}/blocks`, { firstNight, lastNight }),
+        201,
+      );
+    const rows = (p: Page) => p.items.map((i) => [i.title, i.checkIn, i.checkOut]);
+    // En az 5 gece şartlı villada 3 gecelik boşluk + aynı villada ikinci boşluk (2 gece).
+    await block("Orman Villa", d(2, 1), d(2, 9));
+    await block("Orman Villa", d(2, 13), d(2, 20));
+    await block("Orman Villa", d(2, 23), d(2, 26));
+    await block("Deniz Villa", d(2, 1), d(2, 14));
+    await block("Deniz Villa", d(2, 18), d(2, 20));
+    // Fiyatı olmayan villanın boşluğu satılamaz: görünmez.
+    await block("Fiyatsız Villa", d(2, 1), d(2, 9));
+    await block("Fiyatsız Villa", d(2, 13), d(2, 20));
+
+    const feb = await get("?month=2");
+    expect(feb.applied.month).toBe(d(2, 1));
+    expect(rows(feb)).toEqual([
+      ["Orman Villa", d(2, 10), d(2, 13)],
+      ["Deniz Villa", d(2, 15), d(2, 18)],
+      ["Orman Villa", d(2, 21), d(2, 23)],
+    ]);
+    const counts = feb.months.find((m) => m.month === d(2, 1))!.nights;
+    expect(counts.map((n) => [n.nights, n.villas])).toEqual([
+      [2, 1],
+      [3, 2],
+      [4, 0],
+      [5, 0],
+      [6, 0],
+    ]);
+    expect(feb.months.length).toBeGreaterThanOrEqual(6);
+    const three = await get("?month=2&nights=3");
+    expect(three.total).toBe(2);
+    // Toplam, tarihli aramayla aynı motordan gelir ve form bu tarihleri kabul eder.
+    const found = (await search(`checkIn=${d(2, 10)}&checkOut=${d(2, 13)}`)).items;
+    expect(found.find((i) => i.title === "Orman Villa")?.stay).toEqual(three.items[0]?.stay);
+    const quote = await env.app.request("/public/v1/quote", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-real-ip": "198.51.100.20" },
+      body: JSON.stringify({ villaId: ids["Orman Villa"], checkIn: d(2, 10), checkOut: d(2, 13) }),
+    });
+    expect(await json(await expectStatus(quote, 200))).toMatchObject({ bookable: true });
+
+    expect(rows(await get("?month=2&guests=6"))).toEqual([["Deniz Villa", d(2, 15), d(2, 18)]]);
+    expect((await get("?month=2&region=kalkan")).total).toBe(3);
+    expect((await get("?month=2&region=kas")).total).toBe(0);
+    expect((await get("?month=9")).total).toBe(0);
+    // Boşluk dolunca listeden düşer.
+    await block("Orman Villa", d(2, 10), d(2, 12));
+    expect((await get("?month=2&nights=3")).total).toBe(1);
+  });
 });

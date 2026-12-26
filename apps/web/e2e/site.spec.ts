@@ -3,7 +3,7 @@ import { jsonLd, state, watchErrors, watchScripts } from "./helpers.ts";
 
 /** Public site: gerçek API + tohum içeriği (sayfa, blog, menü, villa, gizli bağlantı, paylaşım listesi). */
 
-test("kök adres varsayılan dile yönlenir; anasayfa SEO, menü, dil seçici; JavaScript yok; CSP ihlali yok", async ({
+test("kök adres varsayılan dile yönlenir; anasayfa SEO, menü, dil seçici; az JavaScript; CSP ihlali yok", async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -32,7 +32,7 @@ test("kök adres varsayılan dile yönlenir; anasayfa SEO, menü, dil seçici; J
     "Kalkan villas",
     "Blog",
   ]);
-  expect(js.bytes).toBe(0); // içerik sayfası sıfır JS
+  expect(js.bytes).toBeLessThan(320 * 1024); // sıkıştırılmamış; arama kutusu adası dahil
   expect(errors).toEqual([]);
 });
 
@@ -42,7 +42,7 @@ test("villa sayfası: içerik, yapılandırılmış veri, dil alternatifleri; es
   const errors = watchErrors(page);
   const res = await page.goto("/tr/villa/e2e-villa");
   expect(res?.request().redirectedFrom()?.url()).toContain("/tr/villa/e2e-villa");
-  await expect(page).toHaveURL(/\/tr\/villa\/e2e-deniz-villasi$/);
+  await expect(page).toHaveURL(/\/tr\/villa\/e2e-deniz-villasi(\?guests=\d+)?$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("E2E Deniz Villası");
   await expect(page.getByText("Özel havuz ve geniş bahçe.")).toBeVisible();
   await expect(

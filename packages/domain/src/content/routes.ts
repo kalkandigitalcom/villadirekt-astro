@@ -17,6 +17,7 @@ export type RouteKind =
   | "reservation_check"
   | "search"
   | "all_villas"
+  | "short_stays"
   | "booking_request"
   | "contact"
   | "offer_request"
@@ -35,6 +36,7 @@ const SEGMENTS = {
     reservation_check: "rezervasyon-kontrol",
     search: "arama",
     all_villas: "kiralik-villalar",
+    short_stays: "kisa-sureli-tarihler",
     booking_request: "rezervasyon-talebi",
     contact: "iletisim",
     offer_request: "teklif-al",
@@ -52,6 +54,7 @@ const SEGMENTS = {
     reservation_check: "reservation-check",
     search: "search",
     all_villas: "villas-for-rent",
+    short_stays: "short-stays",
     booking_request: "booking-request",
     contact: "contact",
     offer_request: "get-an-offer",
@@ -70,6 +73,7 @@ const SEGMENTS = {
     reservation_check: "buchungsstatus",
     search: "suche",
     all_villas: "villen",
+    short_stays: "kurzaufenthalte",
     booking_request: "buchungsanfrage",
     contact: "kontakt",
     offer_request: "angebot-anfragen",
@@ -109,6 +113,8 @@ export function sitePath(locale: string, kind: RouteKind, key?: string): string 
       return `/${locale}/${s.search}`;
     case "all_villas":
       return `/${locale}/${s.all_villas}`;
+    case "short_stays":
+      return `/${locale}/${s.short_stays}`;
     case "booking_request":
       return `/${locale}/${s.booking_request}`;
     case "contact":
@@ -128,6 +134,7 @@ const FIXED_KINDS = [
   "reservation_check",
   "search",
   "all_villas",
+  "short_stays",
   "booking_request",
   "contact",
   "offer_request",

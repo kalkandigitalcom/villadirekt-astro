@@ -1818,7 +1818,7 @@ async function sitemapEntries(
       alternates: live.map((x) => ({ locale: x, path: sitePath(x, "blog") })),
     });
     // Faz 8.5: iletişim ve teklif al sayfaları (form sayfaları dizinlenir); tüm villalar listesi
-    for (const kind of ["contact", "offer_request", "all_villas"] as const)
+    for (const kind of ["contact", "offer_request", "all_villas", "short_stays"] as const)
       entries.push({
         path: sitePath(l, kind),
         lastmod: null,

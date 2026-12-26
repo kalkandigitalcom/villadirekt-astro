@@ -1,0 +1,126 @@
+---
+import { sitePath } from "@villa/domain";
+import "../styles/short-stays.css";
+import type { Img as ImgType, ShortStaysData } from "../lib/api.ts";
+import { fill, t } from "../lib/i18n.ts";
+import { pageWindow } from "../lib/search.ts";
+import { pickNights } from "../lib/pick-nights.ts";
+import { monthName, monthNumber, shortStaysPath } from "../lib/short-stays.ts";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+import GapCard from "../components/GapCard.astro";
+import Icon from "../components/Icon.astro";
+import Img from "../components/Img.astro";
+/**
+ * Kısa süreli tarihler: üstte ay ve gece seçimi (bağlantı; JS gerekmez), altında bölge/tip/kişi süzgeci ve boş
+ * dönem kartları. Ay seçilmemişse bütün boş dönemler tarih sırasıyla listelenir.
+ */
+interface Props {
+  data: ShortStaysData;
+  locale: string;
+  cover: ImgType | null;
+}
+const { data: { result, filters }, locale, cover } = Astro.props;
+const L = t(locale);
+const { month, nights, region, type, guests } = result.applied;
+const current = result.months.find((m) => m.month === month);
+const q = new URLSearchParams({ ...(region ? { region } : {}), ...(type ? { type } : {}), ...(guests ? { guests: String(guests) } : {}) });
+const link = (path: string, page = 1) => {
+  const p = new URLSearchParams(q);
+  if (page > 1) p.set("page", String(page));
+  return p.size ? `${path}?${p}` : path;
+};
+const here = shortStaysPath(locale, month ? monthNumber(month) : undefined, nights ?? undefined);
+const all = shortStaysPath(locale);
+const pages = Math.max(1, Math.ceil(result.total / result.perPage));
+const title = month && nights ? fill(L.ssPageTitle, { month: monthName(month, locale, true), n: nights }) : L.ssTitle;
+const villas = (n: number) => (n === 1 ? L.ssVillaOne : fill(L.ssVillaMany, { n }));
+---
+
+<section class={cover ? "lx-hero has-cover ss-hero" : "lx-hero ss-hero"}>
+  {cover && <Img image={cover} priority sizes="100vw" class="lx-bg" alt="" />}
+  <div class="container lx-inner">
+    {month && <Breadcrumbs items={[{ name: L.ssTitle, path: all }, { name: title, path: here }]} label={L.location} />}
+    <h1>{title}</h1>
+    <p class="ss-intro">{L.ssIntro}</p>
+  </div>
+</section>
+
+<div class="container ss">
+  <div class="ss-bar">
+    <nav aria-label={L.ssWhichMonth}>
+      <p class="ss-q">{L.ssWhichMonth}</p>
+      <ul class="esc-opts is-months">
+        <li><a href={link(all)} aria-current={month ? undefined : "page"}><strong>{L.ssAny}</strong><small>{fill(L.ssNight, { n: "2–6" })}</small></a></li>
+        {result.months.map((m) => {
+          const n = pickNights(m.nights, nights);
+          const body = <><strong>{monthName(m.month, locale)}</strong><small>{m.month.slice(0, 4)}</small></>;
+          return (
+            <li>
+              {n ? <a href={link(shortStaysPath(locale, monthNumber(m.month), n))} aria-current={m.month === month ? "page" : undefined}>{body}</a> : <span>{body}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+    {current && (
+      <nav aria-label={L.ssHowMany}>
+        <p class="ss-q">{L.ssHowMany}</p>
+        <ul class="esc-opts is-nights">
+          {current.nights.map((n) => {
+            const body = <><strong>{fill(L.ssNight, { n: n.nights })}</strong><small>{n.villas ? villas(n.villas) : L.ssNone}</small></>;
+            return <li>{n.villas ? <a href={link(shortStaysPath(locale, monthNumber(current.month), n.nights))} aria-current={n.nights === nights ? "page" : undefined}>{body}</a> : <span>{body}</span>}</li>;
+          })}
+        </ul>
+      </nav>
+    )}
+    <form class="ss-filter" method="get" action={here}>
+      <label>{L.region}
+        <select name="region">
+          <option value="">{L.ssAny}</option>
+          {filters.regions.map((r) => <option value={r.slug} selected={r.slug === region}>{"\u00a0\u00a0".repeat(Math.max(0, r.depth)) + r.name}</option>)}
+        </select>
+      </label>
+      <label>{L.villaType}
+        <select name="type">
+          <option value="">{L.ssAny}</option>
+          {filters.types.map((x) => <option value={x.slug} selected={x.slug === type}>{x.name}</option>)}
+        </select>
+      </label>
+      <label>{L.guests}
+        <select name="guests">
+          <option value="">{L.ssAny}</option>
+          {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => <option value={n} selected={n === guests}>{n}</option>)}
+        </select>
+      </label>
+      <button class="esc-btn is-brand" type="submit">{L.ssFilter}</button>
+      {q.size > 0 && <a class="ss-clear" href={here}>{L.clear}</a>}
+    </form>
+  </div>
+
+  {result.items.length === 0 ? (
+    <div class="sx-empty">
+      <h2>{L.ssEmptyTitle}</h2>
+      <p class="muted">{L.ssEmptyBody}</p>
+      <div class="sx-empty-actions">
+        {(month || q.size > 0) && <a class="btn" href={all}>{L.ssTitle}</a>}
+        <a class="btn" href={sitePath(locale, "all_villas")}>{L.sxShowAll}</a>
+      </div>
+    </div>
+  ) : (
+    <>
+      <p class="ss-count">{result.total === 1 ? L.ssCountOne : fill(L.ssCount, { n: result.total })}</p>
+      <div class="gap-grid">
+        {result.items.map((item, i) => <GapCard item={item} locale={locale} guests={guests} priority={i < 2} />)}
+      </div>
+      {pages > 1 && (
+        <nav class="sx-pages" aria-label={L.page}>
+          {result.page > 1 && <a href={link(here, result.page - 1)} rel="prev"><Icon name="arrow-left" size={15} /> {L.previous}</a>}
+          {pageWindow(result.page, pages).map((p) =>
+            p === "…" ? <span aria-hidden="true">…</span> : <a href={link(here, p)} aria-current={p === result.page ? "page" : undefined}>{p}</a>,
+          )}
+          {result.page < pages && <a href={link(here, result.page + 1)} rel="next">{L.next} <Icon name="arrow-right" size={15} /></a>}
+        </nav>
+      )}
+    </>
+  )}
+</div>

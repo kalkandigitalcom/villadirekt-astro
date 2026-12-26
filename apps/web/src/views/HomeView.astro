@@ -1,10 +1,11 @@
 ---
 import Icon from "../components/Icon.astro";
-import type { Home, SearchFilters, Site } from "../lib/api.ts";
+import type { Home, SearchFilters, ShortStays, Site } from "../lib/api.ts";
 import { sitePath } from "@villa/domain";
 import { t, localeTag } from "../lib/i18n.ts";
 import Img from "../components/Img.astro";
 import VillaCard from "../components/VillaCard.astro";
+import EscapeSection from "../components/EscapeSection.astro";
 import DealsSection from "../components/DealsSection.astro";
 import PostCard from "../components/PostCard.astro";
 import SearchForm from "../components/SearchForm.astro";
@@ -12,8 +13,8 @@ import HeroSearch from "../components/HeroSearch.astro";
 import { formatPrice } from "../lib/currency.ts";
 /** TL kuruş → sitenin ana para birimi (sunucu çıktısı; ziyaretçi seçimi tarayıcıda `data-try` ile uygulanır). */
 const money = (minor: number, loc: string) => formatPrice(minor, localeTag(loc), Astro.locals.display);
-interface Props { site: Site; data: Home; filters: SearchFilters | null; today: string; }
-const { site, data, filters, today } = Astro.props;
+interface Props { site: Site; data: Home; filters: SearchFilters | null; today: string; shortStays?: ShortStays | null; }
+const { site, data, filters, today, shortStays = null } = Astro.props;
 const L = t(site.locale);
 const faqs = data.faqs ?? [];
 const hero = site.hero;
@@ -78,6 +79,7 @@ const shade = `shade-${Math.round(Math.min(0.9, Math.max(0, hero.overlayOpacity 
     </section>
   )}
 </div>
+<EscapeSection data={shortStays} locale={site.locale} today={today} image={data.villas.at(-1)?.image ?? hero.background} hasDeals={(data.deals?.length ?? 0) > 0} />
 {(data.deals?.length ?? 0) > 0 && <DealsSection deals={data.deals!} locale={site.locale} />}
 <div class="container">
   {data.villas.length > 0 && (

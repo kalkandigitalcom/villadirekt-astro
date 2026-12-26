@@ -1,0 +1,64 @@
+---
+import { addDays, sitePath, type CalendarDate } from "@villa/domain";
+import type { ShortStayItem } from "../lib/api.ts";
+import { formatPrice } from "../lib/currency.ts";
+import { dealDates, fill, localeTag, t } from "../lib/i18n.ts";
+import Img from "./Img.astro";
+/**
+ * Kısa süreli tarih kartı: bir villanın iki dolu dönem arasındaki boşluğu. Takvim şeridi önceki ve sonraki dolu
+ * geceyi taralı, boş geceleri sarı gösterir; kartın üstüne gelince güneş boş gecelerin üzerinden geçer.
+ * Düğme, tarihler seçili olarak talep formuna gider; ad villa sayfasını aynı tarihlerle açar.
+ */
+interface Props {
+  item: ShortStayItem;
+  locale: string;
+  guests?: number | null;
+  priority?: boolean;
+}
+const { item: v, locale, guests = null, priority = false } = Astro.props;
+const L = t(locale);
+const tag = localeTag(locale);
+const money = (minor: number) => formatPrice(minor, tag, Astro.locals.display);
+const n = v.stay.nights;
+const day = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return { week: new Intl.DateTimeFormat(tag, { weekday: "short", timeZone: "UTC" }).format(d).replace(".", ""), num: d.getUTCDate() };
+};
+const strip = Array.from({ length: n + 2 }, (_, i) => ({ ...day(addDays(v.checkIn as CalendarDate, i - 1)), free: i > 0 && i <= n }));
+const query = new URLSearchParams({ checkIn: v.checkIn, checkOut: v.checkOut, ...(guests ? { guests: String(guests) } : {}) }).toString();
+const before = v.stay.totalBeforeDiscountMinor && v.stay.totalBeforeDiscountMinor > v.stay.totalMinor ? v.stay.totalBeforeDiscountMinor : null;
+const facts = [
+  v.maxGuests && `${v.maxGuests} ${L.cardGuests}`,
+  v.bedrooms && `${v.bedrooms} ${L.cardBedrooms}`,
+  v.bathrooms && `${v.bathrooms} ${L.cardBathrooms}`,
+].filter(Boolean).join(", ");
+const place = v.parentRegionName && v.regionName ? `${v.parentRegionName}/${v.regionName}` : v.regionName;
+---
+
+<article class={`gap n-${n}`}>
+  <div class="gap-photo">
+    {v.image && <Img image={v.image} sizes="(max-width: 700px) 100vw, 380px" priority={priority} alt="" />}
+    <p class="gap-when"><strong>{fill(L.ssNight, { n })}</strong><span>{dealDates(v.checkIn, v.checkOut, locale)}</span></p>
+    <button type="button" class="vcard-act vcard-fav gap-fav" data-fav-toggle={v.id} data-fav-path={v.path} data-fav-title={v.title} data-label-add={`${L.favoriteAdd}: ${v.title}`} data-label-on={`${L.favoriteRemove}: ${v.title}`} aria-label={`${L.favoriteAdd}: ${v.title}`} aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.9 3.6 4.5 7.1 4.5c2.1 0 3.6 1.2 4.9 2.9 1.3-1.7 2.8-2.9 4.9-2.9 3.5 0 5.6 3.4 4.4 6.6-1.8 4.8-9.3 9.4-9.3 9.4Z" /></svg>
+    </button>
+  </div>
+  <div class="gap-strip" aria-hidden="true">
+    <span class="gap-sun"><i></i></span>
+    {strip.map((s) => <span class={s.free ? "gap-day" : "gap-day is-busy"}><small>{s.week}</small><b>{s.num}</b></span>)}
+  </div>
+  <div class="gap-body">
+    {place && <p class="gap-place">{place}</p>}
+    <h3><a href={`${v.path}?${query}`}>{v.title}</a></h3>
+    {facts && <p class="gap-facts">{facts}</p>}
+    <p class="gap-price">
+      {before && <s data-try={before}>{money(before)}</s>}
+      <strong data-try={v.stay.totalMinor}>{money(v.stay.totalMinor)}</strong>
+      <span>{L.stayTotal}{v.stay.cleaningMinor ? L.cardCleaningIncluded : ""}</span>
+    </p>
+    <a class="gap-go" href={`${sitePath(locale, "booking_request")}?villa=${v.slug}&${query}`} aria-label={`${L.ssRequest}: ${v.title}, ${dealDates(v.checkIn, v.checkOut, locale)}`}>
+      {L.ssRequest}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+    </a>
+  </div>
+</article>

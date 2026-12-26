@@ -59,7 +59,7 @@ import { pricingColumns, searchContext } from "./prices.ts";
  */
 type Services = AdminServices;
 
-const searchPerIp = (ip: string): Limit => ({
+export const searchPerIp = (ip: string): Limit => ({
   key: `pub:search:${ip}`,
   max: 120,
   windowSeconds: 60,
@@ -84,7 +84,7 @@ interface Named {
   name: string;
 }
 
-async function regionsBySlugs(services: Services, locale: string, slugs: string[]) {
+export async function regionsBySlugs(services: Services, locale: string, slugs: string[]) {
   if (slugs.length === 0) return [];
   const rows = await services.db
     .select({ id: regions.id, slug: regionTranslations.slug, name: regionTranslations.name })
@@ -101,7 +101,7 @@ async function regionsBySlugs(services: Services, locale: string, slugs: string[
   return slugs.flatMap((s) => rows.filter((r) => r.slug === s));
 }
 
-async function typesBySlugs(services: Services, locale: string, slugs: string[]) {
+export async function typesBySlugs(services: Services, locale: string, slugs: string[]) {
   if (slugs.length === 0) return [];
   const rows = await services.db
     .select({
@@ -115,6 +115,27 @@ async function typesBySlugs(services: Services, locale: string, slugs: string[])
       and(eq(villaTypeTranslations.locale, locale), inArray(villaTypeTranslations.slug, slugs)),
     );
   return slugs.flatMap((s) => rows.filter((r) => r.slug === s));
+}
+
+/** Bölge (alt bölgeler dahil) ve villa tipi koşulları. */
+export function regionTypeWhere(regionList: { id: string }[], typeList: { id: string }[]): SQL[] {
+  const where: SQL[] = [];
+  if (regionList.length)
+    where.push(
+      sql`${villas.regionId} IN (SELECT id FROM regions WHERE path && ARRAY[${sql.join(
+        regionList.map((r) => sql`${r.id}::uuid`),
+        sql`, `,
+      )}])`,
+    );
+  if (typeList.length)
+    where.push(
+      // Çoklu tip: seçilen TÜM tiplere sahip villalar (özelliklerle aynı, AND).
+      sql`(SELECT count(DISTINCT l.type_id) FROM ${villaTypeLinks} l WHERE l.villa_id = ${villas.id} AND l.type_id IN (${sql.join(
+        typeList.map((t) => sql`${t.id}::uuid`),
+        sql`, `,
+      )})) = ${typeList.length}`,
+    );
+  return where;
 }
 
 /** Tarih ölçütü: ikisi birlikte ve public politikaya (geçmiş yok, azami gece) uygun olmalı; değilse yok sayılır. */
@@ -155,22 +176,7 @@ export async function runSearch(services: Services, locale: string, q: PublicSea
   if (priceMin !== null && priceMax !== null && priceMin > priceMax)
     [priceMin, priceMax] = [priceMax, priceMin];
 
-  const where: SQL[] = [];
-  if (regionList.length)
-    where.push(
-      sql`${villas.regionId} IN (SELECT id FROM regions WHERE path && ARRAY[${sql.join(
-        regionList.map((r) => sql`${r.id}::uuid`),
-        sql`, `,
-      )}])`,
-    );
-  if (typeList.length)
-    where.push(
-      // Çoklu tip: seçilen TÜM tiplere sahip villalar (özelliklerle aynı, AND).
-      sql`(SELECT count(DISTINCT l.type_id) FROM ${villaTypeLinks} l WHERE l.villa_id = ${villas.id} AND l.type_id IN (${sql.join(
-        typeList.map((t) => sql`${t.id}::uuid`),
-        sql`, `,
-      )})) = ${typeList.length}`,
-    );
+  const where: SQL[] = regionTypeWhere(regionList, typeList);
   if (featureIds.length)
     where.push(
       sql`(SELECT count(*) FROM ${villaFeatureLinks} f WHERE f.villa_id = ${villas.id} AND f.feature_id IN (${sql.join(
