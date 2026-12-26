@@ -82,6 +82,7 @@ const tr = {
   cardReviews: "{n} yorum",
   cardFrom: "den başlayan gecelik fiyatlarla",
   /** Kartta kısa yazılır; ekran okuyucuya tam adı okunur. */
+  cardCalVilla: "Villayı incele",
   cardBedrooms: "Oda",
   cardBathrooms: "Banyo",
   cardGuests: "Kişi",
@@ -576,6 +577,7 @@ const en: Dict = {
   cardReviews: "{n} reviews",
   cardFrom: "starting price per night",
   /** Kartta kısa yazılır; ekran okuyucuya tam adı okunur. */
+  cardCalVilla: "View villa",
   cardBedrooms: "bed",
   cardBathrooms: "bath",
   cardGuests: "guests",
@@ -1071,6 +1073,7 @@ const de: Dict = {
   cardReviews: "{n} Bewertungen",
   cardFrom: "Startpreis pro Nacht",
   /** Kartta kısa yazılır; ekran okuyucuya tam adı okunur. */
+  cardCalVilla: "Villa ansehen",
   cardBedrooms: "Schlafz.",
   cardBathrooms: "Bad",
   cardGuests: "Pers.",

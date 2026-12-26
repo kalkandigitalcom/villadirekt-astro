@@ -5959,3 +5959,38 @@ html.sx-lock {
     transform: translateY(28px) scale(0.97);
   }
 }
+.cc-cal .bk-dlg-head h2:focus {
+  outline: none;
+}
+.cc-cal-villa {
+  display: inline-block;
+  margin-top: 6px;
+  color: #2759b0;
+  font-weight: 600;
+}
+.cc-cal-two {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 20px 34px;
+}
+.cc-cal-stay {
+  display: grid;
+  gap: 18px;
+}
+@media (max-width: 720px) {
+  .cc-cal-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .cc-cal .bk-dlg-actions {
+    flex: 1;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .cc-cal .bk-next {
+    padding: 0 20px;
+    font-size: 0.98rem;
+    white-space: nowrap;
+  }
+}

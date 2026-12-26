@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openCardCalendar } from "../src/islands/CardCalendar.tsx";
 
-/** Villa kartından açılan takvim: dolu gün seçilemez, seçilen tarihler villa sayfasına taşınır. */
+/** Villa kartından açılan takvim: dolu gün seçilemez, fiyat sunucudan, oradan talep formuna. */
 const availability = {
   villaId: "v1",
   from: "2027-06-01",
@@ -14,10 +14,14 @@ const availability = {
 };
 let status = 200;
 const calls: string[] = [];
+const bodies: object[] = [];
+let full = false;
 
 beforeEach(() => {
   status = 200;
   calls.length = 0;
+  bodies.length = 0;
+  full = false;
   document.documentElement.lang = "tr";
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
@@ -26,8 +30,15 @@ beforeEach(() => {
     this.removeAttribute("open");
     this.dispatchEvent(new Event("close"));
   };
-  vi.stubGlobal("fetch", async (url: string) => {
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     calls.push(url);
+    if (url.endsWith("/quote")) bodies.push(JSON.parse(String(init?.body)) as object);
+    if (url.endsWith("/quote") && full)
+      return Response.json({
+        bookable: false,
+        nights: 4,
+        reasons: [{ code: "UNAVAILABLE", message: "Villa müsait değil." }],
+      });
     if (url.endsWith("/quote"))
       return Response.json({
         bookable: true,
@@ -49,6 +60,9 @@ async function open(query = "") {
   a.href = `/tr/villa/defne${query}#rezervasyon`;
   a.dataset["cardCal"] = "v1";
   a.dataset["title"] = "Villa Defne";
+  a.dataset["slug"] = "defne";
+  a.dataset["maxGuests"] = "4";
+  a.dataset["booking"] = "/tr/rezervasyon-talebi";
   document.body.append(a);
   await act(async () => openCardCalendar(a));
   return a;
@@ -61,23 +75,37 @@ const day = async (d: string) =>
   });
 
 describe("karttan açılan takvim", () => {
-  it("tarih seçilir, toplam sunucudan gelir, İleri seçimi villa sayfasına taşır", async () => {
+  it("tarih seçilir, toplam sunucudan gelir, kişi değişince yenilenir, doğrudan talep formuna gider", async () => {
     await open("?guests=3");
     const dialog = await screen.findByRole("dialog", { name: "Villa Defne" });
     expect((await day("2027-06-12")).getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(await day("2027-06-20"));
     expect(calls.some((c) => c.endsWith("/quote"))).toBe(false);
     fireEvent.click(await day("2027-06-24"));
-    const next = await within(dialog).findByRole("link", { name: /İleri/ });
-    const url = new URL((next as HTMLAnchorElement).href);
-    expect(url.pathname).toBe("/tr/villa/defne");
+    expect(await within(dialog).findByText(/19\.500/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: /İleri/ }));
+    expect(bodies.at(-1)).toMatchObject({ villaId: "v1", guests: 3, poolHeating: false });
+    const more = within(dialog).getByRole("button", { name: "Kişi sayısını artır" });
+    fireEvent.click(more);
+    expect((more as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect(bodies.at(-1)).toMatchObject({ guests: 4 }));
+    const send = await within(dialog).findByRole("link", { name: /talebi gönder/ });
+    const url = new URL((send as HTMLAnchorElement).href);
+    expect(url.pathname).toBe("/tr/rezervasyon-talebi");
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      guests: "3",
+      villa: "defne",
       checkIn: "2027-06-20",
       checkOut: "2027-06-24",
+      guests: "4",
     });
-    expect(url.hash).toBe("#rezervasyon");
-    expect(await within(dialog).findByText(/19\.500/)).toBeTruthy();
+  });
+
+  it("sunucu uygun değil derse neden gösterilir, ilerlenmez", async () => {
+    full = true;
+    await open("?checkIn=2027-07-05&checkOut=2027-07-09");
+    expect(await screen.findByText("Villa müsait değil.")).toBeTruthy();
+    const next = screen.getByRole("button", { name: /İleri/ });
+    expect((next as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("aramadaki tarihler seçili açılır; kapatınca pencere kalkar", async () => {
