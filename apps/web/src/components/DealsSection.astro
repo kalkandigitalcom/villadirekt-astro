@@ -1,0 +1,96 @@
+---
+import { sitePath } from "@villa/domain";
+import type { VillaCard } from "../lib/api.ts";
+import { formatPrice } from "../lib/currency.ts";
+import { dealDates, localeTag, t } from "../lib/i18n.ts";
+import Img from "./Img.astro";
+/**
+ * Anasayfada "İndirimli villalar" sahnesi: gece mavisi şerit, kartların arkasından doğan güneş ve altta akan
+ * dalgalar (logodaki güneş ile deniz). Kart yatay: fotoğraf, yeşil indirim damgası, eski → yeni gecelik.
+ * Tek indirim geniş kart, iki indirim yan yana, fazlası yana kayan şerit (HomeView'daki ok düğmeleri çalışır).
+ */
+interface Props {
+  deals: VillaCard[];
+  locale: string;
+}
+const { deals, locale } = Astro.props;
+const L = t(locale);
+const money = (minor: number) => formatPrice(minor, localeTag(locale), Astro.locals.display);
+/** "%20 indirim" → büyük "%20", altında "indirim". */
+const stamp = (percent: number | null) => {
+  const text = percent ? L.dealPercent.replace("{n}", String(percent)) : L.dealSpecial;
+  const cut = text.lastIndexOf(" ");
+  return cut > 0 ? [text.slice(0, cut), text.slice(cut + 1)] : [text, ""];
+};
+/** Damga kenarı: 18 yuvarlak diş. */
+const seal = Array.from({ length: 18 }, (_, i) => {
+  const at = (deg: number, r: number) => {
+    const a = (deg * Math.PI) / 180;
+    return `${(50 + r * Math.cos(a)).toFixed(2)} ${(50 + r * Math.sin(a)).toFixed(2)}`;
+  };
+  return `${i === 0 ? `M${at(0, 44)}` : ""}Q${at(i * 20 + 10, 53)} ${at(i * 20 + 20, 44)}`;
+}).join("") + "Z";
+const wave = "M0 40C100 0 200 0 300 40S500 80 600 40S800 0 900 40S1100 80 1200 40S1400 0 1500 40S1700 80 1800 40S2000 0 2100 40S2300 80 2400 40V140H0Z";
+const shape = deals.length === 1 ? "is-one" : deals.length === 2 ? "is-two" : "is-many";
+const facts = (v: VillaCard) =>
+  [
+    v.maxGuests && `${v.maxGuests} ${L.cardGuests}`,
+    v.bedrooms && `${v.bedrooms} ${L.cardBedrooms}`,
+    v.bathrooms && `${v.bathrooms} ${L.cardBathrooms}`,
+  ].filter(Boolean).join(", ");
+---
+
+<section class="deals" aria-labelledby="deals">
+  <div class="container deals-in">
+    <div class="deals-head">
+      <h2 id="deals">{L.dealsTitle}</h2>
+      <p>{L.dealsLead}</p>
+    </div>
+    <span class="deals-sun" aria-hidden="true"></span>
+    <div class="carousel deals-car" data-carousel>
+      <button class="car-btn car-prev" type="button" aria-label={L.previous} data-dir="-1" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+      </button>
+      <ul class={`deals-track ${shape}`} data-track>
+        {deals.map((v) => {
+          const d = v.discount!;
+          const [big, small] = stamp(d.percent);
+          return (
+            <li class="deal">
+              <div class="deal-photo">
+                {v.image && <Img image={v.image} sizes={deals.length === 1 ? "(max-width: 760px) 100vw, 640px" : "(max-width: 760px) 90vw, 420px"} alt="" />}
+              </div>
+              <span class={`deal-seal${d.percent ? "" : " is-text"}`}>
+                <svg viewBox="0 0 100 100" aria-hidden="true"><path d={seal} /></svg>
+                <span><strong>{big}</strong>{small && <small>{small}</small>}</span>
+              </span>
+              <div class="deal-body">
+                <p class="deal-place">{v.parentRegionName && v.regionName ? `${v.parentRegionName}/${v.regionName}` : v.regionName}</p>
+                <h3><a href={v.path}>{v.title}</a></h3>
+                <p class="deal-facts">{facts(v)}</p>
+                <p class="deal-dates">{dealDates(d.firstNight, d.lastNight, locale)}</p>
+                {d.nightlyMinor && d.baseNightlyMinor && (
+                  <p class="deal-price">
+                    <s data-try={d.baseNightlyMinor}>{money(d.baseNightlyMinor)}</s>
+                    <strong data-try={d.nightlyMinor}>{money(d.nightlyMinor)}</strong>
+                    <span>/ {L.perNight}</span>
+                  </p>
+                )}
+                <a class="deal-go" data-card-cal={v.id} data-start-at={d.firstNight} data-title={v.title} data-slug={v.slug} data-max-guests={v.maxGuests} data-booking={sitePath(locale, "booking_request")} href={`${v.path}#rezervasyon`} aria-label={`${L.dealsPick}: ${v.title}`}>
+                  {L.dealsPick}
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </a>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <button class="car-btn car-next" type="button" aria-label={L.next} data-dir="1" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+      </button>
+    </div>
+  </div>
+  <div class="deals-sea" aria-hidden="true">
+    {[1, 2, 3].map((n) => <svg class={`sea-${n}`} viewBox="0 0 2400 140" preserveAspectRatio="none"><path d={wave} /></svg>)}
+  </div>
+</section>

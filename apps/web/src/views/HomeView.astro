@@ -5,6 +5,7 @@ import { sitePath } from "@villa/domain";
 import { t, localeTag } from "../lib/i18n.ts";
 import Img from "../components/Img.astro";
 import VillaCard from "../components/VillaCard.astro";
+import DealsSection from "../components/DealsSection.astro";
 import PostCard from "../components/PostCard.astro";
 import SearchForm from "../components/SearchForm.astro";
 import HeroSearch from "../components/HeroSearch.astro";
@@ -76,12 +77,9 @@ const shade = `shade-${Math.round(Math.min(0.9, Math.max(0, hero.overlayOpacity 
       </div>
     </section>
   )}
-  {(data.deals?.length ?? 0) > 0 && (
-    <section class="section" aria-labelledby="deals">
-      <h2 id="deals">{L.dealsTitle}</h2>
-      <div class="grid vgrid">{data.deals!.map((v) => <VillaCard villa={v} locale={site.locale} />)}</div>
-    </section>
-  )}
+</div>
+{(data.deals?.length ?? 0) > 0 && <DealsSection deals={data.deals!} locale={site.locale} />}
+<div class="container">
   {data.villas.length > 0 && (
     <section class="section" aria-labelledby="villas">
       <h2 id="villas">{L.villas}</h2>

@@ -64,12 +64,13 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function open(query = "") {
+async function open(query = "", startAt?: string) {
   const a = document.createElement("a");
   a.href = `/tr/villa/defne${query}#rezervasyon`;
   a.dataset["cardCal"] = "v1";
   a.dataset["title"] = "Villa Defne";
   a.dataset["slug"] = "defne";
+  if (startAt) a.dataset["startAt"] = startAt;
   a.dataset["maxGuests"] = "4";
   a.dataset["booking"] = "/tr/rezervasyon-talebi";
   document.body.append(a);
@@ -132,6 +133,12 @@ describe("karttan açılan takvim", () => {
     expect(deal.querySelector("s")?.textContent).toMatch(/5\.000/);
     expect((await day("2027-06-18")).className).not.toContain("is-deal");
     expect(screen.getByText("İndirimli")).toBeTruthy();
+  });
+
+  it("indirim kartından: takvim indirimin başladığı ayda açılır", async () => {
+    await open("", "2027-09-10");
+    expect(await day("2027-09-10")).toBeTruthy();
+    expect(document.querySelector('[data-day="2027-06-20"]')).toBeNull();
   });
 
   it("takvim alınamazsa uyarı ve yeniden dene", async () => {

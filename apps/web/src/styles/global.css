@@ -6262,3 +6262,378 @@ html.sx-lock {
     color: #86efac;
   }
 }
+
+/* Anasayfa "İndirimli villalar" sahnesi: gece mavisi şerit, doğan güneş, akan dalgalar, yatay kartlar */
+.deals {
+  position: relative;
+  margin: 72px 0 40px;
+  padding: 64px 0 170px;
+  overflow: hidden;
+  background: var(--deep);
+  isolation: isolate;
+}
+.deals-in {
+  position: relative;
+}
+.deals-head {
+  max-width: 62%;
+  color: #cfe3f2;
+}
+.deals-head h2 {
+  margin: 0 0 6px;
+  color: #fff;
+  font-size: clamp(2rem, 4.6vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+.deals-head p {
+  margin: 0;
+  font-size: 1.12rem;
+}
+/* Güneş, kart sırasını ufuk çizgisi sayar: alt yarısı kartların arkasında kalır. */
+.deals-sun {
+  position: absolute;
+  top: -14px;
+  right: 7%;
+  z-index: -1;
+  width: 250px;
+  height: 250px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.deals-car {
+  margin-top: 34px;
+}
+.deals-track {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+.deals-track::-webkit-scrollbar {
+  display: none;
+}
+.deals-track.is-one {
+  grid-auto-columns: 100%;
+}
+.deals-track.is-two {
+  grid-auto-columns: calc(50% - 11px);
+}
+.deals-track.is-many {
+  grid-auto-columns: min(540px, 88%);
+}
+.deal {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44% 1fr;
+  min-height: 330px;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #fff;
+  scroll-snap-align: start;
+}
+.is-one .deal {
+  grid-template-columns: 56% 1fr;
+  min-height: 400px;
+}
+.deal-photo {
+  position: relative;
+  overflow: hidden;
+  background: var(--mist);
+}
+.deal-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Damga fotoğrafın köşesine basılır; telefonda fotoğrafla bilgilerin sınırına. */
+.deal-seal {
+  --s: 104px;
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--s);
+  height: var(--s);
+  color: #fff;
+  line-height: 1;
+  text-align: center;
+  transform: rotate(-10deg);
+}
+.is-one .deal-seal {
+  --s: 136px;
+  top: 26px;
+  left: 26px;
+}
+.deal-seal svg {
+  position: absolute;
+  inset: 0;
+  fill: var(--deal);
+}
+.deal-seal > span {
+  position: relative;
+  display: grid;
+  gap: 3px;
+}
+.deal-seal strong {
+  font-size: calc(var(--s) * 0.29);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.deal-seal small {
+  font-size: calc(var(--s) * 0.135);
+  font-weight: 600;
+}
+.deal-seal.is-text strong {
+  font-size: calc(var(--s) * 0.145);
+  letter-spacing: -0.02em;
+}
+.deal-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 26px 28px;
+}
+.is-one .deal-body {
+  justify-content: center;
+  padding: 40px 52px;
+}
+.deal-place {
+  margin: 0 0 4px;
+  color: var(--brand);
+  font-weight: 600;
+}
+.deal h3 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.is-one .deal h3 {
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+}
+.deal h3 a {
+  color: var(--deep);
+  text-decoration: none;
+}
+.deal h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+}
+.deal h3 a:focus-visible {
+  outline: none;
+}
+.deal h3 a:focus-visible::after {
+  outline: 4px solid var(--accent);
+  outline-offset: -4px;
+}
+.deal-facts {
+  margin: 18px 0 0;
+  color: var(--muted);
+}
+.deal-dates {
+  margin: 4px 0 0;
+  color: var(--deal);
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+.deal-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 14px 0 20px;
+  color: var(--muted);
+}
+.deal-price s {
+  flex-basis: 100%;
+  font-size: 1.05rem;
+  text-decoration: line-through 2px var(--old-price);
+}
+.deal-price strong {
+  color: var(--deep);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.is-one .deal-price strong {
+  font-size: 2.7rem;
+}
+.deal-go {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  margin-top: auto;
+  padding: 0 22px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.is-one .deal-go {
+  margin-top: 0;
+}
+.deal-go:hover {
+  background: var(--accent-strong);
+}
+.deal-go:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: 3px;
+}
+.deal-go svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.deals-sea {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 190px;
+}
+.deals-sea svg {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 200%;
+  min-width: 2000px;
+}
+.sea-1 {
+  height: 180px;
+  fill: #3590cb;
+}
+.sea-2 {
+  height: 126px;
+  fill: #17699f;
+}
+/* En öndeki dalga sayfa zemini rengindedir: şeridin alt kenarı dalgalı biter. */
+.sea-3 {
+  height: 66px;
+  fill: var(--bg);
+}
+@media (max-width: 760px) {
+  .deals {
+    margin-top: 48px;
+    padding: 44px 0 130px;
+  }
+  .deals-head {
+    max-width: 250px;
+  }
+  .deals-sun {
+    top: 10px;
+    right: -52px;
+    width: 160px;
+    height: 160px;
+  }
+  .deals-track.is-two,
+  .deals-track.is-many {
+    grid-auto-columns: 88%;
+    gap: 14px;
+  }
+  .deal,
+  .is-one .deal {
+    grid-template-columns: 1fr;
+    grid-template-rows: 210px 1fr;
+    min-height: 0;
+  }
+  .deal-seal,
+  .is-one .deal-seal {
+    --s: 100px;
+    top: 152px;
+    right: 18px;
+    left: auto;
+  }
+  .deal-body,
+  .is-one .deal-body {
+    padding: 22px;
+  }
+  .deal-place,
+  .deal h3,
+  .is-one .deal-place,
+  .is-one .deal h3 {
+    padding: 0 104px 0 0;
+  }
+  .deal-facts {
+    margin-top: 10px;
+  }
+  .deal-go {
+    align-self: stretch;
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deals-sea svg {
+    animation: sea-drift 16s linear infinite;
+  }
+  .deals-sea .sea-1 {
+    animation-duration: 26s;
+    animation-direction: reverse;
+  }
+  .deals-sea .sea-3 {
+    animation-duration: 11s;
+  }
+  .deal-photo img {
+    transition: transform 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .deal-seal {
+    transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .deal-go svg {
+    transition: transform 0.3s ease;
+  }
+  @media (hover: hover) {
+    .deal:hover .deal-photo img {
+      transform: scale(1.06);
+    }
+    .deal:hover .deal-seal {
+      transform: rotate(6deg) scale(1.08);
+    }
+    .deal-go:hover svg {
+      transform: translateX(4px);
+    }
+  }
+  /* Bölüme gelince güneş kartların arkasından doğar. */
+  @supports (animation-timeline: view()) {
+    .deals {
+      view-timeline: --deals block;
+    }
+    .deals-sun {
+      animation: sun-rise linear both;
+      animation-timeline: --deals;
+      animation-range: entry 10% cover 45%;
+    }
+  }
+}
+@keyframes sea-drift {
+  to {
+    transform: translateX(-25%);
+  }
+}
+@keyframes sun-rise {
+  from {
+    transform: translateY(190px);
+  }
+}

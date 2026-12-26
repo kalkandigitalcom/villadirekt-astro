@@ -1,4 +1,10 @@
-import { addDays, compareDates, startOfMonth, type CalendarDate } from "@villa/domain";
+import {
+  addDays,
+  calendarDate,
+  compareDates,
+  startOfMonth,
+  type CalendarDate,
+} from "@villa/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Availability, Quote } from "../lib/api.ts";
@@ -27,6 +33,8 @@ interface Props {
   villaSlug: string;
   title: string;
   maxGuests: number | null;
+  /** Takvimin açılacağı gün (indirim döneminin başı); seçili tarih varsa o öndedir. */
+  startAt?: string | null;
   /** Talep formu sayfası. */
   bookingPath: string;
   /** Villa sayfası (aramadan geliyorsa tarih/kişi sorgusuyla). */
@@ -42,7 +50,8 @@ type QuoteState =
   | { state: "ok"; data: Quote };
 
 export function CardCalendar(props: Props) {
-  const { locale, villaId, villaSlug, title, maxGuests, bookingPath, href, onClosed } = props;
+  const { locale, villaId, villaSlug, title, maxGuests, bookingPath, href, onClosed, startAt } =
+    props;
   const L = t(locale);
   const { money } = useCurrency(locale);
   const target = useMemo(() => new URL(href, window.location.href), [href]);
@@ -102,10 +111,12 @@ export function CardCalendar(props: Props) {
     const start =
       selection.checkIn && compareDates(selection.checkIn, cal.today) >= 0
         ? selection.checkIn
-        : cal.today;
+        : startAt && startAt > cal.today
+          ? calendarDate(startAt)
+          : cal.today;
     setMonth(startOfMonth(start));
     setFocus(start);
-  }, [cal, month, selection.checkIn]);
+  }, [cal, month, selection.checkIn, startAt]);
 
   const { price: nightly, deals } = useMemo(() => nightlyMaps(data?.nightly), [data]);
   const oldPriceOf = useCallback(
@@ -471,6 +482,7 @@ export function openCardCalendar(opener: HTMLAnchorElement) {
       title={opener.dataset["title"] ?? ""}
       maxGuests={Number(opener.dataset["maxGuests"]) || null}
       bookingPath={opener.dataset["booking"] ?? ""}
+      startAt={opener.dataset["startAt"] ?? null}
       href={url.href}
       onClosed={() => {
         root.unmount();

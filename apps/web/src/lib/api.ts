@@ -138,7 +138,14 @@ export interface VillaCard {
   /** "…'den başlayan" gecelik fiyat, TRY kuruş; fiyat yoksa null. */
   fromNightlyMinor: number | null;
   /** En yakın indirim dönemi. Eski API'de olmayabilir. */
-  discount?: { firstNight: string; lastNight: string; percent: number | null } | null;
+  discount?: {
+    firstNight: string;
+    lastNight: string;
+    percent: number | null;
+    /** Dönemin en düşük indirimli geceliği ve indirimsiz hali. Eski API'de olmayabilir. */
+    nightlyMinor?: number;
+    baseNightlyMinor?: number;
+  } | null;
   /** Onaylı misafir yorumlarının ortalaması ve sayısı; yorum yoksa null. */
   rating?: { average: number; count: number } | null;
 }

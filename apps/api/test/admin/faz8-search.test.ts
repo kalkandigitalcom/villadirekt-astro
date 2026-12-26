@@ -559,7 +559,13 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
       fixedAmount: "9000",
       fixedCurrency: "TRY",
     });
-    const sept = { firstNight: d(9, 1), lastNight: d(9, 10), percent: 20 };
+    const sept = {
+      firstNight: d(9, 1),
+      lastNight: d(9, 10),
+      percent: 20,
+      nightlyMinor: 400_000,
+      baseNightlyMinor: 500_000,
+    };
     const deals = (await home()).deals;
     expect(deals.map((v) => [v.title, v.discount])).toEqual([["Deniz Villa", sept]]);
     const list = (await search()).items as Card[];
@@ -605,6 +611,8 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
       firstNight: d(10, 1),
       lastNight: d(10, 3),
       percent: 25,
+      nightlyMinor: 375_000,
+      baseNightlyMinor: 500_000,
     });
   });
 });

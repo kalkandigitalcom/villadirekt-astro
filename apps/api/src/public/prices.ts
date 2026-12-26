@@ -124,6 +124,9 @@ export interface UpcomingDiscount {
   lastNight: string;
   /** Yüzde (tam sayı). Özel fiyat gecelere göre farklı oranlara denk geliyorsa null ("Özel fiyat"). */
   percent: number | null;
+  /** Dönemin en düşük indirimli geceliği ve o gecenin indirimsiz fiyatı (TRY kuruş). */
+  nightlyMinor: number;
+  baseNightlyMinor: number;
 }
 
 /**
@@ -197,10 +200,13 @@ export async function upcomingDiscounts(
         continue;
       const percents = new Set(ranges.map(percentOff));
       const [percent] = percents;
+      const cheapest = ranges.reduce((a, b) => (b.nightly < a.nightly ? b : a));
       out.set(id, {
         firstNight: first.start,
         lastNight: addDays(last.end, -1),
         percent: percents.size === 1 && percent ? percent : null,
+        nightlyMinor: cheapest.nightly,
+        baseNightlyMinor: cheapest.base ?? cheapest.nightly,
       });
       break;
     }
