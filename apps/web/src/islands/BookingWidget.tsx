@@ -136,7 +136,13 @@ export default function BookingWidget(props: Props) {
     for (const v of nightly.values()) if (min === null || v < min) min = v;
     return min;
   }, [nightly]);
-  const isDeal = useCallback((day: CalendarDate) => deals.has(day), [deals]);
+  const oldPriceOf = useCallback(
+    (day: CalendarDate) => {
+      const v = deals.get(day);
+      return v === undefined ? null : money(v);
+    },
+    [deals, money],
+  );
   const priceOf = useCallback(
     (day: CalendarDate) => {
       const v = nightly.get(day);
@@ -412,7 +418,7 @@ export default function BookingWidget(props: Props) {
                   onMonth={setMonth}
                   onSelect={onSelect}
                   priceOf={nightly.size ? priceOf : undefined}
-                  isDeal={isDeal}
+                  oldPriceOf={oldPriceOf}
                   hideLegend
                 />
               ) : null}

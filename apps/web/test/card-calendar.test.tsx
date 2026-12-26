@@ -129,6 +129,7 @@ describe("karttan açılan takvim", () => {
     const deal = await day("2027-06-21");
     expect(deal.className).toContain("is-deal");
     expect(deal.getAttribute("aria-label")).toContain("indirimli");
+    expect(deal.querySelector("s")?.textContent).toMatch(/5\.000/);
     expect((await day("2027-06-18")).className).not.toContain("is-deal");
     expect(screen.getByText("İndirimli")).toBeTruthy();
   });

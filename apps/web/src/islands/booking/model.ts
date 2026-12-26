@@ -267,15 +267,15 @@ export function initialSelection(checkIn: string | null, checkOut: string | null
   return { checkIn: null, checkOut: null };
 }
 
-/** Takvimde gün altındaki gecelik fiyatlar ve indirimli geceler (indirimsiz fiyatı bildirilenler). */
+/** Takvimde gün altındaki gecelik fiyatlar ve indirimli gecelerin indirimsiz fiyatı. */
 export function nightlyMaps(ranges: Availability["nightly"]) {
   const price = new Map<string, number>();
-  const deals = new Set<string>();
+  const deals = new Map<string, number>();
   for (const r of ranges ?? []) {
     const end = calendarDate(r.checkOut);
     for (let d = calendarDate(r.checkIn); compareDates(d, end) < 0; d = addDays(d, 1)) {
       price.set(d, r.nightlyMinor);
-      if (r.baseNightlyMinor) deals.add(d);
+      if (r.baseNightlyMinor) deals.set(d, r.baseNightlyMinor);
     }
   }
   return { price, deals };

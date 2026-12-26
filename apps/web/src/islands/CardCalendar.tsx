@@ -108,7 +108,13 @@ export function CardCalendar(props: Props) {
   }, [cal, month, selection.checkIn]);
 
   const { price: nightly, deals } = useMemo(() => nightlyMaps(data?.nightly), [data]);
-  const isDeal = useCallback((day: CalendarDate) => deals.has(day), [deals]);
+  const oldPriceOf = useCallback(
+    (day: CalendarDate) => {
+      const v = deals.get(day);
+      return v === undefined ? null : money(v);
+    },
+    [deals, money],
+  );
   const priceOf = useCallback(
     (day: CalendarDate) => {
       const v = nightly.get(day);
@@ -285,7 +291,7 @@ export function CardCalendar(props: Props) {
                 onMonth={setMonth}
                 onSelect={onSelect}
                 priceOf={nightly.size ? priceOf : undefined}
-                isDeal={isDeal}
+                oldPriceOf={oldPriceOf}
                 hideLegend
               />
             ) : failed ? null : (

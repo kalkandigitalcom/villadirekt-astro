@@ -40,8 +40,8 @@ interface Props {
   onSelect: (day: CalendarDate) => void;
   /** Gecelik fiyat (gün altına yazılır; bilgi amaçlı). Yoksa gösterilmez. */
   priceOf?: ((day: CalendarDate) => string | null) | undefined;
-  /** İndirimli gece mi (fiyat işaretli yazılır, adında okunur). */
-  isDeal?: ((day: CalendarDate) => boolean) | undefined;
+  /** İndirimli gecenin eski fiyatı (üstü çizili yazılır; gün adında "indirimli" okunur). */
+  oldPriceOf?: ((day: CalendarDate) => string | null) | undefined;
   /** Gösterge (lejant) gizlensin mi (açılır pencere kendi göstergesini çizer). */
   hideLegend?: boolean | undefined;
   /** Ay başlığının düzeyi (sayfadaki başlık sırasına göre; varsayılan h3). */
@@ -58,7 +58,7 @@ function toDate(day: CalendarDate): Date {
 export function Calendar(props: Props) {
   const { locale, cal, selection, month, months, lastMonth, focus, onFocus, onMonth, onSelect } =
     props;
-  const { priceOf, isDeal, hideLegend } = props;
+  const { priceOf, oldPriceOf, hideLegend } = props;
   const Title = props.titleTag ?? "h3";
   const L = t(locale);
   const tag = localeTag(locale);
@@ -214,15 +214,15 @@ export function Calendar(props: Props) {
                         const split =
                           s.split && !selected && s.kind !== "in-range" ? s.split : null;
                         const pendingHalf = split && (s.am === "pending" || s.pm === "pending");
-                        const deal =
-                          !s.closedNight && s.kind !== "past" && (isDeal?.(day) ?? false);
+                        const oldPrice =
+                          !s.closedNight && s.kind !== "past" ? (oldPriceOf?.(day) ?? null) : null;
                         const label = [
                           fmtDay.format(toDate(day)),
                           roleText(s),
                           s.split ? splitText(s) : null,
                           s.pending && splitText(s) !== L.dayPending ? L.dayPending : null,
                           s.split && s.pm === "booked" ? null : problemText(s),
-                          deal ? L.dayDeal : null,
+                          oldPrice ? L.dayDeal : null,
                         ]
                           .filter(Boolean)
                           .join(", ");
@@ -235,7 +235,7 @@ export function Calendar(props: Props) {
                             <button
                               type="button"
                               data-day={day}
-                              className={`cal-day ${s.kind}${s.night ? ` night-${s.night}` : ""}${s.pending && !split ? " night-pending" : ""}${split ? ` split-${split}` : ""}${pendingHalf && s.am === "pending" ? " am-pending" : ""}${pendingHalf && s.pm === "pending" ? " pm-pending" : ""}${day === cal.today ? " today" : ""}${deal ? " is-deal" : ""}`}
+                              className={`cal-day ${s.kind}${s.night ? ` night-${s.night}` : ""}${s.pending && !split ? " night-pending" : ""}${split ? ` split-${split}` : ""}${pendingHalf && s.am === "pending" ? " am-pending" : ""}${pendingHalf && s.pm === "pending" ? " pm-pending" : ""}${day === cal.today ? " today" : ""}${oldPrice ? " is-deal" : ""}`}
                               title={split ? (splitText(s) ?? undefined) : undefined}
                               tabIndex={day === focus ? 0 : -1}
                               aria-label={label}
@@ -248,6 +248,11 @@ export function Calendar(props: Props) {
                               onKeyDown={(e) => onKeyDown(e, day)}
                             >
                               <span className="cal-num">{Number(day.slice(8))}</span>
+                              {oldPrice ? (
+                                <s className="cal-old" aria-hidden="true">
+                                  {oldPrice}
+                                </s>
+                              ) : null}
                               {priceOf && s.kind !== "past" && !s.closedNight ? (
                                 <span className="cal-price" aria-hidden="true">
                                   {priceOf(day)}

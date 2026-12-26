@@ -6232,3 +6232,33 @@ html.sx-lock {
   color: var(--deal);
   font-weight: 700;
 }
+.cal-old {
+  color: var(--text);
+  font-size: 0.64rem;
+  line-height: 1.1;
+  text-decoration: line-through 1px var(--old-price);
+  white-space: nowrap;
+}
+.cal-day.check-in .cal-old,
+.cal-day.check-out .cal-old {
+  color: #fff;
+}
+.cal-day.is-deal {
+  gap: 2px;
+}
+/* Telefonda gün dar: zemin yerine yeşil yazı (etiketler birbirine binmesin). */
+@media (max-width: 720px) {
+  .cal-old {
+    font-size: 0.56rem;
+  }
+  .cal-day.is-deal .cal-price {
+    padding: 0;
+    background: none;
+    color: var(--deal);
+    font-size: 0.62rem;
+  }
+  .cal-day.is-deal.check-in .cal-price,
+  .cal-day.is-deal.check-out .cal-price {
+    color: #86efac;
+  }
+}
