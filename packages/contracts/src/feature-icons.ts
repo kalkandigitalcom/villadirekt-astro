@@ -45,7 +45,7 @@ export const FEATURE_ICONS = {
   },
   droplets: {
     label: "Su",
-    keywords: ["su", "water", "sauna"],
+    keywords: ["su", "water"],
     svg: '<path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>',
   },
   "thermometer-sun": {
@@ -557,7 +557,118 @@ export const DEFAULT_FEATURE_ICON: FeatureIconKey = "circle-check";
 export const isFeatureIconKey = (value: unknown): value is FeatureIconKey =>
   typeof value === "string" && Object.hasOwn(FEATURE_ICONS, value);
 
-const norm = (s: string) => s.toLocaleLowerCase("tr").normalize("NFC");
+/** Almanca ve İngilizce adlar için ek anahtar kelimeler (katalog adları dile göre gelir; ikon her dilde aynı olsun). */
+const FOREIGN_KEYWORDS: Partial<Record<FeatureIconKey, readonly string[]>> = {
+  "waves-horizontal": ["meer", "strand", "meerblick", "sea view"],
+  "waves-arrow-up": [
+    "beheizt",
+    "beheizter innenpool",
+    "beheizter pool",
+    "heated pool",
+    "heated indoor pool",
+    "poolheizung",
+  ],
+  "waves-ladder": ["schwimmbad"],
+  bath: [
+    "whirlpool",
+    "jacuzzi",
+    "hamam",
+    "hammam",
+    "badewanne",
+    "hot tub",
+    "türkisches bad",
+    "turkish bath",
+    "türk hamamı",
+  ],
+  "shower-head": ["dusche", "shower"],
+  droplet: ["wasser", "water", "wasserverbrauch", "su kullanımı"],
+  "thermometer-sun": ["dampfbad", "steam room"],
+  "tree-pine": ["naturblick", "wald", "forest", "nature view"],
+  "flower-2": ["garten", "garden"],
+  sprout: ["gartenpflege", "garden maintenance", "garden care"],
+  mountain: ["bergblick", "mountain view"],
+  sun: ["terrasse", "terrace"],
+  umbrella: ["sonnenschirm"],
+  armchair: ["gartenmöbel", "möbel", "furniture"],
+  sofa: ["wohnzimmer", "sitzecke", "living room"],
+  "panels-top-left": ["balcony"],
+  flame: ["grill", "barbecue", "gas", "gaz kullanımı", "tüp gaz"],
+  heater: ["heizung", "kamin", "heating", "fireplace"],
+  "air-vent": ["klimaanlage", "air conditioning"],
+  wifi: ["wlan", "internet"],
+  tv: ["fernseher", "television"],
+  "monitor-play": ["kino", "kinoraum", "cinema", "sinema"],
+  "gamepad-2": ["spielkonsole", "playstation"],
+  baby: [
+    "baby",
+    "babys",
+    "kinderbett",
+    "hochstuhl",
+    "kinderfreundlich",
+    "child friendly",
+    "child-friendly",
+  ],
+  "face-slightly-smiling": ["kinderspielplatz", "spielplatz", "playground"],
+  "toy-brick": ["spielzeug", "toys"],
+  dumbbell: ["fitness", "fitnessraum", "gym"],
+  bike: ["fahrrad", "bicycle"],
+  "table-2": [
+    "tischtennis",
+    "tischfußball",
+    "billard",
+    "billiard",
+    "langırt",
+    "foosball",
+    "table tennis",
+    "pool table",
+    "table football",
+  ],
+  car: ["parkplatz", "parking", "garage"],
+  "plug-zap": ["wallbox", "ladestation", "ev charger"],
+  zap: ["tüpgaz", "strom", "stromverbrauch", "electricity", "generator", "elektrik kullanımı"],
+  "shield-check": ["sicherheit", "security"],
+  cctv: ["überwachungskamera"],
+  utensils: ["küche", "kitchen", "geschirrspüler", "dishwasher"],
+  microwave: ["mikrowelle"],
+  refrigerator: ["kühlschrank", "fridge", "haushaltsgeräte", "appliances", "beyaz eşya"],
+  coffee: ["kaffeemaschine", "kaffee"],
+  "washing-machine": ["waschmaschine", "washing machine"],
+  shirt: ["bügeleisen", "bügelbrett"],
+  wind: ["haartrockner", "föhn", "hair dryer", "hairdryer"],
+  sparkles: ["reinigung", "endreinigung", "cleaning"],
+  bed: ["handtücher", "bettwäsche", "towels", "linen"],
+  "eye-off": [
+    "blickgeschützt",
+    "blickgeschützter",
+    "sichtgeschützt",
+    "sichtgeschützter",
+    "secluded",
+    "privatsphäre",
+  ],
+  accessibility: ["barrierefrei", "rollstuhl", "wheelchair"],
+  dog: ["haustier", "haustiere", "pets"],
+  "cigarette-off": ["rauchen", "raucher", "smoking"],
+  "volume-x": ["ruhig", "ruhige", "quiet"],
+  "map-pin": ["zentral", "zentrale lage", "central location"],
+  plane: ["flughafen", "airport"],
+  "ear-off": ["lärm", "noise"],
+  hospital: ["krankenhaus"],
+  pill: ["apotheke"],
+  "shopping-cart": ["supermarkt", "supermarket"],
+  anchor: ["hafen", "harbour"],
+  heart: ["flitterwochen"],
+  "party-popper": ["party", "partys", "parties", "veranstaltung"],
+  users: ["gäste", "guests", "männergruppen", "gruppen", "groups"],
+};
+
+/** Küçük harf; "I" ile "ı/i" ayrımı atılır ("Internet" ile "internet" aynı sayılır). */
+const norm = (s: string) => s.toLocaleLowerCase("tr").normalize("NFC").replaceAll("ı", "i");
+
+/** Kısa kelimeler ("gaz", "ses", "bar") yalnız sözcük başında aranır; uzunlar birleşik sözcüğün içinde de bulunur. */
+const contains = (name: string, keyword: string) =>
+  /^\p{L}{1,3}$/u.test(keyword)
+    ? ` ${name.replace(/[^\p{L}\p{N}]+/gu, " ")}`.includes(` ${keyword}`)
+    : name.includes(keyword);
 
 /**
  * Özellik adından ikon önerisi: adın içinde geçen EN UZUN anahtar kelimenin ikonu (ör. "Isıtmalı havuz" →
@@ -571,9 +682,9 @@ export function suggestFeatureIcon(
   let best: FeatureIconKey = fallback;
   let bestLen = 0;
   for (const key of FEATURE_ICON_KEYS)
-    for (const kw of FEATURE_ICONS[key].keywords) {
+    for (const kw of [...FEATURE_ICONS[key].keywords, ...(FOREIGN_KEYWORDS[key] ?? [])]) {
       const k = norm(kw);
-      if (k.length > bestLen && n.includes(k)) {
+      if (k.length > bestLen && contains(n, k)) {
         best = key;
         bestLen = k.length;
       }

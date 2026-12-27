@@ -1,0 +1,241 @@
+/* Villa sayfası: özellikler, fiyata dahil olanlar, ev kuralları */
+.vam {
+  margin-top: 20px;
+  padding: 24px 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: #fff;
+}
+.vam h2 {
+  margin: 0 0 18px;
+}
+.vam ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vam-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px 20px;
+}
+.vam li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  color: var(--deep);
+  line-height: 1.3;
+}
+.vam-ic {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--mist);
+}
+.vam-ic > svg {
+  display: block;
+  max-width: 34px;
+  max-height: 34px;
+}
+.vam-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+.vam-lists .vam {
+  margin-top: 0;
+}
+.vam-list {
+  display: grid;
+  gap: 14px;
+}
+/* Köşe işareti: yeşil tik dahil/izinli, kırmızı çarpı yasak */
+.vam-ic > .vam-mark {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #fff;
+  box-sizing: border-box;
+}
+.vam-mark circle {
+  fill: var(--deal);
+}
+.vam-mark.is-no circle {
+  fill: var(--old-price);
+}
+.vam-mark path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* İlk 12 özellik; kalanı düğmeyle açılır (JS yoksa hepsi görünür ve düğme gizlidir). */
+.vam-grid.is-cut li:nth-child(n + 13) {
+  display: none;
+}
+.vam-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--deep);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vam-more:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.vam-more:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.vam-more svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vam-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+@media (scripting: none) {
+  .vam-grid.is-cut li:nth-child(n + 13) {
+    display: flex;
+  }
+  .vam-more {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .vam {
+    padding: 22px 18px;
+  }
+  .vam-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 12px;
+  }
+  .vam-grid li {
+    gap: 10px;
+    font-size: 0.95rem;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+  .vam-grid .vam-ic {
+    width: 40px;
+    height: 40px;
+  }
+  .vam-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vam li {
+    --d: 0s;
+  }
+  .vam li:nth-child(2) {
+    --d: 0.05s;
+  }
+  .vam li:nth-child(3) {
+    --d: 0.1s;
+  }
+  .vam li:nth-child(4) {
+    --d: 0.15s;
+  }
+  .vam li:nth-child(5) {
+    --d: 0.2s;
+  }
+  .vam li:nth-child(6) {
+    --d: 0.25s;
+  }
+  .vam li:nth-child(7) {
+    --d: 0.3s;
+  }
+  .vam li:nth-child(8) {
+    --d: 0.35s;
+  }
+  .vam li:nth-child(9) {
+    --d: 0.4s;
+  }
+  .vam li:nth-child(10) {
+    --d: 0.45s;
+  }
+  .vam li:nth-child(11) {
+    --d: 0.5s;
+  }
+  .vam li:nth-child(12) {
+    --d: 0.55s;
+  }
+  .vam-ic {
+    transition:
+      opacity 0.35s ease var(--d),
+      transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) var(--d);
+  }
+  .is-waiting .vam-ic {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+  .vam-mark {
+    transition: transform 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) calc(var(--d) + 0.35s);
+  }
+  .is-waiting .vam-mark {
+    transform: scale(0);
+  }
+  .vam-mark path {
+    stroke-dasharray: 1;
+    transition: stroke-dashoffset 0.35s ease calc(var(--d) + 0.6s);
+  }
+  .is-waiting .vam-mark path {
+    stroke-dashoffset: 1;
+  }
+  .vam-grid:not(.is-cut) li:nth-child(n + 13) .vam-ic {
+    animation: vam-in 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .vam-more {
+    transition:
+      background 0.25s ease,
+      color 0.25s ease;
+  }
+  .vam-more svg {
+    transition: transform 0.3s ease;
+  }
+  .vam li:hover .vam-ic > svg:first-child {
+    animation: vam-wiggle 0.5s ease;
+  }
+}
+@keyframes vam-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+}
+@keyframes vam-wiggle {
+  30% {
+    transform: rotate(-12deg) scale(1.12);
+  }
+  65% {
+    transform: rotate(9deg) scale(1.08);
+  }
+}

@@ -9,6 +9,7 @@ import VillaFacts from "../components/VillaFacts.astro";
 import VillaRooms from "../components/VillaRooms.astro";
 import VillaPools from "../components/VillaPools.astro";
 import VillaPrices from "../components/VillaPrices.astro";
+import VillaAmenities from "../components/VillaAmenities.astro";
 import VillaReviews from "../components/VillaReviews.astro";
 import BookingWidget from "../islands/BookingWidget.tsx";
 import { sitePath } from "@villa/domain";
@@ -28,20 +29,8 @@ const fmtDistance = (n: number) => new Intl.NumberFormat(locale, { maximumFracti
 // Açıklamanın ilk paragrafı kısaysa giriş yazısı gibi büyük dizilir.
 const firstPara = /^\s*<p>([\s\S]*?)<\/p>/.exec(data.descriptionHtml ?? "")?.[1]?.replace(/<[^>]+>/g, "") ?? "";
 const leadIntro = firstPara.length > 0 && firstPara.length <= 420;
-// Özellik ikonları: kayıtlı ikon (yoksa addan öneri), renk ve boyut site ayarından. SVG kendi kodumuzdan üretilir.
+// Mesafe ikonları: kayıtlı ikon (yoksa addan öneri), renk ve boyut site ayarından. SVG kendi kodumuzdan üretilir.
 const iconStyle = data.featureIconStyle ?? DEFAULT_FEATURE_ICON_STYLE;
-const featureList = (data.featureItems ?? data.features.map((name) => ({ name, icon: "" }))).map((f) => ({
-  name: f.name,
-  svg: featureIconSvg(featureIconFor(f.icon, f.name), iconStyle),
-}));
-// Fiyata dahil ve ev kuralları: aynı ikon dili (eşleşme yoksa tik / bilgi).
-const withIcons = (items: { name: string; icon: string }[] | undefined, plain: string[], kind: keyof typeof CATALOG_ICON_FALLBACK) =>
-  (items ?? plain.map((name) => ({ name, icon: "" }))).map((x) => ({
-    name: x.name,
-    svg: featureIconSvg(featureIconFor(x.icon, x.name, CATALOG_ICON_FALLBACK[kind]), iconStyle),
-  }));
-const inclusionList = withIcons(data.inclusionItems, data.inclusions, "price-inclusions");
-const ruleList = withIcons(data.ruleItems, data.rules, "house-rules");
 const distanceList = data.distances.map((d) => ({
   title: d.title,
   value: `${fmtDistance(d.value)} ${d.unit}`,
@@ -217,35 +206,7 @@ const dirLinks = data.location
       <VillaRooms data={data} locale={locale} />
       <VillaPools data={data} locale={locale} />
       <VillaPrices data={data} locale={locale} />
-      {featureList.length > 0 && (
-        <section class="vfeatures" aria-labelledby="villa-ozellikler">
-          <h2 id="villa-ozellikler">{L.features}</h2>
-          <ul>
-            {featureList.map((f) => (
-              <li>
-                <span class="vf-icon" set:html={f.svg} />
-                {f.name}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {(inclusionList.length > 0 || ruleList.length > 0) && (
-        <div class="vlists">
-          {inclusionList.length > 0 && (
-            <section class="vlist" aria-labelledby="villa-dahil">
-              <h2 id="villa-dahil">{L.inclusions}</h2>
-              <ul>{inclusionList.map((x) => <li><span class="vf-icon" set:html={x.svg} />{x.name}</li>)}</ul>
-            </section>
-          )}
-          {ruleList.length > 0 && (
-            <section class="vlist" aria-labelledby="villa-kurallar">
-              <h2 id="villa-kurallar">{L.rules}</h2>
-              <ul>{ruleList.map((x) => <li><span class="vf-icon" set:html={x.svg} />{x.name}</li>)}</ul>
-            </section>
-          )}
-        </div>
-      )}
+      <VillaAmenities data={data} locale={locale} />
       {(distanceList.length > 0 || dirLinks) && (
         <section class="vdistances" aria-labelledby="villa-mesafeler">
           <h2 id="villa-mesafeler">{distanceList.length > 0 ? L.distances : L.location}</h2>

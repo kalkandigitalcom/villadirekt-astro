@@ -1,0 +1,103 @@
+---
+import "../styles/villa-amenities.css";
+import { CATALOG_ICON_FALLBACK, DEFAULT_FEATURE_ICON_STYLE, featureIconFor, featureIconSvg } from "@villa/contracts";
+import type { Villa } from "../lib/api.ts";
+import { fill, t } from "../lib/i18n.ts";
+import { ruleTone } from "../lib/rule-tone.ts";
+/**
+ * Villa sayfası: özellikler (ikonlu ızgara; 12'den fazlası "tümünü göster" ile açılır), fiyata dahil olanlar ve ev
+ * kuralları. İkonun köşesindeki işaret: yeşil tik dahil/izinli, kırmızı çarpı yasak; yönü belirsiz kural işaretsizdir.
+ */
+interface Props {
+  data: Villa;
+  locale: string;
+}
+const { data, locale } = Astro.props;
+const L = t(locale);
+const FIRST = 12;
+// İkon rengi ve boyu site ayarından; ayar hiç değiştirilmemişse site mavisi.
+const saved = data.featureIconStyle ?? DEFAULT_FEATURE_ICON_STYLE;
+const style = { ...saved, color: saved.color.toLowerCase() === DEFAULT_FEATURE_ICON_STYLE.color ? "#17699f" : saved.color };
+const icons = (items: { name: string; icon: string }[] | undefined, plain: string[], kind: keyof typeof CATALOG_ICON_FALLBACK) =>
+  (items ?? plain.map((name) => ({ name, icon: "" }))).map((x) => ({
+    name: x.name,
+    svg: featureIconSvg(featureIconFor(x.icon, x.name, CATALOG_ICON_FALLBACK[kind]), style),
+  }));
+const features = icons(data.featureItems, data.features, "features");
+// Yalnız birkaç tane kalıyorsa düğmeye gerek yok.
+const cut = features.length > FIRST + 3 ? FIRST : features.length;
+const inclusions = icons(data.inclusionItems, data.inclusions, "price-inclusions").map((x) => ({ ...x, tone: "yes" as const }));
+const rules = icons(data.ruleItems, data.rules, "house-rules").map((x) => ({ ...x, tone: ruleTone(x.name) }));
+const lists = [
+  { id: "villa-dahil", title: L.inclusions, items: inclusions },
+  { id: "villa-kurallar", title: L.rules, items: rules },
+].filter((x) => x.items.length > 0);
+---
+
+{features.length > 0 && (
+  <section class="vam" aria-labelledby="villa-ozellikler" data-amenities>
+    <h2 id="villa-ozellikler">{L.features}</h2>
+    <ul class={features.length > cut ? "vam-grid is-cut" : "vam-grid"} id="villa-ozellik-listesi">
+      {features.map((f) => <li><span class="vam-ic" set:html={f.svg} />{f.name}</li>)}
+    </ul>
+    {features.length > cut && (
+      <button type="button" class="vam-more" aria-expanded="false" aria-controls="villa-ozellik-listesi" data-more={fill(L.featuresAll, { n: features.length })} data-less={L.featuresLess}>
+        <span>{fill(L.featuresAll, { n: features.length })}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+    )}
+  </section>
+)}
+{lists.length > 0 && (
+  <div class="vam-lists">
+    {lists.map((x) => (
+      <section class="vam" aria-labelledby={x.id} data-amenities>
+        <h2 id={x.id}>{x.title}</h2>
+        <ul class="vam-list">
+          {x.items.map((r) => (
+            <li>
+              <span class="vam-ic">
+                <Fragment set:html={r.svg} />
+                {r.tone && (
+                  <svg class={r.tone === "yes" ? "vam-mark" : "vam-mark is-no"} viewBox="0 0 20 20" aria-hidden="true">
+                    <circle cx="10" cy="10" r="9" />
+                    <path pathLength="1" d={r.tone === "yes" ? "m5.8 10.3 2.9 2.9 5.6-6" : "m6.5 6.5 7 7M13.5 6.5l-7 7"} />
+                  </svg>
+                )}
+              </span>
+              {r.name}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+)}
+
+<script>
+  for (const b of document.querySelectorAll<HTMLButtonElement>(".vam-more"))
+    b.addEventListener("click", () => {
+      const open = b.getAttribute("aria-expanded") !== "true";
+      b.setAttribute("aria-expanded", String(open));
+      b.previousElementSibling?.classList.toggle("is-cut", !open);
+      const label = b.querySelector("span");
+      if (label) label.textContent = (open ? b.dataset["less"] : b.dataset["more"]) ?? "";
+      if (!open) b.scrollIntoView({ block: "nearest" });
+    });
+  // Bölüm ekrana girince ikonlar sırayla belirir. JS yoksa hazır hâliyle durur.
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries)
+        if (e.isIntersecting) {
+          e.target.classList.remove("is-waiting");
+          io.unobserve(e.target);
+        }
+    },
+    { rootMargin: "0px 0px -15% 0px" },
+  );
+  for (const el of document.querySelectorAll("[data-amenities]"))
+    if (el.getBoundingClientRect().top > innerHeight) {
+      el.classList.add("is-waiting");
+      io.observe(el);
+    }
+</script>

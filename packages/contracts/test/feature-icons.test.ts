@@ -68,3 +68,46 @@ describe("özellik ikonları", () => {
     expect(featureIconSvg("wifi", { color: "red;x", size: 20 })).toContain('stroke="#5f5a54"');
   });
 });
+
+describe("Almanca ve İngilizce adlar", () => {
+  it.each([
+    ["WLAN", "wifi"],
+    ["Haartrockner", "wind"],
+    ["Türkisches Bad", "bath"],
+    ["Kinderspielplatz", "face-slightly-smiling"],
+    ["Tischfußball", "table-2"],
+    ["Tischtennis", "table-2"],
+    ["Fitnessraum", "dumbbell"],
+    ["Whirlpool", "bath"],
+    ["Generator", "zap"],
+    ["Geräumiger Garten", "flower-2"],
+    ["Zentrale Lage", "map-pin"],
+    ["Außenparkplatz", "car"],
+    ["Sauna", "thermometer-sun"],
+    ["Kinoraum", "monitor-play"],
+    ["Grill", "flame"],
+    ["Billard", "table-2"],
+    ["Blickgeschützter Pool", "eye-off"],
+    ["Doppel-Whirlpool", "bath"],
+    ["Handtücher / Bettwäsche", "bed"],
+    ["Beheizter Innenpool", "waves-arrow-up"],
+    ["Haushaltsgeräte", "refrigerator"],
+    ["Reinigung bei Ankunft", "sparkles"],
+    ["Pool- & Gartenpflege", "sprout"],
+    ["Internet", "wifi"],
+    ["Wasserverbrauch", "droplet"],
+    ["Stromverbrauch", "zap"],
+    ["Gas", "flame"],
+    ["Rauchen in Innenräumen nicht erlaubt", "cigarette-off"],
+    ["Keine Haustiere erlaubt", "dog"],
+    ["Keine Partys erlaubt", "party-popper"],
+    ["Keine zusätzlichen Gäste erlaubt", "users"],
+    ["Für Babys geeignet (0–2)", "baby"],
+    ["Kinderfreundlich (2–12)", "baby"],
+    ["Keine Männergruppen erlaubt", "users"],
+    ["Hair dryer", "wind"],
+    ["Barrierefrei", "accessibility"],
+  ])("%s → %s", (name, icon) => {
+    expect(featureIconFor("", name)).toBe(icon);
+  });
+});
