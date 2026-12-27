@@ -1,0 +1,243 @@
+/* Villa görselleri (features/villas/images.tsx). Renkler fotoğrafın üstünde durduğu için temadan bağımsızdır. */
+/* Fotoğraf kartı: fotoğraf bütün kartı kaplar, etiket ve düğmeler üstünde durur. */
+.g-fig {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--kd-raise);
+  isolation: isolate;
+  transition:
+    box-shadow 0.25s var(--ease-out),
+    transform 0.45s var(--ease-spring);
+}
+.g-fig > img,
+.g-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.g-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--kd-muted);
+  font-size: 0.9rem;
+}
+.g-top {
+  position: absolute;
+  inset: 10px 10px auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.g-order,
+.g-cover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(4, 10, 28, 0.66);
+  color: #fff;
+  font: 700 0.82rem / 1 var(--font-display);
+}
+.g-cover {
+  padding: 0 14px 0 11px;
+  background: #ffd43b;
+  color: #0b1b3f;
+}
+.g-state {
+  position: absolute;
+  top: 52px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(4, 10, 28, 0.78);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.g-state.is-bad {
+  background: #b8232f;
+}
+/* Düğmeler: fare varken üstüne gelince ya da klavyeyle odaklanınca, dokunmatikte her zaman. */
+.g-meta {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 44px 10px 10px;
+  background: linear-gradient(to top, rgba(4, 10, 28, 0.82), rgba(4, 10, 28, 0.5) 55%, transparent);
+}
+.g-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  /* Yazılı düğmeler üstte, yuvarlaklar altta kendi satırında. */
+  order: -1;
+  flex-basis: 100%;
+}
+.g-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0b1b3f;
+  font: 600 0.82rem / 1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.45s var(--ease-spring),
+    background-color 0.2s var(--ease-out),
+    color 0.2s var(--ease-out);
+}
+.g-btn.is-round {
+  width: 34px;
+  padding: 0;
+}
+.g-btn:hover:not(:disabled) {
+  background: #fff;
+  transform: translateY(-1px);
+}
+.g-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.g-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.g-btn:focus-visible {
+  outline: 3px solid #7fa6ff;
+  outline-offset: 2px;
+}
+.g-btn.is-missing {
+  background: #ffe9a8;
+}
+.g-btn.is-delete {
+  margin-left: auto;
+}
+.g-btn.is-delete:hover {
+  background: #c62f3d;
+  color: #fff;
+}
+.g-btn .lid {
+  transform-origin: 20px 6px;
+}
+.g-btn.is-delete:hover .lid {
+  transform: rotate(24deg) translateY(-1px);
+}
+.g-hint .on-mouse {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .g-hint .on-touch {
+    display: none;
+  }
+  .g-hint .on-mouse {
+    display: inline;
+  }
+  .g-meta {
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+      opacity 0.2s var(--ease-out),
+      transform 0.35s var(--ease-out);
+  }
+  .g-item:hover .g-meta,
+  .g-item:has(:focus-visible) .g-meta {
+    opacity: 1;
+    transform: none;
+  }
+  .is-dragging .g-meta {
+    opacity: 0 !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .g-fig > img {
+    transition: transform 0.7s var(--ease-out);
+  }
+  .g-item:hover .g-fig > img {
+    transform: scale(1.04);
+  }
+}
+
+/* Fotoğraf seçimi: yuvarlak işaret; seçilince mavi dolar. */
+input.g-check {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgba(4, 10, 28, 0.4);
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    background-color 0.2s var(--ease-out),
+    transform 0.45s var(--ease-spring);
+}
+input.g-check::after {
+  content: "";
+  width: 7px;
+  height: 12px;
+  margin-top: -3px;
+  border: solid #fff;
+  border-width: 0 2.5px 2.5px 0;
+  opacity: 0;
+  transform: rotate(45deg) scale(0.3);
+  transition:
+    opacity 0.15s var(--ease-out),
+    transform 0.4s var(--ease-spring);
+}
+input.g-check:hover {
+  transform: scale(1.08);
+}
+input.g-check:checked {
+  background: #2457e6;
+}
+input.g-check:checked::after {
+  opacity: 1;
+  transform: rotate(45deg);
+}
+input.g-check:focus-visible {
+  outline: 3px solid #7fa6ff;
+  outline-offset: 2px;
+}
+.g-item {
+  transition: opacity 0.2s var(--ease-out);
+}
+.g-item[draggable="true"] .g-fig {
+  cursor: grab;
+}
+.g-item.is-dragging {
+  opacity: 0.4;
+}
+.g-item.is-dragging .g-fig {
+  transform: scale(0.95);
+}
+.g-item.is-over .g-fig {
+  box-shadow: 0 0 0 5px var(--kd-teal);
+}
+.g-item.is-selected .g-fig {
+  box-shadow: 0 0 0 4px var(--kd-blue);
+}

@@ -4791,58 +4791,6 @@ a.inq-chip:hover {
   padding: 0;
   list-style: none;
 }
-.g-fig {
-  position: relative;
-  margin: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid var(--kd-line);
-  background: var(--kd-panel);
-}
-.g-item.is-cover .g-fig {
-  border-color: color-mix(in srgb, var(--kd-ok) 60%, transparent);
-  box-shadow: 0 0 0 2px var(--kd-tint-ok);
-}
-.g-fig img,
-.g-placeholder {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  display: block;
-  background: var(--kd-raise);
-}
-.g-placeholder {
-  display: grid;
-  place-items: center;
-  color: var(--kd-muted);
-  font-size: 0.86rem;
-}
-.g-order {
-  position: absolute;
-  left: 8px;
-  top: 8px;
-  display: grid;
-  place-items: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 6px;
-  border-radius: 8px;
-  font: 700 0.76rem / 1 var(--font-display);
-  color: #fff;
-  background: rgba(4, 10, 28, 0.72);
-  backdrop-filter: blur(4px);
-}
-.g-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding: 8px;
-}
-
 /* Fiyat kapsaması */
 .price-cover {
   border-radius: 18px;
@@ -9223,28 +9171,6 @@ fieldset.fee-card {
 .g-hint {
   margin-left: auto;
   font-size: 0.85rem;
-}
-.g-check {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  z-index: 1;
-  box-shadow: 0 0 0 3px rgba(4, 10, 28, 0.35);
-  border-radius: 4px;
-}
-.g-item[draggable="true"] .g-fig {
-  cursor: grab;
-}
-.g-item.is-dragging {
-  opacity: 0.45;
-}
-.g-item.is-over .g-fig {
-  border-color: var(--kd-blue);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kd-blue) 35%, transparent);
-}
-.g-item.is-selected .g-fig {
-  border-color: var(--kd-blue);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--kd-blue) 45%, transparent);
 }
 .g-move {
   display: inline-flex;

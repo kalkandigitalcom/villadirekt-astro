@@ -351,9 +351,3 @@ svg[data-icon="trash"] .lid {
     transform: translateX(100%);
   }
 }
-
-/* Fotoğraf kartı: beş küçük düğme tek satıra sığsın. */
-.g-meta .btn-sm {
-  gap: 5px;
-  padding-inline: 7px;
-}

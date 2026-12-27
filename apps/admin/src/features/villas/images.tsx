@@ -1,7 +1,8 @@
+import "../../gallery.css";
 import { useEffect, useRef, useState } from "react";
 import { EmptyState } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { Badge, Button, Card, Modal, TextField } from "../../components/ui.tsx";
+import { Button, Card, Modal, TextField } from "../../components/ui.tsx";
 import { del, errorMessage, patch, post, put } from "../../lib/api.ts";
 import { useCan, useMe } from "../../lib/auth.ts";
 import { useAction } from "../../lib/mutation.ts";
@@ -394,14 +395,20 @@ export function VillaImages({
                 ) : null}
                 {can("media.update") && images.length > 1 ? (
                   <span className="g-hint muted">
-                    Sıralamak için görselleri sürükleyip bırakın.
+                    <span className="on-mouse">
+                      Düğmeler için fotoğrafın üstüne gelin, sıralamak için sürükleyip bırakın.
+                    </span>
+                    <span className="on-touch">Sıralamak için ok düğmelerini kullanın.</span>
                   </span>
                 ) : null}
               </div>
             ) : null}
             <ol className="gallery">
               {shown.map((img, idx) => {
-                const src = img.variants.find((v) => v.width <= 640)?.url ?? img.variants[0]?.url;
+                // Tarayıcı kutunun boyuna yeten dosyayı seçer (kapak iki kat büyük).
+                const sizes = [...img.variants].sort((a, b) => a.width - b.width);
+                const src = (sizes.find((v) => v.width >= 480) ?? sizes.at(-1))?.url;
+                const noAlt = img.status === "ready" && !img.alts["tr"];
                 const sortable = can("media.update") && shown.length > 1;
                 return (
                   <li
@@ -430,20 +437,15 @@ export function VillaImages({
                     }}
                   >
                     <figure className="g-fig">
-                      <span className="g-order" aria-label={`Sıra ${idx + 1}`}>
-                        {idx + 1}
-                      </span>
-                      {can("media.delete") ? (
-                        <input
-                          type="checkbox"
-                          className="g-check"
-                          aria-label={`${idx + 1}. görseli seç`}
-                          checked={selected.has(img.id)}
-                          onChange={() => toggle(img.id)}
-                        />
-                      ) : null}
                       {src ? (
-                        <img src={src} alt={img.alts["tr"] ?? ""} loading="lazy" />
+                        <img
+                          src={src}
+                          srcSet={sizes.map((v) => `${v.url} ${v.width}w`).join(", ")}
+                          sizes={img.isCover ? "(max-width: 900px) 100vw, 620px" : "340px"}
+                          alt={img.alts["tr"] ?? ""}
+                          loading="lazy"
+                          draggable={false}
+                        />
                       ) : (
                         <div className="g-placeholder">
                           {img.status === "failed"
@@ -453,64 +455,91 @@ export function VillaImages({
                               : "İşleniyor"}
                         </div>
                       )}
+                      <div className="g-top">
+                        <span className="g-order" aria-label={`Sıra ${idx + 1}`}>
+                          {idx + 1}
+                        </span>
+                        {img.isCover ? (
+                          <span className="g-cover">
+                            <Icon name="star" size={14} /> Kapak
+                          </span>
+                        ) : null}
+                        {can("media.delete") ? (
+                          <input
+                            type="checkbox"
+                            className="g-check"
+                            aria-label={`${idx + 1}. görseli seç`}
+                            checked={selected.has(img.id)}
+                            onChange={() => toggle(img.id)}
+                          />
+                        ) : null}
+                      </div>
+                      {img.status !== "ready" ? (
+                        <p
+                          className={`g-state ${img.status === "failed" || abandoned(img) ? "is-bad" : ""}`}
+                        >
+                          {img.status === "failed"
+                            ? (img.errorMessage ?? "Hata")
+                            : abandoned(img)
+                              ? "Yarım kalmış yükleme"
+                              : "İşleniyor"}
+                        </p>
+                      ) : null}
                       <figcaption className="g-meta">
-                        {img.status === "ready" && !img.alts["tr"] ? (
-                          <Badge tone="warning">Alt metin yok</Badge>
-                        ) : null}
-                        {img.isCover ? <Badge tone="success">Kapak</Badge> : null}
-                        {img.status !== "ready" ? (
-                          <Badge
-                            tone={img.status === "failed" || abandoned(img) ? "danger" : "warning"}
-                          >
-                            {img.status === "failed"
-                              ? (img.errorMessage ?? "Hata")
-                              : abandoned(img)
-                                ? "Yarım kalmış yükleme"
-                                : "İşleniyor"}
-                          </Badge>
-                        ) : null}
                         {can("media.update") ? (
                           <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
+                            <button
+                              type="button"
+                              className="g-btn is-round"
                               aria-label="Sola taşı"
+                              title="Sola taşı"
                               disabled={idx === 0}
                               onClick={() => move(idx, -1)}
                             >
                               <Icon name="chevron-left" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
+                            </button>
+                            <button
+                              type="button"
+                              className="g-btn is-round"
                               aria-label="Sağa taşı"
+                              title="Sağa taşı"
                               disabled={idx === shown.length - 1}
                               onClick={() => move(idx, 1)}
                             >
                               <Icon name="chevron-right" />
-                            </Button>
-                            {!img.isCover && img.status === "ready" ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => cover.mutate(img.id)}
-                              >
-                                Kapak yap
-                              </Button>
-                            ) : null}
-                            <Button size="sm" variant="ghost" onClick={() => setAltFor(img)}>
-                              Alt metin
-                            </Button>
+                            </button>
                           </>
                         ) : null}
                         {can("media.delete") ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
+                          <button
+                            type="button"
+                            className="g-btn is-round is-delete"
+                            aria-label="Sil"
+                            title="Sil"
                             onClick={() => confirm("Görsel silinsin mi?") && remove.mutate(img.id)}
                           >
-                            Sil
-                          </Button>
+                            <Icon name="trash" />
+                          </button>
+                        ) : null}
+                        {can("media.update") ? (
+                          <span className="g-words">
+                            {!img.isCover && img.status === "ready" ? (
+                              <button
+                                type="button"
+                                className="g-btn"
+                                onClick={() => cover.mutate(img.id)}
+                              >
+                                <Icon name="star" size={14} /> Kapak yap
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className={`g-btn ${noAlt ? "is-missing" : ""}`}
+                              onClick={() => setAltFor(img)}
+                            >
+                              {noAlt ? "Alt metin ekle" : "Alt metin"}
+                            </button>
+                          </span>
                         ) : null}
                       </figcaption>
                     </figure>

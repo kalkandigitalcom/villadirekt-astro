@@ -480,18 +480,6 @@
   grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
   gap: 16px;
 }
-.vd .g-fig {
-  border: 0;
-  border-radius: 20px;
-  background: var(--kd-raise);
-}
-.vd .g-meta {
-  padding: 10px 12px 12px;
-}
-/* Alt metin durumu kendi satırında: oklar ve işlemler bölünmesin */
-.vd .g-meta > .badge {
-  margin-inline-end: 100%;
-}
 .vd .dropzone {
   border-radius: 22px;
 }
@@ -499,9 +487,9 @@
   .vd .g-item.is-cover:first-child {
     grid-area: span 2 / span 2;
   }
-  .vd .g-item.is-cover:first-child .g-fig > img {
-    flex: 1;
-    min-height: 0;
+  .vd .g-item.is-cover:first-child :is(.g-fig > img, .g-placeholder) {
+    position: absolute;
+    inset: 0;
     aspect-ratio: auto;
   }
 }

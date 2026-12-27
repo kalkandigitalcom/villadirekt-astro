@@ -1045,7 +1045,7 @@ describe("villa detayı", () => {
     expect(await screen.findByText("Görselleri buraya sürükleyip bırakın")).toBeTruthy();
     const stats = screen.getByLabelText("Görsel durumu");
     expect(within(stats).getByText("hazır", { exact: false })).toBeTruthy();
-    expect(screen.getByText("Alt metin yok")).toBeTruthy();
+    expect(screen.getByText("Alt metin ekle")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Görsel yükle" })).toBeTruthy();
   });
 });
