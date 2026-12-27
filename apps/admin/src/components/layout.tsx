@@ -6,6 +6,9 @@ import { BrandMark } from "./brand-mark.tsx";
 import { NavIcon } from "./nav-icons.tsx";
 import { ThemeSwitcher } from "./theme-switcher.tsx";
 import { Icon } from "./icon.tsx";
+import { NotificationBell } from "../features/notifications/bell.tsx";
+import { MENU_COUNTS, useNotifications } from "../features/notifications/data.ts";
+import "../notifications.css";
 
 /** Menü: her öğe bir izne bağlı; izni olmayan kullanıcı öğeyi görmez (API yine de reddeder). */
 export const NAV: {
@@ -92,10 +95,13 @@ export function findActive(pathname: string) {
 function CollapsibleGroup({
   title,
   current,
+  waiting,
   children,
 }: {
   title: string;
   current: boolean;
+  /** Gruptaki bekleyen iş toplamı: yalnız grup kapalıyken başlıkta görünür. */
+  waiting: number;
   children: ReactNode;
 }) {
   const key = `nav-group:${title}`;
@@ -132,6 +138,7 @@ function CollapsibleGroup({
         onClick={toggle}
       >
         <span>{title}</span>
+        {!shown && waiting ? <NavBadge n={waiting} label="bekleyen" /> : null}
         <svg className="nav-chevron" viewBox="0 0 16 16" aria-hidden>
           <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
         </svg>
@@ -140,6 +147,15 @@ function CollapsibleGroup({
         {children}
       </div>
     </div>
+  );
+}
+
+function NavBadge({ n, label }: { n: number; label: string }) {
+  return (
+    <span className="nav-badge">
+      {n > 99 ? "99+" : n}
+      <span className="sr-only"> {label}</span>
+    </span>
   );
 }
 
@@ -162,6 +178,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   useThemeUser(me?.user.id);
+  const notifications = useNotifications(!!me).data;
+  const waiting = (to: string) => {
+    const m = MENU_COUNTS[to];
+    return (m && notifications?.counts?.[m.key]) || 0;
+  };
   useEffect(() => setOpen(false), [pathname]);
 
   // Mobil çekmece: açıkken sayfa kaydırılmaz, odak menüye taşınır ve içeride kalır, Esc kapatır ve odağı
@@ -253,11 +274,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <NavIcon name={i.to} />
                 <span>{i.label}</span>
+                {waiting(i.to) ? (
+                  <NavBadge n={waiting(i.to)} label={MENU_COUNTS[i.to]?.label ?? ""} />
+                ) : null}
               </Link>
             ));
             if (g.collapsible)
               return (
-                <CollapsibleGroup key={g.group} title={g.group} current={active?.group === g.group}>
+                <CollapsibleGroup
+                  key={g.group}
+                  title={g.group}
+                  current={active?.group === g.group}
+                  waiting={items.reduce((sum, i) => sum + waiting(i.to), 0)}
+                >
                   {links}
                 </CollapsibleGroup>
               );
@@ -313,6 +342,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="sr-only"> (yeni sekmede açılır)</span>
             </a>
           ) : null}
+          <NotificationBell data={notifications} />
           <div className="topbar-theme">
             <ThemeSwitcher compact />
           </div>

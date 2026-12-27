@@ -1,0 +1,286 @@
+/* Bildirim zili, listesi, köşe kutuları ve menü sayıları. */
+.nt {
+  position: relative;
+  flex: none;
+}
+.nt-bell {
+  position: relative;
+}
+.nt-count {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #d92d20;
+  box-shadow: 0 0 0 2px var(--kd-bg);
+  color: #fff;
+  font: 700 0.72rem/20px var(--font-body, inherit);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.nt-pop {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: -8px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 24px));
+  max-height: min(560px, calc(100vh - var(--topbar) - 32px));
+  border: 1px solid var(--kd-line-strong);
+  border-radius: 18px;
+  background: var(--kd-panel-solid);
+  box-shadow: var(--kd-shadow-pop);
+  overflow: hidden;
+  transform-origin: calc(100% - 28px) 0;
+}
+.nt-pop header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 12px 12px 18px;
+  border-bottom: 1px solid var(--kd-line);
+}
+.nt-pop h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.nt-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--kd-raise);
+  color: var(--kd-muted);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nt-sound:hover {
+  color: var(--kd-text);
+}
+.nt-pop ul {
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.nt-pop li a,
+.nt-card > a {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  color: var(--kd-text);
+  text-decoration: none;
+}
+.nt-pop li a {
+  position: relative;
+  padding: 11px 26px 11px 12px;
+  border-radius: 12px;
+}
+.nt-pop li a:hover {
+  background: var(--kd-raise);
+}
+.nt-pop li.is-new a::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  right: 11px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--kd-blue);
+}
+.nt-pop li:not(.is-new) strong {
+  font-weight: 500;
+}
+.nt-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--kd-blue) 18%, transparent);
+  color: var(--kd-text);
+}
+.nt-offer,
+.nt-message {
+  background: color-mix(in srgb, var(--kd-teal) 20%, transparent);
+}
+.nt-review {
+  background: color-mix(in srgb, #f5b301 24%, transparent);
+}
+.nt-waiting,
+.nt-ical {
+  background: color-mix(in srgb, #f04438 22%, transparent);
+}
+.nt-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+.nt-text strong {
+  font-size: 0.93rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.nt-text > span,
+.nt-text time {
+  color: var(--kd-muted);
+}
+.nt-text time {
+  font-size: 0.8rem;
+}
+.nt-empty {
+  margin: 0;
+  padding: 26px 22px;
+  color: var(--kd-muted);
+  text-align: center;
+}
+
+/* Yeni kayıt kutusu */
+.nt-cards {
+  position: fixed;
+  top: calc(var(--topbar) + 14px);
+  right: 18px;
+  z-index: 100;
+  display: grid;
+  gap: 10px;
+  width: min(380px, calc(100vw - 24px));
+  pointer-events: none;
+}
+.nt-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 8px 14px 16px;
+  border: 1px solid var(--kd-line-strong);
+  border-radius: 18px;
+  background: var(--kd-panel-solid);
+  box-shadow: var(--kd-shadow-pop);
+  pointer-events: auto;
+}
+.nt-card > a {
+  flex: 1;
+}
+.nt-card > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--kd-muted);
+  cursor: pointer;
+}
+.nt-card > button:hover {
+  background: var(--kd-raise);
+  color: var(--kd-text);
+}
+.nt :is(a, button):focus-visible {
+  outline: 2px solid var(--kd-focus);
+  outline-offset: -2px;
+}
+
+/* Menü sayıları */
+.nav-badge {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.nav-toggle .nav-badge {
+  margin-right: 8px;
+  letter-spacing: 0;
+}
+
+@media (max-width: 640px) {
+  .nt-pop {
+    position: fixed;
+    top: calc(var(--topbar) + 8px);
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+  .nt-cards {
+    right: 12px;
+  }
+  /* Zil üst çubukta yer açtı: marka kesilmesin, düğme araları daralsın. */
+  .topbar .topbar-brand {
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+  }
+  .topbar .topbar-brand .brand-logo {
+    max-width: 104px;
+    height: 26px;
+  }
+  .topbar-user {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nt-pop {
+    animation: nt-open 0.22s var(--ease-out);
+  }
+  .nt-card {
+    animation: nt-in 0.45s cubic-bezier(0.2, 1.2, 0.4, 1);
+  }
+  .nt-count {
+    animation: nt-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .nt-bell.has-new svg {
+    transform-origin: 50% 10%;
+    animation: nt-ring 0.9s ease-in-out;
+  }
+}
+@keyframes nt-open {
+  from {
+    transform: scale(0.96) translateY(-6px);
+    opacity: 0;
+  }
+}
+@keyframes nt-in {
+  from {
+    transform: translateX(110%);
+  }
+}
+@keyframes nt-pop {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes nt-ring {
+  20% {
+    transform: rotate(16deg);
+  }
+  40% {
+    transform: rotate(-13deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+  80% {
+    transform: rotate(-4deg);
+  }
+}

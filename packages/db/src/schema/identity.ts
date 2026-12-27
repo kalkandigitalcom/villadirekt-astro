@@ -242,6 +242,14 @@ export const userTokens = pgTable(
   ],
 );
 
+/** Panel bildirimleri: kullanıcının zili son açtığı an (sonrası "yeni" sayılır). */
+export const userNotificationState = pgTable("user_notification_state", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  seenAt: timestamp({ withTimezone: true }).notNull(),
+});
+
 export const totpRecoveryCodes = pgTable(
   "totp_recovery_codes",
   {

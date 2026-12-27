@@ -73,6 +73,14 @@ export const apiError = (
 ) => ({ status, body: { error: { code, message, issues } } });
 
 /** `"GET /reports/finance"` biçimli anahtarlar; sorgu dizesi yok sayılır. `*` tek yol parçası eşler. */
+export const NO_NOTIFICATIONS = {
+  asOf: "2027-01-01T00:00:00.000Z",
+  seenAt: "2027-01-01T00:00:00.000Z",
+  unseen: 0,
+  counts: { reservations: 0, offers: 0, messages: 0, reviews: 0, ical: 0 },
+  items: [],
+};
+
 export function mockApi(routes: Routes) {
   const calls: { method: string; path: string; body: unknown }[] = [];
   const match = (key: string, method: string, path: string) => {
@@ -85,6 +93,11 @@ export function mockApi(routes: Routes) {
     const method = init.method ?? "GET";
     const full = new URL(url, "http://localhost");
     const path = full.pathname.replace(/^\/api\/admin\/v1/, "");
+    // Kabuktaki bildirim yoklaması her sayfada çalışır: testte tanımlı değilse boş yanıt (kayda girmez).
+    if (path === "/notifications" && !routes["GET /notifications"])
+      return new Response(JSON.stringify(NO_NOTIFICATIONS), {
+        headers: { "content-type": "application/json" },
+      });
     calls.push({
       method,
       path: path + full.search,

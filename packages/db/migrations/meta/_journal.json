@@ -274,6 +274,13 @@
       "when": 1798407156321,
       "tag": "0038_tracking_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798412103681,
+      "tag": "0039_user_notification_state",
+      "breakpoints": true
     }
   ]
 }

@@ -25,6 +25,7 @@ import { calendarRoutes, exchangeRateRoutes, villaCalendarRoutes } from "./calen
 import { reservationsRoutes } from "./reservations-routes.ts";
 import { inquiriesRoutes } from "./inquiries-routes.ts";
 import { reportsRoutes } from "./reports-routes.ts";
+import { notificationsRoutes } from "./notifications-routes.ts";
 import { paymentRoutes, settingsRoutes } from "./settings-routes.ts";
 import { calendarSyncRoutes, integrationRoutes, systemRoutes } from "./system-routes.ts";
 
@@ -60,6 +61,7 @@ export function createAdminApi(services: AdminServices) {
     settingsRoutes(),
     paymentRoutes(),
     reportsRoutes(),
+    notificationsRoutes(),
     assetsRoutes(),
     ...coverRoutes(),
     pagesRoutes(),

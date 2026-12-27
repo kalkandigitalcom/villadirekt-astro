@@ -34,6 +34,8 @@ export function useAction<TVars, TRes>(
       if (opts.success)
         toast("success", typeof opts.success === "function" ? opts.success(res) : opts.success);
       opts.onSuccess?.(res, vars);
+      // Görülen iş menüdeki sayıdan hemen düşer.
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
     },
     onError: (err) => {
       toast("error", errorMessage(err));
