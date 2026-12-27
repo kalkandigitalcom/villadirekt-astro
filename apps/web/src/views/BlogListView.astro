@@ -1,28 +1,53 @@
 ---
+import "../styles/blog.css";
 import { sitePath } from "@villa/domain";
 import type { BlogList } from "../lib/api.ts";
-import { t } from "../lib/i18n.ts";
+import { formatDate, t } from "../lib/i18n.ts";
+import Img from "../components/Img.astro";
 import PostCard from "../components/PostCard.astro";
-import Pagination from "../components/Pagination.astro";
+import ResultsPager from "../components/ResultsPager.astro";
+import "../styles/results.css";
+/**
+ * Blog ana sayfası ve kategori sayfası: gece mavisi başlıkta en yeni yazı, fotoğrafı sağdan doğan güneşin içinde;
+ * altında kategoriler ve diğer yazılar. Sonraki sayfalarda başlık sade, yazıların hepsi listede.
+ */
 interface Props { data: BlogList; locale: string; categories: { name: string; path: string }[]; }
 const { data, locale, categories } = Astro.props;
 const L = t(locale);
 const base = data.category?.path ?? sitePath(locale, "blog");
+const lead = data.page === 1 ? data.items[0] : undefined;
+const rest = lead ? data.items.slice(1) : data.items;
+const pages = Math.max(1, Math.ceil(data.total / data.perPage));
 ---
 
-<div class="container">
-  <h1>{data.category?.name ?? L.blog}</h1>
-  {data.category?.description && <p class="muted">{data.category.description}</p>}
+<section class={lead ? "bh" : "bh is-plain"}>
+  <div class="container bh-in">
+    <div class="bh-words">
+      <h1>{data.category?.name ?? L.blog}</h1>
+      <p class="bh-lead">{data.category ? data.category.description : L.blogLead}</p>
+      {lead && (
+        <article>
+          {lead.publishedAt && <time datetime={lead.publishedAt}>{formatDate(lead.publishedAt, locale)}</time>}
+          <h2><a href={lead.path}>{lead.title}</a></h2>
+          {lead.excerpt && <p>{lead.excerpt}</p>}
+          <span class="bh-go" aria-hidden="true">{L.readMore}</span>
+        </article>
+      )}
+    </div>
+    {lead && <div class="bh-sun" aria-hidden="true"><span>{lead.image && <Img image={lead.image} priority sizes="(max-width: 900px) 100vw, 560px" alt="" />}</span></div>}
+  </div>
+</section>
+
+<div class="container bl">
   {categories.length > 0 && (
-    <nav aria-label={L.categories}>
-      <ul class="chips">
-        <li><a href={sitePath(locale, "blog")}>{L.blog}</a></li>
-        {categories.map((c) => <li><a href={c.path} {...(c.path === data.category?.path ? { "aria-current": "page" } : {})}>{c.name}</a></li>)}
+    <nav class="bl-cats" aria-label={L.categories}>
+      <ul>
+        <li><a href={sitePath(locale, "blog")} aria-current={data.category ? undefined : "page"}>{L.allPosts}</a></li>
+        {categories.map((c) => <li><a href={c.path} aria-current={c.path === data.category?.path ? "page" : undefined}>{c.name}</a></li>)}
       </ul>
     </nav>
   )}
-  <section class="section">
-    {data.items.length === 0 ? <p class="empty">{L.noPosts}</p> : <div class="grid">{data.items.map((p) => <PostCard post={p} locale={locale} />)}</div>}
-  </section>
-  <Pagination page={data.page} perPage={data.perPage} total={data.total} basePath={base} locale={locale} />
+  {data.items.length === 0 && <p class="empty">{L.noPosts}</p>}
+  {rest.length > 0 && <div class="bl-grid">{rest.map((p) => <PostCard post={p} locale={locale} />)}</div>}
+  <div class="ls-body bl-pager"><ResultsPager locale={locale} page={data.page} pages={pages} href={(n) => (n <= 1 ? base : `${base}?page=${n}`)} /></div>
 </div>

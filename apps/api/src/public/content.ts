@@ -1061,13 +1061,15 @@ export function registerPublicContent(app: Hono<AppEnv>) {
         const category = row.post.categoryId
           ? await categoryById(services, locale, row.post.categoryId)
           : null;
-        const related = category
-          ? (
-              await blogList(services, locale, { page: 1, perPage: 4, categoryId: category.id })
-            ).items
-              .filter((p) => p.slug !== slug)
-              .slice(0, 3)
+        // Aynı kategorideki yazılar önce; üçe tamamlanmıyorsa en yeni diğer yazılar eklenir.
+        const near = category
+          ? (await blogList(services, locale, { page: 1, perPage: 4, categoryId: category.id }))
+              .items
           : [];
+        const latest = (await blogList(services, locale, { page: 1, perPage: 7 })).items;
+        const related = [...new Map([...near, ...latest].map((p) => [p.slug, p])).values()]
+          .filter((p) => p.slug !== slug)
+          .slice(0, 3);
         return {
           id: row.post.id,
           title: row.t.title,

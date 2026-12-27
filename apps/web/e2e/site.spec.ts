@@ -87,7 +87,7 @@ test("blog: liste → yazı → kategori; BlogPosting verisi; ?page=1 kanonik ad
     .getByRole("link")
     .click();
   await expect(page).toHaveURL(/\/tr\/blog\/kalkanin-en-guzel-plajlari$/);
-  await expect(page.locator(".prose h2")).toHaveText("Kaputaş");
+  await expect(page.locator("[data-post-text] h2")).toHaveText("Kaputaş");
   const ld = await jsonLd(page);
   expect(ld.find((x) => x["@type"] === "BlogPosting")).toMatchObject({
     headline: "Kalkan'ın En Güzel Plajları",

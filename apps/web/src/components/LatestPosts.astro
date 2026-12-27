@@ -1,0 +1,48 @@
+---
+import "../styles/blog.css";
+import { sitePath } from "@villa/domain";
+import type { PostCard } from "../lib/api.ts";
+import { formatDate, t } from "../lib/i18n.ts";
+import Img from "./Img.astro";
+/**
+ * Anasayfa "Son yazılar": solda en yeni yazı (fotoğrafın üstüne binen sarı başlık kartı), sağda sıradaki yazılar
+ * liste halinde. Listede bir yazının üstüne gelince yuvarlak fotoğrafı güneş gibi halkalanır.
+ */
+interface Props { posts: PostCard[]; locale: string }
+const { posts, locale } = Astro.props;
+const L = t(locale);
+const [lead, ...rest] = posts;
+---
+
+{lead && (
+  <section class="lp" aria-labelledby="posts">
+    <header>
+      <h2 id="posts">{L.latestPosts}</h2>
+      <a href={sitePath(locale, "blog")}>{L.allPosts}</a>
+    </header>
+    <div class={rest.length ? "lp-in" : "lp-in is-solo"}>
+      <article class="lp-lead">
+        <div class="lp-photo">{lead.image && <Img image={lead.image} sizes="(max-width: 900px) 100vw, 680px" alt="" />}</div>
+        <div class="lp-card">
+          {lead.publishedAt && <time datetime={lead.publishedAt}>{formatDate(lead.publishedAt, locale)}</time>}
+          <h3><a href={lead.path}>{lead.title}</a></h3>
+          {lead.excerpt && <p>{lead.excerpt}</p>}
+        </div>
+      </article>
+      {rest.length > 0 && (
+        <ul class="lp-list">
+          {rest.map((p) => (
+            <li>
+              <div class="lp-sun">{p.image && <Img image={p.image} sizes="140px" alt="" />}</div>
+              <div>
+                {p.publishedAt && <time datetime={p.publishedAt}>{formatDate(p.publishedAt, locale)}</time>}
+                <h3><a href={p.path}>{p.title}</a></h3>
+                {p.excerpt && <p>{p.excerpt}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </section>
+)}
