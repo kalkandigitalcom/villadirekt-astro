@@ -994,9 +994,14 @@ export function reservationsRoutes(): AdminRouter {
         | "reservation.payment_link"
         | "reservation.bank_details"
         | "reservation.western_union_details";
-      if (method?.type === "credit_card") {
+      if (method?.type === "credit_card" || method?.type === "paypal") {
         if (!current.paymentLinkUrl)
-          throw new AppError("CONFLICT", "Ödeme linki boş — önce link kaydedin.");
+          throw new AppError(
+            "CONFLICT",
+            method.type === "paypal"
+              ? "PayPal linki boş — önce “Link ekle” ile PayPal linkini kaydedin."
+              : "Ödeme linki boş — önce link kaydedin.",
+          );
         template = "reservation.payment_link";
       } else if (method?.type === "bank_transfer") {
         const [bank] = await tx

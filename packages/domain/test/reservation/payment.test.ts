@@ -13,6 +13,7 @@ import { m } from "../helpers.ts";
 describe("ödeme talebi yöntemi", () => {
   it("kart → link, havale → banka bilgisi, Western Union → alıcı bilgisi", () => {
     expect(paymentRequestKind("credit_card")).toBe("payment_link");
+    expect(paymentRequestKind("paypal")).toBe("payment_link");
     expect(paymentRequestKind("bank_transfer")).toBe("bank_details");
     expect(paymentRequestKind("western_union")).toBe("western_union_details");
   });

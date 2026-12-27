@@ -504,6 +504,6 @@ export interface BookingRequestData {
 /** Rezervasyon formundaki ödeme yöntemi; `name` bu dilde girilmemişse null. */
 export interface PaymentMethod {
   id: string;
-  type: "credit_card" | "bank_transfer" | "western_union";
+  type: "credit_card" | "bank_transfer" | "western_union" | "cash" | "paypal";
   name: string | null;
 }

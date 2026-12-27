@@ -203,7 +203,7 @@ export const SiteSettingsSchema = z.object({
 export const LocaleUpdateSchema = z.object({ isEnabled: z.boolean() });
 
 export const PaymentMethodSchema = z.object({
-  type: z.enum(["credit_card", "bank_transfer", "western_union", "cash"]),
+  type: z.enum(["credit_card", "bank_transfer", "western_union", "cash", "paypal"]),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(1000).default(0),
   translations: z

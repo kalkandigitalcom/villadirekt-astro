@@ -231,7 +231,7 @@ export interface ReservationView {
   remainingMinor: number;
   paidMinor: number;
   depositMinor: number | null;
-  paymentMethod: "credit_card" | "bank_transfer" | "western_union" | "cash" | null;
+  paymentMethod: "credit_card" | "bank_transfer" | "western_union" | "cash" | "paypal" | null;
   paymentLinkUrl: string | null;
   paymentPreference: "prepayment" | "full_payment";
   bankAccounts: { bankName: string; accountHolder: string; iban: string; currency: string }[];
@@ -325,6 +325,7 @@ const RES_TEXT: Record<
     bankHead: (code: string) => string;
     wuHead: string;
     cardLater: string;
+    paypalLater: string;
     contactLater: string;
   }
 > = {
@@ -352,6 +353,7 @@ const RES_TEXT: Record<
     bankHead: (c) =>
       `Ön ödemeyi aşağıdaki hesaplardan birine, açıklamaya rezervasyon kodunu (${c}) yazarak gönderebilirsiniz:`,
     wuHead: "Western Union ile ödeme bilgileri:",
+    paypalLater: "PayPal ödeme bağlantınız ayrıca gönderilecektir.",
     cardLater: "Kartla ödeme bağlantınız ayrıca gönderilecektir.",
     contactLater: "Ödeme bilgileri için sizinle iletişime geçeceğiz.",
   },
@@ -379,6 +381,7 @@ const RES_TEXT: Record<
     bankHead: (c) =>
       `Please transfer the prepayment to one of the accounts below with your booking code (${c}) as reference:`,
     wuHead: "Western Union payment details:",
+    paypalLater: "We will send you a PayPal payment link separately.",
     cardLater: "We will send you a secure card payment link separately.",
     contactLater: "We will contact you with payment details.",
   },
@@ -409,6 +412,7 @@ const RES_TEXT: Record<
     bankHead: (c) =>
       `Bitte überweisen Sie die Anzahlung auf eines der folgenden Konten und geben Sie Ihren Buchungscode (${c}) als Verwendungszweck an:`,
     wuHead: "Zahlungsdaten für Western Union:",
+    paypalLater: "Den PayPal-Zahlungslink senden wir Ihnen separat.",
     cardLater: "Den sicheren Link zur Kartenzahlung senden wir Ihnen separat.",
     contactLater: "Wir kontaktieren Sie mit den Zahlungsdetails.",
   },
@@ -459,7 +463,12 @@ function paymentInstructions(r: ReservationView, l: Locale): { html: string; tex
       text: [head, ...list].join("\n"),
     };
   }
-  const msg = r.paymentMethod === "credit_card" ? x.cardLater : x.contactLater;
+  const msg =
+    r.paymentMethod === "credit_card"
+      ? x.cardLater
+      : r.paymentMethod === "paypal"
+        ? x.paypalLater
+        : x.contactLater;
   return { html: para(msg), text: msg };
 }
 

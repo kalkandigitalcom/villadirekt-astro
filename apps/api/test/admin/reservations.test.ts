@@ -1055,7 +1055,7 @@ describe.skipIf(!hasInfra)("Faz 5 — takvim, rezervasyon, ödeme", () => {
 
     it("ödeme talebi (eski sistemle aynı): yönteme göre link / havale / Western Union e-postası; ret → iptal e-postası", async () => {
       const villaId = await pricedVilla("Talep Villa");
-      const method = async (type: "credit_card" | "bank_transfer" | "western_union") =>
+      const method = async (type: "credit_card" | "bank_transfer" | "western_union" | "paypal") =>
         (
           await env.database.db
             .insert(paymentMethods)
@@ -1075,6 +1075,19 @@ describe.skipIf(!hasInfra)("Faz 5 — takvim, rezervasyon, ödeme", () => {
         ).map((m) => m.t);
       const a = await created(villaId, d(11, 1), d(11, 3), { paymentMethodId: card });
       expect((await req(a.id)).status).toBe(409); // link kaydedilmemiş
+      // PayPal: karttaki gibi rezervasyona kaydedilen link gider
+      const p = await created(villaId, d(11, 17), d(11, 19), {
+        paymentMethodId: await method("paypal"),
+      });
+      expect((await req(p.id)).status).toBe(409);
+      await expectStatus(
+        await rm.client.put(`/reservations/${p.id}/payment-link`, {
+          url: "https://paypal.me/ornek/250EUR",
+        }),
+        200,
+      );
+      await expectStatus(await req(p.id), 200);
+      expect(await sent(p.id)).toContain("reservation.payment_link");
       const b = await created(villaId, d(11, 5), d(11, 7), { paymentMethodId: bank });
       expect((await req(b.id)).status).toBe(409); // aktif banka hesabı yok
       await env.database.db

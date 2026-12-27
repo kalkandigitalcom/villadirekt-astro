@@ -2,12 +2,18 @@ import { DomainError } from "../errors.ts";
 import { percentOf, percentToBasisPoints, type Money } from "../money/money.ts";
 import { planStatusChange, type ReservationStatus } from "./status.ts";
 
-export const PAYMENT_METHOD_TYPES = ["credit_card", "bank_transfer", "western_union"] as const;
+export const PAYMENT_METHOD_TYPES = [
+  "credit_card",
+  "bank_transfer",
+  "western_union",
+  "paypal",
+] as const;
 export type PaymentMethodType = (typeof PAYMENT_METHOD_TYPES)[number];
 
 /**
  * Ödeme talebi biçimi yönteme göre değişir:
  *   credit_card   → ödeme linki gönderilir
+ *   paypal        → PayPal linki (paypal.me veya PayPal faturası) aynı ödeme linki alanından gönderilir
  *   bank_transfer → banka hesap bilgileri gönderilir
  *   western_union → Western Union alıcı bilgileri gönderilir
  */
@@ -16,6 +22,7 @@ export type PaymentRequestKind = "payment_link" | "bank_details" | "western_unio
 export function paymentRequestKind(type: PaymentMethodType): PaymentRequestKind {
   switch (type) {
     case "credit_card":
+    case "paypal":
       return "payment_link";
     case "bank_transfer":
       return "bank_details";

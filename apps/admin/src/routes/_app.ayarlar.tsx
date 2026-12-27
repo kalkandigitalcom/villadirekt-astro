@@ -779,7 +779,17 @@ function MethodDialog({
         <SelectField
           label="Tür"
           value={f.type}
-          onChange={(e) => setF({ ...f, type: e.target.value })}
+          hint={
+            f.type === "paypal"
+              ? "Misafir PayPal'ı seçince rezervasyon sayfasında “Link ekle”ye basıp PayPal linkinizi (ör. https://paypal.me/…) girin; misafire e-postayla gider."
+              : undefined
+          }
+          onChange={(e) => {
+            const type = e.target.value;
+            // Ad boşsa veya önceki türün adıysa yeni türün adı yazılır; elle yazılan ad korunur.
+            const auto = !f.tr.trim() || Object.values(PAYMENT_METHOD).includes(f.tr);
+            setF({ ...f, type, tr: auto ? (PAYMENT_METHOD[type] ?? "") : f.tr });
+          }}
           options={Object.entries(PAYMENT_METHOD).map(([value, label]) => ({ value, label }))}
         />
         <TextField

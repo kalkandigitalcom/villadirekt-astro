@@ -27,6 +27,7 @@ export const paymentMethodType = pgEnum("payment_method_type", [
   "bank_transfer",
   "western_union",
   "cash",
+  "paypal",
 ]);
 
 export const paymentMethods = pgTable("payment_methods", {

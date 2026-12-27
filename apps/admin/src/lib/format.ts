@@ -69,6 +69,7 @@ export const PAYMENT_METHOD: Record<string, string> = {
   credit_card: "Kredi kartı",
   bank_transfer: "Havale / EFT",
   western_union: "Western Union",
+  paypal: "PayPal",
   cash: "Nakit",
 };
 

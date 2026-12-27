@@ -770,6 +770,8 @@ export default function BookingRequestForm({
 const METHOD_PATHS: Record<PaymentMethod["type"], string> = {
   credit_card: "M3 6h18v12H3zM3 10h18M7 15h3",
   bank_transfer: "M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18",
+  paypal: "M4 7h15v12H4zM4 7l11-3v3M19 11h-4.5a2 2 0 0 0 0 4H19",
+  cash: "M3 6h18v12H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 9v0M18 15v0",
   western_union: "M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4",
 };
 function MethodIcon({ type }: { type: PaymentMethod["type"] }) {

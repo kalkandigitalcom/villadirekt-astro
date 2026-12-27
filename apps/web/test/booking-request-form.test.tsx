@@ -83,6 +83,7 @@ const props = {
   methods: [
     { id: "m1", type: "bank_transfer" as const, name: "Havale / EFT" },
     { id: "m2", type: "credit_card" as const, name: null },
+    { id: "m3", type: "paypal" as const, name: null },
   ],
   days: {
     in: { day: "1", month: "Haziran 2027", weekday: "Salı" },
@@ -113,6 +114,7 @@ describe("rezervasyon talep formu", () => {
       "/tr/kvkk",
     );
     expect(screen.getByText(/şimdi ödeme alınmaz/)).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "PayPal" })).toBeTruthy();
     const hp = document.querySelector<HTMLInputElement>('input[name="website"]');
     expect(hp?.tabIndex).toBe(-1);
     expect(hp?.closest("[aria-hidden='true']")).not.toBeNull();
