@@ -133,7 +133,12 @@ export default function ContactForm({ locale, privacy, sourcePage }: Props) {
 
   if (done)
     return (
-      <div ref={doneRef} tabIndex={-1} className="panel form-done" role="status">
+      <div ref={doneRef} tabIndex={-1} className="ct-done" role="status">
+        <svg viewBox="0 0 160 84" aria-hidden="true">
+          <circle cx="80" cy="44" r="34" />
+          <path className="ct-tick" d="m66 40 10 10 19-20" />
+          <path className="ct-sea" d="M10 66q12-9 24 0t24 0 24 0 24 0 24 0 24 0v18H10z" />
+        </svg>
         <h2>{L.contactReceivedTitle}</h2>
         <p>{L.contactReceivedText}</p>
         {done.email ? <p>{fill(L.contactReceivedEmail, { email: done.email })}</p> : null}
@@ -154,7 +159,7 @@ export default function ContactForm({ locale, privacy, sourcePage }: Props) {
   return (
     <form
       ref={formRef}
-      className="request-form panel"
+      className="ct-form"
       // Ekran kaydı aracı (Clarity) formdaki yazıları kaydetmesin.
       data-clarity-mask="True"
       noValidate
@@ -164,7 +169,7 @@ export default function ContactForm({ locale, privacy, sourcePage }: Props) {
       aria-busy={busy}
     >
       <h2>{L.contactFormTitle}</h2>
-      <label className="full">
+      <label className="ct-field">
         <span>{L.fullName} *</span>
         <input
           name="fullName"
@@ -178,11 +183,11 @@ export default function ContactForm({ locale, privacy, sourcePage }: Props) {
         />
         {fieldError("fullName")}
       </label>
-      <p className="muted small" id="c-either-hint">
+      <p className="ct-hint" id="c-either-hint">
         {L.contactEitherHint}
       </p>
-      <div className="form-grid">
-        <label>
+      <div className="ct-pair">
+        <label className="ct-field">
           <span>{L.email}</span>
           <input
             name="email"
@@ -194,12 +199,12 @@ export default function ContactForm({ locale, privacy, sourcePage }: Props) {
             aria-invalid={!!errors.email}
             aria-describedby={`c-either-hint c-email-hint${errors.email ? " c-email-error" : ""}`}
           />
-          <span className="muted small" id="c-email-hint">
+          <span className="ct-small" id="c-email-hint">
             {L.contactEmailHint}
           </span>
           {fieldError("email")}
         </label>
-        <label>
+        <label className="ct-field">
           <span>{L.phone}</span>
           <input
             name="phone"
@@ -212,13 +217,13 @@ export default function ContactForm({ locale, privacy, sourcePage }: Props) {
             aria-invalid={!!errors.phone}
             aria-describedby={`c-either-hint c-phone-hint${errors.phone ? " c-phone-error" : ""}`}
           />
-          <span className="muted small" id="c-phone-hint">
+          <span className="ct-small" id="c-phone-hint">
             {L.phoneHint}
           </span>
           {fieldError("phone")}
         </label>
       </div>
-      <label className="full">
+      <label className="ct-field">
         <span>{L.message} *</span>
         <textarea
           name="message"
@@ -227,12 +232,9 @@ export default function ContactForm({ locale, privacy, sourcePage }: Props) {
           value={v.message}
           onChange={(e) => set("message", e.target.value)}
           aria-invalid={!!errors.message}
-          aria-describedby={`c-message-hint${errors.message ? " c-message-error" : ""}`}
+          aria-describedby={errorId("message")}
           required
         />
-        <span className="muted small" id="c-message-hint">
-          {L.messageHint}
-        </span>
         {fieldError("message")}
       </label>
 
@@ -272,7 +274,7 @@ export default function ContactForm({ locale, privacy, sourcePage }: Props) {
           </p>
         ) : null}
       </div>
-      <button type="submit" className="btn btn-block" disabled={busy}>
+      <button type="submit" className="ct-send" disabled={busy}>
         {busy ? L.submitting : L.sendMessage}
       </button>
     </form>

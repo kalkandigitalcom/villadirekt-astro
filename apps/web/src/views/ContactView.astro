@@ -1,44 +1,101 @@
 ---
-import Icon from "../components/Icon.astro";
+import "../styles/results.css";
+import "../styles/contact.css";
 import { sitePath } from "@villa/domain";
 import type { Site } from "../lib/api.ts";
 import { t } from "../lib/i18n.ts";
+import Img from "../components/Img.astro";
 import ContactForm from "../islands/ContactForm.tsx";
 /**
- * İletişim sayfası (Faz 8.5): site ayarlarındaki iletişim bilgileri + iletişim formu (ada). KVKK aydınlatma
- * sayfası seçili ve yayında değilse form gösterilmez (onay alınamayan form kayıt oluşturmaz); yalnız iletişim
- * bilgisi kalır.
+ * İletişim: başlıkta Türkiye saatini gösteren güneş (gece aya döner), altında doğrudan ulaşma çubuğu (WhatsApp,
+ * telefon, e-posta), sonra mesaj formu ile adres ve saatler. KVKK aydınlatma sayfası seçili ve yayında değilse form
+ * gösterilmez (onay alınamayan form kayıt oluşturmaz).
  */
 interface Props { site: Site; }
 const { site } = Astro.props;
 const locale = site.locale;
 const L = t(locale);
 const { phone, email, address } = site.contact;
-const hasDetails = !!(phone || email || address || site.businessHours);
+const digits = phone?.replace(/\D/g, "") ?? "";
+const [hour = "00", minute = "00"] = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date()).split(":");
+const night = Number(hour) < 6 || Number(hour) >= 20;
 ---
 
-<div class="container contact-page">
-  <h1>{L.contactTitle}</h1>
-  <p class="lead">{L.contactIntro}</p>
-  <div class="request-layout">
-    {hasDetails && (
-      <aside class="panel contact-details">
-        <h2>{L.contactDetails}</h2>
-        <address>
-          {phone && <p><a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a></p>}
-          {email && <p><a href={`mailto:${email}`}>{email}</a></p>}
-          {address && <p>{address}</p>}
-        </address>
-        {site.businessHours && <p><strong>{L.businessHours}:</strong> {site.businessHours}</p>}
-        <p><a href={sitePath(locale, "offer_request")}>{L.getOffer} <Icon name="arrow-right" size={15} /></a></p>
-      </aside>
-    )}
-    <div class="request-main">
+<section class="ls-head ct-head">
+  <div class="ls-photo">{site.pageHeroBackground && <Img image={site.pageHeroBackground} priority sizes="100vw" alt="" />}</div>
+  <div class="container ls-inner">
+    <div class="ls-words">
+      <h1>{L.contactTitle}</h1>
+      <p>{L.contactIntro}</p>
+    </div>
+    <p class:list={["ls-sun", "ct-clock", night && "is-night"]} data-clock>
+      <strong data-clock-time>{hour}:{minute}</strong> <span>{L.contactLocalTime}</span>
+    </p>
+  </div>
+</section>
+
+<div class="container ct-page">
+  {(phone || email) && (
+    <ul class="ct-dock">
+      {digits.length >= 8 && (
+        <li class="is-main"><a href={`https://wa.me/${digits}`} rel="noopener" target="_blank">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.7Z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.2-1.8-1-1 .8a4 4 0 0 1-2.5-2.5l.8-1-1-1.8Z" /></svg>
+          <span><strong>{L.contactWhatsapp}</strong><small>{phone}</small></span>
+        </a></li>
+      )}
+      {phone && (
+        <li><a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h3.6l1.6 4.4-2.2 1.6a13 13 0 0 0 6.5 6.5l1.6-2.2 4.4 1.6V19a1.8 1.8 0 0 1-2 1.8A16.8 16.8 0 0 1 3.2 5.5 1.8 1.8 0 0 1 5 3.5Z" /></svg>
+          <span><strong>{L.contactCall}</strong><small>{phone}</small></span>
+        </a></li>
+      )}
+      {email && (
+        <li><a href={`mailto:${email}`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7.5 8 6 8-6" /></svg>
+          <span><strong>{L.contactMail}</strong><small>{email}</small></span>
+        </a></li>
+      )}
+    </ul>
+  )}
+
+  <div class="ct-body">
+    <div class="ct-write">
       {site.legal.privacy ? (
         <ContactForm client:load locale={locale} privacy={site.legal.privacy} sourcePage={sitePath(locale, "contact")} />
       ) : (
         <p class="notice">{L.formUnavailable}</p>
       )}
     </div>
+    {(address || site.businessHours) && <aside class="ct-side">
+      {address && (
+        <section>
+          <h2>{L.contactAddress}</h2>
+          <address>{address}</address>
+          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`} rel="noopener" target="_blank">{L.contactMap}</a>
+        </section>
+      )}
+      {site.businessHours && (
+        <section>
+          <h2>{L.businessHours}</h2>
+          <p>{site.businessHours}</p>
+        </section>
+      )}
+    </aside>}
   </div>
 </div>
+
+<script>
+  // Güneş/ay Türkiye saatini gösterir (yaz-kış saati tarayıcının saat dilimi bilgisinden).
+  const clock = document.querySelector<HTMLElement>("[data-clock]");
+  if (clock) {
+    const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+    const tick = () => {
+      const time = fmt.format(new Date());
+      const hour = Number(time.slice(0, 2));
+      clock.querySelector("[data-clock-time]")!.textContent = time;
+      clock.classList.toggle("is-night", hour < 6 || hour >= 20);
+      setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
+    };
+    tick();
+  }
+</script>

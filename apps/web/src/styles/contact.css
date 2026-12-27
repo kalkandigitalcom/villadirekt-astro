@@ -1,0 +1,298 @@
+/* İletişim: Türkiye saatini gösteren güneş, ulaşma çubuğu, mesaj formu. Başlık results.css'ten (ls-*). */
+.ct-head .ls-words > p {
+  max-width: 46ch;
+  margin: 14px 0 0;
+  color: rgb(255 255 255 / 0.92);
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+.ct-clock strong {
+  font-size: 3.6rem;
+}
+/* 20.00–06.00: ay */
+.ct-clock.is-night {
+  background:
+    radial-gradient(circle at 27% 15%, #c3dcec 0 9px, transparent 10px),
+    radial-gradient(circle at 68% 10%, #c3dcec 0 13px, transparent 14px),
+    radial-gradient(circle at 95% 50%, #c3dcec 0 17px, transparent 18px),
+    radial-gradient(circle at 6% 56%, #c3dcec 0 13px, transparent 14px), var(--mist);
+  box-shadow:
+    0 0 0 18px rgb(228 241 249 / 0.2),
+    0 0 0 42px rgb(228 241 249 / 0.1);
+}
+
+.ct-page {
+  position: relative;
+  padding-bottom: 88px;
+}
+.ct-dock {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  margin: -50px 0 0;
+  padding: 10px;
+  border-radius: 38px;
+  background: #fff;
+  box-shadow: 0 18px 40px rgb(15 47 74 / 0.18);
+  list-style: none;
+}
+.ct-dock li {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ct-dock a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 80px;
+  padding: 10px 22px;
+  border-radius: 28px;
+  color: var(--deep);
+  text-decoration: none;
+}
+.ct-dock a:hover {
+  background: var(--mist);
+}
+.ct-dock .is-main a {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.ct-dock .is-main a:hover {
+  background: var(--accent-strong);
+}
+.ct-dock svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ct-dock span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.ct-dock strong {
+  font-size: 1.1rem;
+}
+.ct-dock small {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.ct-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 40px 72px;
+  align-items: start;
+  margin-top: 60px;
+}
+.ct-form {
+  display: grid;
+  gap: 20px;
+}
+.ct-page h2 {
+  margin: 0;
+  color: var(--deep);
+}
+.ct-form h2,
+.ct-done h2 {
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+.ct-hint {
+  margin: 0 0 -8px;
+  color: var(--muted);
+}
+.ct-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.ct-field > span:first-child {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--deep);
+  font-weight: 600;
+}
+.ct-field :is(input, textarea) {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 18px;
+  border: 1.5px solid #b9d3e4;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--deep);
+  font: inherit;
+}
+.ct-field textarea {
+  min-height: 170px;
+  resize: vertical;
+}
+.ct-field :is(input, textarea):hover {
+  border-color: #3590cb;
+}
+.ct-field :is(input, textarea):focus {
+  border-color: var(--brand);
+  outline: 3px solid rgb(53 144 203 / 0.28);
+}
+.ct-field :is(input, textarea)[aria-invalid="true"] {
+  border-color: #c0392b;
+}
+.ct-small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.ct-send {
+  justify-self: start;
+  min-width: 260px;
+  min-height: 58px;
+  padding: 0 32px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ct-send:hover {
+  background: var(--accent-strong);
+}
+.ct-send:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.ct-side {
+  display: grid;
+  gap: 28px;
+}
+.ct-side h2 {
+  font-size: 1.15rem;
+}
+.ct-side :is(p, address) {
+  margin: 6px 0 0;
+  color: #44607a;
+  font-style: normal;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.ct-side section > a {
+  display: inline-block;
+  padding: 10px 0;
+  color: var(--brand);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.ct-page :is(button, a):focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+
+/* Gönderildi */
+.ct-done {
+  display: grid;
+  justify-items: start;
+  padding: 36px 40px 40px;
+  border-radius: 28px;
+  background: var(--mist);
+}
+.ct-done:focus {
+  outline: none;
+}
+.ct-done svg {
+  width: 190px;
+  margin: 0 0 18px -12px;
+}
+.ct-done circle {
+  fill: var(--accent);
+}
+.ct-tick {
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ct-sea {
+  fill: #3590cb;
+}
+.ct-done p {
+  margin: 10px 0 0;
+  color: #28455c;
+}
+
+@media (max-width: 900px) {
+  .ct-clock strong {
+    font-size: 1.9rem;
+  }
+  .ct-head .ls-words > p {
+    font-size: 1rem;
+  }
+  .ct-clock.is-night {
+    background:
+      radial-gradient(circle at 28% 12%, #c3dcec 0 5px, transparent 6px),
+      radial-gradient(circle at 68% 9%, #c3dcec 0 8px, transparent 9px), var(--mist);
+    box-shadow:
+      0 0 0 9px rgb(228 241 249 / 0.2),
+      0 0 0 20px rgb(228 241 249 / 0.1);
+  }
+  .ct-dock {
+    margin-top: -32px;
+    border-radius: 30px;
+  }
+  .ct-dock a {
+    padding: 10px 14px;
+    border-radius: 22px;
+  }
+  .ct-body {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 44px;
+  }
+}
+@media (max-width: 700px) {
+  .ct-dock {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ct-dock a {
+    min-height: 66px;
+    padding: 8px 18px;
+  }
+  .ct-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ct-send {
+    width: 100%;
+  }
+  .ct-done {
+    padding: 28px 24px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ct-clock {
+    transition:
+      background-color 0.6s ease,
+      box-shadow 0.6s ease;
+  }
+  .ct-done circle,
+  .ct-tick {
+    animation: ct-rise 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+  }
+}
+@keyframes ct-rise {
+  from {
+    transform: translateY(70px);
+  }
+}

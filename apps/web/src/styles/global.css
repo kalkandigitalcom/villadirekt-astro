@@ -1682,12 +1682,6 @@ main {
   grid-template-columns: minmax(0, 1fr);
   max-width: 760px;
 }
-.contact-details address {
-  font-style: normal;
-}
-.contact-details p {
-  margin: 0 0 8px;
-}
 .offer-main {
   max-width: 860px;
   margin-top: 16px;
@@ -4003,120 +3997,6 @@ html.sx-lock {
   line-height: 19px;
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-/* Favoriler sayfası. */
-.lx-hero .lx-intro {
-  max-width: 620px;
-  margin: 12px 0 0;
-  color: rgb(255 255 255 / 0.8);
-  font-size: 1.05rem;
-  line-height: 1.55;
-}
-.fav-page {
-  padding-top: 32px;
-  padding-bottom: 64px;
-}
-.fav-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 20px;
-}
-.fav-toolbar p {
-  margin: 0;
-}
-.fav-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.fav-actions .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--border);
-}
-.fav-actions .btn:not(.btn-light) {
-  border-color: transparent;
-}
-.fav-actions svg,
-.fav-share-title svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.fav-share {
-  margin-top: 16px;
-  padding: 16px 18px;
-  border: 1px solid #bfe3cc;
-  border-radius: 14px;
-  background: #f1faf4;
-}
-.fav-share-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 10px;
-  color: #17603a;
-}
-.fav-share-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.fav-share-row input {
-  flex: 1 1 260px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fff;
-  font: inherit;
-  font-size: 0.9rem;
-}
-.fav-share-row .btn-light {
-  border: 1px solid var(--border);
-}
-.fav-share .muted {
-  margin: 10px 0 0;
-}
-.btn.fav-wa {
-  background: #1f8f4e;
-  color: #fff;
-}
-.fav-page > .alert {
-  margin: 0 0 16px;
-}
-.fav-grid {
-  margin-top: 20px;
-}
-.fav-skel {
-  aspect-ratio: 4 / 5;
-  border-radius: 18px;
-  background: linear-gradient(100deg, #eee9e2 40%, #f7f4ef 50%, #eee9e2 60%) 0 0 / 300% 100%;
-  animation: fav-shimmer 1.4s linear infinite;
-}
-@keyframes fav-shimmer {
-  to {
-    background-position: -150% 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fav-skel {
-    animation: none;
-  }
-}
-.fav-empty-icon svg {
-  stroke: #e5484d;
-}
-.sx-empty .fav-unavailable-title {
-  font-size: clamp(1.4rem, 3vw, 1.9rem);
 }
 
 /* ───────────── Misafir yorumları ───────────── */

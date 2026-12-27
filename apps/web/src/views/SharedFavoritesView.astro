@@ -1,7 +1,8 @@
 ---
 import { sitePath } from "@villa/domain";
-import type { SharedFavorites } from "../lib/api.ts";
+import type { Img, SharedFavorites } from "../lib/api.ts";
 import { formatDate, t } from "../lib/i18n.ts";
+import FavHead from "../components/FavHead.astro";
 import VillaCard from "../components/VillaCard.astro";
 /**
  * Misafirin paylaştığı favori listesi (bağlantıyla; dizine girmez). Kartlardaki kalple ya da "Tümünü
@@ -10,41 +11,30 @@ import VillaCard from "../components/VillaCard.astro";
 interface Props {
   data: SharedFavorites;
   locale: string;
+  cover?: Img | null | undefined;
 }
-const { data, locale } = Astro.props;
+const { data, locale, cover = null } = Astro.props;
 const L = t(locale);
 ---
 
-<section class="lx-hero fav-hero">
-  <div class="container lx-inner">
-    <p class="sx-eyebrow">{L.favSharedEyebrow}</p>
-    <h1>{L.favSharedTitle}</h1>
-    <p class="lx-intro">{L.favSharedIntro}</p>
-    <ul class="sx-pills">
-      <li><strong class="tnum">{data.villas.length}</strong> {L.sxVillaCount}</li>
-      <li>{L.validUntil}: {formatDate(data.expiresAt, locale)}</li>
-    </ul>
-  </div>
-</section>
+<FavHead locale={locale} title={L.favSharedTitle} intro={L.favSharedIntro} count={data.villas.length} cover={cover} />
 
-<div class="container fav-page" data-fav-shared data-added={L.favSharedAdded}>
+<div class="container fv-page" data-fav-shared data-added={L.favSharedAdded}>
   {data.villas.length === 0 ? (
-    <div class="sx-empty">
-      <h2 class="fav-unavailable-title">{L.favSharedEmpty}</h2>
-      <div class="sx-empty-actions">
-        <a class="btn" href={sitePath(locale, "all_villas")}>{L.favBrowse}</a>
-      </div>
+    <div class="fv-empty">
+      <h2>{L.favSharedEmpty}</h2>
+      <a class="ls-all" href={sitePath(locale, "all_villas")}>{L.favBrowse}</a>
     </div>
   ) : (
     <>
-      <div class="fav-toolbar">
-        <p class="muted small">{L.privateNotice}</p>
-        <div class="fav-actions">
-          <button type="button" class="btn" data-fav-add-all hidden>{L.favSharedAddAll}</button>
-          <a class="btn btn-light" href={sitePath(locale, "favorites")}>{L.favMyList}</a>
+      <div class="fv-dock">
+        <p>{L.privateNotice} {L.validUntil}: {formatDate(data.expiresAt, locale)}</p>
+        <div class="fv-actions">
+          <a class="fv-quiet" href={sitePath(locale, "favorites")}>{L.favMyList}</a>
+          <button type="button" class="fv-main" data-fav-add-all hidden>{L.favSharedAddAll}</button>
         </div>
       </div>
-      <div class="grid vgrid sx-grid fav-grid">
+      <div class="grid vgrid sx-grid ls-grid">
         {data.villas.map((v, i) => <VillaCard villa={v} locale={locale} priority={i < 2} />)}
       </div>
     </>

@@ -1,0 +1,419 @@
+/* Favorilerim ve paylaşılan favori listesi. Başlık results.css'ten (ls-*). */
+.ls-words > p {
+  max-width: 50ch;
+  margin: 14px 0 0;
+  color: rgb(255 255 255 / 0.92);
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+.fv-heart {
+  position: relative;
+  flex: none;
+  display: grid;
+  width: 290px;
+  margin: 0 8px 30px 0;
+  color: var(--accent-ink);
+  line-height: 1;
+}
+.fv-heart svg {
+  width: 100%;
+  overflow: visible;
+}
+.fv-heart path {
+  fill: var(--accent);
+}
+.fv-heart .fv-ring {
+  stroke: rgb(247 213 19 / 0.26);
+  stroke-width: 3.6;
+  stroke-linejoin: round;
+}
+.fv-heart > span {
+  position: absolute;
+  inset: 0 0 4%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.fv-heart strong {
+  margin-bottom: 4px;
+  font-size: 4rem;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.fv-page {
+  position: relative;
+  padding-bottom: 88px;
+}
+.fv-page > .alert {
+  margin: 28px 0 0;
+}
+/* Çubuk: arama çubuğunun yerinde, başlığın üstüne biner. */
+.fv-dock {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+  margin-top: -50px;
+  padding: 22px 24px 22px 32px;
+  border-radius: 32px;
+  background: #fff;
+  box-shadow: 0 18px 40px rgb(15 47 74 / 0.18);
+  color: var(--deep);
+}
+.fv-dock > p {
+  flex: 1 1 320px;
+  max-width: 60ch;
+  margin: 0;
+  color: #44607a;
+}
+.fv-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fv-main,
+.fv-wa,
+.fv-link button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fv-main:hover {
+  background: var(--accent-strong);
+}
+.fv-main:disabled {
+  cursor: default;
+}
+.fv-page :is(.fv-main, .fv-wa, .fv-ready) svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fv-quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.fv-quiet:hover {
+  background: var(--mist);
+}
+
+/* Paylaşım bağlantısı: çubuğun içinde açılır. */
+.fv-share {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  padding: 20px 0 4px;
+  border-top: 1.5px solid #d5e4ef;
+}
+.fv-share p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.fv-ready {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--deal);
+}
+.fv-link {
+  display: flex;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--mist);
+}
+.fv-link input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--deep);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.fv-link button {
+  min-height: 46px;
+  padding: 0 22px;
+  background: var(--deep);
+  color: #fff;
+}
+.fv-wa {
+  background: #17794a;
+  color: #fff;
+}
+.fv-valid {
+  color: #44607a;
+  font-size: 0.93rem;
+}
+
+.fv-page .ls-grid {
+  margin-top: 40px;
+}
+.fv-skel {
+  aspect-ratio: 4 / 5;
+  border-radius: 22px;
+  background: linear-gradient(100deg, #dcebf5 40%, #eff7fc 50%, #dcebf5 60%) 0 0 / 300% 100%;
+}
+
+/* Boş liste */
+.fv-empty {
+  display: grid;
+  justify-items: center;
+  padding: 56px 16px 0;
+  text-align: center;
+}
+.fv-empty h2 {
+  max-width: 22ch;
+  margin: 20px 0 0;
+  color: var(--deep);
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.fv-empty p {
+  max-width: 52ch;
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+.fv-empty .fv-quiet {
+  margin-top: 8px;
+}
+.fv-demo {
+  width: min(300px, 80vw);
+  overflow: visible;
+}
+.fv-card {
+  fill: #fff;
+  filter: drop-shadow(0 14px 24px rgb(15 47 74 / 0.18));
+}
+.fv-sky {
+  fill: #bfe0f4;
+}
+.fv-sol {
+  fill: var(--accent);
+}
+.fv-sea {
+  fill: #3590cb;
+}
+.fv-house {
+  fill: #fff;
+}
+.fv-door {
+  fill: var(--brand);
+}
+.fv-line {
+  fill: var(--deep);
+}
+.fv-line.is-soft {
+  fill: #b9d3e4;
+}
+.fv-spot {
+  fill: #fff;
+}
+.fv-beat {
+  fill: #e5484d;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.fv-hand {
+  fill: #fff;
+  stroke: var(--deep);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+/* Geri al */
+.fv-undo {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  width: max-content;
+  padding: 8px 8px 8px 24px;
+  border-radius: 28px;
+  background: var(--deep);
+  box-shadow: 0 16px 40px rgb(15 47 74 / 0.35);
+  color: #fff;
+  transform: translateX(-50%);
+}
+.fv-undo button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fv-page :is(button, a):focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .fv-heart {
+    width: 140px;
+    margin: 0 0 24px;
+  }
+  .fv-heart > span {
+    font-size: 0.86rem;
+  }
+  .fv-heart strong {
+    font-size: 2rem;
+  }
+  .fv-dock {
+    margin-top: -32px;
+    padding: 20px;
+    border-radius: 26px;
+  }
+  .ls-words > p {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 640px) {
+  .fv-dock > p {
+    flex-basis: 100%;
+  }
+  .fv-actions {
+    flex: 1;
+    flex-wrap: wrap-reverse;
+    justify-content: center;
+  }
+  .fv-main {
+    flex: 1 1 100%;
+  }
+  .fv-share {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Kalp dar ekranda metnin üstünde değil, başlığın yanında kalır. */
+  .fv-head .ls-inner {
+    align-items: flex-start;
+  }
+  .fv-head .fv-heart {
+    margin: -8px -8px 0 0;
+    width: 118px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fv-heart.is-beating svg {
+    animation: fv-beat 0.7s cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+  .fv-share {
+    animation: ls-title 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .fv-undo {
+    animation: fv-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .fv-page .vcard.is-leaving {
+    opacity: 0;
+    transform: scale(0.94);
+    transition:
+      opacity 0.22s ease,
+      transform 0.22s ease;
+  }
+  .fv-skel {
+    animation: fv-shimmer 1.4s linear infinite;
+  }
+  .fv-hand {
+    animation: fv-tap 2.6s ease-in-out 3 both;
+  }
+  .fv-beat {
+    animation: fv-fill 2.6s ease-in-out 3 both;
+  }
+}
+@keyframes fv-beat {
+  30% {
+    transform: scale(1.12);
+  }
+  55% {
+    transform: scale(0.97);
+  }
+  75% {
+    transform: scale(1.04);
+  }
+}
+@keyframes fv-up {
+  from {
+    transform: translate(-50%, 80px);
+  }
+}
+@keyframes fv-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+@keyframes fv-tap {
+  0% {
+    transform: translate(26px, 44px);
+  }
+  35%,
+  100% {
+    transform: none;
+  }
+  45% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes fv-fill {
+  0%,
+  42% {
+    fill: #b9d3e4;
+    transform: scale(1);
+  }
+  52% {
+    fill: #e5484d;
+    transform: scale(1.35);
+  }
+  65%,
+  100% {
+    fill: #e5484d;
+    transform: scale(1);
+  }
+}

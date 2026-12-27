@@ -1,0 +1,26 @@
+---
+import "../styles/results.css";
+import "../styles/favorites.css";
+import type { Img as Image } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import Img from "./Img.astro";
+/** Favori sayfalarının başlığı: diğer sayfalardaki güneşin yerinde, içinde villa sayısı yazan sarı kalp. */
+interface Props { locale: string; title: string; intro: string; count?: number; cover?: Image | null | undefined }
+const { locale, title, intro, count = 0, cover = null } = Astro.props;
+const L = t(locale);
+const heart = "M12 20.7S3.6 15.9 1.9 10.6C.8 7 3 3.6 6.6 3.6c2.3 0 4.1 1.3 5.4 3.3 1.3-2 3.1-3.3 5.4-3.3 3.6 0 5.8 3.4 4.7 7-1.7 5.3-10.1 10.1-10.1 10.1Z";
+---
+
+<section class="ls-head fv-head">
+  <div class="ls-photo">{cover && <Img image={cover} priority sizes="100vw" alt="" />}</div>
+  <div class="container ls-inner">
+    <div class="ls-words">
+      <h1>{title}</h1>
+      <p>{intro}</p>
+    </div>
+    <p class="fv-heart" data-fav-heart hidden={count === 0}>
+      <svg viewBox="-3 -1 30 26" aria-hidden="true"><path class="fv-ring" d={heart} /><path d={heart} /></svg>
+      <span><strong data-fav-total>{count}</strong> {L.sxVillaCount}</span>
+    </p>
+  </div>
+</section>
