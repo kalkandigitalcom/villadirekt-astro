@@ -148,19 +148,33 @@ export const DistanceInput = z.object({
 });
 export type DistanceSave = z.infer<typeof DistanceInput>;
 
-/** Yatak odası yatak tipi (panelde "Başlık"). */
-export const BedTypeSchema = z.enum(["single", "double", "double_single"]);
-export type BedType = z.infer<typeof BedTypeSchema>;
-export const BED_TYPE_LABELS: Record<BedType, string> = {
-  single: "Tek Kişilik",
-  double: "Çift Kişilik",
-  double_single: "Çift Kişilik + Tek Kişilik",
+/** Bir odadaki en fazla yatak (tür başına). */
+export const MAX_BEDS = 10;
+/** Eski kayıt biçimi: yatak tipi ve o tipteki oda sayısı ({ bed: "single", count: 2 }). */
+const LEGACY_BEDS: Record<string, { double: number; single: number }> = {
+  single: { double: 0, single: 1 },
+  double: { double: 1, single: 0 },
+  double_single: { double: 1, single: 1 },
 };
-/** Yatak odası kartı: yatak tipi ve adet. */
-export const BedroomSchema = z.object({
-  bed: BedTypeSchema,
-  count: z.number().int().min(1).max(50),
-});
+/**
+ * Yatak odası: içindeki çift ve tek kişilik yatak sayısı (en az bir yatak) ve bu düzendeki oda sayısı. Panel her odayı
+ * ayrı kart olarak (count: 1) yazar. Eski biçim okunurken ve kaydedilirken yeni biçime çevrilir.
+ */
+export const BedroomSchema = z.preprocess(
+  (raw) => {
+    if (typeof raw !== "object" || raw === null || !("bed" in raw)) return raw;
+    const { bed, ...rest } = raw as { bed: unknown };
+    const beds = typeof bed === "string" ? LEGACY_BEDS[bed] : undefined;
+    return beds ? { ...rest, ...beds } : raw;
+  },
+  z
+    .object({
+      double: z.number().int().min(0).max(MAX_BEDS),
+      single: z.number().int().min(0).max(MAX_BEDS),
+      count: z.number().int().min(1).max(50),
+    })
+    .refine((r) => r.double + r.single > 0, "Odada en az bir yatak olmalı"),
+);
 export type Bedroom = z.infer<typeof BedroomSchema>;
 
 /** Banyo tipi (panelde "Başlık"). */

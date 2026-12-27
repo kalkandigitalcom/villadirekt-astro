@@ -254,15 +254,18 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
     const roomsSaved = await json<Detail & { bedroomLayout: unknown; bathroomLayout: unknown }>(
       withRooms,
     );
+    // Eski biçim kabul edilir, yeni biçimle (odadaki yatak sayıları) döner.
     expect(roomsSaved.bedroomLayout).toEqual([
-      { bed: "double", count: 2 },
-      { bed: "single", count: 1 },
+      { double: 1, single: 0, count: 2 },
+      { double: 0, single: 1, count: 1 },
     ]);
     expect(roomsSaved.bathroomLayout).toEqual([{ bath: "ensuite", count: 2 }]);
     for (const bad of [
       { bedroomLayout: [{ bed: "king", count: 1 }] },
       { bathroomLayout: [{ bath: "private", count: 1 }] },
       { bedroomLayout: [{ bed: "double", count: 0 }] },
+      { bedroomLayout: [{ double: 0, single: 0, count: 1 }] },
+      { bedroomLayout: [{ double: 0, single: 11, count: 1 }] },
     ])
       expect((await editor.client.put(`/villas/${v.id}`, saveBody(roomsSaved, bad))).status).toBe(
         400,

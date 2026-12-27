@@ -1,5 +1,6 @@
 ---
 import "../styles/villa-spaces.css";
+import { storedBedrooms } from "@villa/contracts";
 import type { Villa } from "../lib/api.ts";
 import { t } from "../lib/i18n.ts";
 /**
@@ -12,21 +13,28 @@ interface Props {
 }
 const { data, locale } = Astro.props;
 const L = t(locale);
-const beds = (data.bedroomLayout ?? []).flatMap((b) => Array.from({ length: b.count }, () => b.bed));
+const label = (n: number, one: string, more: string) => (n === 0 ? null : n === 1 ? one : more.replace("{n}", String(n)));
+// Yayın geçişinde önbellekten eski biçim gelebilir; storedBedrooms ikisini de okur.
+const beds = (storedBedrooms(data.bedroomLayout) ?? []).flatMap((b) => Array.from({ length: b.count }, () => b));
+/** Odanın yatakları yan yana (yukarıdan bakış, 44 birim boy): çift 34, tek 20 birim en. */
+const drawing = (b: { double: number; single: number }) => {
+  let x = 0;
+  const list = [...Array<number>(b.double).fill(34), ...Array<number>(b.single).fill(20)].map((w) => {
+    const at = x;
+    x += w + 2;
+    return { at, w };
+  });
+  return { list, width: x - 2 };
+};
 const baths = (data.bathroomLayout ?? []).flatMap((b) => Array.from({ length: b.count }, () => b.bath));
 const rooms = [
-  ...beds.map((type, i) => ({ bed: type, title: L.bedroomN.replace("{n}", String(i + 1)), sub: L.bedLabels[type] })),
-  ...baths.map((type, i) => ({ bed: null, title: L.bathroomN.replace("{n}", String(i + 1)), sub: L.bathTypes[type] })),
+  ...beds.map((b, i) => ({
+    beds: drawing(b),
+    title: L.bedroomN.replace("{n}", String(i + 1)),
+    sub: [label(b.double, L.bedLabels.double, L.bedLabels.doubles), label(b.single, L.bedLabels.single, L.bedLabels.singles)].filter(Boolean).join(" + "),
+  })),
+  ...baths.map((type, i) => ({ beds: null, title: L.bathroomN.replace("{n}", String(i + 1)), sub: L.bathTypes[type] })),
 ];
-/** Yatakların yatay yeri ve eni (56 birim genişlikte, yukarıdan bakış). */
-const BEDS = {
-  single: [[18, 20]],
-  double: [[11, 34]],
-  double_single: [
-    [2, 32],
-    [36, 18],
-  ],
-} as const;
 ---
 
 {rooms.length > 0 && (
@@ -35,10 +43,10 @@ const BEDS = {
     <ul class="vroom">
       {rooms.map((r) => (
         <li>
-          <svg viewBox="0 0 56 44" aria-hidden="true">
-            {r.bed ? (
-              BEDS[r.bed].map(([x, w]) => (
-                <g transform={`translate(${x} 0)`}>
+          <svg viewBox={r.beds ? `${Math.min(0, (r.beds.width - 56) / 2)} 0 ${Math.max(56, r.beds.width)} 44` : "0 0 56 44"} aria-hidden="true">
+            {r.beds ? (
+              r.beds.list.map(({ at, w }) => (
+                <g transform={`translate(${at} 0)`}>
                   <rect class="vroom-frame" x="0" y="2" width={w} height="40" rx="5" />
                   {w > 24 ? (
                     <path class="vroom-pillow" d={`M8 11h${w / 2 - 12}M${w / 2 + 4} 11h${w / 2 - 12}`} />

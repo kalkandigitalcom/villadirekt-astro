@@ -25,7 +25,7 @@ export interface VillaDetail {
   maxGuests: number | null;
   bedrooms: number | null;
   bathrooms: number | null;
-  bedroomLayout: { bed: "single" | "double" | "double_single"; count: number }[] | null;
+  bedroomLayout: { double: number; single: number; count: number }[] | null;
   bathroomLayout: { bath: "ensuite" | "shared"; count: number }[] | null;
   cleaningFeeMinor: number | null;
   cleaningCurrency: string;

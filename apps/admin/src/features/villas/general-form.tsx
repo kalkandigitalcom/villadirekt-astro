@@ -32,10 +32,12 @@ import { DistancesEditor, parseDistanceValue, type DistanceRow } from "./distanc
 import {
   BathroomsEditor,
   BedroomsEditor,
+  bedroomRows,
+  bedroomsPayload,
+  hasBed,
   roomsPayload,
   validCount,
   type BathroomRow,
-  type BedroomRow,
 } from "./bedrooms-editor.tsx";
 
 type Translation = VillaDetail["translations"][number];
@@ -210,10 +212,7 @@ export function VillaGeneralForm({
     })),
     // Villada tek video tutulur (eski kayıtta birden fazlaysa ilki gösterilir; kaydedince yalnız o kalır).
     videoUrl: villa.videos[0] ?? "",
-    bedroomRows: (villa.bedroomLayout ?? []).map((b): BedroomRow => ({
-      type: b.bed,
-      count: String(b.count),
-    })),
+    bedroomRows: bedroomRows(villa.bedroomLayout),
     bathroomRows: (villa.bathroomLayout ?? []).map((b): BathroomRow => ({
       type: b.bath,
       count: String(b.count),
@@ -282,7 +281,7 @@ export function VillaGeneralForm({
       maxGuests: count(v.maxGuests),
       bedrooms: count(v.bedrooms),
       bathrooms: count(v.bathrooms),
-      bedroomLayout: roomsPayload("bed", v.bedroomRows.filter(validCount)),
+      bedroomLayout: bedroomsPayload(v.bedroomRows.filter(hasBed)),
       bathroomLayout: roomsPayload("bath", v.bathroomRows.filter(validCount)),
       checkInTime: v.checkInTime || null,
       checkOutTime: v.checkOutTime || null,
@@ -360,8 +359,9 @@ export function VillaGeneralForm({
       (v.poolHeatingFee.trim() && !pool)
     )
       return setLocalError("Ücret alanlarından biri geçersiz.");
-    if (!v.bedroomRows.every(validCount))
-      return setLocalError("Yatak odası adedi 1 veya daha büyük bir sayı olmalı.", "odalar");
+    const noBed = v.bedroomRows.findIndex((r) => !hasBed(r));
+    if (noBed >= 0)
+      return setLocalError(`${noBed + 1}. yatak odasında en az bir yatak seçin.`, "odalar");
     if (!v.bathroomRows.every(validCount))
       return setLocalError("Banyo adedi 1 veya daha büyük bir sayı olmalı.", "odalar");
     if (v.distances.some((d) => !d.placeId))
@@ -421,7 +421,7 @@ export function VillaGeneralForm({
         unit: d.unit,
       })),
       videos: v.videoUrl.trim() ? [v.videoUrl.trim()] : [],
-      bedroomLayout: roomsPayload("bed", v.bedroomRows),
+      bedroomLayout: bedroomsPayload(v.bedroomRows),
       bathroomLayout: roomsPayload("bath", v.bathroomRows),
     });
   };
@@ -652,7 +652,10 @@ export function VillaGeneralForm({
           <>
             <section className="rfw-sec" aria-labelledby="vf-odalar">
               <h3 id="vf-odalar">Yatak odaları</h3>
-              <p className="rfw-sec-desc">Yatak odası bilgilerini ayrı kartlar halinde yönetin.</p>
+              <p className="rfw-sec-desc">
+                Her kart bir odadır. Odada kaç yatak olduğunu seçin; aynı düzende başka oda varsa
+                Kopyala’ya basın.
+              </p>
               <BedroomsEditor
                 rows={v.bedroomRows}
                 err={err}

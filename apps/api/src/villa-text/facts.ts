@@ -102,7 +102,7 @@ export interface VillaTextInput {
   features: Names[];
   rules: Names[];
   inclusions: Names[];
-  bedroomLayout: { bed: "single" | "double" | "double_single"; count: number }[] | null;
+  bedroomLayout: { double: number; single: number; count: number }[] | null;
   bathroomLayout: { bath: "ensuite" | "shared"; count: number }[] | null;
   pools: {
     kind: "main" | "indoor" | "child";
@@ -129,7 +129,8 @@ export interface Facts {
   sheltered: boolean;
   pools: { main?: Dims; indoor?: Dims; child?: Dims };
   heatedIndoor: boolean;
-  beds: { double: number; single: number; both: number } | null;
+  /** Aynı düzendeki odalar bir arada: odadaki çift/tek yatak sayısı ve oda sayısı. */
+  beds: { double: number; single: number; count: number }[] | null;
   ensuite: number;
   rules: Set<Rule>;
   included: Included[];
@@ -280,10 +281,13 @@ export function factsOf(input: VillaTextInput): Facts {
   }
   if (rules.has("noPets")) traits.delete("petsWelcome");
   const included = [...new Set(input.inclusions.flatMap((i) => match(INCLUDED, trName(i)) ?? []))];
-  const beds = { double: 0, single: 0, both: 0 };
-  for (const b of input.bedroomLayout ?? [])
-    beds[b.bed === "double_single" ? "both" : b.bed] += b.count;
-  const rooms = beds.double + beds.single + beds.both;
+  const beds: NonNullable<Facts["beds"]> = [];
+  for (const b of input.bedroomLayout ?? []) {
+    const same = beds.find((x) => x.double === b.double && x.single === b.single);
+    if (same) same.count += b.count;
+    else beds.push({ ...b });
+  }
+  const rooms = beds.reduce((n, b) => n + b.count, 0);
   return {
     id: input.villaId,
     name: displayName(input.title),

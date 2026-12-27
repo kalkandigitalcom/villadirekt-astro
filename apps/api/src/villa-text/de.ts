@@ -213,13 +213,17 @@ export function writeGerman(f: Facts, pick: Pick): Written {
       ])
     : null;
 
-  const beds = f.beds
-    ? [
-        [f.beds.double, "mit Doppelbett"],
-        [f.beds.single, "mit Einzelbett"],
-        [f.beds.both, "mit Doppel- und Einzelbett"],
-      ].flatMap(([c, t]) => (c ? [`${c === 1 ? "eines" : (WORDS[Number(c)] ?? c)} ${t}`] : []))
-    : [];
+  const bedsIn = (b: { double: number; single: number }) => {
+    if (b.double === 1 && b.single === 1) return "Doppel- und Einzelbett";
+    const part = (n: number, one: string) =>
+      n === 0 ? null : n === 1 ? one : `${WORDS[n] ?? n} ${one}en`;
+    return [part(b.double, "Doppelbett"), part(b.single, "Einzelbett")]
+      .filter(Boolean)
+      .join(" und ");
+  };
+  const beds = (f.beds ?? []).map(
+    (b) => `${b.count === 1 ? "eines" : (WORDS[b.count] ?? b.count)} mit ${bedsIn(b)}`,
+  );
   const bedLine = beds.length ? `Die Aufteilung der Schlafzimmer: ${and(beds)}.` : null;
   const ensuite = f.ensuite
     ? f.ensuite === 1

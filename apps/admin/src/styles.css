@@ -9237,6 +9237,15 @@ body.loc-map-lock {
   gap: 12px;
   padding: 14px 16px 16px;
 }
+.room-card-acts {
+  display: flex;
+  gap: 8px;
+}
+@media (min-width: 560px) {
+  .room-card-body.is-beds {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 .pc-card-facts {
   grid-template-columns: 2fr 1fr 1fr;
   margin: 0;

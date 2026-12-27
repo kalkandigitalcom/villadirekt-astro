@@ -212,13 +212,16 @@ export function writeTurkish(f: Facts, pick: Pick): Written {
       ]).replace(/([eiöü][^aeıioöuü\s]*) da bulunur/, "$1 de bulunur")
     : null;
 
-  const beds = f.beds
-    ? [
-        [f.beds.double, "çift kişilik yatak"],
-        [f.beds.single, "tek kişilik yatak"],
-        [f.beds.both, "çift ve tek kişilik yatak"],
-      ].flatMap(([c, t]) => (c ? [`${c} odada ${t}`] : []))
-    : [];
+  const bedsIn = (b: { double: number; single: number }) =>
+    b.double === 1 && b.single === 1
+      ? "çift ve tek kişilik yatak"
+      : [
+          b.double && `${b.double > 1 ? `${b.double} ` : ""}çift kişilik yatak`,
+          b.single && `${b.single > 1 ? `${b.single} ` : ""}tek kişilik yatak`,
+        ]
+          .filter(Boolean)
+          .join(" ve ");
+  const beds = (f.beds ?? []).map((b) => `${b.count} odada ${bedsIn(b)}`);
   const bedLine = beds.length ? `Yatak odalarının düzeni: ${beds.join(", ")}.` : null;
   const ensuite = f.ensuite ? `${f.ensuite} yatak odasının kendi banyosu vardır.` : null;
   const wellness = has(f, ["jacuzzi", "doubleJacuzzi", "sauna", "hamam", "gym"]);

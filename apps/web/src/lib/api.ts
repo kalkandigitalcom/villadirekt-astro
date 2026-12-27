@@ -273,8 +273,8 @@ export interface Villa {
   maxGuests: number | null;
   bedrooms: number | null;
   bathrooms: number | null;
-  /** Yatak odası kartları. */
-  bedroomLayout: { bed: "single" | "double" | "double_single"; count: number }[] | null;
+  /** Yatak odaları: odadaki çift/tek kişilik yatak sayısı ve bu düzendeki oda sayısı. */
+  bedroomLayout: { double: number; single: number; count: number }[] | null;
   /** Banyo kartları. */
   bathroomLayout: { bath: "ensuite" | "shared"; count: number }[] | null;
   minimumStayNights: number | null;

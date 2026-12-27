@@ -229,3 +229,20 @@ describe("villa yazısı", () => {
     }
   });
 });
+
+describe("yatak düzeni cümlesi", () => {
+  it("bir odadaki birden fazla yatak ve karışık odalar üç dilde doğru yazılır", () => {
+    const [de, tr, en] = all(
+      villa({
+        bedroomLayout: [
+          { double: 1, single: 0, count: 1 },
+          { double: 0, single: 2, count: 1 },
+          { double: 1, single: 0, count: 1 },
+        ],
+      }),
+    ).texts.map(plain);
+    expect(tr).toContain("2 odada çift kişilik yatak, 1 odada 2 tek kişilik yatak");
+    expect(de).toContain("zwei mit Doppelbett und eines mit zwei Einzelbetten");
+    expect(en).toContain("two with a double bed and one with two single beds");
+  });
+});

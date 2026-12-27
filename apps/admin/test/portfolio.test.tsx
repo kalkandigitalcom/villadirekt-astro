@@ -793,7 +793,7 @@ describe("villa detayı", () => {
   it("2. adım Odalar ve havuz: yatak odası ve banyo kartları (tip, adet) ve havuzlar; kaydette gider", async () => {
     const calls = mockApi({
       ...base({
-        bedroomLayout: [{ bed: "double", count: 2 }],
+        bedroomLayout: [{ double: 1, single: 0, count: 2 }],
         bathroomLayout: [{ bath: "ensuite", count: 1 }],
         pools: [
           // API numeric alanları metin döndürür; kayıtta sayı gitmeli.
@@ -820,15 +820,12 @@ describe("villa detayı", () => {
     renderAt(`/villalar/${ID}?adim=odalar`);
     const form = await screen.findByRole("form", { name: "Villa bilgileri" });
     const first = await within(form).findByRole("group", { name: "1. Yatak odası" });
-    const bed = within(first).getByLabelText("Başlık") as HTMLSelectElement;
-    expect(bed.value).toBe("double");
-    // Kral / kraliçe yatak seçeneği yok.
-    expect([...bed.options].map((o) => o.text)).toEqual([
-      "Tek Kişilik",
-      "Çift Kişilik",
-      "Çift Kişilik + Tek Kişilik",
-    ]);
-    expect((within(first).getByLabelText("Adet") as HTMLInputElement).value).toBe("2");
+    // Kayıttaki "2 oda" iki ayrı karttır.
+    const val = (g: HTMLElement, l: string) =>
+      (within(g).getByLabelText(l) as HTMLSelectElement).value;
+    expect(val(first, "Çift kişilik yatak")).toBe("1");
+    expect(val(first, "Tek kişilik yatak")).toBe("0");
+    expect(within(form).getByRole("group", { name: "2. Yatak odası" })).toBeTruthy();
     // Oda kartlarında video alanı yok.
     expect(within(first).queryByLabelText("Video")).toBeNull();
     // Havuzlar da aynı kart tasarımında.
@@ -858,21 +855,24 @@ describe("villa detayı", () => {
       ).value,
     ).toBe("shared");
     fireEvent.click(within(form).getByRole("button", { name: "Yatak odası ekle" }));
-    const second = within(form).getByRole("group", { name: "2. Yatak odası" });
-    fireEvent.change(within(second).getByLabelText("Başlık"), {
-      target: { value: "double_single" },
+    // Bir odada iki tek kişilik yatak.
+    const third = within(form).getByRole("group", { name: "3. Yatak odası" });
+    fireEvent.change(within(third).getByLabelText("Çift kişilik yatak"), {
+      target: { value: "0" },
     });
-    fireEvent.change(within(second).getByLabelText("Adet"), { target: { value: "0" } });
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
-    expect(await within(form).findByText(/adedi 1 veya daha büyük/)).toBeTruthy();
+    expect(await within(form).findByText(/3\. yatak odasında en az bir yatak/)).toBeTruthy();
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
-    fireEvent.change(within(second).getByLabelText("Adet"), { target: { value: "1" } });
+    fireEvent.change(within(third).getByLabelText("Tek kişilik yatak"), { target: { value: "2" } });
+    fireEvent.click(within(third).getByRole("button", { name: "3. yatak odasını kopyala" }));
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
       bedroomLayout: [
-        { bed: "double", count: 2 },
-        { bed: "double_single", count: 1 },
+        { double: 1, single: 0, count: 1 },
+        { double: 1, single: 0, count: 1 },
+        { double: 0, single: 2, count: 1 },
+        { double: 0, single: 2, count: 1 },
       ],
       bathroomLayout: [
         { bath: "ensuite", count: 1 },
@@ -884,7 +884,7 @@ describe("villa detayı", () => {
       ],
     });
     fireEvent.click(within(form).getByRole("button", { name: "1. yatak odası sil" }));
-    expect(within(form).queryByRole("group", { name: "2. Yatak odası" })).toBeNull();
+    expect(within(form).queryByRole("group", { name: "4. Yatak odası" })).toBeNull();
   });
 
   it("Rezervasyon adımı: minimum gece, ön ödeme, komisyon, KTB belge no; ek ücret alanları yok", async () => {

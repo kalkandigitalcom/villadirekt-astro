@@ -195,13 +195,13 @@ export function writeEnglish(f: Facts, pick: Pick): Written {
       ])
     : null;
 
-  const beds = f.beds
-    ? [
-        [f.beds.double, "with a double bed"],
-        [f.beds.single, "with a single bed"],
-        [f.beds.both, "with a double and a single bed"],
-      ].flatMap(([c, t]) => (c ? [`${WORDS[Number(c)] ?? c} ${t}`] : []))
-    : [];
+  const bedsIn = (b: { double: number; single: number }) => {
+    if (b.double === 1 && b.single === 1) return "a double and a single bed";
+    const part = (n: number, kind: string) =>
+      n === 0 ? null : n === 1 ? `a ${kind} bed` : `${WORDS[n] ?? n} ${kind} beds`;
+    return [part(b.double, "double"), part(b.single, "single")].filter(Boolean).join(" and ");
+  };
+  const beds = (f.beds ?? []).map((b) => `${WORDS[b.count] ?? b.count} with ${bedsIn(b)}`);
   const bedLine = beds.length ? `The bedrooms are arranged as follows: ${and(beds)}.` : null;
   const ensuite = f.ensuite
     ? `${cap(count(f.ensuite, "bedroom"))} ${f.ensuite === 1 ? "has an en-suite bathroom" : "have en-suite bathrooms"}.`
