@@ -325,6 +325,15 @@ export function VillaGeneralForm({
       }
       return { ...x, translations };
     });
+  /** Yalnız Google metinleri: başlığı olan dillerin SEO kutuları dolar, açıklamalara dokunulmaz. */
+  const putSeo = (texts: VillaTextResult["texts"]) =>
+    setV((x) => ({
+      ...x,
+      translations: x.translations.map((t) => {
+        const w = t.title.trim() ? texts.find((y) => y.locale === t.locale) : undefined;
+        return w ? { ...t, seoTitle: w.seoTitle, seoDescription: w.seoDescription } : t;
+      }),
+    }));
   const err = (k: string) => fieldErrors[k];
   const intOrNull = (s: string | number | null) => (s === "" || s === null ? null : Number(s));
   const defaultLocale = locales.data?.defaultLocale ?? "tr";
@@ -849,6 +858,7 @@ export function VillaGeneralForm({
                 locales={enabledLocales}
                 old={oldTexts}
                 onUse={putTexts}
+                onSeo={putSeo}
               />
               {enabledLocales.map((locale) => (
                 <fieldset
@@ -881,6 +891,7 @@ export function VillaGeneralForm({
                     />
                     <TextField
                       label="SEO başlığı"
+                      hint={`Google'da mavi başlık. ${(tr(locale)?.seoTitle ?? "").length}/60 harf; boşsa villanın adı görünür.`}
                       value={tr(locale)?.seoTitle ?? ""}
                       error={err(`translations.${locale}.seoTitle`)}
                       onChange={(e) => setTr(locale, { seoTitle: e.target.value })}
@@ -900,6 +911,7 @@ export function VillaGeneralForm({
                   )}
                   <TextAreaField
                     label="SEO açıklaması"
+                    hint={`Google'da başlığın altındaki yazı. ${(tr(locale)?.seoDescription ?? "").length}/160 harf; boşsa açıklamanın başı görünür.`}
                     rows={2}
                     value={tr(locale)?.seoDescription ?? ""}
                     error={err(`translations.${locale}.seoDescription`)}

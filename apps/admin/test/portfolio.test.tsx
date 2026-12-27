@@ -301,6 +301,42 @@ describe("villa detayı", () => {
     });
   });
 
+  it("yalnız Google metinleri: SEO kutuları dolar, açıklama ve başlıksız dil değişmez", async () => {
+    const seo = (locale: string) => ({
+      locale,
+      title: "Villa Defne",
+      html: "<p>Yeni yazı</p>",
+      sections: [],
+      seoTitle: `${locale} Google başlığı`,
+      seoDescription: `${locale} Google açıklaması`,
+    });
+    const calls = mockApi({
+      ...base(),
+      "GET /settings/locales": {
+        body: {
+          defaultLocale: "tr",
+          items: ["tr", "de"].map((code, sortOrder) => ({ code, isEnabled: true, sortOrder })),
+        },
+      },
+      [`POST /villas/${ID}/write-text`]: {
+        body: { texts: [seo("tr"), seo("de")], missing: [], hints: [] },
+      },
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}?adim=icerik`);
+    fireEvent.click(await screen.findByRole("button", { name: "Yalnız Google metinleri" }));
+    expect(await screen.findByDisplayValue("tr Google başlığı")).toBeTruthy();
+    expect(screen.queryByDisplayValue("de Google başlığı")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const sent = calls.find((c) => c.method === "PUT")!.body as {
+      translations: { locale: string; description: string | null; seoDescription: string }[];
+    };
+    expect(sent.translations.map((t) => t.locale)).toEqual(["tr"]);
+    expect(sent.translations[0]?.seoDescription).toBe("tr Google açıklaması");
+    expect(sent.translations[0]?.description ?? "").not.toContain("Yeni yazı");
+  });
+
   it("tümünü seç: liste tek düğmeyle seçilir ve kaldırılır; arama yazılıysa yalnız bulunanlar", async () => {
     const names = ["Deniz", "Lüks", "Balayı", "Doğa", "Aile", "Ekonomik", "Jakuzi", "Sauna"];
     const more = Array.from({ length: 12 }, (_, i) => `Seçenek ${i + 1}`);

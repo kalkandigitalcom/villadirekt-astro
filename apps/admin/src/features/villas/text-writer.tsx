@@ -20,17 +20,43 @@ export function TextWriter({
   locales,
   old,
   onUse,
+  onSeo,
 }: {
   facts: () => VillaTextFacts;
   locales: string[];
   /** Kutularda şu an duran açıklamalar (dil → metin). */
   old: Record<string, string>;
   onUse: (texts: Texts, seo: boolean) => void;
+  /** Verilirse "Yalnız Google metinleri" düğmesi çıkar: açıklamalara dokunmadan SEO kutularını doldurur. */
+  onSeo?: (texts: Texts) => void;
 }) {
   const can = useCan();
+  const { id } = useParams({ strict: false }) as { id: string };
+  const toast = useToast();
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const turn = useRef(0);
   const languages = locales.filter((l): l is Lang => l in LANGUAGES);
   if (!can("villas.update") || !languages.length) return null;
+  const writeSeo = async () => {
+    const body = facts();
+    if (!body.title) return toast("error", "Önce villanın başlığını yazın.");
+    setBusy(true);
+    try {
+      const found = await post<VillaTextResult>(`/villas/${id}/write-text`, {
+        ...body,
+        locales: languages,
+        length: "short",
+        variant: turn.current++,
+      });
+      onSeo?.(found.texts);
+      toast("success", "Google metinleri kutulara kondu. Kontrol edip Kaydet'e basın.");
+    } catch (err) {
+      toast("error", errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
       <div className="tw">
@@ -39,11 +65,19 @@ export function TextWriter({
           <span>
             Villanın bilgilerinden {languages.map((l) => LANGUAGES[l]).join(", ")} yazı ve Google
             metinleri hazırlanır.
+            {onSeo ? " Açıklamalar kalsın isterseniz yalnız Google metinlerini yazdırın." : null}
           </span>
         </div>
-        <Button variant="primary" onClick={() => setOpen(true)}>
-          Açıklamayı yaz
-        </Button>
+        <div className="tw-actions">
+          {onSeo ? (
+            <Button busy={busy} onClick={() => void writeSeo()}>
+              Yalnız Google metinleri
+            </Button>
+          ) : null}
+          <Button variant="primary" onClick={() => setOpen(true)}>
+            Açıklamayı yaz
+          </Button>
+        </div>
       </div>
       {open ? (
         <WriterDialog

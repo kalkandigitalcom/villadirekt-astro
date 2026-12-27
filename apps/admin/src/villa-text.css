@@ -10,7 +10,7 @@
   border-radius: 18px;
   background: var(--kd-raise);
 }
-.tw > div {
+.tw > div:first-child {
   display: grid;
   flex: 1 1 300px;
   gap: 2px;
@@ -20,6 +20,12 @@
   color: var(--kd-text);
   font: 700 1.05rem / 1.3 var(--font-display);
   letter-spacing: -0.02em;
+}
+
+.tw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 /* Yazı penceresi */
