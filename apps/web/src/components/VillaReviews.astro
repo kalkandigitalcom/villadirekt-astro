@@ -1,11 +1,12 @@
 ---
+import "../styles/villa-reviews.css";
 import Icon from "./Icon.astro";
 import type { VillaReviews } from "../lib/api.ts";
 import { localeTag, t } from "../lib/i18n.ts";
 /**
- * Villa sayfası: misafir yorumları. Üstte ortalama puan ve sayı, varsa öne çıkan yorum, sonra yorum kartları
- * (ilk 6 açık, kalanı "Tüm yorumları göster" ile). Altta yorum formu: gönderilen yorum yönetici onayından sonra
- * yayınlanır. Form JS olmadan gönderilemez (JSON); JS yoksa form gizli kalır.
+ * Villa sayfası: misafir yorumları. Üstte ortalama puan ve sayı; öne çıkan yorum koyu panelde büyük, diğerleri konuşma
+ * balonunda (ilk 6 açık, kalanı düğmeyle). Altta yorum yazma: önce yıldız seçilir, form ondan sonra açılır. Gönderilen
+ * yorum yönetici onayından sonra yayınlanır. Form JS olmadan gönderilemez (JSON); JS yoksa bölüm gizli kalır.
  */
 interface Props {
   villaId: string;
@@ -18,8 +19,7 @@ const L = t(locale);
 const featured = reviews.items.find((r) => r.featured) ?? null;
 const others = reviews.items.filter((r) => r !== featured);
 const SHOWN = 6;
-const head = others.slice(0, SHOWN);
-const tail = others.slice(SHOWN);
+const cut = others.length > SHOWN;
 const avg = reviews.average ?? 0;
 const fmtAvg = new Intl.NumberFormat(localeTag(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const monthYear = new Intl.DateTimeFormat(localeTag(locale), { month: "long", year: "numeric", timeZone: "UTC" });
@@ -57,70 +57,51 @@ const texts = { sending: L.reviewSending, send: L.reviewSend, error: L.reviewErr
   </div>
 
   {featured && (
-    <figure class="vrev-featured">
-      <span class="vrev-badge"><Icon name="sparkle" size={12} /> {L.reviewFeatured}</span>
+    <figure class="vrev-top" data-say>
       <blockquote>{featured.comment}</blockquote>
       <figcaption>
         <span class="vrev-avatar" aria-hidden="true">{initials(featured.guestName)}</span>
-        <span>
-          <strong>{featured.guestName}</strong>
-          <span class="muted">{when(featured)}</span>
-        </span>
+        <span class="vrev-who"><strong>{featured.guestName}</strong><span>{when(featured)}</span></span>
         <span class="vrev-stars sm" role="img" aria-label={L.reviewStarsAria.replace("{n}", String(featured.rating))}>
-          {[1, 2, 3, 4, 5].map((i) => <svg viewBox="0 0 24 24" aria-hidden="true" class={featured.rating >= i ? "on" : ""}><path d={star} /></svg>)}
-        </span>
+            {[1, 2, 3, 4, 5].map((i) => <svg viewBox="0 0 24 24" aria-hidden="true" class={featured.rating >= i ? "on" : ""}><path d={star} /></svg>)}
+          </span>
       </figcaption>
     </figure>
   )}
 
-  {head.length > 0 && (
-    <ul class="vrev-list">
-      {head.map((r) => (
-        <li class="vrev-card">
-          <div class="vrev-card-head">
-            <span class="vrev-avatar" aria-hidden="true">{initials(r.guestName)}</span>
-            <span class="vrev-who">
-              <strong>{r.guestName}</strong>
-              <span class="muted">{when(r)}</span>
-            </span>
+  {others.length > 0 && (
+    <ul class={cut ? "vrev-list is-cut" : "vrev-list"} id="villa-yorum-listesi">
+      {others.map((r) => (
+        <li data-say>
+          <div class="vrev-bubble">
             <span class="vrev-stars sm" role="img" aria-label={L.reviewStarsAria.replace("{n}", String(r.rating))}>
-              {[1, 2, 3, 4, 5].map((i) => <svg viewBox="0 0 24 24" aria-hidden="true" class={r.rating >= i ? "on" : ""}><path d={star} /></svg>)}
-            </span>
+            {[1, 2, 3, 4, 5].map((i) => <svg viewBox="0 0 24 24" aria-hidden="true" class={r.rating >= i ? "on" : ""}><path d={star} /></svg>)}
+          </span>
+            <p>{r.comment}</p>
           </div>
-          <p>{r.comment}</p>
+          <div class="vrev-by">
+            <span class="vrev-avatar" aria-hidden="true">{initials(r.guestName)}</span>
+            <span class="vrev-who"><strong>{r.guestName}</strong><span>{when(r)}</span></span>
+          </div>
         </li>
       ))}
     </ul>
   )}
-  {tail.length > 0 && (
-    <details class="vrev-more">
-      <summary>{L.reviewShowAll.replace("{n}", String(reviews.items.length))}</summary>
-      <ul class="vrev-list">
-        {tail.map((r) => (
-          <li class="vrev-card">
-            <div class="vrev-card-head">
-              <span class="vrev-avatar" aria-hidden="true">{initials(r.guestName)}</span>
-              <span class="vrev-who">
-                <strong>{r.guestName}</strong>
-                <span class="muted">{when(r)}</span>
-              </span>
-              <span class="vrev-stars sm" role="img" aria-label={L.reviewStarsAria.replace("{n}", String(r.rating))}>
-                {[1, 2, 3, 4, 5].map((i) => <svg viewBox="0 0 24 24" aria-hidden="true" class={r.rating >= i ? "on" : ""}><path d={star} /></svg>)}
-              </span>
-            </div>
-            <p>{r.comment}</p>
-          </li>
-        ))}
-      </ul>
-    </details>
+  {cut && (
+    <button type="button" class="vrev-more" aria-controls="villa-yorum-listesi">
+      {L.reviewShowAll.replace("{n}", String(reviews.items.length))}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    </button>
   )}
 
-  <details class="vrev-write" data-review hidden>
-    <summary class="btn btn-light">{L.reviewWrite}</summary>
+  <div class="vrev-write" data-review hidden>
     <form class="vrev-form" data-review-form data-villa={villaId} data-t={JSON.stringify(texts)} novalidate>
-      <p class="muted small">{L.reviewFormNote.replace("{villa}", villaTitle)}</p>
+      <div class="vrev-ask">
+        <h3>{L.reviewWrite}</h3>
+        <p>{L.reviewAsk}</p>
+      </div>
       <fieldset class="vrev-rate">
-        <legend>{L.reviewYourRating} <span aria-hidden="true">*</span></legend>
+        <legend class="sr-only">{L.reviewYourRating}</legend>
         <div class="vrev-rate-stars">
           {[5, 4, 3, 2, 1].map((n) => (
             <>
@@ -133,6 +114,8 @@ const texts = { sending: L.reviewSending, send: L.reviewSend, error: L.reviewErr
           ))}
         </div>
       </fieldset>
+      <div class="vrev-rest" data-review-rest hidden>
+      <p class="vrev-note">{L.reviewFormNote.replace("{villa}", villaTitle)}</p>
       <label class="field">
         <span>{L.reviewName} <span aria-hidden="true">*</span></span>
         <input name="guestName" type="text" autocomplete="name" minlength="2" maxlength="80" required />
@@ -145,17 +128,44 @@ const texts = { sending: L.reviewSending, send: L.reviewSend, error: L.reviewErr
       </label>
       <label class="vrev-hp" aria-hidden="true">Website <input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
       <p class="alert" role="alert" data-review-error hidden></p>
-      <button type="submit" class="btn" data-review-submit>{L.reviewSend}</button>
+      <button type="submit" class="vrev-send" data-review-submit>{L.reviewSend}</button>
+      </div>
     </form>
     <div class="vrev-done" role="status" data-review-done hidden>
-      <strong><Icon name="check" size={18} /> {L.reviewThanksTitle}</strong>
-      <p class="muted">{L.reviewThanksBody}</p>
+      <strong><Icon name="check" size={22} /> {L.reviewThanksTitle}</strong>
+      <p>{L.reviewThanksBody}</p>
     </div>
-  </details>
+  </div>
 </section>
 
 <script>
-  const box = document.querySelector<HTMLDetailsElement>("[data-review]");
+  document.querySelector(".vrev-more")?.addEventListener("click", (e) => {
+    const list = document.getElementById("villa-yorum-listesi");
+    const first = list?.querySelector<HTMLElement>("li:nth-child(7)");
+    list?.classList.remove("is-cut");
+    (e.currentTarget as HTMLElement).remove();
+    // Düğme gidince odak kaybolmasın: açılan ilk yoruma geçer.
+    first?.setAttribute("tabindex", "-1");
+    first?.focus({ preventScroll: true });
+  });
+  // Yorumlar ekrana girdikçe söylenir gibi belirir.
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries)
+        if (e.isIntersecting) {
+          e.target.classList.remove("is-waiting");
+          io.unobserve(e.target);
+        }
+    },
+    { rootMargin: "0px 0px -12% 0px" },
+  );
+  for (const el of document.querySelectorAll("[data-say]"))
+    if (el.getBoundingClientRect().top > innerHeight) {
+      el.classList.add("is-waiting");
+      io.observe(el);
+    }
+
+  const box = document.querySelector<HTMLElement>("[data-review]");
   const form = box?.querySelector<HTMLFormElement>("[data-review-form]");
   if (box && form) {
     box.hidden = false;
@@ -165,6 +175,10 @@ const texts = { sending: L.reviewSending, send: L.reviewSend, error: L.reviewErr
     const comment = form.elements.namedItem("comment") as HTMLTextAreaElement;
     const counter = form.querySelector<HTMLElement>("[data-review-count]")!;
     comment.addEventListener("input", () => (counter.textContent = String(comment.value.length)));
+    // Yıldız seçilince formun kalanı açılır; ok tuşlarıyla gezerken odak yıldızlarda kalır.
+    const rest = form.querySelector<HTMLElement>("[data-review-rest]")!;
+    for (const x of form.querySelectorAll('input[name="rating"]'))
+      x.addEventListener("change", () => (rest.hidden = false));
     const fail = (msg: string) => {
       err.textContent = msg;
       err.hidden = false;
