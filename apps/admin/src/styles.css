@@ -4796,6 +4796,13 @@ a.inq-chip:hover {
   font-weight: 600;
   font-size: 0.86rem;
 }
+.picker-all {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 0.86rem;
+}
 .picker-options {
   display: flex;
   flex-wrap: wrap;

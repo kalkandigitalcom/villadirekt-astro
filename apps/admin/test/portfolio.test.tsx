@@ -301,6 +301,41 @@ describe("villa detayı", () => {
     });
   });
 
+  it("tümünü seç: liste tek düğmeyle seçilir ve kaldırılır; arama yazılıysa yalnız bulunanlar", async () => {
+    const names = ["Deniz", "Lüks", "Balayı", "Doğa", "Aile", "Ekonomik", "Jakuzi", "Sauna"];
+    const more = Array.from({ length: 12 }, (_, i) => `Seçenek ${i + 1}`);
+    const calls = mockApi({
+      ...base(),
+      "GET /villa-types": {
+        body: [...names, ...more].map((name, i) => ({
+          id: `t${i}`,
+          translations: [{ locale: "tr", name }],
+        })),
+      },
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    const group = within(form).getByRole("group", { name: "Villa tipleri" });
+    fireEvent.click(
+      await within(group).findByRole("button", { name: "Villa tipleri: Tümünü seç" }),
+    );
+    expect(within(group).getByText("20 / 20 seçili")).toBeTruthy();
+    fireEvent.click(within(group).getByRole("button", { name: "Villa tipleri: Seçimi kaldır" }));
+    expect(within(group).getByText("0 / 20 seçili")).toBeTruthy();
+    fireEvent.change(within(group).getByRole("searchbox"), { target: { value: "seçenek 1" } });
+    fireEvent.click(within(group).getByRole("button", { name: "Villa tipleri: Bulunanları seç" }));
+    expect(within(group).getByText("4 / 20 seçili")).toBeTruthy();
+    fireEvent.click(within(form).getAllByRole("button", { name: /^Kaydet/ })[0]!);
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect((calls.find((c) => c.method === "PUT")?.body as { typeIds: string[] }).typeIds).toEqual([
+      "t8",
+      "t17",
+      "t18",
+      "t19",
+    ]);
+  });
+
   it("1. adım Temel bilgiler: iç ad, bölge, mülk sahibi, kapasite, yatak odası, banyo, açıklama, villa tipleri", async () => {
     const calls = mockApi({
       ...base(),

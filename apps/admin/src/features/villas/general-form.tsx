@@ -1116,6 +1116,15 @@ function CatalogPicker({
   const items = q.data ?? [];
   const key = searchKey(term);
   const shown = items.filter((i) => i.translations.some((t) => searchKey(t.name).includes(key)));
+  // Toplu seçim yalnız görünenleri etkiler: arama yazılıysa bulunanlar, değilse listenin tamamı.
+  const visible = key ? shown : items;
+  const allOn = visible.length > 0 && visible.every((i) => selected.includes(i.id));
+  const toggleAll = () => {
+    const ids = visible.map((i) => i.id);
+    onChange(
+      allOn ? selected.filter((x) => !ids.includes(x)) : [...new Set([...selected, ...ids])],
+    );
+  };
   return (
     <fieldset className="picker">
       <legend>{label}</legend>
@@ -1140,8 +1149,21 @@ function CatalogPicker({
               }}
             />
           ) : null}
+          <div className="picker-all">
+            <Button
+              size="sm"
+              disabled={visible.length === 0}
+              aria-label={`${label}: ${allOn ? "Seçimi kaldır" : key ? "Bulunanları seç" : "Tümünü seç"}`}
+              onClick={toggleAll}
+            >
+              {allOn ? "Seçimi kaldır" : key ? "Bulunanları seç" : "Tümünü seç"}
+            </Button>
+            <span className="muted" aria-live="polite">
+              {items.filter((i) => selected.includes(i.id)).length} / {items.length} seçili
+            </span>
+          </div>
           <div className="picker-options">
-            {(key ? shown : items).map((i) => (
+            {visible.map((i) => (
               <Checkbox
                 key={i.id}
                 label={nameOf(i.translations)}
