@@ -169,6 +169,7 @@ interface Settings {
   contactEmail: string | null;
   contactPhone: string | null;
   contactAddress: string | null;
+  instagramUsername: string | null;
   mailFromAddress: string | null;
   mailFromName: string | null;
   defaultLocale: string;
@@ -224,6 +225,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
         contactEmail: f.contactEmail || null,
         contactPhone: f.contactPhone || null,
         contactAddress: f.contactAddress || null,
+        instagramUsername: f.instagramUsername?.trim() || null,
         mailFromAddress: f.mailFromAddress || null,
         mailFromName: f.mailFromName || null,
         defaultLocale: f.defaultLocale,
@@ -328,6 +330,16 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             disabled={ro}
             error={err("contactAddress")}
             onChange={(e) => up({ contactAddress: e.target.value })}
+          />
+          <TextField
+            label="Instagram kullanıcı adı"
+            hint="Ad ya da profil bağlantısı. Ana sayfadaki Instagram kutusunda çıkar; boşsa kutu görünmez."
+            placeholder="ör. villadirekt"
+            autoCapitalize="none"
+            value={f.instagramUsername ?? ""}
+            disabled={ro}
+            error={err("instagramUsername")}
+            onChange={(e) => up({ instagramUsername: e.target.value })}
           />
           <TextField
             label="Gönderen e-posta"

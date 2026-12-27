@@ -72,6 +72,30 @@ describe.skipIf(!hasInfra)("Çerez onayı ve GTM ayarları", () => {
     ).rejects.toThrow();
   });
 
+  it("Instagram: ad, @ad ya da profil bağlantısı kabul edilir; boş = kapalı, gönderilmezse değişmez", async () => {
+    const shown = async () => ((await site()) as unknown as { instagram: string | null }).instagram;
+    const put = async (instagramUsername?: string) =>
+      root.client.put("/settings", {
+        ...(await base()),
+        ...(instagramUsername === undefined ? {} : { instagramUsername }),
+      });
+    expect(await shown()).toBeNull();
+    for (const [given, name] of [
+      ["VillaDirekt", "villadirekt"],
+      [" @villa.direkt_1 ", "villa.direkt_1"],
+      ["https://www.instagram.com/villadirekt/?igsh=abc", "villadirekt"],
+    ] as const) {
+      await expectStatus(await put(given), 200);
+      expect(await shown()).toBe(name);
+    }
+    for (const bad of ["villa direkt", "javascript:alert(1)", "a".repeat(31)])
+      expect((await put(bad)).status).toBe(400);
+    await expectStatus(await put(), 200);
+    expect(await shown()).toBe("villadirekt");
+    await expectStatus(await put(""), 200);
+    expect(await shown()).toBeNull();
+  });
+
   it("çerez politikası sayfası: seçilen yayındaki sayfa bağlanır; olmayan sayfa reddedilir", async () => {
     const [p] = await env.database.db.insert(pages).values({ isActive: true }).returning();
     await env.database.db

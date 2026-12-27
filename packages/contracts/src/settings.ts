@@ -22,6 +22,17 @@ export const SiteSettingsTranslationSchema = z.object({
   allVillasMetaDescription: text(170),
 });
 
+/** Instagram kullanıcı adı: harf, rakam, nokta, alt çizgi; en çok 30. */
+export const INSTAGRAM_USERNAME = /^[a-z0-9._]{1,30}$/;
+/** "@ad", "instagram.com/ad/?igsh=…" ya da "ad" → "ad". */
+export const instagramUsername = (raw: string) =>
+  raw
+    .trim()
+    .toLowerCase()
+    .replace(/^(https?:\/\/)?((www|m)\.)?instagram\.com\//, "")
+    .replace(/^@/, "")
+    .replace(/[/?#].*$/, "");
+
 /** Google Tag Manager kapsayıcı kimliği: yalnız harf/rakam (betiğe güvenle yerleşir). */
 export const GTM_ID = /^GTM-[A-Z0-9]{4,15}$/;
 
@@ -56,6 +67,14 @@ export const SiteSettingsSchema = z.object({
   contactEmail: z.email().max(254).nullable().default(null),
   contactPhone: text(30),
   contactAddress: text(300),
+  /** Anasayfadaki Instagram kutusu; ad ya da profil bağlantısı. Boş = kutu yok, gönderilmezse değişmez. */
+  instagramUsername: z
+    .string()
+    .max(200)
+    .transform((v) => instagramUsername(v) || null)
+    .pipe(z.string().regex(INSTAGRAM_USERNAME, "Instagram kullanıcı adı geçersiz").nullable())
+    .nullable()
+    .optional(),
   mailFromAddress: z.email().max(254).nullable().default(null),
   mailFromName: text(80),
   defaultLocale: locale,

@@ -618,6 +618,8 @@ export function registerPublicContent(app: Hono<AppEnv>) {
             locale,
             siteName: s.siteName,
             contact: { email: s.contactEmail, phone: s.contactPhone, address: s.contactAddress },
+            /** Instagram kullanıcı adı (@ olmadan) ya da null. */
+            instagram: s.instagramUsername,
             businessHours: t?.businessHours ?? null,
             footerCopyright: t?.footerCopyright ?? null,
             seo: {

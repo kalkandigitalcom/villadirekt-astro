@@ -73,13 +73,14 @@ const wave = "M0 40C100 0 200 0 300 40S500 80 600 40S800 0 900 40S1100 80 1200 4
           <h3>{L.menu}</h3>
           <ul>{pages.map((x) => <li><a href={x.href}>{x.name}</a></li>)}</ul>
         </nav>
-        {(contact.phone || contact.email || contact.address) && (
+        {(contact.phone || contact.email || contact.address || site.instagram) && (
           <address>
             <h3>{L.contact}</h3>
             <ul>
               {contact.phone && <li><a class="ft-phone" href={`tel:${contact.phone.replace(/\s+/g, "")}`}>{contact.phone}</a></li>}
               {contact.email && <li><a href={`mailto:${contact.email}`}>{contact.email}</a></li>}
               {contact.address && <li>{contact.address}</li>}
+              {site.instagram && <li><a href={`https://www.instagram.com/${site.instagram}/`} rel="noopener" target="_blank">Instagram</a></li>}
             </ul>
           </address>
         )}

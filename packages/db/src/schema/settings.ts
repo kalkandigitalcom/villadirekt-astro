@@ -67,6 +67,8 @@ export const siteSettings = pgTable(
     contactEmail: text(),
     contactPhone: text(),
     contactAddress: text(),
+    /** Instagram kullanıcı adı (@ olmadan); boşsa anasayfada kutu yok. */
+    instagramUsername: text(),
     mailFromAddress: text(),
     mailFromName: text(),
 
@@ -122,6 +124,10 @@ export const siteSettings = pgTable(
     check(
       "site_settings_gtm_container_id",
       sql`${t.gtmContainerId} IS NULL OR ${t.gtmContainerId} ~ '^GTM-[A-Z0-9]{4,15}$'`,
+    ),
+    check(
+      "site_settings_instagram_username",
+      sql`${t.instagramUsername} IS NULL OR ${t.instagramUsername} ~ '^[a-z0-9._]{1,30}$'`,
     ),
     check("site_settings_prepayment_rate", sql`${t.prepaymentRateBp} BETWEEN 1 AND 10000`),
     check("site_settings_max_stay_nights", sql`${t.maxStayNights} BETWEEN 1 AND 365`),

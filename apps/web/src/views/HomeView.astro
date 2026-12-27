@@ -1,5 +1,4 @@
 ---
-import Icon from "../components/Icon.astro";
 import "../styles/hero.css";
 import type { Home, SearchFilters, ShortStays, Site } from "../lib/api.ts";
 import { sitePath } from "@villa/domain";
@@ -9,6 +8,7 @@ import VillaCard from "../components/VillaCard.astro";
 import EscapeSection from "../components/EscapeSection.astro";
 import DealsSection from "../components/DealsSection.astro";
 import RegionStage from "../components/RegionStage.astro";
+import AskSection from "../components/AskSection.astro";
 import PostCard from "../components/PostCard.astro";
 import SearchForm from "../components/SearchForm.astro";
 import HeroSearch from "../components/HeroSearch.astro";
@@ -105,28 +105,7 @@ const shade = `shade-${Math.round(Math.min(0.9, Math.max(0, hero.overlayOpacity 
       <div class="grid">{data.posts.map((p) => <PostCard post={p} locale={site.locale} />)}</div>
     </section>
   )}
-  {faqs.length > 0 && (
-    <section class="section faq-sec" aria-labelledby="faq-title" id="sss">
-      <div class="faq-intro">
-        <p class="sx-eyebrow">{L.faqEyebrow}</p>
-        <h2 id="faq-title">{L.faqTitle}</h2>
-        <p class="muted">{L.faqSubtitle}</p>
-        <a class="faq-contact" href={sitePath(site.locale, "contact")}>{L.faqContact} <Icon name="arrow-right" size={15} /></a>
-      </div>
-      <div class="faq-items">
-        {faqs.map((f, i) => (
-          <details class="faq-item" name="faq">
-            <summary>
-              <span class="faq-n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-              <span class="faq-q">{f.question}</span>
-              <span class="faq-icon" aria-hidden="true"></span>
-            </summary>
-            <div class="faq-a">{f.answer.split(/\n{2,}/).map((para) => <p>{para}</p>)}</div>
-          </details>
-        ))}
-      </div>
-    </section>
-  )}
+  <AskSection site={site} faqs={faqs} />
 </div>
 
 <script>

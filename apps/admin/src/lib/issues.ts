@@ -43,6 +43,7 @@ const LABELS: Record<string, string> = {
   contactEmail: "İletişim e-postası",
   contactPhone: "İletişim telefonu",
   contactAddress: "Adres",
+  instagramUsername: "Instagram kullanıcı adı",
   mailFromAddress: "Gönderen e-posta",
   mailFromName: "Gönderen adı",
   defaultLocale: "Varsayılan dil",

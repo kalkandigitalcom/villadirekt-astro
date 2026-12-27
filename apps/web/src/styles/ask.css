@@ -1,0 +1,326 @@
+/* Anasayfa: sık sorulan sorular ve Instagram kutusu */
+.ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 32px 48px;
+  align-items: start;
+  margin: 72px 0 16px;
+}
+.ask.is-solo {
+  grid-template-columns: minmax(0, 860px);
+  justify-content: center;
+}
+.faq h2 {
+  margin: 0 0 12px;
+  color: var(--deep);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.faq-lead {
+  max-width: 38em;
+  margin: 0 0 26px;
+  color: var(--muted);
+}
+.faq-lead a {
+  color: var(--brand);
+  font-weight: 600;
+}
+.faq-items {
+  display: grid;
+  gap: 10px;
+  interpolate-size: allow-keywords;
+}
+.faq-item {
+  overflow: hidden;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.faq-item[open] {
+  background: var(--mist);
+  box-shadow: none;
+}
+.faq-item > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 72px;
+  padding: 12px 14px 12px 24px;
+  color: var(--deep);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+}
+.faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+.faq-item > summary:focus-visible {
+  border-radius: 22px;
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.faq-item > summary svg {
+  box-sizing: border-box;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 12px;
+  border-radius: 50%;
+  background: var(--mist);
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.faq-item:hover > summary svg,
+.faq-item[open] > summary svg {
+  background: var(--accent);
+  stroke: var(--accent-ink);
+}
+.faq-item[open] > summary svg {
+  transform: rotate(45deg);
+}
+.faq-a {
+  padding: 0 72px 22px 24px;
+  color: #3d5264;
+  line-height: 1.65;
+}
+.faq-a p {
+  margin: 0 0 10px;
+  white-space: pre-line;
+}
+.faq-a p:last-child {
+  margin-bottom: 0;
+}
+
+.ig {
+  position: sticky;
+  top: 116px;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 44px 32px 34px;
+  overflow: hidden;
+  border-radius: 34px;
+  background: var(--accent);
+  color: var(--deep);
+  text-align: center;
+}
+.ig-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 168px;
+  height: 168px;
+  margin: 26px 0 40px;
+}
+/* Güneş halkaları */
+.ig-face > i {
+  position: absolute;
+  inset: -34px;
+  z-index: -1;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.3);
+}
+.ig-face > i:nth-child(2) {
+  inset: -88px;
+  background: rgb(255 255 255 / 0.2);
+}
+.ig-face > i:nth-child(3) {
+  inset: -160px;
+  background: rgb(255 255 255 / 0.14);
+}
+.ig-logo {
+  display: grid;
+  place-items: center;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  background: #fff;
+}
+.ig-logo img {
+  width: 104px;
+  height: 104px;
+  object-fit: contain;
+}
+.ig-logo b {
+  font-size: 4.4rem;
+  letter-spacing: -0.04em;
+}
+.ig-hearts svg {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  fill: var(--brand);
+  opacity: 0;
+}
+.ig h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.ig-name {
+  max-width: 100%;
+  margin: 4px 0 8px;
+  font-size: clamp(1.7rem, 2.9vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.ig-name.is-long {
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+}
+.ig-lead {
+  max-width: 22em;
+  margin: 0 0 26px;
+}
+.ig-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 28px;
+  border-radius: 999px;
+  background: var(--deep);
+  color: #fff;
+  font-size: 1.12rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+/* Kutunun tamamı profile götürür. */
+.ig-go::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 34px;
+}
+.ig-go > svg:first-child {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.ig-go > svg:first-child path {
+  stroke-width: 2.8;
+}
+.ig:hover .ig-go {
+  background: var(--brand);
+}
+.ig-go:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: 4px;
+}
+
+@media (max-width: 900px) {
+  .ask {
+    grid-template-columns: 1fr;
+    margin-top: 48px;
+  }
+  .ig {
+    position: relative;
+    top: 0;
+  }
+  .faq-item > summary {
+    padding-left: 18px;
+    font-size: 1.05rem;
+  }
+  .faq-a {
+    padding: 0 18px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .faq-item {
+    transition: background 0.3s ease;
+  }
+  .faq-item > summary svg {
+    transition:
+      transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1),
+      background 0.25s ease;
+  }
+  .faq-item::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+      content-visibility 0.4s allow-discrete;
+  }
+  .faq-item[open]::details-content {
+    height: auto;
+  }
+  .ig-go {
+    transition: background 0.3s ease;
+  }
+  .ig-face > i {
+    animation: ig-pulse 5s ease-in-out infinite alternate;
+  }
+  .ig-face > i:nth-child(2) {
+    animation-delay: -1.4s;
+  }
+  .ig-face > i:nth-child(3) {
+    animation-delay: -2.8s;
+  }
+  .ig-logo {
+    transition: transform 0.6s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .ig:hover .ig-logo {
+    transform: scale(1.07) rotate(-4deg);
+  }
+  /* Üstüne gelince logonun arkasından kalpler yükselir. */
+  .ig:hover .ig-hearts svg {
+    animation: ig-heart 1.9s ease-out infinite;
+  }
+  .ig-hearts svg:nth-child(1) {
+    --dx: -120px;
+  }
+  .ig-hearts svg:nth-child(2) {
+    --dx: 96px;
+    animation-delay: 0.35s !important;
+  }
+  .ig-hearts svg:nth-child(3) {
+    --dx: -58px;
+    animation-delay: 0.7s !important;
+  }
+  .ig-hearts svg:nth-child(4) {
+    --dx: 134px;
+    animation-delay: 1.05s !important;
+  }
+  .ig-hearts svg:nth-child(5) {
+    --dx: 30px;
+    animation-delay: 1.4s !important;
+  }
+}
+@keyframes ig-pulse {
+  from {
+    transform: scale(0.95);
+  }
+  to {
+    transform: scale(1.07);
+  }
+}
+@keyframes ig-heart {
+  0% {
+    transform: translate(-50%, 0) scale(0.3);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), -190px) scale(1.15);
+    opacity: 0;
+  }
+}

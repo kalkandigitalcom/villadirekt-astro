@@ -1,0 +1,2 @@
+ALTER TABLE "site_settings" ADD COLUMN "instagram_username" text;--> statement-breakpoint
+ALTER TABLE "site_settings" ADD CONSTRAINT "site_settings_instagram_username" CHECK ("site_settings"."instagram_username" IS NULL OR "site_settings"."instagram_username" ~ '^[a-z0-9._]{1,30}$');

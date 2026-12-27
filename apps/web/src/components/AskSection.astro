@@ -1,0 +1,59 @@
+---
+import { sitePath } from "@villa/domain";
+import "../styles/ask.css";
+import type { Home, Site } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import Icon from "./Icon.astro";
+import Img from "./Img.astro";
+/**
+ * Anasayfa: solda sık sorulan sorular, sağda Instagram kutusu (güneş sarısı zemin, halkaların ortasında logo,
+ * kullanıcı adı, "Takip et"). Kullanıcı adı panelde Ayarlar'dadır; boşsa sorular tam genişliğe yayılır.
+ */
+interface Props {
+  site: Site;
+  faqs: NonNullable<Home["faqs"]>;
+}
+const { site, faqs } = Astro.props;
+const L = t(site.locale);
+const ig = site.instagram || null;
+const HEART = "M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.9 3.6 4.5 7.1 4.5c2.1 0 3.6 1.2 4.9 2.9 1.3-1.7 2.8-2.9 4.9-2.9 3.5 0 5.6 3.4 4.4 6.6-1.8 4.8-9.3 9.4-9.3 9.4Z";
+---
+
+{(faqs.length > 0 || ig) && (
+  <div class={ig && faqs.length > 0 ? "ask" : "ask is-solo"}>
+    {faqs.length > 0 && (
+      <section class="faq" aria-labelledby="faq-title" id="sss">
+        <h2 id="faq-title">{L.faqTitle}</h2>
+        <p class="faq-lead">{L.faqSubtitle} <a href={sitePath(site.locale, "contact")}>{L.faqContact}</a></p>
+        <div class="faq-items">
+          {faqs.map((f, i) => (
+            <details class="faq-item" name="faq" open={i === 0}>
+              <summary>
+                <span>{f.question}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              </summary>
+              <div class="faq-a">{f.answer.split(/\n{2,}/).map((para) => <p>{para}</p>)}</div>
+            </details>
+          ))}
+        </div>
+      </section>
+    )}
+    {ig && (
+      <section class="ig" aria-labelledby="ig-title">
+        <div class="ig-face" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <span class="ig-logo">{site.logo ? <Img image={site.logo} sizes="200px" alt="" /> : <b>{(site.siteName ?? ig).slice(0, 1).toUpperCase()}</b>}</span>
+          <span class="ig-hearts">{[1, 2, 3, 4, 5].map(() => <svg viewBox="0 0 24 24"><path d={HEART} /></svg>)}</span>
+        </div>
+        <h2 id="ig-title">{L.igTitle}</h2>
+        <p class={ig.length > 18 ? "ig-name is-long" : "ig-name"}>@{ig}</p>
+        <p class="ig-lead">{L.igLead}</p>
+        <a class="ig-go" href={`https://www.instagram.com/${ig}/`} rel="noopener" target="_blank" aria-label={`${L.igFollow}: Instagram @${ig}`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" /><circle cx="12" cy="12" r="4.2" /><path d="M17.2 6.8h.01" /></svg>
+          {L.igFollow}
+          <Icon name="arrow-right" size={18} />
+        </a>
+      </section>
+    )}
+  </div>
+)}
