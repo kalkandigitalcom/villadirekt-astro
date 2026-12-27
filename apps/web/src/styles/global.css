@@ -823,90 +823,6 @@ main {
 .vdesc.is-open .vdesc-more svg {
   transform: rotate(180deg);
 }
-/* Fiyat tablosu: açıklamanın altında aynı beyaz kart. */
-.vprices {
-  margin-top: 20px;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 24px 28px;
-}
-.vprices-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-  margin-bottom: 12px;
-}
-.vprices h2 {
-  margin: 0;
-}
-.vprices-cur {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-.vprices-cur-btns {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: #f6f4f0;
-}
-.vprices-cur-btns button {
-  min-width: 44px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  font: inherit;
-  font-weight: 600;
-  color: var(--text);
-  cursor: pointer;
-}
-.vprices-cur-btns button[aria-pressed="true"] {
-  background: var(--brand);
-  color: #fff;
-}
-.vprices-cur-btns button:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 1px;
-}
-.vprices table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.vprices th {
-  text-align: left;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--muted);
-  padding: 0 0 8px;
-  border-bottom: 1px solid var(--border);
-}
-.vprices th:last-child,
-.vprices td:last-child {
-  text-align: right;
-}
-.vprices td {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-.vprices tr:last-child td {
-  border-bottom: 0;
-}
-.vprices td:last-child {
-  white-space: nowrap;
-  padding-left: 12px;
-}
-.vprices td span {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
 /* Özellikler: fiyat tablosunun altında aynı beyaz kart; çizgi ikonlu ızgara (renk/boyut site ayarından). */
 .vfeatures {
   margin-top: 20px;
@@ -944,40 +860,6 @@ main {
 }
 .vf-icon svg {
   display: block;
-}
-.vfees {
-  margin: 16px 0 0;
-  padding-top: 6px;
-  border-top: 1px solid var(--border);
-}
-.vfees > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
-}
-.vfees > div:last-child {
-  border-bottom: 0;
-}
-.vfees dt small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-.vfees dd {
-  margin: 0;
-  white-space: nowrap;
-}
-.vfees dd span {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-.vprices-note {
-  margin: 12px 0 0;
-  font-size: 0.85rem;
-  color: var(--muted);
 }
 /* Fiyata dahil ve ev kuralları: yan yana iki beyaz kart (mobilde alt alta). */
 .vlists {
@@ -1100,7 +982,6 @@ main {
 }
 @media (max-width: 700px) {
   .vdesc,
-  .vprices,
   .vdistances,
   .vlist,
   .vfeatures {
@@ -5148,21 +5029,6 @@ html.sx-lock {
   font-weight: 800;
   letter-spacing: -0.01em;
 }
-.vprices .is-deal td s {
-  margin-right: 4px;
-  color: var(--muted);
-  font-size: 0.92rem;
-}
-.vprices td .vprices-tag {
-  display: inline-block;
-  margin-right: 8px;
-  padding: 2px 8px;
-  border-radius: 7px;
-  background: var(--deal);
-  color: #fff;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
 .cal-day.is-deal .cal-price {
   padding: 2px 4px;
   border-radius: 5px;
@@ -5174,17 +5040,7 @@ html.sx-lock {
   border-radius: 5px;
   background: var(--deal);
 }
-@media (max-width: 600px) {
-  .vprices .is-deal td:last-child {
-    white-space: normal;
-  }
-  .vprices .is-deal td strong,
-  .vprices .is-deal td s {
-    white-space: nowrap;
-  }
-}
 .vcard-price .vcard-before,
-.vprices td s,
 .qd-rows del,
 .quote-lines del {
   text-decoration: line-through 2px var(--old-price);

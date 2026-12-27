@@ -332,6 +332,19 @@ describe("takvim + canlı teklif", () => {
 });
 
 describe("alt çubuk ve tarih penceresi", () => {
+  it("fiyat satırından açılınca takvim o dönemin ayını gösterir", async () => {
+    render(<BookingWidget {...props()} />);
+    await openCal();
+    await screen.findAllByRole("grid");
+    act(
+      () =>
+        void window.dispatchEvent(
+          new CustomEvent("villa:open-dates", { detail: { from: "2027-09-16" } }),
+        ),
+    );
+    expect(screen.getByRole("grid", { name: /Eylül 2027/ })).toBeTruthy();
+  });
+
   it("adreste #rezervasyon varsa pencere kendiliğinden açılır", async () => {
     window.history.replaceState(null, "", "/tr/villa/deniz#rezervasyon");
     render(<BookingWidget {...props()} />);

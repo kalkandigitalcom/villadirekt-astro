@@ -8,12 +8,10 @@ import VillaCard from "../components/VillaCard.astro";
 import VillaFacts from "../components/VillaFacts.astro";
 import VillaRooms from "../components/VillaRooms.astro";
 import VillaPools from "../components/VillaPools.astro";
+import VillaPrices from "../components/VillaPrices.astro";
 import VillaReviews from "../components/VillaReviews.astro";
 import BookingWidget from "../islands/BookingWidget.tsx";
 import { sitePath } from "@villa/domain";
-import { formatPrice } from "../lib/currency.ts";
-/** TL kuruş → sitenin ana para birimi (sunucu çıktısı; ziyaretçi seçimi tarayıcıda `data-try` ile uygulanır). */
-const money = (minor: number, loc: string) => formatPrice(minor, localeTag(loc), Astro.locals.display);
 interface Props {
   data: Villa;
   locale: string;
@@ -30,10 +28,6 @@ const fmtDistance = (n: number) => new Intl.NumberFormat(locale, { maximumFracti
 // Açıklamanın ilk paragrafı kısaysa giriş yazısı gibi büyük dizilir.
 const firstPara = /^\s*<p>([\s\S]*?)<\/p>/.exec(data.descriptionHtml ?? "")?.[1]?.replace(/<[^>]+>/g, "") ?? "";
 const leadIntro = firstPara.length > 0 && firstPara.length <= 420;
-// Fiyat tablosu tarihleri: "1 Haz 2027" (gün, kısa ay, yıl; takvim günü olduğu için UTC).
-const fmtDay = new Intl.DateTimeFormat(localeTag(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const day = (iso: string) => fmtDay.format(new Date(`${iso}T00:00:00Z`));
-const pricePeriods = data.pricePeriods ?? [];
 // Özellik ikonları: kayıtlı ikon (yoksa addan öneri), renk ve boyut site ayarından. SVG kendi kodumuzdan üretilir.
 const iconStyle = data.featureIconStyle ?? DEFAULT_FEATURE_ICON_STYLE;
 const featureList = (data.featureItems ?? data.features.map((name) => ({ name, icon: "" }))).map((f) => ({
@@ -53,23 +47,7 @@ const distanceList = data.distances.map((d) => ({
   value: `${fmtDistance(d.value)} ${d.unit}`,
   svg: featureIconSvg(featureIconFor(d.icon, d.title, CATALOG_ICON_FALLBACK["distance-places"]), iconStyle),
 }));
-// Para birimi seçimi: yalnız kuru tanımlı olanlar (sıra: GBP, EUR, USD, TL). TL her zaman var.
-const rateCodes = (["GBP", "EUR", "USD"] as const).filter((c) => (data.rates?.[c] ?? 0) > 0);
-const currencyChoices = [...rateCodes, "TRY"] as const;
 const similar = (data.similar ?? []).slice(0, 3);
-// Ek ücretler (TL; para birimi seçimiyle birlikte çevrilir).
-const fees = data.fees ?? null;
-const monthName = new Intl.DateTimeFormat(localeTag(locale), { month: "long", timeZone: "UTC" });
-const monthsText = (ms: number[]) => ms.map((m) => monthName.format(new Date(Date.UTC(2024, m - 1, 1)))).join(", ");
-const feeRows = [
-  fees?.cleaningMinor
-    ? { label: L.cleaningFeeLabel, minor: fees.cleaningMinor, suffix: null, note: fees.cleaningFreeFromNights ? L.cleaningFreeFrom.replace("{n}", String(fees.cleaningFreeFromNights)) : null }
-    : null,
-  fees?.poolHeatingNightlyMinor
-    ? { label: L.poolHeatingFee, minor: fees.poolHeatingNightlyMinor, suffix: `/ ${L.perNight}`, note: fees.poolHeatingMonths ? `${L.availableMonths}: ${monthsText(fees.poolHeatingMonths)}` : null }
-    : null,
-  fees?.depositMinor ? { label: L.deposit, minor: fees.depositMinor, suffix: null, note: L.depositRefundable } : null,
-].filter((x): x is NonNullable<typeof x> => x !== null);
 // Haritada göster / yol tarifi: Google Haritalar evrensel bağlantıları (uygulama varsa telefonda onu açar).
 // Video: galeri üstündeki "Video" düğmesi açılır pencerede oynatır (tek video). JS yoksa YouTube'da açılır.
 const videoId = data.videos[0] ?? null;
@@ -238,54 +216,7 @@ const dirLinks = data.location
       )}
       <VillaRooms data={data} locale={locale} />
       <VillaPools data={data} locale={locale} />
-      {(pricePeriods.length > 0 || feeRows.length > 0) && (
-        <section class="vprices" aria-labelledby="villa-fiyatlar" data-prices data-locale={localeTag(locale)} data-rates={JSON.stringify(data.rates ?? {})}>
-          <div class="vprices-head">
-            <h2 id="villa-fiyatlar">{L.pricesTitle}</h2>
-            {rateCodes.length > 0 && (
-              <div class="vprices-cur" role="group" aria-label={L.currencyLabel}>
-                <span aria-hidden="true">{L.currencyLabel}</span>
-                <div class="vprices-cur-btns">
-                  {currencyChoices.map((c) => (
-                    <button type="button" data-cur={c} aria-pressed={c === (Astro.locals.display?.cur ?? "TRY") ? "true" : "false"}>{c === "TRY" ? "TL" : c}</button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          {pricePeriods.length > 0 && <table>
-            <thead>
-              <tr><th scope="col">{L.priceDates}</th><th scope="col">{L.priceNightly}</th></tr>
-            </thead>
-            <tbody>
-              {pricePeriods.map((p) => (
-                <tr class={p.baseNightlyMinor ? "is-deal" : undefined}>
-                  <td>{p.firstNight === p.lastNight ? day(p.firstNight) : `${day(p.firstNight)} – ${day(p.lastNight)}`}</td>
-                  <td>
-                    {p.baseNightlyMinor && (
-                      <>
-                        <span class="vprices-tag">{fill(L.dealTag, { n: Math.round((1 - p.nightlyMinor / p.baseNightlyMinor) * 100) })}</span>
-                        <s data-try={p.baseNightlyMinor}>{money(p.baseNightlyMinor, locale)}</s>{" "}
-                      </>
-                    )}
-                    <strong data-try={p.nightlyMinor}>{money(p.nightlyMinor, locale)}</strong> <span>/ {L.perNight}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>}
-          {feeRows.length > 0 && (
-            <dl class="vfees" aria-label={L.extraFees}>
-              {feeRows.map((f) => (
-                <div>
-                  <dt>{f.label}{f.note && <small>{f.note}</small>}</dt>
-                  <dd><strong data-try={f.minor}>{money(f.minor, locale)}</strong>{f.suffix && <span> {f.suffix}</span>}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          <p class="vprices-note">{L.pricesNote}{rateCodes.length > 0 && <> {L.pricesRateNote}</>}</p>
-        </section>
-      )}
+      <VillaPrices data={data} locale={locale} />
       {featureList.length > 0 && (
         <section class="vfeatures" aria-labelledby="villa-ozellikler">
           <h2 id="villa-ozellikler">{L.features}</h2>

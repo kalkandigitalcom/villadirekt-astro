@@ -120,10 +120,22 @@ export default function BookingWidget(props: Props) {
   // adrese #rezervasyon yazar; ada yüklenince pencere yine açılır).
   const openRef = useRef(openAt);
   openRef.current = openAt;
+  const showFromRef = useRef((_day: CalendarDate) => {});
+  showFromRef.current = (day) => {
+    const start = cal && compareDates(day, cal.today) < 0 ? cal.today : day;
+    setMonth(startOfMonth(start));
+    setFocus(start);
+  };
   const chosenRef = useRef(false);
   chosenRef.current = Boolean(selection.checkIn && selection.checkOut);
   useEffect(() => {
-    const onOpen = () => openRef.current(chosenRef.current ? 2 : 1);
+    const onOpen = (e: Event) => {
+      // Fiyat satırından gelindiyse takvim o dönemin ayında açılır.
+      const from = (e as CustomEvent<{ from?: string } | null>).detail?.from as
+        CalendarDate | undefined;
+      if (from) showFromRef.current(from);
+      openRef.current(!from && chosenRef.current ? 2 : 1);
+    };
     window.addEventListener("villa:open-dates", onOpen);
     document.documentElement.dataset["bookingReady"] = "1";
     if (window.location.hash === "#rezervasyon") openRef.current(1);

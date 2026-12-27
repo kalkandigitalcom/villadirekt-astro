@@ -1,0 +1,147 @@
+---
+import "../styles/villa-prices.css";
+import { formatPrice } from "../lib/currency.ts";
+import type { Villa } from "../lib/api.ts";
+import { fill, localeTag, t } from "../lib/i18n.ts";
+import Icon from "./Icon.astro";
+/**
+ * Villa sayfası, fiyatlar: her dönem bir satır; çizgi en pahalı döneme göre uzar, ucundaki güneş sezonun gidişini
+ * gösterir. İndirimli dönemde eski fiyat kesik çizgiyle durur. Satıra basınca takvim o ayda açılır. Altında ek ücretler.
+ */
+interface Props {
+  data: Villa;
+  locale: string;
+}
+const { data, locale } = Astro.props;
+const L = t(locale);
+const tag = localeTag(locale);
+const money = (minor: number) => formatPrice(minor, tag, Astro.locals.display);
+const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
+const range = new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", timeZone: "UTC" });
+const periods = data.pricePeriods ?? [];
+const top = Math.max(...periods.map((p) => p.baseNightlyMinor ?? p.nightlyMinor), 1);
+const low = Math.min(...periods.map((p) => p.nightlyMinor));
+// Tek fiyat varsa karşılaştırma çizgisi bir şey anlatmaz.
+const compare = periods.length > 2 && low < top;
+const cheapest = compare ? periods.findIndex((p) => p.nightlyMinor === low) : -1;
+/** Çizgi boyu 5'lik adımlarla (1–20); CSP satır içi stile izin vermediği için sınıf niteliğiyle verilir. */
+const step = (minor: number) => Math.max(1, Math.round((minor / top) * 20));
+const rows = periods.map((p, i) => ({
+  ...p,
+  year: p.firstNight.slice(0, 4),
+  dates: p.firstNight === p.lastNight ? range.format(utc(p.firstNight)) : range.formatRange(utc(p.firstNight), utc(p.lastNight)),
+  cheapest: i === cheapest,
+}));
+const years = [...new Set(rows.map((r) => r.year))];
+
+// Para birimi seçimi: yalnız kuru tanımlı olanlar (sıra: GBP, EUR, USD, TL). TL her zaman var.
+const rateCodes = (["GBP", "EUR", "USD"] as const).filter((c) => (data.rates?.[c] ?? 0) > 0);
+const currencyChoices = [...rateCodes, "TRY"] as const;
+// Ek ücretler (TL; para birimi seçimiyle birlikte çevrilir).
+const fees = data.fees ?? null;
+const monthName = new Intl.DateTimeFormat(tag, { month: "long", timeZone: "UTC" });
+const monthsText = (ms: number[]) => ms.map((m) => monthName.format(new Date(Date.UTC(2024, m - 1, 1)))).join(", ");
+const ICONS = {
+  cleaning: "M14 4l-3.5 8M8 11.5l6.5 2.8M7.3 13.2 4 20.5h9.5l.8-4.3M8.5 20.5l1-3M19 4v4M17 6h4M19.5 12v2.5M18.2 13.2h2.6",
+  heating: "M3 18.5q2.2-2 4.5 0t4.5 0 4.5 0 4.5 0M7.5 13.5q-2-2.5 0-5t0-5M12 13.5q-2-2.5 0-5t0-5M16.5 13.5q-2-2.5 0-5t0-5",
+  deposit: "M12 3 5 5.8v5.4c0 4.6 3 7.8 7 9.8 4-2 7-5.2 7-9.8V5.8ZM8.8 11.8l2.3 2.3 4.2-4.6",
+};
+const feeRows = [
+  fees?.cleaningMinor
+    ? { icon: ICONS.cleaning, label: L.cleaningFeeLabel, minor: fees.cleaningMinor, suffix: null, note: fees.cleaningFreeFromNights ? L.cleaningFreeFrom.replace("{n}", String(fees.cleaningFreeFromNights)) : null }
+    : null,
+  fees?.poolHeatingNightlyMinor
+    ? { icon: ICONS.heating, label: L.poolHeatingFee, minor: fees.poolHeatingNightlyMinor, suffix: `/ ${L.perNight}`, note: fees.poolHeatingMonths ? `${L.availableMonths}: ${monthsText(fees.poolHeatingMonths)}` : null }
+    : null,
+  fees?.depositMinor ? { icon: ICONS.deposit, label: L.deposit, minor: fees.depositMinor, suffix: null, note: L.depositRefundable } : null,
+].filter((x): x is NonNullable<typeof x> => x !== null);
+const Row = data.bookable ? "a" : "div";
+---
+
+{(rows.length > 0 || feeRows.length > 0) && (
+  <section class="vprices" aria-labelledby="villa-fiyatlar" data-prices data-locale={tag} data-rates={JSON.stringify(data.rates ?? {})}>
+    <div class="vprices-head">
+      <div>
+        <h2 id="villa-fiyatlar">{L.pricesTitle}</h2>
+        {rows.length > 0 && data.bookable && <p>{L.pricesPick}</p>}
+      </div>
+      {rateCodes.length > 0 && (
+        <div class="vprices-cur" role="group" aria-label={L.currencyLabel}>
+          {currencyChoices.map((c) => (
+            <button type="button" data-cur={c} aria-pressed={c === (Astro.locals.display?.cur ?? "TRY") ? "true" : "false"}>{c === "TRY" ? "TL" : c}</button>
+          ))}
+        </div>
+      )}
+    </div>
+    {years.map((year) => (
+      <>
+        <div class="vp-top"><h3>{year}</h3><span>{L.priceNightly}</span></div>
+        <ol class={compare ? "vp-rows" : "vp-rows is-plain"}>
+          {rows.filter((r) => r.year === year).map((r) => (
+            <li>
+              <Row class={r.baseNightlyMinor ? "vp-row is-deal" : "vp-row"} href={data.bookable ? "#rezervasyon" : undefined} data-open-month={data.bookable ? r.firstNight : undefined}>
+                <span class="vp-dates">{r.dates}{r.cheapest && <em>{L.priceLowest}</em>}</span>
+                {compare && (
+                  <span class="vp-line" aria-hidden="true">
+                    {r.baseNightlyMinor && <i class="vp-was" data-w={step(r.baseNightlyMinor)} />}
+                    <i class="vp-bar" data-w={step(r.nightlyMinor)} />
+                  </span>
+                )}
+                <span class="vp-price">
+                  {r.baseNightlyMinor && (
+                    <>
+                      <span class="vp-tag">{fill(L.dealTag, { n: Math.round((1 - r.nightlyMinor / r.baseNightlyMinor) * 100) })}</span>
+                      <s data-try={r.baseNightlyMinor}>{money(r.baseNightlyMinor)}</s>
+                    </>
+                  )}
+                  <strong data-try={r.nightlyMinor}>{money(r.nightlyMinor)}</strong>
+                </span>
+                {data.bookable && <Icon name="arrow-right" size={18} />}
+              </Row>
+            </li>
+          ))}
+        </ol>
+      </>
+    ))}
+    {feeRows.length > 0 && (
+      <dl class="vp-fees" aria-label={L.extraFees}>
+        {feeRows.map((f) => (
+          <div>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={f.icon} /></svg>
+            <dt>{f.label}</dt>
+            <dd><strong data-try={f.minor}>{money(f.minor)}</strong>{f.suffix && <span> {f.suffix}</span>}{f.note && <small>{f.note}</small>}</dd>
+          </div>
+        ))}
+      </dl>
+    )}
+    <p class="vprices-note">{L.pricesNote}{rateCodes.length > 0 && <> {L.pricesRateNote}</>}</p>
+  </section>
+)}
+
+<script>
+  const rows = [...document.querySelectorAll<HTMLElement>(".vp-row")];
+  // Satıra basınca takvim o ayda açılır; ada hazır değilse bağlantı (#rezervasyon) pencereyi yüklenince açar.
+  for (const a of rows)
+    a.addEventListener("click", (e) => {
+      const from = a.dataset["openMonth"];
+      if (!from || document.documentElement.dataset["bookingReady"] !== "1") return;
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent("villa:open-dates", { detail: { from } }));
+    });
+  // Çizgiler satır ekrana girince uzar.
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries)
+        if (e.isIntersecting) {
+          e.target.classList.remove("is-waiting");
+          io.unobserve(e.target);
+        }
+    },
+    { rootMargin: "0px 0px -8% 0px" },
+  );
+  for (const a of rows)
+    if (a.getBoundingClientRect().top > innerHeight) {
+      a.classList.add("is-waiting");
+      io.observe(a);
+    }
+</script>
