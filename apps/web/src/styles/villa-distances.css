@@ -1,0 +1,234 @@
+/* Villa sayfası: mesafeler (villadan çıkan yol) ve harita düğmeleri */
+.vdist {
+  margin-top: 20px;
+  padding: 24px 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: #fff;
+}
+.vdist h2 {
+  margin: 0 0 18px;
+}
+.vdist ol,
+.vdist ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Yol: solda yukarıdan aşağı koyu şerit, ortasında kesik çizgi */
+.vdist .vdist-road {
+  position: relative;
+  display: grid;
+  gap: 26px;
+  padding-left: 48px;
+}
+.vdist-road::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 0;
+  left: 7px;
+  width: 16px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(#fff 0 8px, transparent 8px 17px) center 9px / 2px 100% no-repeat,
+    var(--deep);
+}
+.vdist-road > li {
+  position: relative;
+}
+/* Durak: yolun üstünde sarı güneş */
+.vdist-road > li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -48px;
+  width: 30px;
+  height: 30px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--deep);
+}
+.vdist h3 {
+  margin: 0 0 12px;
+  color: var(--deep);
+  font-size: 1.1rem;
+  line-height: 30px;
+}
+.vdist-road ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 10px 14px;
+}
+.vdist-road ul li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 16px 7px 7px;
+  border-radius: 14px;
+  background: var(--mist);
+  color: var(--deep);
+  line-height: 1.25;
+}
+.vdist-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #fff;
+}
+.vdist-ic svg {
+  display: block;
+  max-width: 28px;
+  max-height: 28px;
+}
+.vdist-road strong {
+  margin-left: auto;
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.vdist-go {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.vdist-road + .vdist-go {
+  margin-top: 28px;
+}
+.vdist-go a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 18px;
+  border-radius: 16px;
+  background: var(--deep);
+  color: #fff;
+  font-size: 1.08rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.vdist-go a:hover {
+  background: var(--brand);
+}
+.vdist-go .is-route {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.vdist-go .is-route:hover {
+  background: var(--accent-strong);
+}
+.vdist-go a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.vdist-go svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  overflow: visible;
+  stroke-linejoin: round;
+}
+.vdist-arrow {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.vdist-pin path {
+  fill: var(--accent);
+}
+.vdist-pin circle {
+  fill: var(--deep);
+}
+.vdist-shade {
+  fill: rgb(0 0 0 / 0.35);
+}
+
+@media (max-width: 720px) {
+  .vdist {
+    padding: 22px 18px;
+  }
+  .vdist .vdist-road {
+    padding-left: 42px;
+  }
+  .vdist-road > li::before {
+    left: -42px;
+  }
+  .vdist-road ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .vdist-go {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vdist-road::before {
+    transform-origin: 50% 0;
+    transition: transform 1.3s cubic-bezier(0.4, 0.1, 0.3, 1);
+  }
+  .vdist-road > li {
+    --d: 0.1s;
+  }
+  .vdist-road > li:nth-child(2) {
+    --d: 0.5s;
+  }
+  .vdist-road > li:nth-child(3) {
+    --d: 0.9s;
+  }
+  .vdist-road > li::before {
+    transition: transform 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) var(--d);
+  }
+  .vdist-road ul li {
+    transition:
+      opacity 0.4s ease calc(var(--d) + 0.1s),
+      transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) calc(var(--d) + 0.1s);
+  }
+  .is-waiting .vdist-road::before {
+    transform: scaleY(0);
+  }
+  .is-waiting .vdist-road > li::before {
+    transform: scale(0);
+  }
+  .is-waiting .vdist-road ul li {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+  .vdist-go a {
+    transition: background 0.25s ease;
+  }
+  /* Üstüne gelince ok yola çıkar, iğne haritaya saplanır. */
+  .vdist-go a:hover .vdist-arrow {
+    animation: vdist-fly 0.7s cubic-bezier(0.5, 0, 0.3, 1);
+  }
+  .vdist-go a:hover .vdist-pin {
+    animation: vdist-drop 0.7s cubic-bezier(0.3, 0, 0.4, 1);
+  }
+}
+@keyframes vdist-fly {
+  45% {
+    opacity: 0;
+    transform: translate(16px, -16px);
+  }
+  46% {
+    opacity: 0;
+    transform: translate(-14px, 14px);
+  }
+}
+@keyframes vdist-drop {
+  40% {
+    transform: translateY(-9px);
+  }
+  70% {
+    transform: translateY(1px);
+  }
+}

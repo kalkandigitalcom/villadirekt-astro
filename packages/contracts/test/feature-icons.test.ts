@@ -107,6 +107,9 @@ describe("Almanca ve İngilizce adlar", () => {
     ["Keine Männergruppen erlaubt", "users"],
     ["Hair dryer", "wind"],
     ["Barrierefrei", "accessibility"],
+    ["Havaalanı (Dalaman)", "plane"],
+    ["Otobüs Terminali", "bus"],
+    ["Busbahnhof", "bus"],
   ])("%s → %s", (name, icon) => {
     expect(featureIconFor("", name)).toBe(icon);
   });

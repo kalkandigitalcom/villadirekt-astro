@@ -1,0 +1,85 @@
+---
+import "../styles/villa-distances.css";
+import { CATALOG_ICON_FALLBACK, DEFAULT_FEATURE_ICON_STYLE, featureIconFor, featureIconSvg } from "@villa/contracts";
+import type { Villa } from "../lib/api.ts";
+import { localeTag, t } from "../lib/i18n.ts";
+import { placeName } from "../lib/place-names.ts";
+/**
+ * Villa sayfası, mesafeler: villadan çıkan yol üç durağa ayrılır (1 km, 20 km, daha uzak); her durakta yerler yakından
+ * uzağa sıralanır. Altında harita ve yol tarifi düğmeleri (Google Haritalar; telefonda uygulamayı açar).
+ */
+interface Props {
+  data: Villa;
+  locale: string;
+}
+const { data, locale } = Astro.props;
+const L = t(locale);
+const num = new Intl.NumberFormat(localeTag(locale), { maximumFractionDigits: 2 });
+const saved = data.featureIconStyle ?? DEFAULT_FEATURE_ICON_STYLE;
+const style = { ...saved, color: saved.color.toLowerCase() === DEFAULT_FEATURE_ICON_STYLE.color ? "#17699f" : saved.color };
+const places = data.distances
+  .map((d) => ({
+    meters: d.unit === "km" ? d.value * 1000 : d.value,
+    title: placeName(d.title, locale),
+    value: `${num.format(d.value)} ${d.unit}`,
+    svg: featureIconSvg(featureIconFor(d.icon, d.title, CATALOG_ICON_FALLBACK["distance-places"]), style),
+  }))
+  .sort((a, b) => a.meters - b.meters);
+const stops = [
+  { title: L.distNear, items: places.filter((p) => p.meters <= 1000) },
+  { title: L.distMid, items: places.filter((p) => p.meters > 1000 && p.meters <= 20_000) },
+  { title: L.distFar, items: places.filter((p) => p.meters > 20_000) },
+].filter((s) => s.items.length > 0);
+const at = data.location ? `${data.location.lat},${data.location.lng}` : null;
+---
+
+{(places.length > 0 || at) && (
+  <section class="vdist" aria-labelledby="villa-mesafeler" data-road>
+    <h2 id="villa-mesafeler">{places.length > 0 ? L.distances : L.location}</h2>
+    {stops.length > 0 && (
+      <ol class="vdist-road">
+        {stops.map((s) => (
+          <li>
+            <h3>{s.title}</h3>
+            <ul>
+              {s.items.map((p) => (
+                <li><span class="vdist-ic" set:html={p.svg} /><span>{p.title}</span><strong>{p.value}</strong></li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    )}
+    {at && (
+      <div class="vdist-go">
+        <a class="is-route" href={`https://www.google.com/maps/dir/?api=1&destination=${at}`} target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="vdist-arrow" d="M20.5 3.5 3.8 10.3l7 2.9 2.9 7Z" /></svg>
+          {L.getDirections}<span class="sr-only"> {L.opensNewTab}</span>
+        </a>
+        <a href={`https://www.google.com/maps/search/?api=1&query=${at}`} target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse class="vdist-shade" cx="12" cy="21" rx="5" ry="1.5" /><g class="vdist-pin"><path d="M19 9.5c0 5-7 11-7 11s-7-6-7-11a7 7 0 0 1 14 0Z" /><circle cx="12" cy="9.5" r="2.5" /></g></svg>
+          {L.showOnMap}<span class="sr-only"> {L.opensNewTab}</span>
+        </a>
+      </div>
+    )}
+  </section>
+)}
+
+<script>
+  // Yol, bölüm ekrana girince villadan aşağı doğru çizilir.
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries)
+        if (e.isIntersecting) {
+          e.target.classList.remove("is-waiting");
+          io.unobserve(e.target);
+        }
+    },
+    { rootMargin: "0px 0px -20% 0px" },
+  );
+  for (const el of document.querySelectorAll("[data-road]"))
+    if (el.getBoundingClientRect().top > innerHeight) {
+      el.classList.add("is-waiting");
+      io.observe(el);
+    }
+</script>

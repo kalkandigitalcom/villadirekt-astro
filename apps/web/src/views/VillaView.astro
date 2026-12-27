@@ -2,7 +2,6 @@
 import Icon from "../components/Icon.astro";
 import type { Villa } from "../lib/api.ts";
 import { fill, localeTag, t } from "../lib/i18n.ts";
-import { CATALOG_ICON_FALLBACK, DEFAULT_FEATURE_ICON_STYLE, featureIconFor, featureIconSvg } from "@villa/contracts";
 import Img from "../components/Img.astro";
 import VillaCard from "../components/VillaCard.astro";
 import VillaFacts from "../components/VillaFacts.astro";
@@ -10,6 +9,7 @@ import VillaRooms from "../components/VillaRooms.astro";
 import VillaPools from "../components/VillaPools.astro";
 import VillaPrices from "../components/VillaPrices.astro";
 import VillaAmenities from "../components/VillaAmenities.astro";
+import VillaDistances from "../components/VillaDistances.astro";
 import VillaReviews from "../components/VillaReviews.astro";
 import BookingWidget from "../islands/BookingWidget.tsx";
 import { sitePath } from "@villa/domain";
@@ -25,27 +25,12 @@ const [main, ...rest] = data.images;
 const thumbs = rest.slice(0, 3);
 const lastRegion = data.region.at(-1)?.name ?? null;
 // Mesafe sayısı dile göre (tr: 1,5 — en: 1.5).
-const fmtDistance = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
 // Açıklamanın ilk paragrafı kısaysa giriş yazısı gibi büyük dizilir.
 const firstPara = /^\s*<p>([\s\S]*?)<\/p>/.exec(data.descriptionHtml ?? "")?.[1]?.replace(/<[^>]+>/g, "") ?? "";
 const leadIntro = firstPara.length > 0 && firstPara.length <= 420;
-// Mesafe ikonları: kayıtlı ikon (yoksa addan öneri), renk ve boyut site ayarından. SVG kendi kodumuzdan üretilir.
-const iconStyle = data.featureIconStyle ?? DEFAULT_FEATURE_ICON_STYLE;
-const distanceList = data.distances.map((d) => ({
-  title: d.title,
-  value: `${fmtDistance(d.value)} ${d.unit}`,
-  svg: featureIconSvg(featureIconFor(d.icon, d.title, CATALOG_ICON_FALLBACK["distance-places"]), iconStyle),
-}));
 const similar = (data.similar ?? []).slice(0, 3);
-// Haritada göster / yol tarifi: Google Haritalar evrensel bağlantıları (uygulama varsa telefonda onu açar).
 // Video: galeri üstündeki "Video" düğmesi açılır pencerede oynatır (tek video). JS yoksa YouTube'da açılır.
 const videoId = data.videos[0] ?? null;
-const dirLinks = data.location
-  ? {
-      show: `https://www.google.com/maps/search/?api=1&query=${data.location.lat},${data.location.lng}`,
-      directions: `https://www.google.com/maps/dir/?api=1&destination=${data.location.lat},${data.location.lng}`,
-    }
-  : null;
 ---
 
 <div class="container container-wide">
@@ -207,34 +192,7 @@ const dirLinks = data.location
       <VillaPools data={data} locale={locale} />
       <VillaPrices data={data} locale={locale} />
       <VillaAmenities data={data} locale={locale} />
-      {(distanceList.length > 0 || dirLinks) && (
-        <section class="vdistances" aria-labelledby="villa-mesafeler">
-          <h2 id="villa-mesafeler">{distanceList.length > 0 ? L.distances : L.location}</h2>
-          {distanceList.length > 0 && <ul>
-            {distanceList.map((d) => (
-              <li>
-                <span class="vf-icon" set:html={d.svg} />
-                <span class="vd-name">{d.title}</span>
-                <strong class="vd-value">{d.value}</strong>
-              </li>
-            ))}
-          </ul>}
-          {dirLinks && (
-            <div class="vmap">
-              <div class="vmap-actions">
-                <a class="vmap-btn" href={dirLinks.show} target="_blank" rel="noopener noreferrer">
-                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" /></svg>
-                  {L.showOnMap}<span class="sr-only"> {L.opensNewTab}</span>
-                </a>
-                <a class="vmap-btn primary" href={dirLinks.directions} target="_blank" rel="noopener noreferrer">
-                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16" /></svg>
-                  {L.getDirections}<span class="sr-only"> {L.opensNewTab}</span>
-                </a>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
+      <VillaDistances data={data} locale={locale} />
       {!data.privateLink && data.bookable && data.reviews && <VillaReviews villaId={data.id} villaTitle={data.title} reviews={data.reviews} locale={locale} />}
     </div>
   </div>
