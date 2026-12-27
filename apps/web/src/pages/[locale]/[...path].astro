@@ -298,7 +298,7 @@ if (site && view.kind !== "unavailable") {
     {view.kind === "short_stays" && <ShortStaysView data={loaded.data as ShortStaysData} locale={site.locale} cover={site.pageHeroBackground} />}
     {view.kind === "search" && <SearchView data={loaded.data as SearchData} locale={site.locale} today={today} cover={site.pageHeroBackground} />}
     {view.kind === "all_villas" && <SearchView data={loaded.data as SearchData} locale={site.locale} today={today} mode="all" all={site.allVillas} cover={site.pageHeroBackground} />}
-    {view.kind === "page" && <PageView data={loaded.data as Page} />}
+    {view.kind === "page" && <PageView data={loaded.data as Page} site={site} path={sitePath(site.locale, "page", view.slug)} />}
     {(view.kind === "blog" || view.kind === "blog_category") && <BlogListView data={loaded.data as BlogList} locale={site.locale} categories={categories} />}
     {view.kind === "blog_post" && <PostView data={loaded.data as Post} locale={site.locale} />}
     {(view.kind === "villa" || view.kind === "private_villa") && <VillaView data={loaded.data as Villa} locale={site.locale} initial={initialStay(url)} />}

@@ -7,6 +7,7 @@ import { postBody } from "../lib/post-body.ts";
 import Breadcrumbs from "../components/Breadcrumbs.astro";
 import Img from "../components/Img.astro";
 import PostCard from "../components/PostCard.astro";
+import Toc from "../components/Toc.astro";
 /**
  * Blog yazısı: gece mavisi başlık, kenarından taşan kapak, solda okudukça ilerleyen güneşli içindekiler, sağda yazı;
  * altta villalara çağrı ve diğer yazılar. Üçten az ara başlık varsa içindekiler çizilmez, yazı ortalanır.
@@ -39,12 +40,7 @@ const crumbs = [
   {data.cover && <div class="container bp-cover"><Img image={data.cover} priority sizes="(max-width: 1180px) 100vw, 1148px" /></div>}
   {body && (
     <div class={toc.length ? "container bp-in" : "container bp-in is-solo"}>
-      {toc.length > 0 && (
-        <nav class="bp-toc" aria-labelledby="bp-toc" data-toc>
-          <h2 id="bp-toc">{L.inThisPost}</h2>
-          <ol>{toc.map((x) => <li><a href={`#${x.id}`}>{x.text}</a></li>)}</ol>
-        </nav>
-      )}
+      {toc.length > 0 && <Toc items={toc} label={L.inThisPost} />}
       <div class="bp-text" data-post-text set:html={body.html} />
     </div>
   )}
@@ -65,38 +61,3 @@ const crumbs = [
     </section>
   )}
 </div>
-
-<script>
-  // İçindekiler: okunan bölüm işaretlenir, güneş yazıdaki yere göre çizgide iner.
-  const toc = document.querySelector<HTMLElement>("[data-toc]");
-  const text = document.querySelector<HTMLElement>("[data-post-text]");
-  if (toc && text) {
-    const list = toc.querySelector<HTMLElement>("ol")!;
-    const links = [...toc.querySelectorAll<HTMLAnchorElement>("a")];
-    const heads = links.map((a) => document.getElementById(a.hash.slice(1))!);
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const line = 160;
-      let now = -1;
-      heads.forEach((h, i) => {
-        if (h.getBoundingClientRect().top <= line) now = i;
-      });
-      // Son bölüm ekrana sığıyorsa sayfa sonunda işaretlenebilsin.
-      if (text.getBoundingClientRect().bottom <= innerHeight) now = links.length - 1;
-      links.forEach((a, i) => {
-        a.classList.toggle("is-read", i < now);
-        if (i === now) a.setAttribute("aria-current", "true");
-        else a.removeAttribute("aria-current");
-      });
-      const at = links[Math.max(now, 0)]!;
-      list.style.setProperty("--sun", `${at.offsetTop + at.offsetHeight / 2}px`);
-    };
-    const ask = () => {
-      frame ||= requestAnimationFrame(update);
-    };
-    addEventListener("scroll", ask, { passive: true });
-    addEventListener("resize", ask);
-    update();
-  }
-</script>

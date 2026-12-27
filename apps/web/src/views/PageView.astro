@@ -1,13 +1,65 @@
 ---
-import type { Page } from "../lib/api.ts";
+import "../styles/results.css";
+import "../styles/blog.css";
+import "../styles/page.css";
+import type { Page, Site } from "../lib/api.ts";
+import { formatDate, t } from "../lib/i18n.ts";
+import { postBody } from "../lib/post-body.ts";
+import { toolIds, toolNames } from "../lib/trackers.ts";
 import Img from "../components/Img.astro";
-interface Props { data: Page; }
-const { data } = Astro.props;
+import Toc from "../components/Toc.astro";
+/**
+ * Panelden yazılan metin sayfaları. Yasal metinlerde (KVKK, koşullar, çerez) başlığın altında aralarında geçiş çubuğu
+ * ve güncelleme tarihi; uzun metinde içindekiler. Çerez sayfasında sitede açık olan izleme araçlarının listesi
+ * (Ayarlar › Analiz ve reklam'dan, kendiliğinden) ve tercih düğmesi çıkar.
+ */
+interface Props { data: Page; site: Site; path: string }
+const { data, site, path } = Astro.props;
+const locale = site.locale;
+const L = t(locale);
+const body = data.body ? postBody(data.body) : null;
+const toc = body && body.toc.length >= 3 ? body.toc : [];
+const { privacy, terms, cookies } = site.legal;
+const legal = [privacy, terms, cookies].filter((x, i, all) => !!x && all.findIndex((y) => y?.path === x.path) === i).map((x) => x!);
+const isLegal = legal.some((x) => x.path === path);
+const cover = data.cover ?? site.pageHeroBackground;
+const tools = cookies?.path === path ? toolIds(site.analytics) : null;
+const names = tools && toolNames(tools);
 ---
 
-<article class="container">
-  <h1>{data.title}</h1>
-  {data.excerpt && <p class="muted">{data.excerpt}</p>}
-  {data.cover && <Img image={data.cover} priority sizes="(max-width: 1180px) 100vw, 1180px" />}
-  {data.body && <div class="prose" set:html={data.body} />}
+<article>
+  <header class="ls-head pg-head">
+    <div class="ls-photo">{cover && <Img image={cover} priority sizes="100vw" alt="" />}</div>
+    <div class="container ls-inner">
+      <div class="ls-words">
+        <h1>{data.title}</h1>
+        {data.excerpt && <p>{data.excerpt}</p>}
+        {isLegal && <p class="pg-date">{L.lastUpdated}: <time datetime={data.updatedAt}>{formatDate(data.updatedAt, locale)}</time></p>}
+      </div>
+    </div>
+  </header>
+  <div class="container pg-page">
+    {isLegal && legal.length > 1 && (
+      <nav class="pg-tabs" aria-label={L.legalPages}>
+        {legal.map((x) => <a href={x.path} aria-current={x.path === path ? "page" : undefined}>{x.title}</a>)}
+      </nav>
+    )}
+    <div class={toc.length ? "bp-in" : "bp-in is-solo"}>
+      {toc.length > 0 && <Toc items={toc} label={L.inThisPage} />}
+      <div>
+        {names && (
+          <section class="pg-tools" aria-labelledby="pg-tools">
+            <h2 id="pg-tools">{L.cookieToolsTitle}</h2>
+            <dl>
+              {names.analytics.length > 0 && <div><dt>{L.ccAnalytics}</dt><dd>{names.analytics.join(", ")}</dd></div>}
+              {names.marketing.length > 0 && <div><dt>{L.ccMarketing}</dt><dd>{names.marketing.join(", ")}</dd></div>}
+            </dl>
+            <p>{L.cookieToolsText}</p>
+            <button type="button" data-cookie-settings hidden>{L.cookieToolsButton}</button>
+          </section>
+        )}
+        {body && <div class="bp-text pg-text" data-post-text set:html={body.html} />}
+      </div>
+    </div>
+  </div>
 </article>

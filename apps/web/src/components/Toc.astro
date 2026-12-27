@@ -1,0 +1,46 @@
+---
+import "../styles/blog.css";
+/** İçindekiler (blog yazısı, metin sayfaları): güneş okunan bölüme iner. Metin kutusu `data-post-text` taşır. */
+interface Props { items: { id: string; text: string }[]; label: string }
+const { items, label } = Astro.props;
+---
+
+<nav class="bp-toc" aria-labelledby="bp-toc" data-toc>
+  <h2 id="bp-toc">{label}</h2>
+  <ol>{items.map((x) => <li><a href={`#${x.id}`}>{x.text}</a></li>)}</ol>
+</nav>
+
+<script>
+  // İçindekiler: okunan bölüm işaretlenir, güneş yazıdaki yere göre çizgide iner.
+  const toc = document.querySelector<HTMLElement>("[data-toc]");
+  const text = document.querySelector<HTMLElement>("[data-post-text]");
+  if (toc && text) {
+    const list = toc.querySelector<HTMLElement>("ol")!;
+    const links = [...toc.querySelectorAll<HTMLAnchorElement>("a")];
+    const heads = links.map((a) => document.getElementById(a.hash.slice(1))!);
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const line = 160;
+      let now = -1;
+      heads.forEach((h, i) => {
+        if (h.getBoundingClientRect().top <= line) now = i;
+      });
+      // Son bölüm ekrana sığıyorsa sayfa sonunda işaretlenebilsin.
+      if (text.getBoundingClientRect().bottom <= innerHeight) now = links.length - 1;
+      links.forEach((a, i) => {
+        a.classList.toggle("is-read", i < now);
+        if (i === now) a.setAttribute("aria-current", "true");
+        else a.removeAttribute("aria-current");
+      });
+      const at = links[Math.max(now, 0)]!;
+      list.style.setProperty("--sun", `${at.offsetTop + at.offsetHeight / 2}px`);
+    };
+    const ask = () => {
+      frame ||= requestAnimationFrame(update);
+    };
+    addEventListener("scroll", ask, { passive: true });
+    addEventListener("resize", ask);
+    update();
+  }
+</script>

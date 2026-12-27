@@ -69,8 +69,8 @@ test("CMS sayfası: zararlı HTML temizlenmiş; olmayan sayfa 404 + noindex", as
     void d.dismiss();
   });
   await page.goto("/tr/hakkimizda");
-  await expect(page.locator(".prose strong")).toHaveText("villa kiralama");
-  expect(await page.locator(".prose script").count()).toBe(0);
+  await expect(page.locator(".pg-text strong")).toHaveText("villa kiralama");
+  expect(await page.locator(".pg-text script").count()).toBe(0);
   expect(dialog).toBe(false);
   const res = await page.goto("/tr/olmayan-bir-sayfa");
   expect(res?.status()).toBe(404);
