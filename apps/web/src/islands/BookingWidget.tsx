@@ -3,6 +3,7 @@ import { addDays, compareDates, startOfMonth, type CalendarDate } from "@villa/d
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Availability, Quote } from "../lib/api.ts";
 import { fill, formatShortDate, t } from "../lib/i18n.ts";
+import "../styles/booking-bar.css";
 import { useCurrency } from "./useCurrency.ts";
 import { Calendar } from "./booking/Calendar.tsx";
 import { problemMessage } from "./booking/messages.ts";
@@ -22,6 +23,8 @@ import {
  *   kuralları (müsaitlik, minimum konaklama, boş gün, fiyatsız gece) tarayıcıda da uygulanır.
  * - Fiyat: YALNIZ sunucu (`POST /api/public/v1/quote`). Tarayıcı tutar hesaplamaz; sunucu uygun olmayan
  *   tarihte tutar döndürmez. Talep oluşturulurken kurallar ve fiyat sunucuda yeniden uygulanır.
+ * - Sayfada ayrı kutu yoktur: "Tarih seç" düğmesi pencereyi açar; bilgi kartı ekrandan çıkınca
+ *   altta ince bir çubuk kalır (fiyat + sıradaki adım). Döküm pencerenin ikinci adımındadır.
  * - Seçim adres çubuğuna yazılır (paylaşılabilir, yenilemede kaybolmaz); aramadan gelen tarihler seçili açılır.
  */
 interface Props {
@@ -114,17 +117,42 @@ export default function BookingWidget(props: Props) {
     dialog.current?.close();
   };
   // Sayfadaki "Tarih seç" düğmeleri bu pencereyi açar (ada hazır olduğunu işaretler; hazır değilse düğme
-  // sayfayı rezervasyon kutusuna kaydırır).
+  // adrese #rezervasyon yazar; ada yüklenince pencere yine açılır).
   const openRef = useRef(openAt);
   openRef.current = openAt;
+  const chosenRef = useRef(false);
+  chosenRef.current = Boolean(selection.checkIn && selection.checkOut);
   useEffect(() => {
-    const onOpen = () => openRef.current(1);
+    const onOpen = () => openRef.current(chosenRef.current ? 2 : 1);
     window.addEventListener("villa:open-dates", onOpen);
     document.documentElement.dataset["bookingReady"] = "1";
+    if (window.location.hash === "#rezervasyon") openRef.current(1);
     return () => {
       window.removeEventListener("villa:open-dates", onOpen);
       delete document.documentElement.dataset["bookingReady"];
     };
+  }, []);
+  // Alt çubuk: bilgi kartı (üstteki "Tarih seç") görünürken ve alt bilgide gizli.
+  const [cardGone, setCardGone] = useState(false);
+  const [atFooter, setAtFooter] = useState(false);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const watch = (selector: string, below: string, done: (seen: boolean) => void) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const io = new IntersectionObserver(
+        (entries) => done(entries.at(-1)?.isIntersecting ?? false),
+        { rootMargin: `0px 0px ${below} 0px` },
+      );
+      io.observe(el);
+      return io;
+    };
+    const observers = [
+      // Ekranın altı da "görünür" sayılır; böylece kart yalnız yukarıda kaldığında gitmiş olur (hızlı kaydırmada da).
+      watch("[data-pick-dates]", "100000px", (seen) => setCardGone(!seen)),
+      watch(".site-footer", "0px", setAtFooter),
+    ];
+    return () => observers.forEach((io) => io?.disconnect());
   }, []);
   // Gecelik fiyat haritası (takvimde gün altı).
   const { price: nightly, deals } = useMemo(
@@ -172,6 +200,7 @@ export default function BookingWidget(props: Props) {
     }
     url.searchParams.set("guests", String(guests));
     if (poolHeating) url.searchParams.set("poolHeating", "1");
+    if (url.hash === "#rezervasyon") url.hash = "";
     window.history.replaceState(window.history.state, "", url);
   }, [selection, guests, poolHeating]);
 
@@ -247,7 +276,6 @@ export default function BookingWidget(props: Props) {
       ? startOfMonth(addDays(availability.data.to as CalendarDate, -1))
       : null;
   const datesChosen = Boolean(selection.checkIn && selection.checkOut);
-  const fmtDate = (d: CalendarDate | null) => (d ? formatShortDate(d, locale) : L.addDate);
   const effMinNights = cal?.minNights ?? minNights;
 
   // Pencerenin altındaki fiyat özeti (seçim varsa sunucu teklifi, yoksa en düşük gecelik).
@@ -269,97 +297,80 @@ export default function BookingWidget(props: Props) {
       </p>
     );
 
-  const calendarIcon = (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="3" y="4.5" width="18" height="16" rx="2" />
-      <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
-    </svg>
-  );
+  // Bilgi kartındaki "Tarih seç" düğmesi seçimi de gösterir (tarihler + toplam) ve dökümü açar.
+  const stayText = datesChosen
+    ? `${formatShortDate(selection.checkIn ?? "", locale)} – ${formatShortDate(selection.checkOut ?? "", locale)}`
+    : null;
+  const stayNote =
+    total !== null && q
+      ? `${fill(L.nightsTotal, { n: q.nights })} ${money(total)}`
+      : q && !q.bookable
+        ? L.notBookable.replace(/:$/, "")
+        : "";
+  useEffect(() => {
+    const label = document.querySelector("[data-go-label]");
+    const note = document.querySelector("[data-go-note]");
+    if (label) label.textContent = stayText ?? L.pickDates;
+    if (note) note.textContent = stayText ? stayNote : "";
+  }, [stayText, stayNote, L.pickDates]);
+  const barOn = cardGone && !atFooter && !open;
+  const quoteError =
+    quote.state === "error" ? (
+      <p className="alert" role="alert">
+        {quote.message}{" "}
+        <button type="button" className="link-btn" onClick={() => void runQuote()}>
+          {L.retry}
+        </button>
+      </p>
+    ) : null;
+  const notBookable =
+    q && !q.bookable ? (
+      <div className="alert" role="alert">
+        <p>{L.notBookable}</p>
+        <ul>
+          {q.reasons.map((r) => (
+            <li key={r.code}>{r.message}</li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
 
   return (
-    <section className="bk" aria-labelledby="booking-title">
-      <header className="bk-head">
-        <h2 id="booking-title">
-          {L.bkTitle} <span>{L.bkSub}</span>
-        </h2>
-      </header>
-
-      <div className="bk-box">
-        <button type="button" className="bk-cell" onClick={() => openAt(1)}>
-          <small>{L.checkIn}</small>
-          <strong className={selection.checkIn ? "" : "is-empty"}>
-            {fmtDate(selection.checkIn)}
-          </strong>
-        </button>
-        <button type="button" className="bk-cell" onClick={() => openAt(1)}>
-          <small>{L.checkOut}</small>
-          <strong className={selection.checkOut ? "" : "is-empty"}>
-            {fmtDate(selection.checkOut)}
-          </strong>
-        </button>
-        <button type="button" className="bk-cell bk-cell-wide" onClick={() => openAt(2)}>
-          <small>{L.guestsLabel}</small>
-          <strong>{fill(L.guestsCount, { n: guests })}</strong>
-        </button>
-      </div>
-
-      <button type="button" className="bk-cal-btn" onClick={() => openAt(1)}>
-        {calendarIcon}
-        {L.availabilityCalendar}
-      </button>
-
-      {availability.state === "error" ? (
-        <p className="alert" role="alert">
-          {availability.message}{" "}
-          <button type="button" className="link-btn" onClick={() => void loadAvailability()}>
-            {L.retry}
-          </button>
-        </p>
-      ) : null}
-
-      {q?.poolHeatingOffered || poolHeating ? (
-        <label className="booking-check">
-          <input
-            type="checkbox"
-            checked={poolHeating}
-            onChange={(e) => setPoolHeating(e.target.checked)}
-          />{" "}
-          {L.poolHeatingLabel}
-        </label>
-      ) : null}
-
-      <div className="quote" aria-live="polite" aria-busy={quote.state === "loading"}>
-        {quote.state === "loading" ? <p className="muted">{L.quoteLoading}</p> : null}
-        {quote.state === "error" ? (
-          <p className="alert" role="alert">
-            {quote.message}{" "}
-            <button type="button" className="link-btn" onClick={() => void runQuote()}>
-              {L.retry}
+    <>
+      <section className={barOn ? "bkbar is-on" : "bkbar"} aria-label={L.bkTitle} inert={!barOn}>
+        <div className="bkbar-in">
+          {stayText ? (
+            <button type="button" className="bkbar-stay" onClick={() => openAt(2)}>
+              <strong>{stayText}</strong>
+              <span>{fill(L.guestsCount, { n: guests })}</span>
             </button>
-          </p>
-        ) : null}
-        {q && !q.bookable ? (
-          <div className="alert" role="alert">
-            <p>{L.notBookable}</p>
-            <ul>
-              {q.reasons.map((r) => (
-                <li key={r.code}>{r.message}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {q?.bookable ? <QuoteDetails quote={q} locale={locale} /> : null}
-      </div>
-
-      {ctaHref ? (
-        <a className="bk-cta" href={ctaHref}>
-          {L.sendPreRequest}
-        </a>
-      ) : (
-        <button type="button" className="bk-cta" onClick={() => openAt(datesChosen ? 2 : 1)}>
-          {L.sendPreRequest}
-        </button>
-      )}
+          ) : null}
+          {open ? null : quoteError}
+          {open ? null : notBookable}
+          {quote.state === "loading" ? <p className="bkbar-note">{L.quoteLoading}</p> : null}
+          {total !== null && q ? (
+            <p className="bkbar-price">
+              <span>{fill(L.nightsTotal, { n: q.nights })}</span>
+              <strong>{money(total)}</strong>
+            </p>
+          ) : null}
+          {!datesChosen && minNightly !== null ? (
+            <p className="bkbar-price">
+              <span>{L.barFrom}</span>
+              <strong>{money(minNightly)}</strong>
+            </p>
+          ) : null}
+          {ctaHref ? (
+            <a className="bkbar-go" href={ctaHref}>
+              {L.sendPreRequest}
+            </a>
+          ) : (
+            <button type="button" className="bkbar-go" onClick={() => openAt(1)}>
+              {L.pickDates}
+            </button>
+          )}
+        </div>
+      </section>
 
       <dialog
         ref={dialog}
@@ -402,6 +413,18 @@ export default function BookingWidget(props: Props) {
                       ? `${L.datesChosen}: ${formatShortDate(selection.checkIn ?? "", locale)} – ${formatShortDate(selection.checkOut ?? "", locale)}`
                       : L.pickCheckIn)}
               </p>
+              {availability.state === "error" ? (
+                <p className="alert" role="alert">
+                  {availability.message}{" "}
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => void loadAvailability()}
+                  >
+                    {L.retry}
+                  </button>
+                </p>
+              ) : null}
               {availability.state === "loading" ? (
                 <p className="muted">{L.calendarLoading}</p>
               ) : null}
@@ -487,16 +510,12 @@ export default function BookingWidget(props: Props) {
                   {L.poolHeatingLabel}
                 </label>
               ) : null}
-              {q && !q.bookable ? (
-                <div className="alert" role="alert">
-                  <p>{L.notBookable}</p>
-                  <ul>
-                    {q.reasons.map((r) => (
-                      <li key={r.code}>{r.message}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
+              <div className="quote" aria-live="polite" aria-busy={quote.state === "loading"}>
+                {quote.state === "loading" ? <p className="muted">{L.quoteLoading}</p> : null}
+                {quoteError}
+                {notBookable}
+                {q?.bookable ? <QuoteDetails quote={q} locale={locale} /> : null}
+              </div>
             </div>
           )}
 
@@ -532,8 +551,8 @@ export default function BookingWidget(props: Props) {
                       {L.sendPreRequest} <Icon name="arrow-right" size={15} />
                     </a>
                   ) : (
-                    <button type="button" className="bk-next" onClick={close}>
-                      {L.done}
+                    <button type="button" className="bk-next" disabled>
+                      {L.sendPreRequest}
                     </button>
                   )}
                 </>
@@ -542,6 +561,6 @@ export default function BookingWidget(props: Props) {
           </div>
         </div>
       </dialog>
-    </section>
+    </>
   );
 }

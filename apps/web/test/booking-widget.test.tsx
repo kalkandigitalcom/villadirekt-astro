@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Availability, Quote } from "../src/lib/api.ts";
 import BookingWidget from "../src/islands/BookingWidget.tsx";
@@ -112,11 +112,14 @@ const props = (
   initial: { checkIn: null, checkOut: null, guests: null, poolHeating: false, ...initial },
 });
 
-/** Takvim açılır pencerede: kutudaki "Müsaitlik takvimi" düğmesi açar. */
+/** Takvim açılır pencerede: sayfadaki "Tarih seç" düğmesi açar. */
 async function openCal() {
-  fireEvent.click(await screen.findByRole("button", { name: "Müsaitlik takvimi" }));
+  await waitFor(() => expect(document.documentElement.dataset["bookingReady"]).toBe("1"));
+  act(() => void window.dispatchEvent(new Event("villa:open-dates")));
 }
-/** Tutar hem kutudaki dökümde hem pencerenin altında yazar. */
+/** Alt çubuktaki seçim özeti: fiyat hazırsa pencerenin ikinci adımını (döküm) açar. */
+const openStay = () => fireEvent.click(document.querySelector(".bkbar-stay")!);
+/** Tutar hem alt çubukta hem pencerede yazar. */
 const findTotal = async (text: string) => (await screen.findAllByText(text))[0];
 
 describe("takvim + canlı teklif", () => {
@@ -125,6 +128,9 @@ describe("takvim + canlı teklif", () => {
       <BookingWidget {...props({ checkIn: "2027-06-20", checkOut: "2027-06-24", guests: 4 })} />,
     );
     expect(await findTotal("₺19.500")).toBeTruthy();
+    const bar = document.querySelector(".bkbar")!;
+    expect(bar.textContent).toContain("4 kişi");
+    openStay();
     // Döküm: "Rezervasyon detayları" (gece fiyatı × gece = satır tutarı, temizlik) ve "Ödeme".
     const details = screen.getByRole("region", { name: "Rezervasyon detayları" });
     expect(details.textContent).toContain("₺4.000 × 3 Gece");
@@ -144,7 +150,7 @@ describe("takvim + canlı teklif", () => {
     });
     for (const body of quoteBodies)
       expect(Object.keys(body).some((k) => /minor|total|price|amount/i.test(k))).toBe(false);
-    const cta = screen.getByRole("link", { name: "Ön rezervasyon talebi gönder" });
+    const cta = screen.getAllByRole("link", { name: "Ön rezervasyon talebi gönder" })[0]!;
     expect(cta.getAttribute("href")).toBe(
       "/tr/rezervasyon-talebi?villa=deniz&checkIn=2027-06-20&checkOut=2027-06-24&guests=4",
     );
@@ -248,7 +254,7 @@ describe("takvim + canlı teklif", () => {
       <BookingWidget {...props({ checkIn: "2027-06-20", checkOut: "2027-06-24", guests: 2 })} />,
     );
     await findTotal("₺19.500");
-    fireEvent.click(screen.getByRole("button", { name: /^Kişi sayısı/ }));
+    openStay();
     fireEvent.click(screen.getByRole("button", { name: "Kişi sayısını artır" }));
     await waitFor(() => expect(quoteBodies.at(-1)).toMatchObject({ guests: 3 }));
     quoteHandler = () => ({
@@ -290,15 +296,17 @@ describe("takvim + canlı teklif", () => {
   it("takvim yüklenemezse hata ve tekrar dene", async () => {
     availabilityStatus = 500;
     render(<BookingWidget {...props()} />);
+    await openCal();
     expect(await screen.findByText(/Takvim şu an yüklenemedi/)).toBeTruthy();
     availabilityStatus = 200;
     fireEvent.click(screen.getByRole("button", { name: "Tekrar dene" }));
-    await openCal();
     expect((await screen.findAllByRole("grid")).length).toBeGreaterThan(0);
   });
 
   it("havuz ısıtma yalnız sunulduğunda; istenirse teklife eklenir", async () => {
     render(<BookingWidget {...props({ checkIn: "2027-06-20", checkOut: "2027-06-24" })} />);
+    await findTotal("₺19.500");
+    openStay();
     const box = (await screen.findByLabelText("Havuz ısıtma ekle")) as HTMLInputElement;
     fireEvent.click(box);
     await waitFor(() => expect(quoteBodies.at(-1)).toMatchObject({ poolHeating: true }));
@@ -323,17 +331,23 @@ describe("takvim + canlı teklif", () => {
   });
 });
 
-describe("rezervasyon kutusu ve tarih penceresi", () => {
-  it("kutu: giriş/çıkış/kişi; pencere 2 adım, gün altında gecelik fiyat; sayfadaki 'Tarih seç' açar", async () => {
+describe("alt çubuk ve tarih penceresi", () => {
+  it("adreste #rezervasyon varsa pencere kendiliğinden açılır", async () => {
+    window.history.replaceState(null, "", "/tr/villa/deniz#rezervasyon");
+    render(<BookingWidget {...props()} />);
+    await waitFor(() => expect(document.querySelector("dialog")!.hasAttribute("open")).toBe(true));
+    expect(window.location.hash).toBe("");
+  });
+
+  it("alt çubuk gizli başlar; pencere 2 adım, gün altında gecelik fiyat; sayfadaki 'Tarih seç' açar", async () => {
     availability.nightly = [
       { checkIn: "2027-06-01", checkOut: "2027-07-01", nightlyMinor: 400_000 },
     ];
     try {
       render(<BookingWidget {...props()} />);
-      expect(screen.getAllByText("Tarih ekle")).toHaveLength(2);
-      expect(screen.getByText("2 kişi")).toBeTruthy();
-      await waitFor(() => expect(document.documentElement.dataset["bookingReady"]).toBe("1"));
-      window.dispatchEvent(new Event("villa:open-dates"));
+      // Tarih seçilmeden ve bilgi kartı ekrandayken alt çubuk gizlidir.
+      expect(document.querySelector(".bkbar")!.className).not.toContain("is-on");
+      await openCal();
       expect(await screen.findByText("Ne zaman geliyorsunuz?")).toBeTruthy();
       expect(screen.getByText("Adım 1 / 2")).toBeTruthy();
       const day20 = await screen.findByRole("button", { name: /^20 Haziran 2027/ });

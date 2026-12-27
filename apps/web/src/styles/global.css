@@ -754,16 +754,10 @@ main {
     grid-row: auto;
   }
 }
+/* Villa sayfasının gövdesi: tek sütun, okunur genişlikte. */
 .detail {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 32px;
-  margin-top: 24px;
-}
-@media (max-width: 900px) {
-  .detail {
-    grid-template-columns: 1fr;
-  }
+  max-width: 920px;
+  margin: 32px auto 0;
 }
 /* Villa açıklaması: beyaz kart; uzun metin kısaltılır, "Devamını oku" ile açılır (betik yoksa tamamı görünür). */
 .vdesc {
@@ -3066,43 +3060,7 @@ html.lb-open {
   }
 }
 
-/* ───────── Rezervasyon kutusu (sağ sütun) ───────── */
-.bk {
-  padding: 26px 24px 22px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 26px;
-  box-shadow: 0 14px 38px rgb(15 20 40 / 0.08);
-  display: grid;
-  gap: 16px;
-}
-.bk svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex: none;
-}
-.bk-head h2 {
-  margin: 0;
-  font-size: 1.7rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  color: var(--deep);
-}
-.bk-head h2 span {
-  display: block;
-  margin-top: 4px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
+/* ───────── Tarih penceresi ───────── */
 .bk-box {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3147,46 +3105,6 @@ html.lb-open {
 .bk-cell strong.is-empty {
   font-weight: 500;
 }
-.bk-cal-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 58px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  font: inherit;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--text);
-  cursor: pointer;
-}
-.bk-cal-btn:hover {
-  border-color: var(--deep);
-}
-.bk .quote > p.muted {
-  margin: 0;
-}
-.bk-cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 60px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--deep);
-  color: #fff;
-  font: inherit;
-  font-size: 1.08rem;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-.bk-cta:hover {
-  background: var(--deep-hover);
-}
-.bk :focus-visible,
 .bk-dialog :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -3451,7 +3369,8 @@ html.lb-open {
   }
   .bk-next {
     height: 50px;
-    padding: 0 22px;
+    padding: 0 18px;
+    white-space: nowrap;
   }
 }
 

@@ -149,6 +149,23 @@ const dirLinks = data.location
   </section>
 
   <VillaFacts data={data} locale={locale} />
+  {data.bookable ? (
+    <>
+      <BookingWidget
+        client:idle
+        locale={locale}
+        villaId={data.id}
+        villaSlug={data.slug}
+        maxGuests={data.maxGuests}
+        minNights={data.minimumStayNights}
+        bookingPath={sitePath(locale, "booking_request")}
+        initial={initial}
+      />
+      <noscript><p class="notice">{L.noscriptCalendar} <a href={sitePath(locale, "search")}>{L.search}</a></p></noscript>
+    </>
+  ) : (
+    <p class="notice">{L.bookingNotPublished}</p>
+  )}
 </div>
 
 {videoId && (
@@ -328,26 +345,6 @@ const dirLinks = data.location
       )}
       {!data.privateLink && data.bookable && data.reviews && <VillaReviews villaId={data.id} villaTitle={data.title} reviews={data.reviews} locale={locale} />}
     </div>
-    <aside class="stack">
-      {data.bookable ? (
-        <div id="rezervasyon">
-          <BookingWidget
-            client:idle
-            locale={locale}
-            villaId={data.id}
-            villaSlug={data.slug}
-            maxGuests={data.maxGuests}
-            minNights={data.minimumStayNights}
-            bookingPath={sitePath(locale, "booking_request")}
-            initial={initial}
-          />
-          <noscript><p class="notice">{L.noscriptCalendar} <a href={sitePath(locale, "search")}>{L.search}</a></p></noscript>
-        </div>
-      ) : (
-        <p class="notice">{L.bookingNotPublished}</p>
-      )}
-
-    </aside>
   </div>
   {similar.length > 0 && (
     <section class="section vsimilar" aria-labelledby="benzer-villalar">
@@ -475,7 +472,7 @@ const dirLinks = data.location
       if (e.target === stage) lb.close();
     });
   }
-  // "Tarih seç": rezervasyon adası hazırsa tarih penceresini açar, değilse kutuya kaydırır (bağlantının kendisi).
+  // "Tarih seç": rezervasyon adası hazırsa tarih penceresini açar, değilse adresteki #rezervasyon ada yüklenince açar.
   for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-pick-dates]"))
     a.addEventListener("click", (e) => {
       if (document.documentElement.dataset["bookingReady"] !== "1") return;
