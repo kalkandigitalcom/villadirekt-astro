@@ -104,7 +104,7 @@ function VillasPage() {
             </Link>
             {can("villas.create") ? (
               <Button variant="primary" onClick={() => setCreating(true)}>
-                <span aria-hidden>＋</span> Yeni villa
+                <Icon name="plus" size={15} /> Yeni villa
               </Button>
             ) : null}
           </>

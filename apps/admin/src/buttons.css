@@ -1,0 +1,359 @@
+/*
+ * Düğmeler. Panelin koyundaki ışık düğmelerde de yaşar: üzerine gelince imlecin altında bir ışık gezer, basınca düğme
+ * esner ve dokunulan noktadan ışık yayılır (lib/button-light.ts), içindeki simge işini canlandırır. Hareket yalnız
+ * kullanıcının eylemine yanıttır; "azaltılmış hareket" açıksa hiçbiri çalışmaz.
+ */
+.btn {
+  --light: color-mix(in srgb, var(--kd-blue) 26%, transparent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--kd-btn);
+  box-shadow:
+    inset 0 0 0 1px var(--kd-btn-edge),
+    inset 0 1px 0 var(--kd-btn-top),
+    0 6px 16px -10px var(--kd-btn-shade);
+  color: var(--kd-text);
+  font: 600 0.92rem / 1.2 var(--font-body);
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.45s var(--ease-spring),
+    box-shadow 0.25s var(--ease-out),
+    background-color 0.2s var(--ease-out),
+    color 0.2s var(--ease-out),
+    opacity 0.2s var(--ease-out);
+}
+/* İmlecin altındaki ışık */
+.btn::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(
+    90px circle at var(--mx, 50%) var(--my, 50%),
+    var(--light),
+    transparent 72%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease-out);
+}
+/* Dokunulan noktadan yayılan ışık */
+.btn::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: var(--py, 50%);
+  left: var(--px, 50%);
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  background: var(--light);
+  opacity: 0;
+  pointer-events: none;
+}
+.btn:hover:not(:disabled) {
+  color: var(--kd-text);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--kd-blue) 55%, transparent),
+    inset 0 1px 0 var(--kd-btn-top),
+    0 12px 24px -12px var(--kd-btn-shade);
+  transform: translateY(-1px);
+}
+.btn:hover:not(:disabled)::before {
+  opacity: 1;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.955);
+  transition-duration: 0.09s, 0.09s, 0.2s, 0.2s, 0.2s;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--kd-focus);
+  outline-offset: 3px;
+}
+.btn-md {
+  min-height: 42px;
+  padding: 9px 20px;
+}
+.btn-sm {
+  min-height: 34px;
+  padding: 6px 14px;
+  gap: 7px;
+  font-size: 0.84rem;
+}
+
+.btn-sm.btn-ghost {
+  padding-inline: 10px;
+}
+
+/* Ana eylem */
+.btn-primary {
+  --light: rgb(255 255 255 / 0.18);
+  background: linear-gradient(180deg, var(--kd-accent-bg), var(--kd-accent-bg-2));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 10px 22px -10px color-mix(in srgb, var(--kd-accent-bg) 85%, transparent);
+  color: var(--kd-on-accent);
+}
+.btn-primary:hover:not(:disabled) {
+  color: var(--kd-on-accent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    0 16px 30px -12px color-mix(in srgb, var(--kd-accent-bg) 95%, transparent);
+}
+.btn-danger {
+  --light: rgb(255 255 255 / 0.18);
+  background: var(--kd-danger-bg);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    0 10px 22px -12px color-mix(in srgb, var(--kd-danger-bg) 85%, transparent);
+  color: var(--kd-on-accent);
+}
+.btn-danger:hover:not(:disabled) {
+  color: var(--kd-on-accent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 16px 30px -14px color-mix(in srgb, var(--kd-danger-bg) 95%, transparent);
+}
+/* Listede tekrar eden küçük "Sil": sakin durur, üzerine gelince dolar. */
+.btn-sm.btn-danger:not(:hover, [aria-busy="true"], :disabled) {
+  background: var(--kd-tint-danger);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kd-danger) 28%, transparent);
+  color: var(--kd-danger);
+}
+.btn-sm.btn-danger:not(:hover, [aria-busy="true"], :disabled) > .ui-icon {
+  background: none;
+}
+.btn-ghost {
+  background: transparent;
+  box-shadow: none;
+  color: var(--kd-muted);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--kd-btn);
+  box-shadow: none;
+  color: var(--kd-text);
+}
+
+/* Sayfanın kaydet/gönder düğmesi: daha iri */
+.btn.btn-cta {
+  min-height: 50px;
+  padding-inline: 30px;
+  font: 700 0.98rem / 1 var(--font-display);
+}
+
+/* Simge: ana düğmede kendi yuvarlağında durur. */
+.btn > svg {
+  flex: none;
+  transition: transform 0.45s var(--ease-spring);
+}
+.btn-primary > .ui-icon,
+.btn-danger > .ui-icon {
+  box-sizing: content-box;
+  margin-block: -6px;
+  padding: 5px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.2);
+}
+.btn:is(.btn-primary, .btn-danger) > .ui-icon:first-child {
+  margin-left: -10px;
+}
+.btn:is(.btn-primary, .btn-danger) > .ui-icon:last-child:not(:first-child) {
+  margin-right: -10px;
+}
+.btn-sm:is(.btn-primary, .btn-danger) > .ui-icon {
+  padding: 4px;
+}
+
+.btn:disabled {
+  background: var(--kd-btn);
+  box-shadow: inset 0 0 0 1px var(--kd-btn-edge);
+  color: var(--kd-muted);
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+/* Çalışıyor: düğme rengini korur, içinden ışık akar. */
+.btn[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+.btn-primary[aria-busy="true"],
+.btn-danger[aria-busy="true"] {
+  color: var(--kd-on-accent);
+}
+.btn-primary[aria-busy="true"] {
+  background: linear-gradient(180deg, var(--kd-accent-bg), var(--kd-accent-bg-2));
+}
+.btn-danger[aria-busy="true"] {
+  background: var(--kd-danger-bg);
+}
+.btn[aria-busy="true"]::before {
+  opacity: 1;
+  background: linear-gradient(100deg, transparent 20%, var(--light) 50%, transparent 80%);
+}
+
+/* Yalnız simgeli düğme */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--kd-muted);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform 0.45s var(--ease-spring),
+    background-color 0.2s var(--ease-out),
+    color 0.2s var(--ease-out);
+}
+.icon-btn > svg {
+  transition: transform 0.45s var(--ease-spring);
+}
+.icon-btn:hover {
+  background: var(--kd-btn);
+  color: var(--kd-text);
+}
+.icon-btn:active {
+  transform: scale(0.88);
+}
+
+/* Diğer küçük düğmeler: aynı esneme */
+:is(
+  .mp-btn,
+  .dp-link,
+  .dp-nav,
+  .dp-x,
+  .dp-preset,
+  .dp-my-btn,
+  .block-add,
+  .rfw-fill,
+  .nt-sound,
+  .re-btn,
+  .rnode-toggle,
+  .icon-picker-auto,
+  .villa-search-clear,
+  .time-field-clear,
+  .seg-tabs button,
+  .status-tabs button,
+  .loc-map-modes button,
+  .loc-map-full
+) {
+  transition:
+    transform 0.45s var(--ease-spring),
+    background-color 0.2s var(--ease-out),
+    box-shadow 0.25s var(--ease-out),
+    color 0.2s var(--ease-out);
+}
+:is(
+    .mp-btn,
+    .dp-link,
+    .dp-nav,
+    .dp-x,
+    .dp-preset,
+    .dp-my-btn,
+    .block-add,
+    .rfw-fill,
+    .nt-sound,
+    .re-btn,
+    .rnode-toggle,
+    .icon-picker-auto,
+    .villa-search-clear,
+    .time-field-clear,
+    .seg-tabs button,
+    .status-tabs button,
+    .loc-map-modes button,
+    .loc-map-full
+  ):active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* Simgeler işini canlandırır */
+:is(.btn, .icon-btn):hover:not(:disabled)
+  > svg:is([data-icon="plus"], [data-icon="x"], [data-icon="close"]) {
+  transform: rotate(90deg);
+}
+:is(.btn, .icon-btn):hover:not(:disabled)
+  > svg:is([data-icon="arrow-right"], [data-icon="chevron-right"], [data-icon="logout"]) {
+  transform: translateX(3px);
+}
+:is(.btn, .icon-btn):hover:not(:disabled)
+  > svg:is([data-icon="arrow-left"], [data-icon="chevron-left"]) {
+  transform: translateX(-3px);
+}
+:is(.btn, .icon-btn):hover:not(:disabled) > svg:is([data-icon="arrow-up"], [data-icon="upload"]) {
+  transform: translateY(-2px);
+}
+:is(.btn, .icon-btn):hover:not(:disabled)
+  > svg:is([data-icon="arrow-down"], [data-icon="chevron-down"]) {
+  transform: translateY(2px);
+}
+:is(.btn, .icon-btn):hover:not(:disabled) > svg[data-icon="external"] {
+  transform: translate(2px, -2px);
+}
+:is(.btn, .icon-btn):hover:not(:disabled) > svg[data-icon="star"] {
+  transform: rotate(72deg) scale(1.1);
+}
+:is(.btn, .icon-btn):hover:not(:disabled) > svg[data-icon="check"] {
+  transform: scale(1.18);
+}
+:is(.btn, .icon-btn):hover:not(:disabled) > svg[data-icon="edit"] {
+  transform: rotate(-14deg) translate(1px, -1px);
+}
+svg[data-icon="trash"] {
+  overflow: visible;
+}
+svg[data-icon="trash"] .lid {
+  transform-origin: 20px 6px;
+  transition: transform 0.45s var(--ease-spring);
+}
+:is(.btn, .icon-btn):hover:not(:disabled) > svg[data-icon="trash"] .lid {
+  transform: rotate(24deg) translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn[aria-busy="true"]::before {
+    animation: btn-flow 1.3s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn *,
+  .icon-btn,
+  .icon-btn * {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+@keyframes btn-flow {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Fotoğraf kartı: beş küçük düğme tek satıra sığsın. */
+.g-meta .btn-sm {
+  gap: 5px;
+  padding-inline: 7px;
+}

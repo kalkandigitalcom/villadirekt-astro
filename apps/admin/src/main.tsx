@@ -5,10 +5,13 @@ import { RouterProvider } from "@tanstack/react-router";
 import { createAppRouter, createQueryClient } from "./router.tsx";
 import "./design/fonts.css";
 import "./design/tokens.css";
+import "./buttons.css";
 import "./styles.css";
+import { initButtonLight } from "./lib/button-light.ts";
 import { initTheme } from "./lib/theme.ts";
 
 initTheme();
+initButtonLight();
 
 const queryClient = createQueryClient();
 const router = createAppRouter(queryClient);

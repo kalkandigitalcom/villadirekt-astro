@@ -47,6 +47,11 @@
   --kd-panel-solid: #0c1a3d;
   --kd-panel-2: rgba(22, 42, 92, 0.55);
   --kd-raise: rgba(255, 255, 255, 0.04);
+  /* İkincil düğme yüzeyi */
+  --kd-btn: rgba(148, 180, 255, 0.13);
+  --kd-btn-edge: rgba(148, 180, 255, 0.1);
+  --kd-btn-top: rgba(255, 255, 255, 0.1);
+  --kd-btn-shade: rgba(0, 0, 0, 0.7);
   --kd-line: rgba(120, 160, 255, 0.16);
   --kd-line-strong: rgba(120, 160, 255, 0.3);
   --kd-text: #eaf1ff;
@@ -105,6 +110,10 @@
   --kd-panel-solid: #ffffff;
   --kd-panel-2: rgba(236, 242, 252, 0.9);
   --kd-raise: rgba(11, 27, 63, 0.03);
+  --kd-btn: #ffffff;
+  --kd-btn-edge: rgba(11, 27, 63, 0.14);
+  --kd-btn-top: #ffffff;
+  --kd-btn-shade: rgba(11, 27, 63, 0.4);
   --kd-line: rgba(11, 27, 63, 0.1);
   --kd-line-strong: rgba(11, 27, 63, 0.2);
   --kd-text: #0b1b3f;

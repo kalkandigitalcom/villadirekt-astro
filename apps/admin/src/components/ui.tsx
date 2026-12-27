@@ -9,7 +9,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import type { Tone } from "../lib/format.ts";
-import { Icon } from "./icon.tsx";
+import { Icon, type IconName } from "./icon.tsx";
 import { SEARCH_FROM, SearchSelect } from "./search-select.tsx";
 
 /* Ortak arayüz bileşenleri: erişilebilir (etiket–alan bağlı, hata `aria-invalid` + `aria-describedby`). */
@@ -19,6 +19,18 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: "sm" | "md";
   busy?: boolean;
 };
+
+/** Düz metinli düğmeye işine uygun simge: aynı iş her ekranda aynı simgeyle görünür. */
+function iconFor(label: ReactNode): IconName | null {
+  if (typeof label !== "string") return null;
+  const text = label.trim();
+  if (/^Yeni |(^| )ekle$|^Ekle$/i.test(text)) return "plus";
+  if (/^Kaydet/.test(text)) return "check";
+  if (/^Düzenle$/.test(text)) return "edit";
+  if (/^Sil$| sil$/.test(text)) return "trash";
+  if (/ yükle$/.test(text)) return "upload";
+  return null;
+}
 
 export function Button({
   variant = "secondary",
@@ -30,6 +42,7 @@ export function Button({
   type,
   ...rest
 }: ButtonProps) {
+  const icon = iconFor(children);
   return (
     <button
       type={type ?? "button"}
@@ -38,7 +51,11 @@ export function Button({
       aria-busy={busy || undefined}
       {...rest}
     >
-      {busy ? <span className="spinner spinner-sm" aria-hidden /> : null}
+      {busy ? (
+        <span className="spinner spinner-sm" aria-hidden />
+      ) : icon ? (
+        <Icon name={icon} size={size === "sm" ? 14 : 15} />
+      ) : null}
       {children}
     </button>
   );

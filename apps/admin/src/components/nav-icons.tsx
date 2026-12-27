@@ -58,6 +58,7 @@ export function NavIcon({ name, size = 18 }: { name: string; size?: number }) {
       width={size}
       height={size}
       viewBox="0 0 24 24"
+      data-icon={name}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.8}

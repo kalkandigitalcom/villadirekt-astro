@@ -612,46 +612,6 @@ tr.clickable:focus-visible {
   white-space: nowrap;
 }
 /* Oturum dışı ekranların stilleri: auth.css */
-.btn.btn-cta {
-  position: relative;
-  overflow: hidden;
-  min-height: 52px;
-  border-radius: var(--r-md);
-  font: 700 0.97rem / 1 var(--font-display);
-  letter-spacing: 0.01em;
-  background: linear-gradient(120deg, var(--kd-accent-bg), var(--kd-accent-bg-2));
-  box-shadow: 0 14px 34px -14px color-mix(in srgb, var(--kd-blue) 85%, transparent);
-  text-decoration: none;
-}
-.btn.btn-cta:hover:not(:disabled) {
-  transform: translateY(-1px);
-  text-decoration: none;
-  color: var(--kd-on-accent);
-}
-.btn.btn-cta::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -60%;
-  width: 40%;
-  height: 100%;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  animation: kd-shine 3.6s ease-in-out infinite;
-  pointer-events: none;
-}
-.btn.btn-cta:disabled::after {
-  animation: none;
-  display: none;
-}
-@keyframes kd-shine {
-  0%,
-  60% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(475%);
-  }
-}
 .code-input {
   font-family: var(--font-mono);
 }
@@ -2172,6 +2132,7 @@ a.kpi:focus-visible {
     padding: 12px;
   }
   .btn.more-filters-toggle {
+    min-height: 40px;
     display: inline-flex;
     align-self: flex-start;
   }
@@ -2726,105 +2687,6 @@ a.stat:focus-visible {
 .stat-label {
   color: var(--kd-muted);
   font-size: 0.85rem;
-}
-
-/* ── Butonlar ── */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid var(--kd-line-strong);
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  font: 600 0.9rem / 1.2 var(--font-body);
-  background: var(--kd-raise);
-  color: var(--kd-text);
-  text-decoration: none;
-  white-space: nowrap;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    border-color var(--dur-1) var(--ease-out),
-    box-shadow var(--dur-2) var(--ease-out),
-    transform var(--dur-1) var(--ease-out);
-}
-.btn:hover:not(:disabled) {
-  border-color: var(--kd-blue);
-  background: var(--kd-tint-info);
-  color: var(--kd-text);
-}
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-.btn-md {
-  padding: 8px 16px;
-  min-height: 38px;
-}
-.btn-sm {
-  padding: 5px 11px;
-  font-size: 0.82rem;
-  min-height: 30px;
-}
-.btn-primary {
-  border-color: transparent;
-  color: var(--kd-on-accent);
-  background: linear-gradient(135deg, var(--kd-accent-bg), var(--kd-accent-bg-2));
-  box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--kd-blue) 80%, transparent);
-}
-.btn-primary:hover:not(:disabled) {
-  border-color: transparent;
-  color: var(--kd-on-accent);
-  background: linear-gradient(135deg, var(--kd-accent-bg-2), var(--kd-accent-bg-2));
-  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--kd-blue) 90%, transparent);
-}
-.btn-danger {
-  border-color: transparent;
-  background: var(--kd-danger-bg);
-  color: var(--kd-on-accent);
-}
-.btn-danger:hover:not(:disabled) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--kd-danger-bg) 85%, black);
-  color: var(--kd-on-accent);
-}
-.btn-ghost {
-  border-color: transparent;
-  background: transparent;
-  color: var(--kd-muted);
-}
-.btn-ghost:hover:not(:disabled) {
-  border-color: transparent;
-  background: var(--kd-raise);
-  color: var(--kd-text);
-}
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  box-shadow: none;
-}
-.btn[aria-busy="true"] {
-  cursor: progress;
-}
-.icon-btn {
-  display: inline-grid;
-  place-items: center;
-  min-width: 36px;
-  min-height: 36px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--kd-muted);
-  font-size: 1.3rem;
-  cursor: pointer;
-  padding: 4px 8px;
-  line-height: 1;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out);
-}
-.icon-btn:hover {
-  background: var(--kd-raise);
-  color: var(--kd-text);
 }
 
 /* ── Form ── */
@@ -9863,11 +9725,6 @@ input.g-pos {
 .icon-btn .ui-icon,
 .dash-more .ui-icon {
   vertical-align: middle;
-}
-.btn:has(> .ui-icon) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 .icon-warn {
   color: var(--kd-warn);

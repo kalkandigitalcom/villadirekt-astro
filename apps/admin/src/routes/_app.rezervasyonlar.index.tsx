@@ -1,3 +1,4 @@
+import { Icon } from "../components/icon.tsx";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -88,7 +89,7 @@ function ReservationsPage() {
         actions={
           can("reservations.create") ? (
             <Link to="/rezervasyonlar/yeni" className="btn btn-primary btn-md">
-              <span aria-hidden>＋</span> Yeni rezervasyon
+              <Icon name="plus" size={15} /> Yeni rezervasyon
             </Link>
           ) : null
         }
