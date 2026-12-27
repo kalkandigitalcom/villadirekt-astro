@@ -3,7 +3,7 @@ import Icon from "../components/Icon.astro";
 import type { Villa } from "../lib/api.ts";
 import { fill, localeTag, t } from "../lib/i18n.ts";
 import Img from "../components/Img.astro";
-import VillaCard from "../components/VillaCard.astro";
+import SimilarVillas from "../components/SimilarVillas.astro";
 import VillaFacts from "../components/VillaFacts.astro";
 import VillaRooms from "../components/VillaRooms.astro";
 import VillaPools from "../components/VillaPools.astro";
@@ -196,12 +196,7 @@ const videoId = data.videos[0] ?? null;
       {!data.privateLink && data.bookable && data.reviews && <VillaReviews villaId={data.id} villaTitle={data.title} reviews={data.reviews} locale={locale} />}
     </div>
   </div>
-  {similar.length > 0 && (
-    <section class="section vsimilar" aria-labelledby="benzer-villalar">
-      <h2 id="benzer-villalar">{L.similarVillas}</h2>
-      <div class="grid vgrid">{similar.map((v) => <VillaCard villa={v} locale={locale} />)}</div>
-    </section>
-  )}
+  {similar.length > 0 && <SimilarVillas villas={similar} locale={locale} />}
 </div>
 
 <script>

@@ -374,7 +374,8 @@ async function discountedVillas(services: Services, locale: string): Promise<Vil
 
 /**
  * Villa sayfasındaki "Benzer villalar": aynı bölge → kardeş bölge (aynı üst bölge) → ortak villa tipi; en çok 3 (tek satır).
- * Yayında olmayan villalar zaten `villaCards` görünürlük koşuluyla elenir.
+ * Kapak fotoğrafı ve güncel fiyatı olanlar öne alınır (fotoğrafsız, fiyatsız kart öneri olarak işe yaramaz); eşitlikte
+ * kişi sayısı yakın olan önce gelir. Yayında olmayan villalar zaten `villaCards` görünürlük koşuluyla elenir.
  */
 export async function similarVillas(
   services: Services,
@@ -396,8 +397,11 @@ export async function similarVillas(
     {
       limit: 3,
       order: [
+        sql`EXISTS (SELECT 1 FROM villa_images i WHERE i.villa_id = ${villas.id} AND i.is_cover AND i.status = 'ready') DESC`,
+        sql`EXISTS (SELECT 1 FROM villa_prices p WHERE p.villa_id = ${villas.id} AND upper(p.period) > current_date) DESC`,
         sql`CASE WHEN ${sameRegion} THEN 0 WHEN ${siblingRegion} THEN 1 ELSE 2 END`,
         sql`${sharedTypes} DESC`,
+        sql`abs(${villas.maxGuests} - (SELECT x.max_guests FROM villas x WHERE x.id = ${villa.id})) ASC NULLS LAST`,
         asc(villas.sortOrder),
         asc(villas.id),
       ],

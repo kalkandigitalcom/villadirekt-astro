@@ -1,0 +1,95 @@
+---
+import "../styles/similar-villas.css";
+import type { VillaCard } from "../lib/api.ts";
+import { formatPrice } from "../lib/currency.ts";
+import { fill, localeTag, t } from "../lib/i18n.ts";
+import Img from "./Img.astro";
+/**
+ * Villa sayfası, benzer villalar: yan yana boy fotoğraflar. Üstüne gelinen (ya da odaklanan) genişler ve bilgileri
+ * açılır, diğerleri daralır; hiçbirine gelinmemişse ilki açıktır. Telefonda yana kaydırılan, bilgileri açık kartlar.
+ */
+interface Props {
+  villas: VillaCard[];
+  locale: string;
+}
+const { villas, locale } = Astro.props;
+const L = t(locale);
+const tag = localeTag(locale);
+const money = (minor: number) => formatPrice(minor, tag, Astro.locals.display);
+const rate = new Intl.NumberFormat(tag, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const cards = villas.map((v) => ({
+  ...v,
+  place: v.parentRegionName && v.regionName ? `${v.regionName}, ${v.parentRegionName}` : v.regionName,
+  facts: [
+    { n: v.maxGuests, label: L.guests, icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V20M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 13.9a5 5 0 0 1 3 4.6V20" },
+    { n: v.bedrooms, label: L.bedrooms, icon: "M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6M7 12.5a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2Z" },
+    { n: v.bathrooms, label: L.bathrooms, icon: "M2.5 12h19v1.5a5 5 0 0 1-5 5h-9a5 5 0 0 1-5-5ZM5 12V5.8a2.3 2.3 0 0 1 4.5-.7M7 18.5l-.8 2M17 18.5l.8 2" },
+  ].filter((f) => f.n),
+}));
+---
+
+<section class="sim" aria-labelledby="benzer-villalar" data-similar>
+  <h2 id="benzer-villalar">{L.similarVillas}</h2>
+  <ul>
+    {cards.map((v) => (
+      <li class="sim-card">
+        <div class="sim-photo">{v.image && <Img image={v.image} sizes="(max-width: 800px) 84vw, 760px" alt="" />}</div>
+        <div class="sim-top">
+          {v.discount?.percent ? <span class="sim-tag is-deal">{fill(L.dealPercent, { n: v.discount.percent })}</span> : v.badge ? <span class="sim-tag">{v.badge}</span> : <span></span>}
+          <button type="button" class="vcard-act vcard-fav" data-fav-toggle={v.id} data-fav-path={v.path} data-fav-title={v.title} data-label-add={`${L.favoriteAdd}: ${v.title}`} data-label-on={`${L.favoriteRemove}: ${v.title}`} aria-label={`${L.favoriteAdd}: ${v.title}`} aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.9 3.6 4.5 7.1 4.5c2.1 0 3.6 1.2 4.9 2.9 1.3-1.7 2.8-2.9 4.9-2.9 3.5 0 5.6 3.4 4.4 6.6-1.8 4.8-9.3 9.4-9.3 9.4Z" /></svg>
+          </button>
+        </div>
+        <div class="sim-body">
+          <h3><a href={v.path}>{v.title}</a></h3>
+          <div class="sim-more">
+            <div>
+              {(v.place || v.rating) && (
+                <p class="sim-place">
+                  {v.place && <span>{v.place}</span>}
+                  {v.rating && (
+                    <span class="sim-rate">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z" /></svg>
+                      <span aria-hidden="true">{rate.format(v.rating.average)} ({v.rating.count})</span>
+                      <span class="sr-only">{L.reviewStarsAria.replace("{n}", rate.format(v.rating.average))}</span>
+                    </span>
+                  )}
+                </p>
+              )}
+              {v.facts.length > 0 && (
+                <ul class="sim-facts">
+                  {v.facts.map((f) => <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={f.icon} /></svg><strong>{f.n}</strong> {f.label}</li>)}
+                </ul>
+              )}
+            </div>
+          </div>
+          <div class="sim-foot">
+            {v.fromNightlyMinor !== null ? (
+              <p><span>{L.barFrom}</span><strong data-try={v.fromNightlyMinor}>{money(v.fromNightlyMinor)}</strong></p>
+            ) : (
+              <p><span>{L.priceOnRequest}</span></p>
+            )}
+            <span class="sim-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
+          </div>
+        </div>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  // Fotoğraflar bölüm ekrana girince sırayla yükselir.
+  for (const el of document.querySelectorAll("[data-similar]")) {
+    if (el.getBoundingClientRect().top <= innerHeight) continue;
+    el.classList.add("is-waiting");
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        el.classList.remove("is-waiting");
+        io.disconnect();
+      },
+      { rootMargin: "0px 0px -18% 0px" },
+    );
+    io.observe(el);
+  }
+</script>

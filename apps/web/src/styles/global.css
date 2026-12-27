@@ -2361,12 +2361,6 @@ main {
   fill: #e5484d;
   stroke: #e5484d;
 }
-.vsimilar {
-  margin-top: 56px;
-}
-.vsimilar .vgrid {
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-}
 .vhero-actions {
   display: flex;
   flex-wrap: wrap;

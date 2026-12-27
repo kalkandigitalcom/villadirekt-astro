@@ -14,6 +14,7 @@ import {
   villaTypes,
   villas,
 } from "@villa/db/schema";
+import { similarVillas } from "../../src/public/content.ts";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -595,6 +596,25 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       expect(detail.noindex).toBe(false);
       // Benzer villalar: aynı bölgedeki diğer yayındaki villa; kendisi yok.
       expect((detail["similar"] as { title: string }[]).map((x) => x.title)).toEqual(["Defne Evi"]);
+      // Kapak fotoğrafı olan villa, aynı bölgedeki fotoğrafsızdan önce önerilir.
+      const sibling = await createRegion(root, "Gelemiş", parent);
+      const withPhoto = await publishVilla("Fotoğraflı Ev", sibling);
+      await env.database.db.insert(villaImages).values({
+        villaId: withPhoto.id,
+        status: "ready",
+        fileBase: "ev",
+        originalKey: "ev",
+        isCover: true,
+        width: 800,
+        height: 600,
+        variants: [{ width: 800, height: 600, key: "villa/ev-800.webp", bytes: 10 }],
+      });
+      expect(
+        (await similarVillas(env.services, "tr", { id: v.id, regionId: child })).map(
+          (x) => x.title,
+        ),
+      ).toEqual(["Fotoğraflı Ev", "Defne Evi"]);
+      await env.database.db.delete(villas).where(eq(villas.id, withPhoto.id));
       // İkon: boşsa addan öneri (plaj → dalga, market → sepet).
       expect(detail["distances"]).toEqual([
         { title: "Plaj", value: 1.5, unit: "km", icon: "waves-horizontal" },

@@ -1,0 +1,315 @@
+/* Villa sayfası: benzer villalar (üstüne gelinince genişleyen boy fotoğraflar) */
+.sim {
+  margin: 72px 0 40px;
+}
+.sim h2 {
+  margin: 0 0 22px;
+  color: var(--deep);
+  font-size: clamp(1.8rem, 3.2vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+.sim ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sim > ul {
+  display: flex;
+  gap: 14px;
+  height: 480px;
+}
+.sim-card {
+  --open: 0;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--deep);
+  color: #fff;
+}
+.sim-card:hover,
+.sim-card:focus-within,
+.sim > ul:not(:hover):not(:focus-within) > .sim-card:first-child {
+  --open: 1;
+  flex-grow: 2.3;
+}
+/* Fotoğraf genişliği sabittir; panel açılırken yalnız daha çoğu görünür. Fotoğraf yoksa güneş doğar. */
+.sim-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 50% 62%, var(--accent) 0 88px, transparent 89px),
+    linear-gradient(var(--brand) 62%, #3590cb 62%);
+}
+.sim-photo img {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 780px;
+  max-width: none;
+  min-width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: translateX(-50%);
+}
+.sim-photo::after {
+  content: "";
+  position: absolute;
+  inset: 35% 0 0;
+  background: linear-gradient(transparent, rgb(9 27 44 / 0.55) 45%, rgb(9 27 44 / 0.92));
+}
+.sim-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px;
+}
+.sim-tag {
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.sim-tag.is-deal {
+  background: var(--deal);
+  color: #fff;
+}
+.sim .vcard-act {
+  background: #fff;
+  color: var(--deep);
+}
+.sim .vcard-fav[aria-pressed="true"] {
+  color: #e5484d;
+}
+.sim .vcard-act svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.sim .vcard-fav[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.sim-body {
+  padding: 0 24px 22px;
+}
+.sim h3 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.sim h3 a {
+  color: #fff;
+  text-decoration: none;
+}
+/* Kartın tamamı villaya gider. */
+.sim h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.sim-card:has(h3 a:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.sim h3 a:focus-visible {
+  outline: none;
+}
+.sim-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: var(--open);
+}
+.sim-card:hover .sim-more,
+.sim-card:focus-within .sim-more,
+.sim > ul:not(:hover):not(:focus-within) > .sim-card:first-child .sim-more {
+  grid-template-rows: 1fr;
+}
+.sim-more > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.sim-place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding-top: 6px;
+  color: #d5e6f2;
+  white-space: nowrap;
+}
+.sim-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font-weight: 600;
+}
+.sim-rate svg {
+  width: 18px;
+  height: 18px;
+  fill: var(--accent);
+}
+.sim .sim-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding-top: 14px;
+}
+.sim-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.sim-facts svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sim-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.sim-foot p {
+  margin: 0;
+  line-height: 1.25;
+}
+.sim-foot p span {
+  display: block;
+  color: #d5e6f2;
+  font-size: 0.95rem;
+}
+.sim-foot p strong {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.sim-go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  opacity: var(--open);
+}
+.sim-go svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Dar ekran: yana kaydırılan kartlar, bilgiler hep açık */
+@media (max-width: 860px) {
+  .sim {
+    margin-top: 48px;
+  }
+  .sim h2 {
+    text-align: left;
+  }
+  .sim > ul {
+    height: 430px;
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scroll-padding: 0 16px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .sim > ul:not(#_) > .sim-card {
+    --open: 1;
+    flex: 0 0 84%;
+    scroll-snap-align: start;
+  }
+  .sim .sim-more {
+    grid-template-rows: 1fr;
+  }
+  .sim > ul:not(#_) > .sim-card:only-child {
+    flex-basis: 100%;
+  }
+  .sim-body {
+    padding: 0 18px 18px;
+  }
+  .sim .sim-facts {
+    gap: 6px 14px;
+    font-size: 0.95rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sim-card {
+    transition:
+      flex-grow 0.6s cubic-bezier(0.25, 0.9, 0.3, 1),
+      opacity 0.5s ease,
+      translate 0.8s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .sim-card:nth-child(2) {
+    transition-delay: 0s, 0.12s, 0.12s;
+  }
+  .sim-card:nth-child(3) {
+    transition-delay: 0s, 0.24s, 0.24s;
+  }
+  .is-waiting .sim-card {
+    opacity: 0;
+    translate: 0 90px;
+  }
+  .sim-more {
+    transition:
+      grid-template-rows 0.5s cubic-bezier(0.25, 0.9, 0.3, 1),
+      opacity 0.35s ease;
+  }
+  .sim-photo img {
+    transition: scale 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sim-card:hover .sim-photo img {
+    scale: 1.06;
+  }
+  .sim-go {
+    transition:
+      opacity 0.3s ease,
+      scale 0.45s cubic-bezier(0.3, 1.7, 0.5, 1);
+    scale: calc(0.4 + var(--open) * 0.6);
+  }
+  .sim-card:hover .sim-go svg {
+    animation: sim-arrow 0.6s cubic-bezier(0.4, 0, 0.3, 1) 0.15s;
+  }
+}
+@keyframes sim-arrow {
+  45% {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  46% {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
