@@ -46,8 +46,9 @@ const site = loaded.site as Site | null;
 if (site) Astro.locals.display = { cur: resolveDisplay(site.defaultCurrency, site.rates ?? {}), rates: site.rates ?? {} };
 const view = loaded.view;
 const L = t(site?.locale ?? "tr");
+const sameAs = [...(site?.instagram ? [`https://www.instagram.com/${site.instagram}/`] : []), ...(site?.social ?? []).map((x) => x.url)];
 const orgLd = site
-  ? { "@type": "Organization", name: site.siteName ?? undefined, url: `${env.siteOrigin}/`, ...(site.logo ? { logo: site.logo.src } : {}), ...(site.contact.phone ? { telephone: site.contact.phone } : {}), ...(site.contact.email ? { email: site.contact.email } : {}) }
+  ? { "@type": "Organization", name: site.siteName ?? undefined, url: `${env.siteOrigin}/`, ...(sameAs.length ? { sameAs } : {}), ...(site.logo ? { logo: site.logo.src } : {}), ...(site.contact.phone ? { telephone: site.contact.phone } : {}), ...(site.contact.email ? { email: site.contact.email } : {}) }
   : null;
 const crumbLd = (items: { name: string; path: string }[]) => ({
   "@type": "BreadcrumbList",

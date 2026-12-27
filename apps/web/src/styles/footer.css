@@ -211,6 +211,61 @@
 .site-footer a:focus-visible {
   outline-color: var(--accent);
 }
+/* Sosyal medya: üstüne gelince hap, alttan yükselen güneşle dolar. */
+.ft-social {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  padding: 26px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+.ft-social h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.ft-social ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ft-social a {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 22px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ft-social a::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: -1;
+  width: 130%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateX(-50%);
+}
+.ft-social a:hover,
+.ft-social a:focus-visible {
+  color: var(--accent-ink);
+}
+.ft-social a:hover::before,
+.ft-social a:focus-visible::before {
+  transform: translate(-50%, -72%);
+}
+
 .ft-end {
   display: flex;
   flex-wrap: wrap;
@@ -268,6 +323,12 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .ft-social a {
+    transition: color 0.3s ease;
+  }
+  .ft-social a::before {
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
   .ft-scene svg {
     animation: ft-drift 18s linear infinite;
   }

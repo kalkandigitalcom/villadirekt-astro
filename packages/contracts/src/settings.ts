@@ -33,6 +33,76 @@ export const instagramUsername = (raw: string) =>
     .replace(/^@/, "")
     .replace(/[/?#].*$/, "");
 
+/**
+ * Instagram dışındaki sosyal medya hesapları. `base`: yalnız kullanıcı adı yazılınca önüne gelen adres; bağlantı
+ * yapıştırılırsa alan adı `host` ile sınanır (başka siteye bağlantı kaydedilemez).
+ */
+export const SOCIAL_PLATFORMS = {
+  facebook: { name: "Facebook", base: "https://www.facebook.com/", host: /(^|\.)facebook\.com$/ },
+  tiktok: { name: "TikTok", base: "https://www.tiktok.com/@", host: /(^|\.)tiktok\.com$/ },
+  youtube: {
+    name: "YouTube",
+    base: "https://www.youtube.com/@",
+    host: /(^|\.)(youtube\.com|youtu\.be)$/,
+  },
+  x: { name: "X", base: "https://x.com/", host: /(^|\.)(x|twitter)\.com$/ },
+  pinterest: {
+    name: "Pinterest",
+    base: "https://www.pinterest.com/",
+    host: /(^|\.)pinterest\.(com|co\.uk|[a-z]{2})$/,
+  },
+  linkedin: {
+    name: "LinkedIn",
+    base: "https://www.linkedin.com/company/",
+    host: /(^|\.)linkedin\.com$/,
+  },
+} as const;
+export type SocialPlatform = keyof typeof SOCIAL_PLATFORMS;
+export const SOCIAL_KEYS = Object.keys(SOCIAL_PLATFORMS) as SocialPlatform[];
+
+/** "@ad", "ad" ya da profil bağlantısı → https adresi; boşsa null, geçersizse undefined. */
+export function socialUrl(platform: SocialPlatform, raw: string): string | null | undefined {
+  const { base, host } = SOCIAL_PLATFORMS[platform];
+  const v = raw.trim();
+  if (!v) return null;
+  const name = v.replace(/^@/, "");
+  if (/^[\w.-]{1,100}$/.test(name) && !host.test(name.toLowerCase())) return base + name;
+  const m =
+    /^(?:https?:\/\/)?([a-z0-9.-]+)(\/[\p{L}\p{N}\-._~%@+/]*)(?:\?([^#\s]*))?(?:#\S*)?$/iu.exec(v);
+  const [domain, path] = [m?.[1]?.toLowerCase() ?? "", m?.[2]?.replace(/\/+$/, "") ?? ""];
+  if (!host.test(domain) || !path) return undefined;
+  // facebook.com/profile.php?id=… dışında sorgu (izleme parametresi) atılır.
+  const id = platform === "facebook" ? /(?:^|&)id=(\d+)(?:&|$)/.exec(m?.[3] ?? "")?.[1] : null;
+  return `https://${domain}${path}${id ? `?id=${id}` : ""}`;
+}
+
+const social = (platform: SocialPlatform) =>
+  z
+    .string()
+    .max(300)
+    .nullable()
+    .default(null)
+    .transform((v, ctx) => {
+      const url = v === null ? null : socialUrl(platform, v);
+      if (url === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${SOCIAL_PLATFORMS[platform].name} profil bağlantısı ya da kullanıcı adı girin`,
+        });
+        return z.NEVER;
+      }
+      return url;
+    });
+export const SocialLinksSchema = z.object({
+  facebook: social("facebook"),
+  tiktok: social("tiktok"),
+  youtube: social("youtube"),
+  x: social("x"),
+  pinterest: social("pinterest"),
+  linkedin: social("linkedin"),
+});
+export type SocialLinks = z.infer<typeof SocialLinksSchema>;
+
 /** Google Tag Manager kapsayıcı kimliği: yalnız harf/rakam (betiğe güvenle yerleşir). */
 export const GTM_ID = /^GTM-[A-Z0-9]{4,15}$/;
 
@@ -75,6 +145,8 @@ export const SiteSettingsSchema = z.object({
     .pipe(z.string().regex(INSTAGRAM_USERNAME, "Instagram kullanıcı adı geçersiz").nullable())
     .nullable()
     .optional(),
+  /** Diğer sosyal medya hesapları (alt bilgide). Gönderilmezse değişmez. */
+  socialLinks: SocialLinksSchema.optional(),
   mailFromAddress: z.email().max(254).nullable().default(null),
   mailFromName: text(80),
   defaultLocale: locale,

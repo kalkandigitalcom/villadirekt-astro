@@ -53,6 +53,8 @@ import {
   storedBedrooms,
   GTM_ID,
   HOMEPAGE_DEALS_MAX,
+  SOCIAL_KEYS,
+  SOCIAL_PLATFORMS,
 } from "@villa/contracts";
 import { plainExcerpt, richTextFromStored } from "../content/html.ts";
 import { cachedJson } from "../http/cache.ts";
@@ -620,6 +622,11 @@ export function registerPublicContent(app: Hono<AppEnv>) {
             contact: { email: s.contactEmail, phone: s.contactPhone, address: s.contactAddress },
             /** Instagram kullanıcı adı (@ olmadan) ya da null. */
             instagram: s.instagramUsername,
+            /** Diğer sosyal medya hesapları (yalnız dolu olanlar, sabit sırayla). */
+            social: SOCIAL_KEYS.flatMap((k) => {
+              const url = s.socialLinks[k];
+              return url ? [{ name: SOCIAL_PLATFORMS[k].name, url }] : [];
+            }),
             businessHours: t?.businessHours ?? null,
             footerCopyright: t?.footerCopyright ?? null,
             seo: {

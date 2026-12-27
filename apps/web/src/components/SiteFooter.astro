@@ -25,6 +25,10 @@ const pages = [
   { name: L.myBooking, href: sitePath(locale, "reservation_check") },
   { name: L.favorites, href: sitePath(locale, "favorites") },
 ].filter((x, i, all) => all.findIndex((y) => y.href === x.href) === i);
+const social = [
+  ...(site.instagram ? [{ name: "Instagram", url: `https://www.instagram.com/${site.instagram}/` }] : []),
+  ...(site.social ?? []),
+];
 const legal = [site.legal.privacy, site.legal.terms, site.legal.cookies].filter((x, i, all) => !!x && all.findIndex((y) => y?.path === x.path) === i);
 // Panelde "© {year} {site_name}" gibi yazılmış olabilir.
 const copyright = site.footerCopyright
@@ -73,18 +77,24 @@ const wave = "M0 40C100 0 200 0 300 40S500 80 600 40S800 0 900 40S1100 80 1200 4
           <h3>{L.menu}</h3>
           <ul>{pages.map((x) => <li><a href={x.href}>{x.name}</a></li>)}</ul>
         </nav>
-        {(contact.phone || contact.email || contact.address || site.instagram) && (
+        {(contact.phone || contact.email || contact.address) && (
           <address>
             <h3>{L.contact}</h3>
             <ul>
               {contact.phone && <li><a class="ft-phone" href={`tel:${contact.phone.replace(/\s+/g, "")}`}>{contact.phone}</a></li>}
               {contact.email && <li><a href={`mailto:${contact.email}`}>{contact.email}</a></li>}
               {contact.address && <li>{contact.address}</li>}
-              {site.instagram && <li><a href={`https://www.instagram.com/${site.instagram}/`} rel="noopener" target="_blank">Instagram</a></li>}
             </ul>
           </address>
         )}
       </div>
+
+      {social.length > 0 && (
+        <nav class="ft-social" aria-labelledby="ft-social">
+          <h3 id="ft-social">{L.footerSocial}</h3>
+          <ul>{social.map((x) => <li><a href={x.url} rel="me noopener" target="_blank">{x.name}</a></li>)}</ul>
+        </nav>
+      )}
 
       <div class="ft-end">
         <p>{copyright}</p>

@@ -95,6 +95,8 @@ export interface Site {
   contact: { email: string | null; phone: string | null; address: string | null };
   /** Instagram kullanıcı adı (@ olmadan); eski API'de yok. */
   instagram?: string | null;
+  /** Diğer sosyal medya hesapları (ad + adres). */
+  social?: { name: string; url: string }[];
   businessHours: string | null;
   footerCopyright: string | null;
   seo: { title: string | null; description: string | null; image: Img | null };

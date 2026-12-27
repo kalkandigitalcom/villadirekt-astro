@@ -246,6 +246,13 @@
       "when": 1798358818914,
       "tag": "0034_instagram",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798363206935,
+      "tag": "0035_social_links",
+      "breakpoints": true
     }
   ]
 }

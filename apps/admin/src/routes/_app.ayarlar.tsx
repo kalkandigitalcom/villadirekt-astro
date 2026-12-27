@@ -5,7 +5,14 @@ import { z } from "zod";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
-import { DEFAULT_FEATURE_ICON_STYLE, FEATURE_ICONS, type PaidFeatures } from "@villa/contracts";
+import {
+  DEFAULT_FEATURE_ICON_STYLE,
+  FEATURE_ICONS,
+  SOCIAL_KEYS,
+  SOCIAL_PLATFORMS,
+  type PaidFeatures,
+  type SocialPlatform,
+} from "@villa/contracts";
 import {
   Badge,
   Button,
@@ -170,6 +177,7 @@ interface Settings {
   contactPhone: string | null;
   contactAddress: string | null;
   instagramUsername: string | null;
+  socialLinks?: Partial<Record<SocialPlatform, string | null>>;
   mailFromAddress: string | null;
   mailFromName: string | null;
   defaultLocale: string;
@@ -226,6 +234,7 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
         contactPhone: f.contactPhone || null,
         contactAddress: f.contactAddress || null,
         instagramUsername: f.instagramUsername?.trim() || null,
+        socialLinks: Object.fromEntries(SOCIAL_KEYS.map((k) => [k, f.socialLinks?.[k] || null])),
         mailFromAddress: f.mailFromAddress || null,
         mailFromName: f.mailFromName || null,
         defaultLocale: f.defaultLocale,
@@ -332,16 +341,6 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             onChange={(e) => up({ contactAddress: e.target.value })}
           />
           <TextField
-            label="Instagram kullanıcı adı"
-            hint="Ad ya da profil bağlantısı. Ana sayfadaki Instagram kutusunda çıkar; boşsa kutu görünmez."
-            placeholder="ör. villadirekt"
-            autoCapitalize="none"
-            value={f.instagramUsername ?? ""}
-            disabled={ro}
-            error={err("instagramUsername")}
-            onChange={(e) => up({ instagramUsername: e.target.value })}
-          />
-          <TextField
             label="Gönderen e-posta"
             type="email"
             hint="Resend'de doğrulanmış alan adında olmalı"
@@ -357,6 +356,36 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
             error={err("mailFromName")}
             onChange={(e) => up({ mailFromName: e.target.value })}
           />
+        </div>
+      </Card>
+      <Card title="Sosyal medya">
+        <p className="muted small">
+          Kullanıcı adını ya da profil bağlantısını yazın. Doldurduklarınız sitenin alt bilgisinde
+          çıkar, boş bıraktıklarınız görünmez.
+        </p>
+        <div className="grid grid-3">
+          <TextField
+            label="Instagram"
+            hint="Ana sayfadaki sarı takip kutusunda da çıkar"
+            placeholder="ör. villadirekt"
+            autoCapitalize="none"
+            value={f.instagramUsername ?? ""}
+            disabled={ro}
+            error={err("instagramUsername")}
+            onChange={(e) => up({ instagramUsername: e.target.value })}
+          />
+          {SOCIAL_KEYS.map((k) => (
+            <TextField
+              key={k}
+              label={k === "x" ? "X (Twitter)" : SOCIAL_PLATFORMS[k].name}
+              placeholder={SOCIAL_PLATFORMS[k].base.replace("https://", "") + "…"}
+              autoCapitalize="none"
+              value={f.socialLinks?.[k] ?? ""}
+              disabled={ro}
+              error={err(`socialLinks.${k}`)}
+              onChange={(e) => up({ socialLinks: { ...f.socialLinks, [k]: e.target.value } })}
+            />
+          ))}
         </div>
       </Card>
       <Card title="Rezervasyon kuralları">

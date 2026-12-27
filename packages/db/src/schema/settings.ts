@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -69,6 +70,8 @@ export const siteSettings = pgTable(
     contactAddress: text(),
     /** Instagram kullanıcı adı (@ olmadan); boşsa anasayfada kutu yok. */
     instagramUsername: text(),
+    /** Diğer sosyal medya profilleri: { facebook, tiktok, youtube, x, pinterest, linkedin } → https adresi ya da null. */
+    socialLinks: jsonb().$type<Partial<Record<string, string | null>>>().notNull().default({}),
     mailFromAddress: text(),
     mailFromName: text(),
 

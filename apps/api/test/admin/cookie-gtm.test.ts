@@ -96,6 +96,40 @@ describe.skipIf(!hasInfra)("Çerez onayı ve GTM ayarları", () => {
     expect(await shown()).toBeNull();
   });
 
+  it("sosyal medya: ad ya da bağlantı adrese çevrilir, başka siteye bağlantı reddedilir", async () => {
+    const shown = async () =>
+      ((await site()) as unknown as { social: { name: string; url: string }[] }).social;
+    const put = async (socialLinks?: object) =>
+      root.client.put("/settings", { ...(await base()), ...(socialLinks ? { socialLinks } : {}) });
+    expect(await shown()).toEqual([]);
+    const links = {
+      facebook: "https://www.facebook.com/profile.php?id=1000123&ref=x",
+      tiktok: "@villadirekt",
+      youtube: "youtube.com/@villadirekt/",
+      pinterest: "https://tr.pinterest.com/villadirekt/?invite=1",
+      linkedin: "",
+    };
+    await expectStatus(await put(links), 200);
+    const expected = [
+      { name: "Facebook", url: "https://www.facebook.com/profile.php?id=1000123" },
+      { name: "TikTok", url: "https://www.tiktok.com/@villadirekt" },
+      { name: "YouTube", url: "https://youtube.com/@villadirekt" },
+      { name: "Pinterest", url: "https://tr.pinterest.com/villadirekt" },
+    ];
+    expect(await shown()).toEqual(expected);
+    for (const bad of [
+      { facebook: "https://kotu-site.com/facebook.com" },
+      { x: "https://x.com.kotu-site.com/a" },
+      { youtube: "javascript:alert(1)" },
+      { tiktok: "https://www.tiktok.com/" },
+    ])
+      expect((await put(bad)).status).toBe(400);
+    await expectStatus(await put(), 200);
+    expect(await shown()).toEqual(expected);
+    await expectStatus(await put({}), 200);
+    expect(await shown()).toEqual([]);
+  });
+
   it("çerez politikası sayfası: seçilen yayındaki sayfa bağlanır; olmayan sayfa reddedilir", async () => {
     const [p] = await env.database.db.insert(pages).values({ isActive: true }).returning();
     await env.database.db
