@@ -114,60 +114,6 @@
   display: none;
 }
 
-/* Tek dokunuşluk villa tipleri */
-.ls-types {
-  margin-top: 22px;
-}
-.ls-types ul {
-  display: flex;
-  gap: 8px;
-  margin: 0 -16px;
-  padding: 4px 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  list-style: none;
-}
-.ls-types ul::-webkit-scrollbar {
-  display: none;
-}
-.ls-types a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: var(--mist);
-  color: var(--deep);
-  font-size: 0.95rem;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.ls-types a:hover {
-  background: #cfe6f4;
-}
-.ls-types a.is-on {
-  background: var(--deep);
-  color: #fff;
-}
-.ls-types svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-@media (min-width: 901px) {
-  .ls-types ul {
-    flex-wrap: wrap;
-    margin: 0;
-    padding: 0;
-  }
-}
-
 /* Sonuçlar */
 .ls-body {
   padding-top: 30px;
@@ -551,7 +497,6 @@
   .ls-words h1 {
     animation: ls-title 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
-  .ls-types a,
   .ls-chosen svg {
     transition:
       background 0.2s ease,

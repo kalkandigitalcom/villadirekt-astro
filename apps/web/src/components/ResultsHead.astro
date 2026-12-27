@@ -1,17 +1,15 @@
 ---
 import "../styles/hero.css";
 import "../styles/results.css";
-import { sitePath } from "@villa/domain";
 import type { Img as Image, SearchApplied, SearchFilters } from "../lib/api.ts";
 import { formatShortDate, fill, t } from "../lib/i18n.ts";
-import { typeHref } from "../lib/search.ts";
 import Breadcrumbs from "./Breadcrumbs.astro";
 import HeroSearch from "./HeroSearch.astro";
 import Img from "./Img.astro";
 /**
  * Villa listesi sayfalarının (kiralık villalar, arama, bölge, villa tipi) ortak başlığı: fotoğraf üstünde başlık,
- * arama çubuğunun arkasından doğan ve içinde villa sayısı yazan güneş, seçimlerle dolu arama çubuğu ve tek
- * dokunuşluk villa tipleri. Telefonda çubuk tek düğmeye katlanır.
+ * arama çubuğunun arkasından doğan ve içinde villa sayısı yazan güneş, seçimlerle dolu arama çubuğu.
+ * Telefonda çubuk tek düğmeye katlanır.
  */
 interface Props {
   locale: string;
@@ -29,18 +27,12 @@ interface Props {
 const { locale, title, crumbs, count, cover = null, applied: a, filters, today, links = [] } = Astro.props;
 const L = t(locale);
 const countLabel = Astro.props.countLabel ?? L.sxVillaCount;
-const paths = {
-  search: sitePath(locale, "search"),
-  all: sitePath(locale, "all_villas"),
-  type: (slug: string) => sitePath(locale, "villa_type", slug),
-};
 const summary = [
   a.regions.map((r) => r.name).join(", "),
   a.types.map((x) => x.name).join(", "),
   a.checkIn && a.checkOut ? `${formatShortDate(a.checkIn, locale)} – ${formatShortDate(a.checkOut, locale)}` : "",
   a.guests ? fill(L.guestsCount, { n: a.guests }) : "",
 ].filter(Boolean).join(" · ");
-const on = (slug: string) => a.types.some((x) => x.slug === slug);
 ---
 
 <section class="ls-head">
@@ -59,7 +51,6 @@ const on = (slug: string) => a.types.some((x) => x.slug === slug);
   </div>
 </section>
 {filters && (
-  <>
     <div class="container hero-search ls-search" data-ls-search>
       <button type="button" class="ls-fold" aria-expanded="false" aria-controls="ls-bar" data-ls-fold>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -68,21 +59,6 @@ const on = (slug: string) => a.types.some((x) => x.slug === slug);
       </button>
       <div class="ls-bar" id="ls-bar"><HeroSearch locale={locale} filters={filters} today={today} applied={a} /></div>
     </div>
-    {filters.types.length > 0 && (
-      <nav class="container ls-types" aria-label={L.lsByType}>
-        <ul>
-          {filters.types.map((x) => (
-            <li>
-              <a href={typeHref(paths, a, x)} class={on(x.slug) ? "is-on" : undefined} aria-current={on(x.slug) ? "true" : undefined}>
-                {on(x.slug) && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
-                {x.name}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    )}
-  </>
 )}
 
 <script>
@@ -92,8 +68,4 @@ const on = (slug: string) => a.types.some((x) => x.slug === slug);
     const open = box!.classList.toggle("is-open");
     fold.setAttribute("aria-expanded", String(open));
   });
-  // Tipler tek sıraysa seçili olan görünür yere kayar (sayfa kaymaz).
-  const row = document.querySelector<HTMLElement>(".ls-types ul");
-  const active = row?.querySelector<HTMLElement>(".is-on");
-  if (row && active) row.scrollLeft = active.offsetLeft - row.offsetLeft - 24;
 </script>

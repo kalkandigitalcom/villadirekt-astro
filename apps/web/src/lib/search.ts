@@ -111,25 +111,3 @@ export const EMPTY_SEARCH: SearchApplied = {
   sort: "recommended",
   pageSize: 12,
 };
-
-/**
- * Hızlı villa tipi bağlantısı: seçili tipe basınca kalkar, başka tipe basınca onun yerine geçer; diğer ölçütler
- * korunur. Tek ölçüt tipse tipin kendi sayfasına, hiç ölçüt kalmazsa kiralık villalar sayfasına gider.
- */
-export function typeHref(
-  paths: { search: string; all: string; type: (slug: string) => string },
-  a: SearchApplied,
-  type: { slug: string; name: string },
-): string {
-  const on = a.types.some((x) => x.slug === type.slug);
-  const next: SearchApplied = {
-    ...a,
-    type: null,
-    types: on ? a.types.filter((x) => x.slug !== type.slug) : [type],
-  };
-  const bare = { ...next, sort: "recommended" as const, pageSize: 12 };
-  if (searchQuery(bare) === "") return searchHref(paths.all, next);
-  if (!on && a.sort === "recommended" && searchQuery({ ...bare, types: [] }) === "")
-    return paths.type(type.slug);
-  return searchHref(paths.search, next);
-}
