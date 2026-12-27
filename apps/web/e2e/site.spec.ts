@@ -33,7 +33,8 @@ test("kök adres varsayılan dile yönlenir; anasayfa SEO, menü, dil seçici; a
     "Kalkan villas",
     "Blog",
   ]);
-  expect(js.bytes).toBeLessThan(320 * 1024); // sıkıştırılmamış; arama kutusu adası dahil
+  await page.waitForLoadState("networkidle");
+  expect(await js.bytes()).toBeLessThan(350 * 1024); // sıkıştırılmamış, iki sayfa; React ve arama kutusu adası dahil
   expect(errors).toEqual([]);
 });
 
@@ -141,7 +142,7 @@ test("rezervasyon kontrol: bağlantıdaki token ile voucher görünür (token su
   await expect(box).toContainText(/REZ-/);
   await expect(box).toContainText("E2E Deniz Villası");
   expect(requests.some((u) => u.includes(url.hash.slice(1)))).toBe(false); // token hiçbir URL'de yok
-  expect(js.bytes).toBeLessThan(100 * 1024); // performans bütçesi
+  expect(await js.bytes()).toBeLessThan(100 * 1024); // performans bütçesi
   await page.goto(`${url.pathname}#yanlis-token-yanlis-token-yanlis`);
   await expect(page.getByRole("status")).toContainText("kod ile yeniden");
   await page.goto(url.pathname);

@@ -1,33 +1,52 @@
 ---
+import "../styles/results.css";
+import "../styles/request.css";
+import "../styles/contact.css";
+import "../styles/offer.css";
 import { sitePath } from "@villa/domain";
 import type { SearchFilters, Site } from "../lib/api.ts";
 import { t } from "../lib/i18n.ts";
+import Img from "../components/Img.astro";
 import OfferRequestForm from "../islands/OfferRequestForm.tsx";
 /**
- * Teklif al sayfası (Faz 8.5): villa seçmeden tarih/kişi/bütçe/tercihlerle teklif talebi (ada). Tercih seçenekleri
- * arama süzgeçlerinden (bölge, villa tipi, özellik) — seçilenler adlarıyla iletilir (yönetici ve misafir okur).
- * KVKK aydınlatma sayfası yayında değilse form yerine iletişim yönlendirmesi.
+ * Teklif al (Faz 8.5): villa seçmeden tarih/kişi/bütçe/tercihlerle teklif talebi (ada). Tercih seçenekleri arama
+ * süzgeçlerinden (bölge, villa tipi, özellik); seçilenler adlarıyla iletilir (yönetici ve misafir okur). Çok villalı
+ * bölge önde. KVKK aydınlatma sayfası yayında değilse form yerine iletişim yönlendirmesi.
  */
 interface Props { site: Site; filters: SearchFilters; today: string; }
 const { site, filters, today } = Astro.props;
 const locale = site.locale;
 const L = t(locale);
-const indent = (depth: number) => (depth > 0 ? `${"— ".repeat(depth)}` : "");
-const regions = filters.regions.map((r) => ({ value: r.name, label: `${indent(r.depth)}${r.name}` }));
-const types = filters.types.map((x) => ({ value: x.name, label: x.name }));
-const features = filters.features.map((x) => ({ value: x.name, label: x.name }));
+const option = (x: { name: string }) => ({ value: x.name, label: x.name });
+const unique = <T extends { name: string }>(list: T[]) => list.filter((x, i) => list.findIndex((y) => y.name === x.name) === i);
+const regions = unique([...filters.regions].filter((r) => r.villaCount !== 0).sort((a, b) => (b.villaCount ?? 0) - (a.villaCount ?? 0))).map(option);
 ---
 
-<div class="container offer-page">
-  <h1>{L.offerTitle}</h1>
-  <p class="lead">{L.offerIntro}</p>
-  <div class="offer-main">
-    {site.legal.privacy ? (
-      <OfferRequestForm client:load locale={locale} today={today} privacy={site.legal.privacy} regions={regions} types={types} features={features} />
-    ) : (
-      <p class="notice">
-        {L.formUnavailable} <a href={sitePath(locale, "contact")}>{L.contactTitle}</a>
-      </p>
-    )}
+<section class="ls-head of-head">
+  <div class="ls-photo">{site.pageHeroBackground && <Img image={site.pageHeroBackground} priority sizes="100vw" alt="" />}</div>
+  <div class="container ls-inner">
+    <div class="ls-words">
+      <h1>{L.offerTitle}</h1>
+      <p>{L.offerIntro}</p>
+    </div>
   </div>
+</section>
+
+<div class="container of-page">
+  {site.legal.privacy ? (
+    <OfferRequestForm
+      client:load
+      locale={locale}
+      today={today}
+      privacy={site.legal.privacy}
+      currency={site.defaultCurrency ?? "TRY"}
+      regions={regions}
+      types={unique(filters.types).map(option)}
+      features={unique(filters.features).map(option)}
+    />
+  ) : (
+    <p class="notice">
+      {L.formUnavailable} <a href={sitePath(locale, "contact")}>{L.contactTitle}</a>
+    </p>
+  )}
 </div>

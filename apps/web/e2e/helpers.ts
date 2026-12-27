@@ -23,18 +23,19 @@ export function watchErrors(page: Page): string[] {
 }
 
 /** Sayfanın yüklediği JavaScript bayt toplamı (performans bütçesi). */
-export function watchScripts(page: Page): { bytes: number } {
-  const acc = { bytes: 0 };
-  page.on("response", async (r) => {
-    if (r.request().resourceType() === "script") {
-      try {
-        acc.bytes += (await r.body()).length;
-      } catch {
-        /* yönlendirilen/iptal edilen istek */
-      }
-    }
+/** Sayfaların istediği betikler; boyut sonda dosyalar yeniden okunarak toplanır (sayfa değişimi sayımı bozmaz). */
+export function watchScripts(page: Page): { bytes: () => Promise<number> } {
+  const urls = new Set<string>();
+  page.on("request", (r) => {
+    if (r.resourceType() === "script") urls.add(r.url());
   });
-  return acc;
+  return {
+    bytes: async () => {
+      let sum = 0;
+      for (const url of urls) sum += (await (await page.request.get(url)).body()).length;
+      return sum;
+    },
+  };
 }
 
 export async function jsonLd(page: Page): Promise<Record<string, unknown>[]> {

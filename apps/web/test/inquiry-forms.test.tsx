@@ -149,9 +149,10 @@ describe("teklif al formu", () => {
         locale={locale}
         today="2027-05-01"
         privacy={privacy}
+        currency={locale === "tr" ? "TRY" : "EUR"}
         regions={[
           { value: "Kaş", label: "Kaş" },
-          { value: "Kalkan", label: "— Kalkan" },
+          { value: "Kalkan", label: "Kalkan" },
         ]}
         types={[{ value: "Muhafazakâr", label: "Muhafazakâr" }]}
         features={[{ value: "Isıtmalı havuz", label: "Isıtmalı havuz" }]}
@@ -164,31 +165,37 @@ describe("teklif al formu", () => {
     check("privacy");
   };
 
-  it("e-posta ve KVKK zorunlu; tarih kuralları (ikisi birlikte, geçmiş, ters); bütçe sırası", () => {
+  it("e-posta ve KVKK zorunlu; tarihler birlikte; bütçe sırası; kart seçimleri gösterir", () => {
     renderOffer();
-    type("startDate", "2027-04-20");
-    type("budgetMin", "9000");
+    fireEvent.click(screen.getByRole("button", { name: /Tarih seçin/ }));
+    const day = (name: RegExp) =>
+      fireEvent.click(
+        screen.getAllByRole("button", { name }).find((b) => !b.hasAttribute("disabled"))!,
+      );
+    day(/^10 Mayıs 2027/);
+    type("budgetMin", "9.000");
+    expect(input("budgetMin").value).toBe("9000");
     type("budgetMax", "100");
     submit(/Teklif talebini gönder/);
     expect(sent).toHaveLength(0);
-    expect(screen.getByText("Geçmiş bir tarih seçilemez.")).toBeTruthy();
     expect(screen.getByText("Giriş ve çıkış tarihini birlikte girin.")).toBeTruthy();
     expect(screen.getByText("En fazla değeri en az değerden küçük olamaz.")).toBeTruthy();
     expect(input("email").getAttribute("aria-invalid")).toBe("true");
     expect(input("privacy").getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(input("startDate"));
-    type("startDate", "2027-06-10");
-    type("endDate", "2027-06-05");
-    submit(/Teklif talebini gönder/);
-    expect(screen.getByText("Çıkış tarihi girişten sonra olmalı.")).toBeTruthy();
+    day(/^15 Mayıs 2027/);
+    expect(screen.queryByText("Giriş ve çıkış tarihini birlikte girin.")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kalkan" }));
+    const card = screen.getByRole("complementary").textContent ?? "";
+    expect(card).toMatch(/10.*15 May/);
+    expect(card).toContain("Kalkan");
   });
 
   it("başarı: tercihler adlarıyla, bütçe tam sayı, boş tarih null; form kapanır ve e-posta adresi gösterilir", async () => {
     renderOffer();
-    type("adults", "4");
-    type("children", "2");
+    for (const n of ["Yetişkin sayısını artır", "Çocuk sayısını artır"])
+      for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole("button", { name: n }));
     type("budgetMin", "5000");
-    fireEvent.click(screen.getByRole("checkbox", { name: "— Kalkan" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kalkan" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Isıtmalı havuz" }));
     type("note", "Deniz manzaralı");
     fillContact();

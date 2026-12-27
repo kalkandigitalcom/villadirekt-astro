@@ -505,6 +505,8 @@ interface DateProps {
   checkOut?: string | null | undefined;
   maxNights?: number | undefined;
   variant?: "bar" | "form";
+  /** Seçimi izleyen form (teklif al); yalnız giriş seçiliyken çıkış null. */
+  onChange?: ((checkIn: string | null, checkOut: string | null) => void) | undefined;
 }
 
 /** Giriş–çıkış aralığı: alana basınca takvim açılır; çıkış seçilince kapanır. */
@@ -550,6 +552,7 @@ export function DateRangePicker(props: DateProps) {
   const onSelect = (day: CalendarDate) => {
     const r = selectDay(day, cal, sel);
     setSel(r.selection);
+    props.onChange?.(r.selection.checkIn, r.selection.checkOut);
     setHint(r.problem === "TOO_LONG" ? fill(L.tooLongHint, { n: cal.maxNights }) : null);
     if (!r.problem && r.selection.checkIn && r.selection.checkOut) pop.close();
   };
@@ -606,7 +609,11 @@ export function DateRangePicker(props: DateProps) {
               type="button"
               className="link-btn"
               disabled={!sel.checkIn}
-              onClick={() => (setSel({ checkIn: null, checkOut: null }), setHint(null))}
+              onClick={() => {
+                setSel({ checkIn: null, checkOut: null });
+                setHint(null);
+                props.onChange?.(null, null);
+              }}
             >
               {L.clear}
             </button>

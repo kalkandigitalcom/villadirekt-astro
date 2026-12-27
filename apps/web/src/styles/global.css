@@ -1551,48 +1551,11 @@ main {
     grid-template-columns: 1fr;
   }
 }
-.request-form {
-  display: grid;
-  gap: 16px;
-}
-.request-form h2 {
-  margin: 0;
-}
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
-}
-.request-form label > span:first-child {
-  display: block;
-  font-size: 0.9rem;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-.request-form input:not([type="checkbox"]):not([type="radio"]),
-.request-form select,
-.request-form textarea {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font: inherit;
-  background: #fff;
-  color: var(--text);
-}
-.request-form [aria-invalid="true"] {
-  border-color: #c0392b !important;
-  box-shadow: 0 0 0 1px #c0392b;
-}
 .field-error {
   display: block;
   color: #a12d1f;
   font-size: 0.85rem;
   margin-top: 4px;
-}
-.request-form .full {
-  display: block;
 }
 .hp {
   position: absolute;
@@ -1664,50 +1627,9 @@ main {
 }
 
 /* İletişim ve teklif al (Faz 8.5) */
-.lead {
-  color: var(--muted);
-  max-width: 70ch;
-  margin: 4px 0 0;
-}
 .request-layout:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
   max-width: 760px;
-}
-.offer-main {
-  max-width: 860px;
-  margin-top: 16px;
-}
-.request-form fieldset {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-}
-.request-form fieldset > legend {
-  font-weight: 600;
-  margin-bottom: 8px;
-  padding: 0;
-}
-.budget-grid {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-}
-.check-list-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 2px 16px;
-  max-height: 240px;
-  overflow-y: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fff;
-}
-.form-done {
-  border-left: 4px solid var(--brand);
-}
-.form-done:focus {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
 }
 .footer-links {
   display: grid;
