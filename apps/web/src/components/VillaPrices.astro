@@ -6,7 +6,7 @@ import { fill, localeTag, t } from "../lib/i18n.ts";
 import Icon from "./Icon.astro";
 /**
  * Villa sayfası, fiyatlar: her dönem bir satır; çizgi en pahalı döneme göre uzar, ucundaki güneş sezonun gidişini
- * gösterir. İndirimli dönemde eski fiyat kesik çizgiyle durur. Satıra basınca takvim o ayda açılır. Altında ek ücretler.
+ * gösterir. Kutunun üstünde müsaitlik takvimini açan düğme durur. İndirimli dönemde eski fiyat kesik çizgiyle durur. Satıra basınca takvim o ayda açılır. Altında ek ücretler.
  */
 interface Props {
   data: Villa;
@@ -58,6 +58,17 @@ const feeRows = [
 const Row = data.bookable ? "a" : "div";
 ---
 
+{data.bookable && (
+  <a class="vcal" href="#rezervasyon" data-open-calendar>
+    <svg viewBox="0 0 44 44" aria-hidden="true">
+      <rect x="4" y="8" width="36" height="32" rx="8" />
+      <path d="M4 18h36M14 4v8M30 4v8" />
+      <g><circle cx="13" cy="25" r="2.6" /><circle cx="22" cy="25" r="2.6" /><circle cx="31" cy="25" r="2.6" /><circle cx="13" cy="33" r="2.6" /><circle cx="22" cy="33" r="2.6" /></g>
+    </svg>
+    <span><strong>{L.availabilityCalendar}</strong><small>{L.availabilityHint}</small></span>
+    <Icon name="arrow-right" size={20} />
+  </a>
+)}
 {(rows.length > 0 || feeRows.length > 0) && (
   <section class="vprices" aria-labelledby="villa-fiyatlar" data-prices data-locale={tag} data-rates={JSON.stringify(data.rates ?? {})}>
     <div class="vprices-head">
@@ -128,6 +139,11 @@ const Row = data.bookable ? "a" : "div";
       e.preventDefault();
       window.dispatchEvent(new CustomEvent("villa:open-dates", { detail: { from } }));
     });
+  document.querySelector("[data-open-calendar]")?.addEventListener("click", (e) => {
+    if (document.documentElement.dataset["bookingReady"] !== "1") return;
+    e.preventDefault();
+    window.dispatchEvent(new Event("villa:open-dates"));
+  });
   // Çizgiler satır ekrana girince uzar.
   const io = new IntersectionObserver(
     (entries) => {

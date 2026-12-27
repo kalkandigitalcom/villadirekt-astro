@@ -1,4 +1,93 @@
 /* Villa sayfası: fiyatlar (dönem satırları, sezon çizgisi, ek ücretler) */
+/* Fiyatların üstünde: müsaitlik takvimini açan düğme */
+.vcal {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 20px;
+  padding: 16px 24px 16px 20px;
+  border-radius: 20px;
+  background: var(--mist);
+  color: var(--deep);
+  text-decoration: none;
+}
+.vcal:hover {
+  background: #cfe6f4;
+}
+.vcal:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.vcal > svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vcal > svg:first-child {
+  width: 52px;
+  height: 52px;
+}
+.vcal rect {
+  fill: #fff;
+}
+/* Günler: ikisi seçili gibi sarı, kalanı mavi; üstüne gelince sırayla güneşe döner. */
+.vcal circle {
+  fill: #9cc7e4;
+  stroke: none;
+}
+.vcal circle:nth-child(2),
+.vcal circle:nth-child(3),
+.vcal:hover circle {
+  fill: var(--accent);
+}
+.vcal > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+.vcal strong {
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+.vcal small {
+  color: #3d5264;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+@media (max-width: 560px) {
+  .vcal {
+    gap: 14px;
+    padding: 14px 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vcal,
+  .vcal circle {
+    transition:
+      background 0.25s,
+      fill 0.25s;
+  }
+  .vcal circle:nth-child(1) {
+    transition-delay: 0.04s;
+  }
+  .vcal circle:nth-child(4) {
+    transition-delay: 0.1s;
+  }
+  .vcal circle:nth-child(5) {
+    transition-delay: 0.16s;
+  }
+  .vcal > svg:last-child {
+    transition: transform 0.25s;
+  }
+  .vcal:hover > svg:last-child {
+    transform: translateX(5px);
+  }
+}
 .vprices {
   margin-top: 20px;
   padding: 24px 28px;
