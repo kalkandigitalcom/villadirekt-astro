@@ -1,0 +1,25 @@
+---
+/** Dil bayrağı (süs; adı yanında yazar). Emoji bayraklar Windows'ta çıkmadığı için çizimdir. Bilinmeyen dilde boş. */
+interface Props {
+  locale: string;
+}
+const { locale } = Astro.props;
+const id = `uk-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+{locale === "de" && (
+  <svg class="flag" viewBox="0 0 24 16" aria-hidden="true"><path fill="#111" d="M0 0h24v5.4H0z" /><path fill="#d00" d="M0 5.3h24v5.4H0z" /><path fill="#ffce00" d="M0 10.6h24V16H0z" /></svg>
+)}
+{locale === "tr" && (
+  <svg class="flag" viewBox="0 0 24 16" aria-hidden="true"><path fill="#e30a17" d="M0 0h24v16H0z" /><circle cx="8.6" cy="8" r="4" fill="#fff" /><circle cx="9.7" cy="8" r="3.2" fill="#e30a17" /><path fill="#fff" d="m12.1 8 3.6-1.17-2.22 3.06V6.11l2.22 3.06z" /></svg>
+)}
+{locale === "en" && (
+  <svg class="flag" viewBox="0 0 24 16" aria-hidden="true">
+    <clipPath id={id}><path d="M12 8h12v8zv8H0zH0V0zV0h12z" /></clipPath>
+    <path fill="#012169" d="M0 0h24v16H0z" />
+    <path stroke="#fff" stroke-width="3.2" d="m0 0 24 16M24 0 0 16" />
+    <path stroke="#c8102e" stroke-width="2.1" clip-path={`url(#${id})`} d="m0 0 24 16M24 0 0 16" />
+    <path stroke="#fff" stroke-width="5.3" d="M12 0v16M0 8h24" />
+    <path stroke="#c8102e" stroke-width="3.2" d="M12 0v16M0 8h24" />
+  </svg>
+)}

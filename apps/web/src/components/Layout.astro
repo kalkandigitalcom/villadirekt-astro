@@ -5,8 +5,9 @@ import "../styles/header.css";
 import { sitePath } from "@villa/domain";
 import type { Site } from "../lib/api.ts";
 import { LOCALE_NAMES, localeTag, t } from "../lib/i18n.ts";
-import { availableCurrencies, resolveDisplay } from "../lib/currency.ts";
+import { resolveDisplay } from "../lib/currency.ts";
 import Seo, { type SeoProps } from "./Seo.astro";
+import Flag from "./Flag.astro";
 import Img from "./Img.astro";
 import SiteFooter from "./SiteFooter.astro";
 import CookieConsent from "./CookieConsent.astro";
@@ -36,14 +37,12 @@ const email = site.contact.email;
 // WhatsApp: iletişim telefonundan (yalnız rakamlar); telefon yoksa düğme gösterilmez.
 const waDigits = phone ? phone.replace(/\D/g, "") : "";
 const waHref = waDigits.length >= 8 ? `https://wa.me/${waDigits}` : null;
-// Görüntüleme para birimi: kur tanımlıysa seçici gösterilir; tutarlar tarayıcıda çevrilir (lib/currency.ts).
+// Görüntüleme para birimi: seçici villa sayfasındadır; tutarlar tarayıcıda çevrilir (lib/currency.ts).
 const rates = site.rates ?? {};
-const currencies = availableCurrencies(rates);
 // Ana para birimi (Ayarlar → Genel): sayfa bununla açılır; kuru yoksa TL.
 const baseCurrency = resolveDisplay(site.defaultCurrency, rates);
 // Sayfa içi tutarlar (formatPrice) sunucuda bu para biriminde yazılır.
 Astro.locals.display = { cur: baseCurrency, rates };
-const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: "$ USD", GBP: "£ GBP" };
 ---
 
 <!doctype html>
@@ -64,6 +63,8 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
     <slot name="head" />
   </head>
   <body>
+    {/* Cloudflare e-posta adreslerini "[email protected]" yazısına çevirmesin (bu yorumu o tanır). */}
+    <!--email_off-->
     <a class="skip" href="#main">{L.skipToContent}</a>
     <div class="topbar">
       <div class="container">
@@ -83,21 +84,24 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
         </div>
         <div class="topbar-links">
           <a href={sitePath(locale, "reservation_check")}>{L.myBooking}</a>
-          <a class="tb-contact" href={sitePath(locale, "contact")}>{L.contact}</a>
-          {currencies.length > 1 && (
-            <label class="cur-pick">
-              <span class="sr-only">{L.currencyLabel}</span>
-              <select data-cur-select aria-label={L.currencyLabel}>
-                {currencies.map((c) => <option value={c} selected={c === baseCurrency}>{CUR_LABEL[c] ?? c}</option>)}
-              </select>
-            </label>
-          )}
           {langLinks.length > 0 && (
-            <nav class="lang" aria-label={L.language}>
-              {langLinks.map((l) => (
-                <a href={l.href} hreflang={l.locale} lang={l.locale} {...(l.locale === locale ? { "aria-current": "page" } : {})}>{l.locale.toUpperCase()}<span class="sr-only"> {LOCALE_NAMES[l.locale] ?? ""}</span></a>
-              ))}
-            </nav>
+            <details class="lang" data-lang>
+              <summary aria-label={`${L.language}: ${LOCALE_NAMES[locale] ?? locale}`}>
+                <Flag locale={locale} />
+                {LOCALE_NAMES[locale] ?? locale.toUpperCase()}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </summary>
+              <ul>
+                {langLinks.map((l) => (
+                  <li>
+                    <a href={l.href} hreflang={l.locale} lang={l.locale} aria-current={l.locale === locale ? "page" : undefined}>
+                      <Flag locale={l.locale} />
+                      {LOCALE_NAMES[l.locale] ?? l.locale.toUpperCase()}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </div>
       </div>
@@ -180,7 +184,7 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
               {(phone || langLinks.length > 0) && (
                 <div class="sheet-foot">
                   {phone && <a href={`tel:${phone.replace(/\s+/g, "")}`}>{phone}</a>}
-                  <span class="sheet-lang">{langLinks.map((l) => <a href={l.href} hreflang={l.locale} lang={l.locale} aria-current={l.locale === locale ? "page" : undefined}>{LOCALE_NAMES[l.locale] ?? l.locale.toUpperCase()}</a>)}</span>
+                  <span class="sheet-lang">{langLinks.map((l) => <a href={l.href} hreflang={l.locale} lang={l.locale} aria-current={l.locale === locale ? "page" : undefined}><Flag locale={l.locale} />{LOCALE_NAMES[l.locale] ?? l.locale.toUpperCase()}</a>)}</span>
                 </div>
               )}
             </nav>
@@ -253,12 +257,15 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
           });
           d?.addEventListener("toggle", rest);
         }
+        // Dil seçici (üst şerit): dışarı tıklama ve Esc ile kapanır.
+        const lang = document.querySelector<HTMLDetailsElement>("[data-lang]");
         document.addEventListener("click", (e) => {
+          if (lang?.open && !(e.target instanceof Node && lang.contains(e.target))) lang.open = false;
           if (!(e.target instanceof Node) || !menus.some((d) => d.contains(e.target as Node))) closeAll();
         });
         document.addEventListener("keydown", (e) => {
           if (e.key !== "Escape") return;
-          const open = [...menus, hd.querySelector<HTMLDetailsElement>(".menu-toggle")!].find((d) => d.open);
+          const open = [...menus, hd.querySelector<HTMLDetailsElement>(".menu-toggle"), lang].find((d) => d?.open);
           if (!open) return;
           open.open = false;
           open.querySelector("summary")?.focus();
@@ -316,18 +323,13 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
       (() => {
         const { rates, tag } = pageRates();
         let cur = storedCurrency(rates);
-        const select = document.querySelector<HTMLSelectElement>("[data-cur-select]");
         const apply = () => {
-          if (select) select.value = cur;
           convertMarked(document, cur, rates, tag);
           for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-cur]"))
             b.setAttribute("aria-pressed", String(b.dataset["cur"] === cur));
         };
         // Sayfa sunucuda ana para biriminde yazıldı; ziyaretçinin seçimi farklıysa tarayıcıda çevrilir.
         apply();
-        select?.addEventListener("change", () => {
-          if (isCurrency(select.value)) setCurrency(select.value);
-        });
         // Sayfa içi para birimi düğmeleri (villa fiyat tablosu) aynı seçimi değiştirir.
         document.addEventListener("click", (e) => {
           const b = (e.target as Element | null)?.closest?.<HTMLButtonElement>("button[data-cur]");
@@ -340,13 +342,12 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
           apply();
         });
         // Sonradan eklenen işaretli tutarlar (ör. adaların sunucu dışı bölümleri) da çevrilir.
-        if (select || cur !== "TRY")
-          new MutationObserver((list) => {
-            for (const m of list)
-              for (const n of m.addedNodes)
-                if (n instanceof HTMLElement && (n.matches("[data-try],[data-minor]") || n.querySelector("[data-try],[data-minor]")))
-                  convertMarked(n.parentElement ?? n, cur, rates, tag);
-          }).observe(document.body, { childList: true, subtree: true });
+        new MutationObserver((list) => {
+          for (const m of list)
+            for (const n of m.addedNodes)
+              if (n instanceof HTMLElement && (n.matches("[data-try],[data-minor]") || n.querySelector("[data-try],[data-minor]")))
+                convertMarked(n.parentElement ?? n, cur, rates, tag);
+        }).observe(document.body, { childList: true, subtree: true });
       })();
     </script>
     <script>
@@ -485,5 +486,6 @@ const CUR_LABEL: Record<string, string> = { TRY: "₺ TL", EUR: "€ EUR", USD: 
         });
       })();
     </script>
+    <!--/email_off-->
   </body>
 </html>

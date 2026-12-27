@@ -47,26 +47,80 @@
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
-.cur-pick select {
-  appearance: none;
-  -webkit-appearance: none;
-  padding: 3px 24px 3px 10px;
-  border: 1px solid rgb(255 255 255 / 0.28);
-  border-radius: 999px;
-  background: #0a2135
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23c3d7e6' stroke-width='1.5'/%3E%3C/svg%3E")
-    no-repeat right 7px center / 10px;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
+/* Dil seçici: bayrak + ad; açılınca başlığın üstüne gelir. */
+.topbar:has(.lang[open]) {
+  position: relative;
+  z-index: 22;
 }
 .lang {
-  display: flex;
-  gap: 10px;
+  position: relative;
 }
-.lang a[aria-current] {
-  color: var(--accent);
-  font-weight: 700;
+.lang summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: #fff;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.lang summary::-webkit-details-marker {
+  display: none;
+}
+.lang summary svg:last-child {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+}
+.lang[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.lang summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.lang ul {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 172px;
+  margin: 0;
+  padding: 8px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 20px 50px rgb(6 24 40 / 0.35);
+  list-style: none;
+}
+.topbar .lang li a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--deep);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.topbar .lang li a:hover {
+  background: var(--mist);
+  color: var(--deep);
+}
+.topbar .lang li a[aria-current] {
+  background: var(--mist);
+  color: var(--brand);
+}
+.topbar .flag,
+.site-header .flag {
+  flex: none;
+  width: 24px;
+  height: 16px;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgb(15 47 74 / 0.16);
+  stroke: none;
+  stroke-width: 0;
 }
 
 .site-header {
@@ -417,6 +471,9 @@
     display: flex;
     gap: 18px;
   }
+  .sheet-lang a {
+    gap: 8px;
+  }
   .sheet-lang a[aria-current] {
     color: var(--accent);
     font-weight: 700;
@@ -470,15 +527,6 @@
     gap: 14px;
   }
 }
-@media (max-width: 440px) {
-  .topbar-links {
-    gap: 12px;
-  }
-  /* Dar ekranda üst şeritteki İletişim bağlantısı gizlenir (menüde ve alt bilgide var). */
-  .topbar-links .tb-contact {
-    display: none;
-  }
-}
 
 @media (prefers-reduced-motion: no-preference) {
   .hd-sun {
@@ -512,6 +560,10 @@
       background 0.2s ease,
       box-shadow 0.25s ease;
   }
+  .lang summary svg:last-child {
+    transition: transform 0.35s cubic-bezier(0.3, 1.2, 0.4, 1);
+  }
+  .lang[open] ul,
   .nav details[open] > ul {
     animation: hd-panel 0.38s cubic-bezier(0.2, 0.9, 0.2, 1);
   }

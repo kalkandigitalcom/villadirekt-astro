@@ -24,7 +24,8 @@ test("kök adres varsayılan dile yönlenir; anasayfa SEO, menü, dil seçici; a
   await expect(nav.getByRole("link")).toHaveText(["Hakkımızda", "Kalkan Villaları", "Blog"]);
   const ld = await jsonLd(page);
   expect(ld.map((x) => x["@type"])).toEqual(["WebSite", "Organization", "ItemList"]);
-  await page.getByRole("link", { name: /^EN/ }).click();
+  await page.locator("[data-lang] summary").click();
+  await page.locator("[data-lang]").getByRole("link", { name: "English" }).click();
   await expect(page).toHaveURL(/\/en\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Private villas in Kalkan");
   await expect(page.locator(".desktop-nav").getByRole("link")).toHaveText([
