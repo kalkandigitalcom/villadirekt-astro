@@ -17,6 +17,7 @@ import {
   pages,
   priceInclusionTranslations,
   regionTranslations,
+  reservations,
   regions,
   sharedVillaLists,
   siteSettings,
@@ -315,6 +316,41 @@ export async function villaCards(
     discount: discounts.get(r.id) ?? null,
     rating: r.reviewCount > 0 ? { average: r.reviewAverage ?? 0, count: r.reviewCount } : null,
   }));
+}
+
+/**
+ * Rezervasyon kontrol sayfasındaki villa: kapak, bölge, giriş/çıkış saati. Bağlantı yalnız yayındaki villada (gizli
+ * veya kaldırılmış villanın adresi verilmez); başlık bu dilde yoksa null (rezervasyondaki ad kullanılır).
+ */
+export async function reservedVilla(services: Services, reservationId: string, locale: string) {
+  const [r] = await services.db
+    .select({
+      title: villaTranslations.title,
+      slug: villaTranslations.slug,
+      visible: sql<boolean>`${villaVisible}`,
+      checkInTime: villas.checkInTime,
+      checkOutTime: villas.checkOutTime,
+      regionName: sql<
+        string | null
+      >`(SELECT t.name FROM region_translations t WHERE t.region_id = ${villas.regionId} AND t.locale = ${locale})`,
+      cover: sql<unknown>`(SELECT i.variants FROM villa_images i WHERE i.villa_id = ${villas.id} AND i.is_cover AND i.status = 'ready')`,
+    })
+    .from(reservations)
+    .innerJoin(villas, eq(villas.id, reservations.villaId))
+    .leftJoin(
+      villaTranslations,
+      and(eq(villaTranslations.villaId, villas.id), eq(villaTranslations.locale, locale)),
+    )
+    .where(eq(reservations.id, reservationId));
+  if (!r) return null;
+  return {
+    title: r.title,
+    path: r.visible && r.slug ? sitePath(locale, "villa", r.slug) : null,
+    regionName: r.regionName,
+    checkInTime: r.checkInTime,
+    checkOutTime: r.checkOutTime,
+    image: toImage(services.storage, r.cover, null),
+  };
 }
 
 /**

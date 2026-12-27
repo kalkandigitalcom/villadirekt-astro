@@ -52,6 +52,24 @@ export const ContactMessageSchema = z.object({
 
 export const ReservationCheckSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{20,100}$/),
+  /** Sayfanın dili: villa adı ve bağlantısı bu dilde (yoksa rezervasyonun dilinde). */
+  locale: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .optional(),
+});
+
+/** "rez 2026 42", "REZ-2026-0042", "2026-0042" → "REZ-2026-0042"; tanınmazsa null. */
+export function reservationCode(raw: string): string | null {
+  const m = /^(?:REZ)?[\s\-–_]*(20\d{2})[\s\-–_]*(\d{1,8})$/i.exec(raw.trim());
+  return m ? `REZ-${m[1]}-${(m[2] ?? "").replace(/^0+(?=\d)/, "").padStart(4, "0")}` : null;
+}
+
+/** "Rezervasyonum": kod + talepte yazılan e-posta ya da telefon. */
+export const ReservationLookupSchema = z.object({
+  code: z.string().max(40),
+  contact: z.string().trim().min(5).max(254),
+  website: honeypot,
 });
 
 export const OfferStatusSchema = z.object({ status: z.enum(["pending", "contacted", "closed"]) });

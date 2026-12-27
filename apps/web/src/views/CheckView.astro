@@ -1,159 +1,316 @@
 ---
+import "../styles/results.css";
+import "../styles/check.css";
+import type { Site } from "../lib/api.ts";
 import { localeTag, t } from "../lib/i18n.ts";
+import Img from "../components/Img.astro";
 /**
- * Misafir rezervasyon kontrol / voucher. Token adresin # kısmındadır (sunucuya, loglara, Referer'a gitmez);
- * tarayıcı onu gövdede API'ye gönderir. Sonuç textContent ile basılır (HTML enjeksiyonu yok).
+ * Misafirin rezervasyonu: konaklama bileti, durum adımları ve tatile kalan günü gösteren güneş. Token adresin #
+ * kısmındadır (sunucuya, loglara, Referer'a gitmez); tarayıcı onu gövdede API'ye gönderir. Sonuç textContent ile
+ * basılır (HTML enjeksiyonu yok). Tutarlar sitenin görüntüleme para biriminde.
  */
-interface Props { locale: string; /** Talep formundan yeni gelindi (sonuç sayfası). */ justCreated?: boolean; }
-const { locale, justCreated = false } = Astro.props;
+interface Props { site: Site; /** Talep formundan yeni gelindi (sonuç sayfası). */ justCreated?: boolean; }
+const { site, justCreated = false } = Astro.props;
+const locale = site.locale;
 const L = t(locale);
-const TEXT = {
-  tr: {
-    code: "Rezervasyon kodu", villa: "Villa", guest: "Misafir", dates: "Tarihler", total: "Toplam",
-    prepayment: "Şimdi ödenecek", paid: "Ödenen", balance: "Kalan", deposit: "Hasar depozitosu", status: "Durum",
-    pay: "Ödeme yap", noJs: "Bu sayfa için JavaScript gerekir.",
-    statuses: { pending: "Ödeme bekleniyor", confirmed: "Onaylandı", cancelled: "İptal edildi", rejected: "Reddedildi" },
-  },
-  en: {
-    code: "Reservation code", villa: "Villa", guest: "Guest", dates: "Dates", total: "Total",
-    prepayment: "Due now", paid: "Paid", balance: "Balance", deposit: "Security deposit", status: "Status",
-    pay: "Pay now", noJs: "This page requires JavaScript.",
-    statuses: { pending: "Awaiting payment", confirmed: "Confirmed", cancelled: "Cancelled", rejected: "Declined" },
-  },
-  de: {
-    code: "Buchungscode", villa: "Villa", guest: "Gast", dates: "Reisedaten", total: "Gesamt",
-    prepayment: "Jetzt fällig", paid: "Bezahlt", balance: "Restbetrag", deposit: "Kaution", status: "Status",
-    pay: "Jetzt bezahlen", noJs: "Diese Seite benötigt JavaScript.",
-    statuses: { pending: "Zahlung ausstehend", confirmed: "Bestätigt", cancelled: "Storniert", rejected: "Abgelehnt" },
-  },
-} as const;
-const X = TEXT[locale as keyof typeof TEXT] ?? TEXT.en;
+const phone = site.contact.phone;
+const digits = phone?.replace(/\D/g, "") ?? "";
+const wa = digits.length >= 8 ? `https://wa.me/${digits}` : null;
 const labels = {
-  code: X.code,
-  villa: X.villa,
-  guest: X.guest,
-  dates: X.dates,
-  guests: L.guests,
-  total: X.total,
-  prepayment: X.prepayment,
-  paid: X.paid,
-  balance: X.balance,
-  deposit: X.deposit,
-  status: X.status,
-  pay: X.pay,
-  statuses: X.statuses,
-  nights: L.nights,
-  missing: L.checkMissing,
-  invalid: L.checkInvalid,
-  error: L.checkError,
+  statuses: { pending: justCreated ? L.chStep1 : L.chPending, confirmed: L.chConfirmed, cancelled: L.chCancelled, rejected: L.chRejected },
+  nights: L.nights, days: L.chDays, day: L.chDay, total: L.chTotal, prepayment: justCreated ? L.chAfterApproval : L.chPrepayment, paid: L.chPaid, balance: L.chBalance,
+  deposit: L.chDeposit, copy: L.chCopy, copied: L.chCopied, message: L.chMessage,
+  missing: L.chFindText, missingTitle: L.chFindTitle, finding: L.chFinding, find: L.chFind, notFound: L.chNotFound, codeBad: L.chCodeBad, required: L.required, limited: L.requestRateLimited, invalid: L.checkInvalid, invalidTitle: L.chBadLinkTitle, error: L.checkError, errorTitle: L.chErrorTitle,
 };
+const waIcon = ["M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.7Z", "M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.2-1.8-1-1 .8a4 4 0 0 1-2.5-2.5l.8-1-1-1.8Z"];
 ---
 
-<div class="container voucher-page">
-  {justCreated ? (
-    <section class="panel voucher-banner" role="status">
-      <h1>{L.requestReceivedTitle}</h1>
-      <p>{L.requestReceivedText}</p>
-      <p class="muted small">{L.noPaymentNow}</p>
-    </section>
-  ) : (
-    <h1>{L.checkTitle}</h1>
-  )}
-  {!justCreated && <p class="muted no-print">{L.checkIntro}</p>}
-  <p id="check-status" role="status" aria-live="polite">{L.checkLoading}</p>
-  <noscript><p class="notice">{X.noJs}</p></noscript>
-  <section id="voucher" class="voucher panel" hidden data-labels={JSON.stringify(labels)} data-locale={localeTag(locale)}>
-    <dl class="kv" id="voucher-fields"></dl>
-    <p class="actions no-print">
-      <a id="pay-link" class="btn" hidden rel="noopener noreferrer" target="_blank"></a>
-      <button type="button" class="btn btn-light" id="print-btn">{L.print}</button>
-    </p>
+<section class:list={["ls-head", "ck-head", justCreated && "is-new"]}>
+  <div class="ls-photo">{site.pageHeroBackground && <Img image={site.pageHeroBackground} priority sizes="100vw" alt="" />}</div>
+  <div class="container ls-inner">
+    <div class="ls-words">
+      <h1>{justCreated ? L.requestReceivedTitle : L.myBooking}</h1>
+      <p>{justCreated ? L.requestReceivedText : L.chIntro}</p>
+    </div>
+    <p class="ls-sun" data-ck-sun hidden><strong></strong> <span></span></p>
+  </div>
+</section>
+
+<div class="container ck-page" data-check data-new={justCreated ? "" : undefined} data-labels={JSON.stringify(labels)} data-locale={localeTag(locale)} data-lang={locale}>
+  <noscript><p class="notice">{L.chNoJs}</p></noscript>
+
+  <section class="ck-none" data-ck-none>
+    <svg viewBox="0 0 160 120" aria-hidden="true">
+      <circle class="ck-sol" cx="80" cy="50" r="30" />
+      <rect class="ck-env" x="24" y="42" width="112" height="70" rx="12" />
+      <path class="ck-flap" d="m28 48 45 35q7 5 14 0l45-35" />
+    </svg>
+    <div>
+      <h2 data-ck-none-title hidden></h2>
+      <p id="check-status" role="status" aria-live="polite">{L.checkLoading}</p>
+      <form class="ck-find" method="post" novalidate data-ck-find hidden>
+        <label><span>{L.chCode}</span><input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="REZ-2026-0042" aria-describedby="ck-find-error" /></label>
+        <label><span>{L.chContact}</span><input name="contact" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" aria-describedby="ck-find-error" /></label>
+        <div class="hp" aria-hidden="true"><label>Web sitesi<input name="website" tabindex="-1" autocomplete="off" /></label></div>
+        <button class="ck-main">{L.chFind}</button>
+        <p class="ck-error" id="ck-find-error" role="alert" data-ck-find-error hidden></p>
+      </form>
+      <p class="ck-lost" data-ck-lost hidden>{L.chNoCode}</p>
+      <div class="ck-ask" data-ck-ask hidden>
+        {wa && <a class="ck-line" href={`${wa}?text=${encodeURIComponent(L.chMessageAny)}`} rel="noopener" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true">{waIcon.map((d) => <path d={d} />)}</svg>{L.contactWhatsapp}</a>}
+        {phone && <a class="ck-line" href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{L.chCall}: {phone}</a>}
+      </div>
+    </div>
   </section>
+
+  <section id="voucher" class="ck-ticket" hidden>
+    <div class="ck-photo" data-ck-photo hidden><img alt="" data-ck-img /></div>
+    <div class="ck-stay">
+      <header>
+        <h2><a data-ck-villa></a></h2>
+        <p data-ck-region></p>
+      </header>
+      <div class="ck-dates">
+        <p data-ck-in><small>{L.checkIn}</small><strong></strong><span></span><em></em></p>
+        <p class="ck-nights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" /></svg><span data-ck-nights></span></p>
+        <p data-ck-out><small>{L.checkOut}</small><strong></strong><span></span><em></em></p>
+      </div>
+      <dl class="ck-who">
+        <div><dt>{L.chGuest}</dt><dd data-ck-guest></dd></div>
+        <div><dt>{L.chGuests}</dt><dd data-ck-guests></dd></div>
+      </dl>
+    </div>
+    <div class="ck-stub">
+      <p class="ck-code"><small>{L.chCode}</small><strong data-ck-code></strong></p>
+      <p class="ck-status" data-ck-status></p>
+      <dl data-ck-money></dl>
+      <a class="ck-main" data-ck-pay hidden rel="noopener noreferrer" target="_blank">{L.chPay}</a>
+      <p class="ck-note" data-cur-note hidden>{L.pricesRateNote}</p>
+    </div>
+  </section>
+
+  <div data-ck-rest hidden>
+    <ol class="ck-steps" data-ck-steps>
+      {[L.chStep1, L.chStep2, L.chStep3].map((x) => <li><span>{x}</span></li>)}
+    </ol>
+    <p class="ck-closed" data-ck-closed hidden>{L.chClosed}</p>
+    {justCreated && <p class="ck-info">{L.noPaymentNow}</p>}
+    <div class="ck-foot no-print">
+      <div>
+        <h2>{L.chHelp}</h2>
+        <p>{L.chHelpText}</p>
+      </div>
+      <div class="ck-ask">
+        {wa && <a class="ck-main" href={wa} rel="noopener" target="_blank" data-ck-wa><svg viewBox="0 0 24 24" aria-hidden="true">{waIcon.map((d) => <path d={d} />)}</svg>{L.contactWhatsapp}</a>}
+        <button type="button" class="ck-line" data-ck-copy>{L.chCopy}</button>
+        <button type="button" class="ck-line" data-ck-print>{L.print}</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
+  import { convertMarked, formatDisplay, pageRates, storedCurrency } from "../lib/currency.ts";
   type Voucher = {
     code: string; status: string; guestName: string; guests: number; villaTitle: string;
     checkIn: string; checkOut: string; nights: number; totalMinor: number; prepaymentMinor: number | null;
     paidMinor: number; balanceMinor: number; depositMinor: number | null; paymentLinkUrl: string | null; showPayment: boolean;
+    villa?: { title: string | null; path: string | null; regionName: string | null; checkInTime: string | null; checkOutTime: string | null; image: { src: string; srcset: string; width: number; height: number } | null } | null;
   };
-  const box = document.getElementById("voucher") as HTMLElement;
-  const status = document.getElementById("check-status") as HTMLElement;
-  const L = JSON.parse(box.dataset["labels"] ?? "{}") as Record<string, string> & { statuses: Record<string, string> };
-  const tag = box.dataset["locale"] ?? "tr-TR";
-  const money = (minor: number) => new Intl.NumberFormat(tag, { style: "currency", currency: "TRY" }).format(minor / 100);
-  const day = (iso: string) => new Intl.DateTimeFormat(tag, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
-  const readToken = () => {
-    try {
-      return decodeURIComponent(location.hash.replace(/^#/, ""));
-    } catch {
-      return "";
-    }
-  };
+  const root = document.querySelector<HTMLElement>("[data-check]");
+  if (root) {
+    const L = JSON.parse(root.dataset["labels"] ?? "{}") as Record<string, string> & { statuses: Record<string, string> };
+    const tag = root.dataset["locale"] ?? "tr-TR";
+    const q = <E extends HTMLElement = HTMLElement>(s: string) => root.querySelector<E>(s);
+    const text = (s: string, v: string) => {
+      const el = q(s);
+      if (el) el.textContent = v;
+    };
+    const show = (s: string, on: boolean) => {
+      const el = q(s);
+      if (el) el.hidden = !on;
+    };
+    const sun = document.querySelector<HTMLElement>("[data-ck-sun]")!;
+    const date = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, { ...o, timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
-  function row(dl: HTMLElement, label: string, value: string) {
-    const dt = document.createElement("dt");
-    dt.textContent = label;
-    const dd = document.createElement("dd");
-    dd.textContent = value;
-    dl.append(dt, dd);
-  }
+    const fail = (kind: "missing" | "invalid" | "error") => {
+      text("[data-ck-none-title]", L[`${kind}Title`] ?? "");
+      show("[data-ck-none-title]", true);
+      text("#check-status", L[kind] ?? "");
+      show("[data-ck-ask]", true);
+      // Bağlantı yok ya da eski: kod + e-posta/telefon ile açılır.
+      show("[data-ck-find]", kind !== "error");
+      show("[data-ck-lost]", kind !== "error");
+    };
 
-  async function load() {
-    // Aynı sekmede başka bir bağlantı açılırsa (yalnız # değişir) önceki sonuç temizlenir.
-    box.hidden = true;
-    (document.getElementById("voucher-fields") as HTMLElement).replaceChildren();
-    (document.getElementById("pay-link") as HTMLAnchorElement).hidden = true;
-    const token = readToken();
-    if (!/^[A-Za-z0-9_-]{20,200}$/.test(token)) {
-      status.textContent = L["missing"] ?? "";
-      return;
-    }
-    let res: Response;
-    try {
-      res = await fetch("/api/public/v1/reservation-check", {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ token }),
-        credentials: "omit",
+    const form = q<HTMLFormElement>("[data-ck-find]")!;
+    const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+    const problem = (msg: string, field?: HTMLInputElement) => {
+      text("[data-ck-find-error]", msg);
+      show("[data-ck-find-error]", !!msg);
+      for (const n of ["code", "contact"]) input(n).setAttribute("aria-invalid", String(input(n) === field));
+      field?.focus();
+    };
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const button = form.querySelector("button")!;
+      if (button.disabled) return;
+      const [code, contact] = [input("code"), input("contact")];
+      if (!/20\d{2}[\s\-–_]*\d+\s*$/.test(code.value)) return problem(L["codeBad"] ?? "", code);
+      if (contact.value.trim().length < 5) return problem(L["required"] ?? "", contact);
+      problem("");
+      button.disabled = true;
+      button.textContent = L["finding"] ?? "";
+      try {
+        const res = await fetch("/api/public/v1/reservation-lookup", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ code: code.value, contact: contact.value, website: input("website").value }),
+          credentials: "omit",
+        });
+        // Yeni bağlantı adrese yazılır; hashchange bileti yükler ve sayfa yenilense de açık kalır.
+        if (res.ok) location.hash = ((await res.json()) as { token: string }).token;
+        else problem((res.status === 429 ? L["limited"] : res.status === 404 || res.status === 400 ? L["notFound"] : L["error"]) ?? "");
+      } catch {
+        problem(L["error"] ?? "");
+      } finally {
+        button.disabled = false;
+        button.textContent = L["find"] ?? "";
+      }
+    });
+    const readToken = () => {
+      try {
+        return decodeURIComponent(location.hash.replace(/^#/, ""));
+      } catch {
+        return "";
+      }
+    };
+    const day = (side: "in" | "out", iso: string, time: string | null | undefined) => {
+      text(`[data-ck-${side}] strong`, date(iso, { day: "numeric" }));
+      text(`[data-ck-${side}] span`, date(iso, { month: "long", year: "numeric" }));
+      text(`[data-ck-${side}] em`, [date(iso, { weekday: "long" }), time].filter(Boolean).join(", "));
+    };
+
+    const draw = (v: Voucher) => {
+      const villa = v.villa;
+      const link = q<HTMLAnchorElement>("[data-ck-villa]")!;
+      link.textContent = villa?.title ?? v.villaTitle;
+      if (villa?.path?.startsWith("/")) link.href = villa.path;
+      else link.removeAttribute("href");
+      text("[data-ck-region]", villa?.regionName ?? "");
+      const img = q<HTMLImageElement>("[data-ck-img]")!;
+      if (villa?.image) {
+        img.sizes = "(max-width: 900px) 100vw, 340px";
+        img.srcset = villa.image.srcset;
+        img.src = villa.image.src;
+      }
+      show("[data-ck-photo]", !!villa?.image);
+      q("#voucher")!.classList.toggle("has-photo", !!villa?.image);
+
+      day("in", v.checkIn, villa?.checkInTime);
+      day("out", v.checkOut, villa?.checkOutTime);
+      text("[data-ck-nights]", `${v.nights} ${L["nights"] ?? ""}`);
+      text("[data-ck-guest]", v.guestName);
+      text("[data-ck-guests]", String(v.guests));
+      text("[data-ck-code]", v.code);
+      const status = q("[data-ck-status]")!;
+      status.textContent = L.statuses[v.status] ?? v.status;
+      status.dataset["ckStatus"] = v.status;
+
+      const { rates, tag: rateTag } = pageRates();
+      const cur = storedCurrency(rates);
+      const money = q("[data-ck-money]")!;
+      money.replaceChildren();
+      const row = (label: string, minor: number, main = false) => {
+        const box = document.createElement("div");
+        if (main) box.className = "is-main";
+        const dt = document.createElement("dt");
+        dt.textContent = label;
+        const dd = document.createElement("dd");
+        dd.dataset["try"] = String(minor);
+        dd.textContent = formatDisplay(minor, "TRY", cur, rates, rateTag);
+        box.append(dt, dd);
+        money.append(box);
+      };
+      if (v.showPayment) {
+        row(L["total"] ?? "", v.totalMinor);
+        if (v.paidMinor > 0) row(L["paid"] ?? "", v.paidMinor);
+        if (v.prepaymentMinor !== null) row(L["prepayment"] ?? "", v.prepaymentMinor, true);
+        // Ödenen yokken kalan = toplam: aynı tutar ikinci kez yazılmaz.
+        else if (v.paidMinor > 0) row(L["balance"] ?? "", v.balanceMinor, true);
+        if (v.depositMinor) row(L["deposit"] ?? "", v.depositMinor);
+      }
+      money.hidden = !money.childElementCount;
+      convertMarked(root, cur, rates, rateTag);
+      if (money.hidden) show("[data-cur-note]", false);
+
+      const pay = q<HTMLAnchorElement>("[data-ck-pay]")!;
+      const payable = !!v.paymentLinkUrl && /^https:\/\//.test(v.paymentLinkUrl);
+      if (payable) pay.href = v.paymentLinkUrl!;
+      pay.hidden = !payable;
+
+      const live = v.status === "pending" || v.status === "confirmed";
+      show("[data-ck-steps]", live);
+      show("[data-ck-closed]", !live);
+      // Yeni gönderilen talepte ödeme sırası gelmedi: güneş ilk adımda.
+      const at = v.status === "confirmed" ? 3 : root.dataset["new"] === undefined ? 1 : 0;
+      root.querySelectorAll("[data-ck-steps] li").forEach((li, i) => {
+        li.classList.toggle("is-done", i < at);
+        li.classList.toggle("is-now", i === at);
+        if (i === Math.min(at, 2)) li.setAttribute("aria-current", "step");
+        else li.removeAttribute("aria-current");
       });
-    } catch {
-      status.textContent = L["error"] ?? "";
-      return;
-    }
-    if (res.status === 404) {
-      status.textContent = L["invalid"] ?? "";
-      return;
-    }
-    if (!res.ok) {
-      status.textContent = L["error"] ?? "";
-      return;
-    }
-    const v = (await res.json()) as Voucher;
-    const dl = document.getElementById("voucher-fields") as HTMLElement;
-    row(dl, L["code"] ?? "", v.code);
-    row(dl, L["status"] ?? "", L.statuses[v.status] ?? v.status);
-    row(dl, L["villa"] ?? "", v.villaTitle);
-    row(dl, L["guest"] ?? "", v.guestName);
-    row(dl, L["dates"] ?? "", `${day(v.checkIn)} – ${day(v.checkOut)} (${v.nights} ${L["nights"]})`);
-    row(dl, L["guests"] ?? "", String(v.guests));
-    if (v.showPayment) {
-      row(dl, L["total"] ?? "", money(v.totalMinor));
-      if (v.prepaymentMinor !== null) row(dl, L["prepayment"] ?? "", money(v.prepaymentMinor));
-      row(dl, L["paid"] ?? "", money(v.paidMinor));
-      row(dl, L["balance"] ?? "", money(v.balanceMinor));
-    }
-    if (v.depositMinor) row(dl, L["deposit"] ?? "", money(v.depositMinor));
-    const pay = document.getElementById("pay-link") as HTMLAnchorElement;
-    if (v.paymentLinkUrl && /^https:\/\//.test(v.paymentLinkUrl)) {
-      pay.href = v.paymentLinkUrl;
-      pay.textContent = L["pay"] ?? "";
-      pay.hidden = false;
-    }
-    status.textContent = "";
-    box.hidden = false;
+
+      const wa = q<HTMLAnchorElement>("[data-ck-wa]");
+      if (wa) wa.href = `${wa.href.split("?")[0]}?text=${encodeURIComponent((L["message"] ?? "").replace("{code}", v.code))}`;
+
+      // Güneş: girişe kalan gün (Türkiye takvimine göre); geçmiş, bugün ya da geçersiz rezervasyonda yok.
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+      const left = Math.round((Date.parse(v.checkIn) - Date.parse(today)) / 86_400_000);
+      sun.querySelector("strong")!.textContent = String(left);
+      sun.querySelector("span")!.textContent = (left === 1 ? L["day"] : L["days"]) ?? "";
+      sun.hidden = !live || left < 1;
+
+      show("[data-ck-none]", false);
+      show("#voucher", true);
+      show("[data-ck-rest]", true);
+    };
+
+    const load = async () => {
+      // Aynı sekmede başka bir bağlantı açılırsa (yalnız # değişir) önceki sonuç temizlenir.
+      show("#voucher", false);
+      show("[data-ck-rest]", false);
+      show("[data-ck-none]", true);
+      sun.hidden = true;
+      const token = readToken();
+      if (!/^[A-Za-z0-9_-]{20,200}$/.test(token)) return fail("missing");
+      let res: Response;
+      try {
+        res = await fetch("/api/public/v1/reservation-check", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ token, locale: root.dataset["lang"] }),
+          credentials: "omit",
+        });
+        if (res.ok) return draw((await res.json()) as Voucher);
+      } catch {
+        return fail("error");
+      }
+      // 400: biçimi bozuk bağlantı
+      fail(res.status === 404 || res.status === 400 ? "invalid" : "error");
+    };
+    q("[data-ck-print]")!.addEventListener("click", () => window.print());
+    q("[data-ck-copy]")!.addEventListener("click", async (e) => {
+      const b = e.currentTarget as HTMLButtonElement;
+      try {
+        await navigator.clipboard.writeText(location.href);
+        b.textContent = L["copied"] ?? "";
+        setTimeout(() => (b.textContent = L["copy"] ?? ""), 2000);
+      } catch {
+        /* pano izni yok: adres çubuğundan kopyalanabilir */
+      }
+    });
+    window.addEventListener("hashchange", () => void load());
+    void load();
   }
-  document.getElementById("print-btn")?.addEventListener("click", () => window.print());
-  window.addEventListener("hashchange", () => void load());
-  void load();
 </script>

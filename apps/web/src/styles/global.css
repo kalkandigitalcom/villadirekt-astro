@@ -886,12 +886,6 @@ main {
 }
 
 /* Rezervasyon kontrol (voucher) */
-.voucher {
-  max-width: 720px;
-}
-.voucher[hidden] {
-  display: none;
-}
 @media print {
   .site-header,
   .site-footer,
@@ -1662,9 +1656,6 @@ main {
   font-size: 1.15rem;
   border-top: 1px solid var(--border);
   padding-top: 12px;
-}
-.voucher-banner {
-  border-left: 4px solid var(--brand);
 }
 
 /* `hidden` özniteliği, display tanımlayan sınıflara (ör. .btn) rağmen her zaman gizler. */

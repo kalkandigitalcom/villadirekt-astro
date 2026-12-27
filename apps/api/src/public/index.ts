@@ -4,6 +4,8 @@ import {
   OfferRequestSchema,
   PublicReviewSchema,
   ReservationCheckSchema,
+  ReservationLookupSchema,
+  reservationCode,
   PublicQuoteRequestSchema,
   PublicReservationRequestSchema,
 } from "@villa/contracts";
@@ -28,15 +30,19 @@ import {
   villaReviews,
   villas,
 } from "@villa/db/schema";
-import { legalPages, registerPublicContent, villaVisible } from "./content.ts";
+import { legalPages, registerPublicContent, reservedVilla, villaVisible } from "./content.ts";
 import { registerPublicSearch } from "./search.ts";
 import { registerPublicShortStays } from "./short-stays.ts";
 import { registerPublicFavorites } from "./favorites.ts";
-import { createShareLink, resolveShareToken } from "../reservations/share.ts";
+import {
+  createShareLink,
+  resolveShareToken,
+  SHARE_LINK_GRACE_DAYS,
+} from "../reservations/share.ts";
 import { sha256Hex } from "../security/crypto.ts";
 import { voucherData } from "../reservations/voucher.ts";
 import { adminRecipients, enqueueMail } from "../mail/outbox.ts";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { consume, type Limit } from "../auth/rate-limit.ts";
@@ -88,6 +94,13 @@ const PUBLIC_LIMITS = {
     windowSeconds: 3600,
   }),
   inquiryPerIp: (ip: string): Limit => ({ key: `pub:inq:ip:${ip}`, max: 5, windowSeconds: 3600 }),
+  /** Kodlar sıralı olduğundan tahmine karşı: hem bağlantı adresi hem yazılan e-posta/telefon başına sınır. */
+  lookupPerIp: (ip: string): Limit => ({ key: `pub:lookup:ip:${ip}`, max: 10, windowSeconds: 900 }),
+  lookupPerContact: (hash: string): Limit => ({
+    key: `pub:lookup:who:${hash}`,
+    max: 10,
+    windowSeconds: 3600,
+  }),
   checkPerIp: (ip: string): Limit => ({ key: `pub:check:${ip}`, max: 30, windowSeconds: 60 }),
   reviewPerIp: (ip: string): Limit => ({ key: `pub:review:${ip}`, max: 3, windowSeconds: 3600 }),
   icalPerIp: (ip: string): Limit => ({ key: `pub:ical:${ip}`, max: 60, windowSeconds: 60 }),
@@ -666,8 +679,60 @@ export function createPublicApi(services: AdminServices) {
     const input = await parseBody(c, ReservationCheckSchema);
     const reservationId = await resolveShareToken(db, input.token, now());
     const data = reservationId ? await voucherData(db, reservationId, now()) : null;
-    if (!data) throw new AppError("NOT_FOUND", "Bağlantı geçersiz veya süresi dolmuş.");
-    return c.json(data);
+    if (!reservationId || !data)
+      throw new AppError("NOT_FOUND", "Bağlantı geçersiz veya süresi dolmuş.");
+    const villa = await reservedVilla(
+      c.get("services"),
+      reservationId,
+      input.locale ?? data.locale,
+    );
+    return c.json({ ...data, villa });
+  });
+
+  /**
+   * "Rezervasyonum": bağlantısını kaybeden misafir kod + e-posta (ya da telefon) ile yeni kontrol bağlantısı alır.
+   * Kod yok, bilgi eşleşmiyor, süresi geçmiş → hep aynı 404 (hangisi olduğu söylenmez). Süre, bağlantılarınkiyle
+   * aynı: çıkıştan 3 gün sonrası.
+   */
+  app.post("/reservation-lookup", async (c) => {
+    const { db, redis, now } = c.get("services");
+    await consume(redis, PUBLIC_LIMITS.lookupPerIp(ipOf(c)));
+    const input = await parseBody(c, ReservationLookupSchema);
+    const contact = input.contact.toLowerCase();
+    const digits = contact.replace(/\D/g, "").replace(/^0+/, "");
+    await consume(
+      redis,
+      PUBLIC_LIMITS.lookupPerContact(sha256Hex(contact.includes("@") ? contact : digits)),
+    );
+    const fail = () =>
+      new AppError("NOT_FOUND", "Bu bilgilerle eşleşen bir rezervasyon bulunamadı.");
+    const code = reservationCode(input.code);
+    if (!code || input.website) throw fail();
+    const [r] = await db
+      .select({
+        id: reservations.id,
+        email: reservations.email,
+        phone: reservations.phone,
+        checkOut: sql<string>`upper(${reservations.stay})::text`,
+      })
+      .from(reservations)
+      .where(eq(reservations.code, code));
+    const matches =
+      !!r &&
+      (contact.includes("@")
+        ? r.email?.trim().toLowerCase() === contact
+        : digits.length >= 9 && r.phone.replace(/\D/g, "").endsWith(digits));
+    if (!r || !matches) throw fail();
+    const last = new Date(`${r.checkOut}T21:00:00Z`);
+    last.setUTCDate(last.getUTCDate() + SHARE_LINK_GRACE_DAYS);
+    if (last <= now()) throw fail();
+    const token = await createShareLink(db, {
+      reservationId: r.id,
+      checkOut: r.checkOut,
+      actorId: null,
+      now: now(),
+    });
+    return c.json({ token });
   });
 
   registerPublicContent(app);

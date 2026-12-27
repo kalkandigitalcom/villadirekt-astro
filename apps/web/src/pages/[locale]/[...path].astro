@@ -309,7 +309,7 @@ if (site && view.kind !== "unavailable") {
     {view.kind === "shared_list" && <SharedListView data={loaded.data as SharedList} locale={site.locale} />}
     {view.kind === "favorites" && <FavoritesView locale={site.locale} cover={site.pageHeroBackground} />}
     {view.kind === "shared_favorites" && <SharedFavoritesView data={loaded.data as SharedFavorites} locale={site.locale} cover={site.pageHeroBackground} />}
-    {view.kind === "reservation_check" && <CheckView locale={site.locale} justCreated={url.searchParams.get("talep") === "alindi"} />}
+    {view.kind === "reservation_check" && <CheckView site={site} justCreated={url.searchParams.get("talep") === "alindi"} />}
     {view.kind === "not_found" && <NotFoundView locale={site.locale} />}
   </Layout>
 )}

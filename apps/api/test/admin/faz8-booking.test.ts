@@ -171,6 +171,26 @@ describe.skipIf(!hasInfra)("Faz 8.4 — public rezervasyon talebi", () => {
       await expectStatus(await pub("POST", "/reservation-check", { token }), 200),
     );
     expect(voucher.code).toBe(res.code);
+    // Bağlantısını kaybeden misafir: kod + e-posta ya da telefon; yanlış bilgi ayrıntısız 404
+    const lookup = (code: string, contact: string) =>
+      pub("POST", "/reservation-lookup", { code, contact });
+    const found = await json<{ token: string }>(
+      await expectStatus(await lookup(res.code.toLowerCase(), " AYSE@example.com "), 200),
+    );
+    await expectStatus(await pub("POST", "/reservation-check", { token: found.token }), 200);
+    await expectStatus(await lookup(res.code, row!.phone), 200);
+    for (const [code, contact] of [
+      [res.code, "baska@example.com"],
+      ["REZ-2020-0001", "ayse@example.com"],
+      ["abc", "ayse@example.com"],
+      [res.code, row!.phone.slice(-6)],
+    ] as const)
+      expect((await lookup(code, contact)).status, `${code} ${contact}`).toBe(404);
+    // Deneme sınırı: aynı e-posta için saatte 10
+    const tries: number[] = [];
+    for (let i = 0; i < 12; i++)
+      tries.push((await lookup("REZ-2020-0001", "x@example.com")).status);
+    expect(tries.at(-1)).toBe(429);
     const mails = await env.database.db
       .select()
       .from(mailOutbox)

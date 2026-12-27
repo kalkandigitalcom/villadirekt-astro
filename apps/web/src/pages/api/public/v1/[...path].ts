@@ -9,6 +9,7 @@ import { env } from "../../../../lib/env.ts";
  */
 const ALLOWED: { method: string; re: RegExp }[] = [
   { method: "POST", re: /^reservation-check$/ },
+  { method: "POST", re: /^reservation-lookup$/ },
   { method: "POST", re: /^quote$/ },
   { method: "POST", re: /^reservations$/ },
   { method: "POST", re: /^offer-requests$/ },

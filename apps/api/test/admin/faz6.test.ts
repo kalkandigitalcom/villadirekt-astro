@@ -218,7 +218,12 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
       const check = await json<Record<string, unknown>>(
         await expectStatus(await pub("/reservation-check", { token: link![1] }), 200),
       );
-      expect(check).toMatchObject({ code, status: "pending", phone: "***33" });
+      expect(check).toMatchObject({
+        code,
+        status: "pending",
+        phone: "***33",
+        villa: { path: expect.stringContaining("/tr/villa/") as string },
+      });
       expect(JSON.stringify(check)).not.toContain("identity");
       expect((await pub("/reservation-check", { token: "x".repeat(43) })).status).toBe(404);
       // Gönderilmiş davet mailinin bağlantılı yükü silinir

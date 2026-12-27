@@ -143,9 +143,14 @@ test("rezervasyon kontrol: bağlantıdaki token ile voucher görünür (token su
   expect(requests.some((u) => u.includes(url.hash.slice(1)))).toBe(false); // token hiçbir URL'de yok
   expect(js.bytes).toBeLessThan(100 * 1024); // performans bütçesi
   await page.goto(`${url.pathname}#yanlis-token-yanlis-token-yanlis`);
-  await expect(page.getByRole("status")).toContainText("geçersiz");
+  await expect(page.getByRole("status")).toContainText("kod ile yeniden");
   await page.goto(url.pathname);
-  await expect(page.getByRole("status")).toContainText("rezervasyon kodu yok");
+  await expect(page.getByRole("status")).toContainText("Rezervasyon kodunuzu");
+  // Bağlantısız: kod + e-posta/telefon formu; yanlış bilgi uyarısı
+  await page.getByLabel("Rezervasyon kodu").fill("REZ-2020-0001");
+  await page.getByLabel("E-posta veya telefon").fill("yok@example.com");
+  await page.getByRole("button", { name: "Rezervasyonumu göster" }).click();
+  await expect(page.getByRole("alert")).toContainText("bulamadık");
   expect(errors.filter((e) => !e.includes("404"))).toEqual([]);
 });
 
