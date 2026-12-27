@@ -94,5 +94,7 @@ export interface PaymentMethodOption {
   id: string;
   type: string;
   isActive: boolean;
+  /** Yalnız PayPal: ödemenin gönderileceği adres. */
+  paypalEmail?: string | null;
   translations: { locale: string; name: string }[];
 }

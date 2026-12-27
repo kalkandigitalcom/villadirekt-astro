@@ -33,6 +33,8 @@ export const paymentMethodType = pgEnum("payment_method_type", [
 export const paymentMethods = pgTable("payment_methods", {
   id: id(),
   type: paymentMethodType().notNull(),
+  /** Yalnız PayPal: ödemenin gönderileceği PayPal e-posta adresi. */
+  paypalEmail: text(),
   isActive: boolean().notNull().default(true),
   sortOrder: integer().notNull().default(0),
   ...timestamps(),

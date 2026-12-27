@@ -82,6 +82,7 @@ const LABELS: Record<string, string> = {
   allVillasMetaTitle: "Kiralık villalar: SEO başlığı",
   allVillasMetaDescription: "Kiralık villalar: SEO açıklaması",
   // Ödeme hesapları ve kurlar
+  paypalEmail: "PayPal e-posta adresi",
   bankName: "Banka adı",
   accountHolder: "Hesap sahibi",
   iban: "IBAN",

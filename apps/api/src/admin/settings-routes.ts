@@ -325,7 +325,12 @@ export function paymentRoutes(): AdminRouter {
       const m = single(
         await tx
           .insert(paymentMethods)
-          .values({ type: input.type, isActive: input.isActive, sortOrder: input.sortOrder })
+          .values({
+            type: input.type,
+            isActive: input.isActive,
+            sortOrder: input.sortOrder,
+            paypalEmail: input.type === "paypal" ? (input.paypalEmail ?? null) : null,
+          })
           .returning(),
       );
       await tx

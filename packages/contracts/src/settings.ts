@@ -204,6 +204,8 @@ export const LocaleUpdateSchema = z.object({ isEnabled: z.boolean() });
 
 export const PaymentMethodSchema = z.object({
   type: z.enum(["credit_card", "bank_transfer", "western_union", "cash", "paypal"]),
+  /** PayPal hesabının e-postası; ödeme talebi e-postasında misafire yazılır (başka türlerde boş). */
+  paypalEmail: z.email({ error: "Geçerli bir e-posta adresi girin" }).max(254).nullish(),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(1000).default(0),
   translations: z

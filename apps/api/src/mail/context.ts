@@ -1,6 +1,7 @@
 import {
   bankAccounts,
   contactMessages,
+  exchangeRates,
   offerRequests,
   paymentMethods,
   reservations,
@@ -74,7 +75,7 @@ export async function loadReservationView(
   const stay = parseRange(r.stay);
   const [method] = r.paymentMethodId
     ? await db
-        .select({ type: paymentMethods.type })
+        .select({ type: paymentMethods.type, paypalEmail: paymentMethods.paypalEmail })
         .from(paymentMethods)
         .where(eq(paymentMethods.id, r.paymentMethodId))
     : [];
@@ -103,6 +104,19 @@ export async function loadReservationView(
           .from(westernUnionAccounts)
           .where(eq(westernUnionAccounts.isActive, true))
       : [];
+  let paypal: ReservationView["paypal"] = null;
+  if (type === "paypal" && method?.paypalEmail) {
+    const [eur] = await db
+      .select({ rate: exchangeRates.rate })
+      .from(exchangeRates)
+      .where(eq(exchangeRates.currency, "EUR"));
+    const rate = Number(eur?.rate);
+    const due = r.paymentPreference === "full_payment" ? r.totalTryMinor : r.prepaymentTryMinor;
+    paypal = {
+      email: method.paypalEmail,
+      eurMinor: Number.isFinite(rate) && rate > 0 ? Math.round(due / rate) : null,
+    };
+  }
   let shareUrl: string | null = null;
   if (options.withShareLink && options.publicSiteOrigin) {
     const token = await createShareLink(db, {
@@ -131,6 +145,7 @@ export async function loadReservationView(
     paymentPreference: r.paymentPreference,
     bankAccounts: banks,
     westernUnion: wu,
+    paypal,
     shareUrl,
   };
 }

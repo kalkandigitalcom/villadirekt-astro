@@ -272,6 +272,7 @@ describe("mail şablonları", () => {
       { bankName: "Banka", accountHolder: "Şirket", iban: "TR00 0000", currency: "TRY" },
     ],
     westernUnion: [],
+    paypal: null,
     shareUrl: "https://site.example.com/rezervasyon-kontrol#tok",
   };
   const brand = { siteName: "Site", contactEmail: null, contactPhone: null };
@@ -328,6 +329,19 @@ describe("mail şablonları", () => {
     );
     expect(wu.subject).toContain("Western Union");
     expect(wu.text).toContain("Ali Alıcı, Kaş, Türkiye");
+    const pp = renderReservation(
+      "reservation.paypal_details",
+      {
+        ...view,
+        paymentMethod: "paypal",
+        paypal: { email: "odeme@example.com", eurMinor: 105_106 },
+      },
+      "de",
+      brand,
+    );
+    expect(pp.subject).toBe("Zahlungsdaten für PayPal (REZ-2027-0001)");
+    expect(pp.text).toContain("PayPal-Adresse: odeme@example.com");
+    expect(pp.text).toContain("Zu sendender Betrag: 1.051,06 €");
     const full = renderReservation(
       "reservation.received",
       { ...view, paymentPreference: "full_payment" },

@@ -353,8 +353,8 @@ function ReservationPage() {
                             <div>
                               <p className="rd-send-title">Ödeme talebi</p>
                               <p className="rd-send-desc">
-                                Ödeme yöntemine göre ödeme linki veya banka bilgileri e-postayla
-                                gider.
+                                Ödeme yöntemine göre ödeme linki, banka veya PayPal bilgileri
+                                e-postayla gider.
                                 {r.paymentLinkUrl
                                   ? ` Link: ${LINK_STATUS[r.paymentLinkStatus ?? ""] ?? "—"}.`
                                   : ""}

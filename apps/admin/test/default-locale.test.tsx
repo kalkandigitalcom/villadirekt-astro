@@ -31,6 +31,7 @@ describe("ana dil Almanca", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       type: "credit_card",
       isActive: true,
+      paypalEmail: null,
       translations: [
         { locale: "de", name: "Kreditkarte" },
         { locale: "tr", name: "Kart" },

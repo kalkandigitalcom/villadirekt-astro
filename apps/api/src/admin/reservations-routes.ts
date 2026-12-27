@@ -144,7 +144,8 @@ async function enqueueGuestMail(
     | "reservation.payment_link"
     | "reservation.payment_received"
     | "reservation.bank_details"
-    | "reservation.western_union_details",
+    | "reservation.western_union_details"
+    | "reservation.paypal_details",
 ) {
   if (!row.email) return;
   await enqueueMail(tx, {
@@ -986,22 +987,26 @@ export function reservationsRoutes(): AdminRouter {
       if (!current.email) throw new AppError("CONFLICT", "Misafirin e-posta adresi yok.");
       const [method] = current.paymentMethodId
         ? await tx
-            .select({ type: paymentMethods.type })
+            .select({ type: paymentMethods.type, paypalEmail: paymentMethods.paypalEmail })
             .from(paymentMethods)
             .where(eq(paymentMethods.id, current.paymentMethodId))
         : [];
       let template:
         | "reservation.payment_link"
         | "reservation.bank_details"
-        | "reservation.western_union_details";
-      if (method?.type === "credit_card" || method?.type === "paypal") {
-        if (!current.paymentLinkUrl)
+        | "reservation.western_union_details"
+        | "reservation.paypal_details";
+      if (method?.type === "paypal" && !current.paymentLinkUrl) {
+        // Rezervasyona özel link yoksa Ayarlar'daki PayPal adresi gönderilir.
+        if (!method.paypalEmail)
           throw new AppError(
             "CONFLICT",
-            method.type === "paypal"
-              ? "PayPal linki boş — önce “Link ekle” ile PayPal linkini kaydedin."
-              : "Ödeme linki boş — önce link kaydedin.",
+            "PayPal adresi yok — Ayarlar › Ödeme yöntemleri › PayPal'a e-posta adresini girin.",
           );
+        template = "reservation.paypal_details";
+      } else if (method?.type === "credit_card" || method?.type === "paypal") {
+        if (!current.paymentLinkUrl)
+          throw new AppError("CONFLICT", "Ödeme linki boş — önce link kaydedin.");
         template = "reservation.payment_link";
       } else if (method?.type === "bank_transfer") {
         const [bank] = await tx

@@ -759,6 +759,7 @@ function MethodDialog({
   const [f, setF] = useState({
     type: method?.type ?? "bank_transfer",
     isActive: method?.isActive ?? true,
+    paypalEmail: method?.paypalEmail ?? "",
     names: Object.fromEntries((method?.translations ?? []).map((t) => [t.locale, t.name])),
   });
   // Yazılmayan ad, türün o dildeki adıdır: hiçbir dili elle doldurmak gerekmez.
@@ -766,6 +767,7 @@ function MethodDialog({
   const body = () => ({
     type: f.type,
     isActive: f.isActive,
+    paypalEmail: f.type === "paypal" ? f.paypalEmail.trim() || null : null,
     translations: locales
       .map((locale) => ({ locale, name: nameIn(locale).trim() }))
       .filter((t) => t.name),
@@ -798,14 +800,19 @@ function MethodDialog({
         <SelectField
           label="Tür"
           value={f.type}
-          hint={
-            f.type === "paypal"
-              ? "Misafir PayPal'ı seçince rezervasyon sayfasında “Link ekle”ye basıp PayPal linkinizi (ör. https://paypal.me/…) girin; misafire e-postayla gider."
-              : undefined
-          }
           onChange={(e) => setF({ ...f, type: e.target.value })}
           options={Object.entries(PAYMENT_METHOD).map(([value, label]) => ({ value, label }))}
         />
+        {f.type === "paypal" ? (
+          <TextField
+            label="PayPal e-posta adresi"
+            type="email"
+            value={f.paypalEmail}
+            error={m.fieldErrors["paypalEmail"]}
+            hint="Paranın geleceği PayPal hesabı. Rezervasyonda “Ödeme talebi gönder”e basınca bu adres, Euro tutarı ve rezervasyon kodu misafire e-postayla gider."
+            onChange={(e) => setF({ ...f, paypalEmail: e.target.value })}
+          />
+        ) : null}
         {locales.map((l) => (
           <TextField
             key={l}

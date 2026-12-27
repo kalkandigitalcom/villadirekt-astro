@@ -45,6 +45,14 @@ export function formatTry(minor: number, locale: Locale): string {
   return `${sign}TRY ${groups}.${cents}`;
 }
 
+/** Euro tutarı: 45120 → "451,20 €" (tr, de) / "€451.20" (en). */
+export function formatEur(minor: number, locale: Locale): string {
+  const major = String(Math.trunc(minor / 100));
+  const cents = String(minor % 100).padStart(2, "0");
+  const groups = major.replace(/\B(?=(\d{3})+(?!\d))/g, locale === "en" ? "," : ".");
+  return locale === "en" ? `€${groups}.${cents}` : `${groups},${cents} €`;
+}
+
 /** "2027-06-01" → "01.06.2027" (tr, de) / "1 Jun 2027" (en) — saat dilimi dönüşümü YOK. */
 export function formatDate(iso: string, locale: Locale): string {
   const [y, m, d] = iso.split("-");
@@ -236,13 +244,15 @@ export interface ReservationView {
   paymentPreference: "prepayment" | "full_payment";
   bankAccounts: { bankName: string; accountHolder: string; iban: string; currency: string }[];
   westernUnion: { recipientName: string; country: string | null; city: string | null }[];
+  /** PayPal adresi ve şimdi ödenecek tutarın gönderim anındaki kurla Euro karşılığı (kur yoksa null). */
+  paypal: { email: string; eurMinor: number | null } | null;
   shareUrl: string | null;
 }
 
 /**
  * Rezervasyon e-postaları (eski sistemle aynı akış):
  * - received: talep alındı (public talep ve admin oluşturma)
- * - payment_link / bank_details / western_union_details: ödeme talebi (ödeme yöntemine göre)
+ * - payment_link / bank_details / western_union_details / paypal_details: ödeme talebi (ödeme yöntemine göre)
  * - payment_received: "Ödemeniz alındı" (onaya geçişte, önce bu)
  * - confirmed: "Rezervasyonunuz onaylandı" (onaya geçişte, sonra bu)
  * - cancelled: ret veya iptal
@@ -254,7 +264,8 @@ export type ReservationTemplate =
   | "reservation.payment_link"
   | "reservation.payment_received"
   | "reservation.bank_details"
-  | "reservation.western_union_details";
+  | "reservation.western_union_details"
+  | "reservation.paypal_details";
 export const RESERVATION_TEMPLATES: ReservationTemplate[] = [
   "reservation.received",
   "reservation.confirmed",
@@ -263,6 +274,7 @@ export const RESERVATION_TEMPLATES: ReservationTemplate[] = [
   "reservation.payment_received",
   "reservation.bank_details",
   "reservation.western_union_details",
+  "reservation.paypal_details",
 ];
 
 const L = {
@@ -326,6 +338,9 @@ const RES_TEXT: Record<
     wuHead: string;
     cardLater: string;
     paypalLater: string;
+    paypalHead: (code: string) => string;
+    paypalTo: string;
+    paypalAmount: string;
     contactLater: string;
   }
 > = {
@@ -337,6 +352,7 @@ const RES_TEXT: Record<
       "reservation.payment_received": (c) => `Ödemeniz alındı (${c})`,
       "reservation.bank_details": (c) => `Havale / EFT ödeme bilgileri (${c})`,
       "reservation.western_union_details": (c) => `Western Union ödeme bilgileri (${c})`,
+      "reservation.paypal_details": (c) => `PayPal ödeme bilgileri (${c})`,
       "reservation.cancelled": (c) => `Rezervasyonunuz iptal edildi (${c})`,
     },
     intros: {
@@ -347,13 +363,18 @@ const RES_TEXT: Record<
       "reservation.payment_received": "Ödemeniz alındı. Teşekkür ederiz.",
       "reservation.bank_details": "Ödemenizi aşağıdaki bilgilerle yapabilirsiniz.",
       "reservation.western_union_details": "Ödemenizi aşağıdaki bilgilerle yapabilirsiniz.",
+      "reservation.paypal_details": "Ödemenizi PayPal ile yapabilirsiniz.",
       "reservation.cancelled":
         "Rezervasyonunuz iptal edildi. İade ile ilgili bilgi için bizimle iletişime geçebilirsiniz.",
     },
     bankHead: (c) =>
       `Ön ödemeyi aşağıdaki hesaplardan birine, açıklamaya rezervasyon kodunu (${c}) yazarak gönderebilirsiniz:`,
     wuHead: "Western Union ile ödeme bilgileri:",
-    paypalLater: "PayPal ödeme bağlantınız ayrıca gönderilecektir.",
+    paypalLater: "PayPal ödeme bilgileri ayrıca gönderilecektir.",
+    paypalHead: (c) =>
+      `PayPal uygulamasında "Gönder"e girip aşağıdaki adrese ödeme yapın; açıklamaya rezervasyon kodunuzu (${c}) yazın:`,
+    paypalTo: "PayPal adresi",
+    paypalAmount: "Gönderilecek tutar",
     cardLater: "Kartla ödeme bağlantınız ayrıca gönderilecektir.",
     contactLater: "Ödeme bilgileri için sizinle iletişime geçeceğiz.",
   },
@@ -365,6 +386,7 @@ const RES_TEXT: Record<
       "reservation.payment_received": (c) => `Your payment was received (${c})`,
       "reservation.bank_details": (c) => `Bank transfer details (${c})`,
       "reservation.western_union_details": (c) => `Western Union payment details (${c})`,
+      "reservation.paypal_details": (c) => `PayPal payment details (${c})`,
       "reservation.cancelled": (c) => `Your booking was cancelled (${c})`,
     },
     intros: {
@@ -375,13 +397,18 @@ const RES_TEXT: Record<
       "reservation.payment_received": "Your payment was received. Thank you.",
       "reservation.bank_details": "You can make your payment with the details below.",
       "reservation.western_union_details": "You can make your payment with the details below.",
+      "reservation.paypal_details": "You can make your payment with PayPal.",
       "reservation.cancelled":
         "Your booking was cancelled. Please contact us for any refund questions.",
     },
     bankHead: (c) =>
       `Please transfer the prepayment to one of the accounts below with your booking code (${c}) as reference:`,
     wuHead: "Western Union payment details:",
-    paypalLater: "We will send you a PayPal payment link separately.",
+    paypalLater: "We will send you the PayPal payment details separately.",
+    paypalHead: (c) =>
+      `In PayPal, choose "Send" and pay to the address below, adding your booking code (${c}) as a note:`,
+    paypalTo: "PayPal address",
+    paypalAmount: "Amount to send",
     cardLater: "We will send you a secure card payment link separately.",
     contactLater: "We will contact you with payment details.",
   },
@@ -393,6 +420,7 @@ const RES_TEXT: Record<
       "reservation.payment_received": (c) => `Ihre Zahlung ist eingegangen (${c})`,
       "reservation.bank_details": (c) => `Bankverbindung für Ihre Überweisung (${c})`,
       "reservation.western_union_details": (c) => `Zahlungsdaten für Western Union (${c})`,
+      "reservation.paypal_details": (c) => `Zahlungsdaten für PayPal (${c})`,
       "reservation.cancelled": (c) => `Ihre Buchung wurde storniert (${c})`,
     },
     intros: {
@@ -406,13 +434,18 @@ const RES_TEXT: Record<
       "reservation.bank_details": "Sie können Ihre Zahlung mit den folgenden Angaben leisten.",
       "reservation.western_union_details":
         "Sie können Ihre Zahlung mit den folgenden Angaben leisten.",
+      "reservation.paypal_details": "Sie können Ihre Zahlung mit PayPal leisten.",
       "reservation.cancelled":
         "Ihre Buchung wurde storniert. Bei Fragen zur Erstattung kontaktieren Sie uns bitte.",
     },
     bankHead: (c) =>
       `Bitte überweisen Sie die Anzahlung auf eines der folgenden Konten und geben Sie Ihren Buchungscode (${c}) als Verwendungszweck an:`,
     wuHead: "Zahlungsdaten für Western Union:",
-    paypalLater: "Den PayPal-Zahlungslink senden wir Ihnen separat.",
+    paypalLater: "Die PayPal-Zahlungsdaten senden wir Ihnen separat.",
+    paypalHead: (c) =>
+      `Wählen Sie in PayPal „Senden“ und zahlen Sie an die folgende Adresse; geben Sie Ihren Buchungscode (${c}) als Mitteilung an:`,
+    paypalTo: "PayPal-Adresse",
+    paypalAmount: "Zu sendender Betrag",
     cardLater: "Den sicheren Link zur Kartenzahlung senden wir Ihnen separat.",
     contactLater: "Wir kontaktieren Sie mit den Zahlungsdetails.",
   },
@@ -472,6 +505,17 @@ function paymentInstructions(r: ReservationView, l: Locale): { html: string; tex
   return { html: para(msg), text: msg };
 }
 
+/** PayPal ödeme talebi: adres, Euro tutarı (PayPal TL göndermez) ve açıklamaya yazılacak kod. */
+function paypalInstructions(r: ReservationView, l: Locale): { html: string; text: string } {
+  const x = RES_TEXT[l];
+  if (!r.paypal) return { html: para(x.contactLater), text: x.contactLater };
+  const items: [string, string][] = [[x.paypalTo, r.paypal.email]];
+  if (r.paypal.eurMinor !== null) items.push([x.paypalAmount, formatEur(r.paypal.eurMinor, l)]);
+  const head = x.paypalHead(r.code);
+  const list = rows(items);
+  return { html: para(head) + list.html, text: `${head}\n${list.text}` };
+}
+
 export function renderReservation(
   template: ReservationTemplate,
   r: ReservationView,
@@ -490,6 +534,9 @@ export function renderReservation(
     case "reservation.bank_details":
     case "reservation.western_union_details":
       extra = paymentInstructions(r, locale);
+      break;
+    case "reservation.paypal_details":
+      extra = paypalInstructions(r, locale);
       break;
     case "reservation.payment_link":
       cta = r.paymentLinkUrl ? [t.pay, r.paymentLinkUrl] : cta;
