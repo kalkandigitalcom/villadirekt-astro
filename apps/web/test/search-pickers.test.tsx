@@ -125,6 +125,21 @@ describe("GuestsPicker", () => {
 });
 
 describe("AdvancedPicker", () => {
+  it("adresteki seçimlerle açılır (liste ve arama sayfaları)", () => {
+    const { container } = render(
+      <AdvancedPicker
+        locale="tr"
+        features={[{ id: "f1", name: "Jakuzi" }]}
+        selected={{ flex: true, pools: ["childPool"], features: ["f1"] }}
+      />,
+    );
+    const sent = [...container.querySelectorAll<HTMLInputElement>("input[type=hidden]")]
+      .filter((x) => !x.disabled)
+      .map((x) => `${x.name}=${x.value}`);
+    expect(sent).toEqual(["flex=1", "childPool=1", "features=f1"]);
+    expect(container.querySelector(".pk-count")?.textContent).toBe("3");
+  });
+
   it("ayar düğmesi: esnek tarih, havuz ve özellikler; pencere kapansa da forma gider", () => {
     const features = [
       { id: "11111111-1111-4111-8111-111111111111", name: "Jakuzi" },

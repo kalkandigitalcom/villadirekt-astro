@@ -742,25 +742,27 @@ export function GuestsPicker(props: GuestsProps) {
   );
 }
 
-const POOL_FLAGS = ["heatedPool", "shelteredPool", "childPool", "indoorPool"] as const;
-type PoolFlag = (typeof POOL_FLAGS)[number];
+export const POOL_FLAGS = ["heatedPool", "shelteredPool", "childPool", "indoorPool"] as const;
+export type PoolFlag = (typeof POOL_FLAGS)[number];
 
 interface AdvancedProps {
   locale: string;
   features: { id: string; name: string }[];
+  /** Adresteki seçimler (liste ve arama sayfaları). */
+  selected?: { flex: boolean; pools: PoolFlag[]; features: string[] } | undefined;
 }
 
 /**
  * Vitrin çubuğundaki ayar düğmesi: gelişmiş arama penceresi (esnek tarih ±3 gün, havuz seçenekleri, özellikler).
  * Seçimler pencere kapansa da gizli alanlarla forma gider; düğmede seçili sayı görünür.
  */
-export function AdvancedPicker({ locale, features }: AdvancedProps) {
+export function AdvancedPicker({ locale, features, selected }: AdvancedProps) {
   const L = t(locale);
   const id = useId();
   const pop = usePopover();
-  const [flex, setFlex] = useState(false);
-  const [pools, setPools] = useState<PoolFlag[]>([]);
-  const [feats, setFeats] = useState<string[]>([]);
+  const [flex, setFlex] = useState(selected?.flex ?? false);
+  const [pools, setPools] = useState<PoolFlag[]>(selected?.pools ?? []);
+  const [feats, setFeats] = useState<string[]>(selected?.features ?? []);
   const count = (flex ? 1 : 0) + pools.length + feats.length;
   const toggle = <T,>(list: T[], v: T, on: boolean) =>
     on ? [...list, v] : list.filter((x) => x !== v);

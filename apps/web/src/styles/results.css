@@ -1,0 +1,586 @@
+/* Villa listesi sayfaları: kiralık villalar, arama, bölge, villa tipi. Renkler logodan. */
+.ls-head {
+  --dock: 50px;
+  position: relative;
+  color: #fff;
+}
+.ls-photo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(90% 160% at 88% 100%, #2a7db2, var(--brand) 38%, var(--deep) 82%);
+}
+.ls-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ls-photo:has(img)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(15 47 74 / 0.86), rgb(15 47 74 / 0.5) 55%, rgb(15 47 74 / 0.18)),
+    linear-gradient(0deg, rgb(15 47 74 / 0.4), transparent 50%);
+}
+.ls-inner {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  min-height: 330px;
+  padding-top: 56px;
+  overflow: clip;
+}
+.ls-words {
+  min-width: 0;
+  padding-bottom: calc(var(--dock) + 40px);
+}
+.ls-words h1 {
+  max-width: 22ch;
+  margin: 10px 0 0;
+  color: #fff;
+  font-size: clamp(2.3rem, 4.6vw, 3.9rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.ls-words .breadcrumb :is(ol, a, span) {
+  color: rgb(255 255 255 / 0.9);
+}
+.ls-words .breadcrumb [aria-current="page"] {
+  color: #fff;
+}
+.ls-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ls-links a {
+  display: inline-block;
+  padding: 4px 0;
+  color: #fff;
+  font-weight: 600;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.ls-links a:hover {
+  color: var(--accent);
+}
+/* Güneş: villa sayısını taşır, altı arama çubuğunun arkasında kalır. */
+.ls-sun {
+  flex: none;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 232px;
+  height: 232px;
+  margin: 0 36px -38px 0;
+  padding-bottom: 62px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow:
+    0 0 0 18px rgb(247 213 19 / 0.24),
+    0 0 0 42px rgb(247 213 19 / 0.12);
+  color: var(--accent-ink);
+  line-height: 1;
+}
+.ls-sun strong {
+  font-size: 4.2rem;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.ls-sun span {
+  max-width: 9em;
+  margin-top: 6px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Arama çubuğu (anasayfadakiyle aynı) */
+.ls-search {
+  --dock: 50px;
+}
+.ls-fold {
+  display: none;
+}
+
+/* Tek dokunuşluk villa tipleri */
+.ls-types {
+  margin-top: 22px;
+}
+.ls-types ul {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 4px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+.ls-types ul::-webkit-scrollbar {
+  display: none;
+}
+.ls-types a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--mist);
+  color: var(--deep);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ls-types a:hover {
+  background: #cfe6f4;
+}
+.ls-types a.is-on {
+  background: var(--deep);
+  color: #fff;
+}
+.ls-types svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (min-width: 901px) {
+  .ls-types ul {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* Sonuçlar */
+.ls-body {
+  padding-top: 30px;
+  padding-bottom: 88px;
+}
+.ls-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.ls-chosen a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 10px 0 16px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #b9d3e4;
+  color: var(--deep);
+  font-size: 0.93rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ls-chosen svg {
+  width: 20px;
+  height: 20px;
+  padding: 1px;
+  border-radius: 50%;
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.ls-chosen a:hover svg {
+  background: var(--deep);
+  stroke: #fff;
+}
+.ls-chosen .ls-clear {
+  padding: 0 10px;
+  background: none;
+  box-shadow: none;
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ls-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ls-tools p {
+  margin: 0;
+  color: var(--deep);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ls-tools .sx-sort > summary {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  box-shadow: inset 0 0 0 1.5px #b9d3e4;
+  color: var(--deep);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.ls-tools .sx-sort > summary:hover,
+.ls-tools .sx-sort[open] > summary {
+  background: var(--mist);
+}
+.ls-tools .sx-sort ul {
+  min-width: 300px;
+  padding: 8px;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 22px 50px rgb(15 47 74 / 0.22);
+}
+.ls-tools .sx-sort a {
+  padding: 11px 14px;
+  border-radius: 12px;
+  color: var(--deep);
+  font-size: 0.95rem;
+}
+.ls-tools .sx-sort a:hover {
+  background: var(--mist);
+}
+.ls-tools .sx-sort a[aria-current] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.ls-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.ls-grid {
+  margin-top: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 28px;
+}
+
+/* Sayfalar */
+.ls-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 18px 40px;
+  margin-top: 52px;
+}
+.ls-pager .sx-pages {
+  margin: 0;
+}
+.ls-pager .sx-pages :is(a, span) {
+  min-width: 44px;
+  padding: 10px 14px;
+  color: var(--deep);
+  font-weight: 600;
+}
+.ls-pager .sx-pages a:hover {
+  background: var(--mist);
+}
+.ls-pager .sx-pages a[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.ls-pager .sx-pages span[aria-disabled="true"] {
+  color: #6f8291;
+  font-weight: 500;
+}
+.ls-pager .sx-sizes > div {
+  border: 0;
+  background: var(--mist);
+}
+.ls-pager .sx-sizes a {
+  min-width: 44px;
+  padding: 8px 10px;
+  color: var(--deep);
+}
+.ls-pager .sx-sizes a:hover {
+  background: #cfe6f4;
+}
+.ls-pager .sx-sizes a[aria-current="page"] {
+  background: var(--deep);
+  color: #fff;
+}
+
+/* Esnek tarih sonuçları */
+.ls-flex {
+  margin-top: 64px;
+}
+.ls-flex h2,
+.ls-about h2,
+.ls-empty h2 {
+  margin: 0;
+  color: var(--deep);
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.ls-flex > p {
+  max-width: 68ch;
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+.ls-flex > p strong {
+  color: var(--deep);
+}
+
+/* Sayfa metni */
+.ls-about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 24px 48px;
+  align-items: start;
+  margin-top: 76px;
+  padding: 44px 48px;
+  border-radius: 28px;
+  background: var(--mist);
+}
+.ls-about h2 {
+  overflow-wrap: break-word;
+}
+.ls-about .prose {
+  max-width: 70ch;
+  color: #28455c;
+}
+.ls-about .prose > :first-child {
+  margin-top: 0;
+}
+.ls-about .prose > :last-child {
+  margin-bottom: 0;
+}
+
+/* Sonuç yok */
+.ls-empty {
+  display: grid;
+  justify-items: center;
+  padding: 40px 16px 24px;
+  text-align: center;
+}
+.ls-empty svg {
+  width: 200px;
+}
+.ls-empty circle {
+  fill: var(--accent);
+}
+.ls-empty path {
+  fill: #3590cb;
+}
+.ls-empty h2 {
+  margin-top: 18px;
+}
+.ls-empty p {
+  max-width: 52ch;
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+.ls-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  margin-top: 22px;
+  padding: 0 28px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.ls-all:hover {
+  background: var(--accent-strong);
+}
+
+@media (max-width: 900px) {
+  .ls-head,
+  .ls-search {
+    --dock: 32px;
+  }
+  .ls-inner {
+    gap: 12px;
+    min-height: 236px;
+    padding-top: 40px;
+  }
+  .ls-words {
+    padding-bottom: calc(var(--dock) + 28px);
+  }
+  .ls-words h1 {
+    font-size: clamp(1.9rem, 8vw, 3rem);
+  }
+  .ls-links ul {
+    gap: 0 16px;
+    margin-top: 10px;
+  }
+  .ls-sun {
+    width: 124px;
+    height: 124px;
+    margin: 0 4px -22px 0;
+    padding-bottom: 38px;
+    box-shadow:
+      0 0 0 9px rgb(247 213 19 / 0.24),
+      0 0 0 20px rgb(247 213 19 / 0.12);
+  }
+  .ls-sun strong {
+    font-size: 2.1rem;
+  }
+  .ls-sun span {
+    margin-top: 2px;
+    font-size: 0.86rem;
+  }
+  /* Çubuk tek düğmeye katlanır (betik kapalıysa açık durur). */
+  @media (scripting: enabled) {
+    .ls-fold {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      min-height: 66px;
+      padding: 9px 18px 9px 10px;
+      border: 0;
+      border-radius: 24px;
+      background: #fff;
+      box-shadow: 0 18px 40px rgb(15 47 74 / 0.22);
+      color: var(--deep);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+    .ls-fold svg {
+      box-sizing: border-box;
+      flex: none;
+      width: 48px;
+      height: 48px;
+      padding: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .ls-fold .ls-caret {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      background: none;
+    }
+    .is-open .ls-caret {
+      transform: rotate(180deg);
+    }
+    .ls-fold span {
+      display: grid;
+      flex: 1;
+      min-width: 0;
+      line-height: 1.3;
+    }
+    .ls-fold strong {
+      font-size: 1.05rem;
+    }
+    .ls-fold small {
+      overflow: hidden;
+      color: #4c6579;
+      font-size: 0.9rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ls-bar {
+      display: none;
+      margin-top: 10px;
+    }
+    .is-open .ls-bar {
+      display: block;
+    }
+  }
+  .ls-about {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 52px;
+    padding: 28px 22px;
+  }
+}
+@media (max-width: 560px) {
+  /* Dar ekranda sayfanın adı zaten hemen altta yazıyor. */
+  .ls-words .breadcrumb li:last-child {
+    display: none;
+  }
+  .ls-body {
+    padding-top: 22px;
+  }
+  .ls-tools {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .ls-tools .sx-sort,
+  .ls-tools .sx-sort > summary {
+    width: 100%;
+  }
+  .ls-tools .sx-sort > summary svg {
+    margin-left: auto;
+  }
+  .ls-tools .sx-sort ul {
+    left: 0;
+  }
+  .ls-pager .sx-pages :is(a, span) {
+    min-width: 40px;
+    padding: 9px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ls-sun {
+    animation: ls-rise 1.1s 0.1s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+  }
+  .ls-words h1 {
+    animation: ls-title 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .ls-types a,
+  .ls-chosen svg {
+    transition:
+      background 0.2s ease,
+      color 0.2s ease,
+      stroke 0.2s ease;
+  }
+  .ls-fold svg {
+    transition: transform 0.3s ease;
+  }
+  .is-open .ls-bar {
+    animation: ls-title 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .ls-empty circle {
+    animation: ls-peek 3.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes ls-rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes ls-title {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+@keyframes ls-peek {
+  from {
+    transform: translateY(16px);
+  }
+}

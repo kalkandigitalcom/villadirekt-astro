@@ -1,0 +1,82 @@
+---
+import { sitePath } from "@villa/domain";
+import type { SearchApplied, SearchFilters } from "../lib/api.ts";
+import { fill, formatShortDate, t } from "../lib/i18n.ts";
+import { searchHref } from "../lib/search.ts";
+import Icon from "./Icon.astro";
+/** Kartların üstündeki satır: kaç villa gösterildiği, sıralama ve (aramada) tek tek kaldırılabilen seçimler. */
+interface Props {
+  locale: string;
+  applied: SearchApplied;
+  filters: SearchFilters | null;
+  /** Sıralama bağlantılarının sayfası. */
+  base: string;
+  page: number;
+  perPage: number;
+  total: number;
+  /** Seçimler listelensin mi (yalnız arama sayfası). */
+  chosen?: boolean;
+}
+const { locale, applied: a, filters, base, page, perPage, total, chosen = false } = Astro.props;
+const L = t(locale);
+const search = sitePath(locale, "search");
+const sorts: [SearchApplied["sort"], string][] = [
+  ["recommended", L.sxSortSmart],
+  ["price_asc", L.sxSortPriceAsc],
+  ["price_desc", L.sxSortPriceDesc],
+  ["capacity_asc", L.sxSortCapAsc],
+  ["capacity_desc", L.sxSortCapDesc],
+];
+const without = (label: string, next: Partial<SearchApplied>) => ({ label, href: searchHref(search, { ...a, ...next }) });
+const chips = !chosen ? [] : [
+  ...a.regions.map((r) => without(r.name, { region: null, regions: a.regions.filter((x) => x.slug !== r.slug) })),
+  ...a.types.map((x) => without(x.name, { type: null, types: a.types.filter((y) => y.slug !== x.slug) })),
+  ...(a.checkIn && a.checkOut ? [without(`${formatShortDate(a.checkIn, locale)} – ${formatShortDate(a.checkOut, locale)}`, { checkIn: null, checkOut: null, flex: false })] : []),
+  ...(a.guests ? [without(fill(L.guestsCount, { n: a.guests }), { guests: null, children: 0 })] : []),
+  ...(a.flex ? [without(L.flexDates, { flex: false })] : []),
+  ...(a.bedrooms !== null ? [without(fill(L.lsBedrooms, { n: a.bedrooms }), { bedrooms: null })] : []),
+  ...(a.priceMin !== null || a.priceMax !== null ? [without(`${L.nightlyPrice}: ${a.priceMin ?? 0} – ${a.priceMax ?? "…"}`, { priceMin: null, priceMax: null })] : []),
+  ...(["heatedPool", "shelteredPool", "childPool", "indoorPool"] as const).filter((k) => a[k]).map((k) => without(L[k], { [k]: false })),
+  ...a.features.map((id) => without(filters?.features.find((f) => f.id === id)?.name ?? L.features, { features: a.features.filter((x) => x !== id) })),
+];
+---
+
+{chips.length > 0 && (
+  <div class="ls-chosen" role="group" aria-label={L.lsChosen}>
+    {chips.map((c) => (
+      <a href={c.href} aria-label={fill(L.lsRemove, { x: c.label })}>
+        {c.label}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+      </a>
+    ))}
+    <a class="ls-clear" href={sitePath(locale, "all_villas")}>{L.clearFilters}</a>
+  </div>
+)}
+{total > 0 && (
+  <div class="ls-tools">
+    <p>{total <= perPage ? `${total} ${L.sxVillaCount}` : fill(L.lsShown, { a: (page - 1) * perPage + 1, b: Math.min(page * perPage, total), n: total.toLocaleString(locale) })}</p>
+    <details class="sx-sort">
+      <summary><span class="muted">{L.sxSortLabel}</span> {sorts.find(([k]) => k === a.sort)?.[1]} <Icon name="chevron-down" size={14} /></summary>
+      <ul>
+        {sorts.map(([k, label]) => (
+          <li><a aria-current={k === a.sort ? "true" : undefined} href={searchHref(base, a, { sort: k })}>{label}</a></li>
+        ))}
+      </ul>
+    </details>
+  </div>
+)}
+
+<script>
+  // Sıralama listesi dışarı basınca ve Esc ile kapanır.
+  const sort = document.querySelector<HTMLDetailsElement>(".ls-tools .sx-sort");
+  if (sort) {
+    document.addEventListener("click", (e) => {
+      if (!sort.contains(e.target as Node)) sort.open = false;
+    });
+    sort.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      sort.open = false;
+      sort.querySelector("summary")?.focus();
+    });
+  }
+</script>

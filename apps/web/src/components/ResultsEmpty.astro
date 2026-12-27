@@ -1,0 +1,18 @@
+---
+import { sitePath } from "@villa/domain";
+import { t } from "../lib/i18n.ts";
+/** Sonuç yok: ufkun altında kalan güneş ve tüm villalara dönüş. */
+interface Props { locale: string; text: string }
+const { locale, text } = Astro.props;
+const L = t(locale);
+---
+
+<div class="ls-empty">
+  <svg viewBox="0 0 160 70" aria-hidden="true">
+    <circle cx="80" cy="52" r="30" />
+    <path d="M10 52q12-9 24 0t24 0 24 0 24 0 24 0 24 0v18H10z" />
+  </svg>
+  <h2>{L.sxEmptyLead} {L.sxEmptyAccent}</h2>
+  <p>{text}</p>
+  <a class="ls-all" href={sitePath(locale, "all_villas")}>{L.sxShowAll}</a>
+</div>

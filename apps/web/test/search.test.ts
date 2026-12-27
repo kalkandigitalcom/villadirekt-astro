@@ -3,7 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchApplied } from "../src/lib/api.ts";
 import { loadPage } from "../src/lib/load.ts";
 import { resolveView } from "../src/lib/router.ts";
-import { apiSearchParams, pageWindow, searchQuery, stayQuery } from "../src/lib/search.ts";
+import {
+  apiSearchParams,
+  EMPTY_SEARCH,
+  pageWindow,
+  searchQuery,
+  stayQuery,
+  typeHref,
+} from "../src/lib/search.ts";
 import { formatTry } from "../src/lib/i18n.ts";
 
 /** Arama sayfası: adres, kanonik sorgu, API'ye giden parametreler, önbellek politikası (sahte API). */
@@ -204,5 +211,30 @@ describe("arama sayfası yükleme", () => {
     expect(await loadPage("tr", "kiralik-villalar", all("?page=2"), undefined)).toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("hızlı villa tipi bağlantısı", () => {
+  const paths = {
+    search: "/tr/arama",
+    all: "/tr/kiralik-villalar",
+    type: (x: string) => `/tr/t/${x}`,
+  };
+  const luks = { slug: "luks", name: "Lüks" };
+  const balayi = { slug: "balayi", name: "Balayı" };
+  it("tek ölçüt tipse tip sayfasına, başka ölçüt varsa aramaya gider; seçiliye basınca kalkar", () => {
+    expect(typeHref(paths, EMPTY_SEARCH, luks)).toBe("/tr/t/luks");
+    expect(typeHref(paths, { ...EMPTY_SEARCH, guests: 4, types: [balayi] }, luks)).toBe(
+      "/tr/arama?guests=4&type=luks",
+    );
+    expect(typeHref(paths, { ...EMPTY_SEARCH, guests: 4, types: [luks] }, luks)).toBe(
+      "/tr/arama?guests=4",
+    );
+    expect(typeHref(paths, { ...EMPTY_SEARCH, types: [luks], sort: "price_asc" }, luks)).toBe(
+      "/tr/kiralik-villalar?sort=price_asc",
+    );
+    expect(typeHref(paths, { ...EMPTY_SEARCH, sort: "price_asc" }, luks)).toBe(
+      "/tr/arama?type=luks&sort=price_asc",
+    );
   });
 });

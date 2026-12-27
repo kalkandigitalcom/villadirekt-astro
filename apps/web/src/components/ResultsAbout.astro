@@ -1,0 +1,14 @@
+---
+import { fill, t } from "../lib/i18n.ts";
+/** Sayfa metni (bölge, villa tipi veya kiralık villalar): kartların altında, solda başlık sağda yazı. */
+interface Props { locale: string; name: string; text: string; heading?: string }
+const { locale, name, text, heading } = Astro.props;
+const paras = text.split(/\n{2,}/).filter((p) => p.trim());
+---
+
+{paras.length > 0 && (
+  <section class="ls-about">
+    <h2>{heading ?? fill(t(locale).lsAbout, { name })}</h2>
+    <div class="prose">{paras.map((p) => <p>{p}</p>)}</div>
+  </section>
+)}

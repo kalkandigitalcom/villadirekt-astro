@@ -1,8 +1,8 @@
 ---
 import { sitePath } from "@villa/domain";
-import type { SearchFilters } from "../lib/api.ts";
+import type { SearchApplied, SearchFilters } from "../lib/api.ts";
 import { t } from "../lib/i18n.ts";
-import { AdvancedPicker, DateRangePicker, GuestsPicker, RegionPicker, TypePicker } from "../islands/search/pickers.tsx";
+import { AdvancedPicker, DateRangePicker, GuestsPicker, POOL_FLAGS, RegionPicker, TypePicker } from "../islands/search/pickers.tsx";
 /**
  * Vitrindeki arama çubuğu (GET formu): Bölge ve Villa tipi (çoklu; yalnız villası olanlar; hiç yoksa alan yine görünür, listede
  * "seçenek yok" yazar — dilden dile çubuk düzeni değişmesin) · Tarihler (alana basınca açılan
@@ -13,19 +13,27 @@ interface Props {
   locale: string;
   filters: SearchFilters;
   today: string;
+  /** Liste ve arama sayfalarında adresteki ölçütlerle dolu gelir (güneş orada sayfa başlığındadır). */
+  applied?: SearchApplied | null;
 }
-const { locale, filters, today } = Astro.props;
+const { locale, filters, today, applied: a = null } = Astro.props;
 const L = t(locale);
 const action = sitePath(locale, "search");
 ---
 
-<span class="hs-sun" aria-hidden="true"></span>
+{!a && <span class="hs-sun" aria-hidden="true"></span>}
 <form class="search-bar" data-hero-search method="get" action={action} role="search" aria-label={L.search}>
-  <RegionPicker client:load locale={locale} regions={filters.regions} />
-  <TypePicker client:load locale={locale} types={filters.types} />
-  <DateRangePicker client:load locale={locale} today={today} />
-  <GuestsPicker client:load locale={locale} />
-  <AdvancedPicker client:load locale={locale} features={filters.features} />
+  <RegionPicker client:load locale={locale} regions={filters.regions} selected={a?.regions.map((r) => r.slug) ?? []} />
+  <TypePicker client:load locale={locale} types={filters.types} selected={a?.types?.map((x) => x.slug) ?? []} />
+  <DateRangePicker client:load locale={locale} today={today} checkIn={a?.checkIn ?? null} checkOut={a?.checkOut ?? null} />
+  <GuestsPicker client:load locale={locale} guests={a?.guests ?? null} kids={a?.children ?? 0} />
+  <AdvancedPicker client:load locale={locale} features={filters.features} selected={a ? { flex: !!a.flex, pools: POOL_FLAGS.filter((k) => a[k]), features: a.features } : undefined} />
+  {/* Çubukta olmayan (adresten gelen) ölçütler korunur. */}
+  {a && a.bedrooms !== null && <input type="hidden" name="bedrooms" value={a.bedrooms} />}
+  {a && a.priceMin !== null && <input type="hidden" name="priceMin" value={a.priceMin} />}
+  {a && a.priceMax !== null && <input type="hidden" name="priceMax" value={a.priceMax} />}
+  {a && a.sort !== "recommended" && <input type="hidden" name="sort" value={a.sort} />}
+  {a?.pageSize && a.pageSize !== 12 && <input type="hidden" name="pageSize" value={a.pageSize} />}
   <button class="sb-submit" type="submit">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
     <span>{L.searchVillas}</span>
