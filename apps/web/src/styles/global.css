@@ -98,72 +98,6 @@ h1 {
   flex: none;
 }
 
-/* Vitrin: tam genişlik görsel, ortada büyük başlık, alt kenara oturan arama çubuğu */
-.hero {
-  position: relative;
-  color: #fff;
-}
-.hero-media {
-  position: absolute;
-  inset: 0;
-  background: var(--deep);
-  overflow: hidden;
-}
-.hero.has-search .hero-media {
-  bottom: 52px;
-}
-.hero-media img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.hero .shade {
-  position: absolute;
-  inset: 0;
-  background: #000;
-}
-.hero-inner {
-  position: relative;
-  min-height: min(48vh, 480px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding-top: 56px;
-  padding-bottom: 56px;
-}
-.hero.has-search .hero-inner {
-  padding-bottom: 100px;
-}
-.hero h1 {
-  color: #fff;
-  max-width: 16ch;
-  margin: 0;
-  font-size: clamp(2.4rem, 6.4vw, 5rem);
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -0.035em;
-  text-shadow: 0 2px 24px rgb(0 0 0 / 0.25);
-}
-.hero-inner > p {
-  margin: 18px 0 0;
-  font-size: clamp(1.05rem, 1.8vw, 1.4rem);
-  opacity: 0.95;
-}
-.hero-inner .badge {
-  margin-bottom: 14px;
-}
-.hero-inner .actions {
-  justify-content: center;
-}
-.hero-search {
-  position: relative;
-  margin-top: -52px;
-}
-
 /* Vitrin arama çubuğu */
 .search-bar {
   display: flex;
@@ -637,15 +571,6 @@ h1 {
   .pk-bar.pk-guests .pk-people {
     left: 0;
     width: auto;
-  }
-  .hero.has-search .hero-media {
-    bottom: 160px;
-  }
-  .hero-search {
-    margin-top: -160px;
-  }
-  .hero.has-search .hero-inner {
-    padding-bottom: 200px;
   }
 }
 .badge {

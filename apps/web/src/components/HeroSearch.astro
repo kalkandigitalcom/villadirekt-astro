@@ -7,6 +7,7 @@ import { AdvancedPicker, DateRangePicker, GuestsPicker, RegionPicker, TypePicker
  * Vitrindeki arama çubuğu (GET formu): Bölge ve Villa tipi (çoklu; yalnız villası olanlar; hiç yoksa alan yine görünür, listede
  * "seçenek yok" yazar — dilden dile çubuk düzeni değişmesin) · Tarihler (alana basınca açılan
  * takvim) · Kişi · gelişmiş arama (ayar düğmesi: esnek tarih, havuz, özellikler) · Villa ara. Bölge ve tarih küçük React adaları.
+ * Çubuğun arkasından doğan güneş sıradaki boş alanı gösterir; alanın üstüne gelince oraya kayar (yalnız geniş ekran).
  */
 interface Props {
   locale: string;
@@ -18,7 +19,8 @@ const L = t(locale);
 const action = sitePath(locale, "search");
 ---
 
-<form class="search-bar" method="get" action={action} role="search" aria-label={L.search}>
+<span class="hs-sun" aria-hidden="true"></span>
+<form class="search-bar" data-hero-search method="get" action={action} role="search" aria-label={L.search}>
   <RegionPicker client:load locale={locale} regions={filters.regions} />
   <TypePicker client:load locale={locale} types={filters.types} />
   <DateRangePicker client:load locale={locale} today={today} />
@@ -29,3 +31,37 @@ const action = sitePath(locale, "search");
     <span>{L.searchVillas}</span>
   </button>
 </form>
+
+<script>
+  for (const bar of document.querySelectorAll<HTMLElement>("[data-hero-search]")) {
+    const box = bar.parentElement!;
+    // Alanlar React ile yeniden çizilebildiği için her seferinde yeniden bulunur.
+    const fields = () => [...bar.querySelectorAll<HTMLElement>(".sb-field")];
+    const submit = bar.querySelector<HTMLElement>(".sb-submit")!;
+    const shine = (el: Element) => {
+      const a = el.getBoundingClientRect();
+      box.style.setProperty("--sun-x", `${Math.round(a.left + a.width / 2 - box.getBoundingClientRect().left)}px`);
+      box.classList.add("is-sunny");
+    };
+    // Açık alan, yoksa sıradaki boş alan (villa tipi atlanabilir), hepsi doluysa "Villa ara".
+    const next = () => {
+      const all = fields();
+      const open = all.find((f) => f.classList.contains("rp-field") || f.getAttribute("aria-expanded") === "true");
+      const empty = all.filter((_, i) => i !== 1).find((f) => f.querySelector(".sb-val.is-empty"));
+      shine(open ?? empty ?? submit);
+    };
+    bar.addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const hit = (e.target as Element).closest(".sb-field, .sb-submit");
+      if (hit) shine(hit);
+    });
+    bar.addEventListener("pointerleave", next);
+    let frame = 0;
+    new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(next);
+    }).observe(bar, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "aria-expanded"] });
+    addEventListener("resize", next);
+    next();
+  }
+</script>
