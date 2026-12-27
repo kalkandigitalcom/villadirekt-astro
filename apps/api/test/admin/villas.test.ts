@@ -135,7 +135,7 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
   it("giriş/çıkış saati: SS:DD kaydedilir, hatalı biçim 400, boş metin null", async () => {
     const v = await createVilla(editor, "Saat Villa", region);
     let d = await detail(v.id);
-    expect(d["checkInTime"]).toBeNull();
+    expect([d["checkInTime"], d["checkOutTime"]]).toEqual(["16:00", "10:00"]); // yeni villada hazır
     await expectStatus(
       await editor.client.put(
         `/villas/${v.id}`,

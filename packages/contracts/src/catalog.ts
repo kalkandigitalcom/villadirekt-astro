@@ -19,6 +19,10 @@ const uuid = z.uuid();
 const coordinate = (limit: number) => z.number().min(-limit).max(limit).nullable().optional();
 
 /** Takvim günü (YYYY-MM-DD). Fiyat dönemleri arayüzde "ilk gece – son gece" olarak girilir (son gece dahil). */
+/** Yeni villanın ve saati girilmemiş villa formunun hazır saatleri. */
+export const DEFAULT_CHECK_IN_TIME = "16:00";
+export const DEFAULT_CHECK_OUT_TIME = "10:00";
+
 export const CalendarDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-AA-GG biçiminde olmalı");

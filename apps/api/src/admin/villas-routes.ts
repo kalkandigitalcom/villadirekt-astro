@@ -1,4 +1,6 @@
 import {
+  DEFAULT_CHECK_IN_TIME,
+  DEFAULT_CHECK_OUT_TIME,
   storedBathrooms,
   storedBedrooms,
   VillaCreateSchema,
@@ -623,7 +625,13 @@ export function villasRoutes(): AdminRouter {
       const created = single(
         await tx
           .insert(villas)
-          .values({ realTitle: input.realTitle, regionId: input.regionId, isActive: false })
+          .values({
+            realTitle: input.realTitle,
+            regionId: input.regionId,
+            isActive: false,
+            checkInTime: DEFAULT_CHECK_IN_TIME,
+            checkOutTime: DEFAULT_CHECK_OUT_TIME,
+          })
           .returning({ id: villas.id }),
       );
       await writeTranslations(tx, created.id, input.translations);

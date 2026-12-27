@@ -1,4 +1,8 @@
-import type { VillaTextResult } from "@villa/contracts";
+import {
+  DEFAULT_CHECK_IN_TIME,
+  DEFAULT_CHECK_OUT_TIME,
+  type VillaTextResult,
+} from "@villa/contracts";
 import { SEARCH_FROM } from "../../components/search-select.tsx";
 import { searchKey } from "../../lib/search.ts";
 import { RichEditor } from "../../components/rich-editor-lazy.tsx";
@@ -200,6 +204,9 @@ export function VillaGeneralForm({
   const locales = useLocales();
   const [v, setV] = useState(() => ({
     ...villa,
+    // Saat girilmemişse kutular hazır saatlerle dolu gelir; kaydedilince villaya yazılır.
+    checkInTime: villa.checkInTime || DEFAULT_CHECK_IN_TIME,
+    checkOutTime: villa.checkOutTime || DEFAULT_CHECK_OUT_TIME,
     cleaningFee: minorToAmount(villa.cleaningFeeMinor),
     deposit: minorToAmount(villa.depositMinor),
     poolHeatingFee: minorToAmount(villa.poolHeatingFeeMinor),
@@ -776,15 +783,23 @@ export function VillaGeneralForm({
                   label="Giriş saati"
                   value={v.checkInTime}
                   error={err("checkInTime")}
-                  hint="Boş = belirtilmedi"
-                  onChange={(t) => up({ checkInTime: t })}
+                  hint={
+                    villa.checkInTime
+                      ? "Boş = belirtilmedi"
+                      : "Hazır saat; Kaydet'e basınca sitede görünür."
+                  }
+                  onChange={(t) => up({ checkInTime: t ?? "" })}
                 />
                 <TimeField
                   label="Çıkış saati"
                   value={v.checkOutTime}
                   error={err("checkOutTime")}
-                  hint="Boş = belirtilmedi"
-                  onChange={(t) => up({ checkOutTime: t })}
+                  hint={
+                    villa.checkOutTime
+                      ? "Boş = belirtilmedi"
+                      : "Hazır saat; Kaydet'e basınca sitede görünür."
+                  }
+                  onChange={(t) => up({ checkOutTime: t ?? "" })}
                 />
               </div>
             </section>

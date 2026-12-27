@@ -754,16 +754,18 @@ describe("villa detayı", () => {
       name: "Giriş saati",
     })) as HTMLInputElement;
     expect(giris.value).toBe("16:00");
-    // Çıkış saati: tıklayınca 24 saatlik liste açılır, seçilir.
-    fireEvent.click(within(form).getByRole("combobox", { name: "Çıkış saati" }));
-    fireEvent.click(within(form).getByRole("option", { name: "10:00" }));
+    // Çıkış saati girilmemiş: hazır saatle dolu gelir; tıklayınca 24 saatlik listeden değiştirilir.
+    const cikis = within(form).getByRole("combobox", { name: "Çıkış saati" }) as HTMLInputElement;
+    expect(cikis.value).toBe("10:00");
+    fireEvent.click(cikis);
+    fireEvent.click(within(form).getByRole("option", { name: "11:00" }));
     fireEvent.click(await within(form).findByRole("checkbox", { name: "Sigara İçilmez" }));
     fireEvent.click(await within(form).findByRole("checkbox", { name: "Elektrik" }));
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
       checkInTime: "16:00",
-      checkOutTime: "10:00",
+      checkOutTime: "11:00",
       ruleIds: ["r1"],
       inclusionIds: ["i1"],
     });
