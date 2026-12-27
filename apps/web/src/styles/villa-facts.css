@@ -1,0 +1,317 @@
+/* Villa sayfası: kapağın altına binen bilgi kartı */
+.vfacts {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  margin: -84px 48px 0;
+  overflow: hidden;
+  border-radius: 26px;
+  background: var(--deep);
+  color: #fff;
+  box-shadow: 0 22px 44px -16px rgb(15 47 74 / 0.6);
+}
+.vfacts dl {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 24px 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 26px 36px 24px;
+}
+.vfacts dl > div {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+.vfacts dt {
+  color: #b9d3e5;
+  font-size: 0.98rem;
+}
+.vfacts dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0;
+}
+.vfacts dd > svg {
+  height: 48px;
+  overflow: visible;
+}
+.vfacts strong {
+  font-size: 1.95rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.vfacts strong span {
+  font-size: 1.2rem;
+  letter-spacing: -0.01em;
+}
+.vfa-sun {
+  fill: var(--accent);
+}
+.vfa-sea {
+  fill: #3590cb;
+}
+.vfa-white {
+  fill: #fff;
+}
+.vfa-line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vfa-glow {
+  fill: var(--accent);
+  opacity: 0.28;
+}
+.vfa-people g {
+  fill: var(--accent);
+  stroke: var(--deep);
+  stroke-width: 2;
+}
+.vfa-people > g:nth-child(2n) g {
+  fill: #5fb0e4;
+}
+.vfa-people > g:nth-child(3n) g {
+  fill: #fff;
+}
+.vfa-hands {
+  fill: none;
+  stroke: var(--deep);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.vfacts-go {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px 34px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.vfacts-go > svg:first-child {
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vfacts-go rect {
+  fill: currentColor;
+  stroke: none;
+}
+.vfacts-go:hover {
+  background: var(--accent-strong);
+}
+.vfacts-go:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: -7px;
+}
+
+@media (max-width: 1280px) {
+  .vfacts {
+    flex-direction: column;
+    margin: -70px 24px 0;
+  }
+}
+@media (max-width: 720px) {
+  .vfacts {
+    margin: -50px 10px 0;
+    border-radius: 22px;
+  }
+  .vfacts dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 26px 16px;
+    padding: 24px 22px;
+  }
+  .vfacts dd > svg {
+    max-width: 100%;
+    height: 42px;
+  }
+  .vfacts strong {
+    font-size: 1.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vfa-pop {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: vfa-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.35s both;
+  }
+  :nth-child(2) > .vfa-pop {
+    animation-delay: 0.45s;
+  }
+  :nth-child(3) > .vfa-pop {
+    animation-delay: 0.55s;
+  }
+  :nth-child(4) > .vfa-pop {
+    animation-delay: 0.65s;
+  }
+  :nth-child(5) > .vfa-pop {
+    animation-delay: 0.75s;
+  }
+  :nth-child(6) > .vfa-pop {
+    animation-delay: 0.85s;
+  }
+  :nth-child(7) > .vfa-pop {
+    animation-delay: 0.95s;
+  }
+  :nth-child(8) > .vfa-pop {
+    animation-delay: 1.05s;
+  }
+  .vfa-moons .vfa-pop {
+    transform-origin: 50% 50%;
+    animation-name: vfa-moon;
+  }
+  .vfa-blanket {
+    transform-box: fill-box;
+    transform-origin: 100% 50%;
+    animation: vfa-blanket 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) 0.5s both;
+  }
+  .vfa-glow {
+    animation: vfa-lamp 0.8s linear 1.1s both;
+  }
+  .vfa-water {
+    animation:
+      vfa-fill 1.3s cubic-bezier(0.3, 0.7, 0.3, 1) 0.5s both,
+      vfa-wave 2.6s linear infinite;
+  }
+  .vfa-bubble {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: vfa-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 1.4s both;
+  }
+  .vfa-bubble:nth-child(2) {
+    animation-delay: 1.55s;
+  }
+  .vfa-bubble:nth-child(3) {
+    animation-delay: 1.7s;
+  }
+  .vfa-turn {
+    transform-origin: 22px 22px;
+    animation: vfa-turn 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s both;
+  }
+  .vfa-turn.is-fast {
+    animation-name: vfa-turn-fast;
+  }
+  /* Üstüne gelince misafirler zıplar, aylar sallanır. */
+  .vfacts dl > div:hover .vfa-pop {
+    animation-name: vfa-hop;
+  }
+  .vfacts dl > div:hover .vfa-moons .vfa-pop {
+    animation-name: vfa-rock;
+  }
+  .vfacts-go {
+    transition: background 0.25s ease;
+  }
+  .vfacts-go > svg:last-child {
+    transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .vfacts-go:hover > svg:last-child {
+    transform: translateX(6px);
+  }
+  /* Takvimde günler sırayla işaretlenir. */
+  .vfacts-go rect {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: vfa-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) 1s both;
+  }
+  .vfacts-go rect:nth-child(2) {
+    animation-delay: 1.18s;
+  }
+  .vfacts-go rect:nth-child(3) {
+    animation-delay: 1.36s;
+  }
+  .vfacts-go:hover rect {
+    animation-name: vfa-day;
+    animation-delay: 0s;
+  }
+  .vfacts-go:hover rect:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .vfacts-go:hover rect:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+}
+@keyframes vfa-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.4);
+  }
+}
+@keyframes vfa-day {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+@keyframes vfa-hop {
+  40% {
+    transform: translateY(-9px);
+  }
+}
+@keyframes vfa-moon {
+  from {
+    opacity: 0;
+    transform: rotate(-120deg) scale(0.3);
+  }
+}
+@keyframes vfa-rock {
+  40% {
+    transform: rotate(-24deg);
+  }
+}
+@keyframes vfa-blanket {
+  from {
+    transform: scaleX(0.15);
+  }
+}
+@keyframes vfa-lamp {
+  0%,
+  25%,
+  45% {
+    opacity: 0;
+  }
+  15%,
+  35% {
+    opacity: 0.28;
+  }
+}
+@keyframes vfa-fill {
+  from {
+    translate: 0 20px;
+  }
+}
+@keyframes vfa-wave {
+  to {
+    transform: translateX(28px);
+  }
+}
+@keyframes vfa-turn {
+  from {
+    transform: rotate(-200deg);
+  }
+}
+@keyframes vfa-turn-fast {
+  from {
+    transform: rotate(-720deg);
+  }
+}

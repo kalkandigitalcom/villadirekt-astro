@@ -1,0 +1,129 @@
+---
+import "../styles/villa-facts.css";
+import type { Villa } from "../lib/api.ts";
+import { t } from "../lib/i18n.ts";
+import Icon from "./Icon.astro";
+/**
+ * Villa sayfası, kapağın altına binen bilgi kartı. Her bilginin küçük resmi değeri de anlatır: kişi sayısı kadar
+ * misafir, en az gece kadar ay, giriş/çıkış saatini gösteren saat. Resimler sayfa açılınca bir kez canlanır.
+ */
+interface Props {
+  data: Villa;
+  locale: string;
+}
+const { data, locale } = Astro.props;
+const L = t(locale);
+const upTo = (n: number, max: number) => Array.from({ length: Math.min(n, max) }, (_, i) => i);
+const PEOPLE = 8;
+const MOONS = 7;
+/** Saatin akrep ve yelkovan açıları ("16:00"); okunamazsa null. */
+const hands = (time: string | null) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(time ?? "");
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return { h: (h % 12) * 30 + min / 2, m: min * 6 };
+};
+const clocks = [
+  { label: L.checkInTime, time: data.checkInTime },
+  { label: L.checkOutTime, time: data.checkOutTime },
+].filter((c): c is { label: string; time: string } => Boolean(c.time));
+---
+
+<div class="vfacts">
+  <dl>
+    {data.maxGuests && (
+      <div>
+        <dt>{L.guests}</dt>
+        <dd>
+          <svg class="vfa-people" viewBox={`0 0 ${Math.min(data.maxGuests, PEOPLE) * 15 + 9} 44`} aria-hidden="true">
+            {upTo(data.maxGuests, PEOPLE).map((i) => (
+              <g transform={`translate(${i * 15} ${i % 2 ? 4 : 0})`}>
+                <g class="vfa-pop">
+                  <circle cx="12" cy="11" r="7" />
+                  <path d="M1 44V33a11 11 0 0 1 22 0v11Z" />
+                </g>
+              </g>
+            ))}
+          </svg>
+          <strong>{data.maxGuests}</strong>
+        </dd>
+      </div>
+    )}
+    {data.bedrooms && (
+      <div>
+        <dt>{L.bedrooms}</dt>
+        <dd>
+          <svg viewBox="0 0 74 44" aria-hidden="true">
+            <path class="vfa-glow" d="M59 14 44 40h30Z" />
+            <path class="vfa-line" d="M2 10v34M50 30v14M2 38h48M59 14v30M54 44h10" />
+            <rect class="vfa-white" x="5" y="22" width="13" height="8" rx="3.5" />
+            <path class="vfa-sea vfa-blanket" d="M16 38v-7a6 6 0 0 1 6-6h22a6 6 0 0 1 6 6v7Z" />
+            <path class="vfa-sun" d="M54 3h10l4 12H50Z" />
+          </svg>
+          <strong>{data.bedrooms}</strong>
+        </dd>
+      </div>
+    )}
+    {data.bathrooms && (
+      <div>
+        <dt>{L.bathrooms}</dt>
+        <dd>
+          <svg viewBox="0 0 74 44" aria-hidden="true">
+            <clipPath id="vfa-tub"><path d="M8 20h58v6a14 14 0 0 1-14 14H22A14 14 0 0 1 8 26Z" /></clipPath>
+            <g clip-path="url(#vfa-tub)"><path class="vfa-sea vfa-water" d="M-20 24q7-5 14 0t14 0 14 0 14 0 14 0 14 0 14 0v24H-20Z" /></g>
+            <g class="vfa-white"><circle class="vfa-bubble" cx="30" cy="15" r="4" /><circle class="vfa-bubble" cx="40" cy="11" r="5.5" /><circle class="vfa-bubble" cx="49" cy="16" r="3" /></g>
+            <path class="vfa-line" d="M4 20h66M8 20v6a14 14 0 0 0 14 14h30a14 14 0 0 0 14-14v-6M20 40l-2 4M54 40l2 4M12 20V9a6 6 0 0 1 12 0" />
+          </svg>
+          <strong>{data.bathrooms}</strong>
+        </dd>
+      </div>
+    )}
+    {data.minimumStayNights && (
+      <div>
+        <dt>{L.minStay}</dt>
+        <dd>
+          <svg class="vfa-moons" viewBox={`0 0 ${Math.min(data.minimumStayNights, MOONS) * 23 + 4} 44`} aria-hidden="true">
+            {upTo(data.minimumStayNights, MOONS).map((i) => (
+              <g transform={`translate(${i * 23} ${i % 2 ? 6 : 14})`}>
+                <path class="vfa-sun vfa-pop" d="M15 1.5A12 12 0 1 0 25.5 18 10 10 0 0 1 15 1.5Z" />
+              </g>
+            ))}
+          </svg>
+          <strong>{data.minimumStayNights} <span>{L.nights}</span></strong>
+        </dd>
+      </div>
+    )}
+    {clocks.map(({ label, time }) => {
+      const a = hands(time);
+      return (
+        <div>
+          <dt>{label}</dt>
+          <dd>
+            <svg viewBox="0 0 44 44" aria-hidden="true">
+              <circle class="vfa-white" cx="22" cy="22" r="20" />
+              {a && (
+                <g class="vfa-hands">
+                  <g class="vfa-turn"><path d="M22 22v-9" transform={`rotate(${a.h} 22 22)`} /></g>
+                  <g class="vfa-turn is-fast"><path d="M22 22V8" transform={`rotate(${a.m} 22 22)`} /></g>
+                </g>
+              )}
+              <circle class="vfa-sun" cx="22" cy="22" r="3.4" />
+            </svg>
+            <strong>{time}</strong>
+          </dd>
+        </div>
+      );
+    })}
+  </dl>
+  {data.bookable && (
+    <a class="vfacts-go" href="#rezervasyon" data-pick-dates>
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M4 12h24M10 3v6M22 3v6M7 6h18a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z" />
+        <g><rect x="8.5" y="16.5" width="4" height="6" rx="1.4" /><rect x="14" y="16.5" width="4" height="6" rx="1.4" /><rect x="19.5" y="16.5" width="4" height="6" rx="1.4" /></g>
+      </svg>
+      <span>{L.pickDates}</span>
+      <Icon name="arrow-right" size={20} />
+    </a>
+  )}
+</div>

@@ -959,29 +959,6 @@ main {
   color: var(--muted);
   font-size: 0.9rem;
 }
-/* Villa tipleri: başlık altında küçük bağlantı etiketleri (iç bağlantı). */
-.vhero-types {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.vhero-types a {
-  display: inline-block;
-  padding: 5px 12px;
-  border: 1px solid rgb(255 255 255 / 0.45);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.14);
-  color: #fff;
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-.vhero-types a:hover {
-  background: rgb(255 255 255 / 0.26);
-}
 .vprices-note {
   margin: 12px 0 0;
   font-size: 0.85rem;
@@ -2602,7 +2579,7 @@ main {
 .vhero {
   position: relative;
   margin-top: 24px;
-  min-height: clamp(380px, 52vw, 640px);
+  min-height: clamp(380px, min(52vw, 100svh - 240px), 640px);
   border-radius: 26px;
   overflow: hidden;
   background: var(--deep);
@@ -2633,8 +2610,7 @@ main {
     linear-gradient(180deg, rgb(0 0 0 / 0.35) 0%, rgb(0 0 0 / 0) 22%),
     linear-gradient(0deg, rgb(10 25 70 / 0.82) 0%, rgb(10 25 70 / 0.25) 45%, rgb(0 0 0 / 0) 65%);
 }
-.vhero svg,
-.vstats svg {
+.vhero svg {
   width: 20px;
   height: 20px;
   fill: none;
@@ -2857,113 +2833,6 @@ a.vhero-pill {
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
 }
 
-/* Bilgi şeridi (kapağın altına biner) */
-.vstats {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: -84px 48px 0;
-  padding: 18px 18px 18px 28px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  box-shadow: 0 18px 44px rgb(15 20 40 / 0.14);
-}
-.vstats ul {
-  flex: 1;
-  display: flex;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  min-width: 0;
-}
-.vstats li {
-  flex: 1 1 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 16px;
-  min-width: 0;
-}
-.vstats li + li {
-  border-left: 1px solid var(--border);
-}
-.vstat-ic {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  flex: none;
-  border-radius: 50%;
-  background: #eef0f6;
-  color: var(--deep);
-}
-.vstats li > span:last-child {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.vstats small {
-  color: var(--muted);
-  font-size: 0.86rem;
-  line-height: 1.2;
-}
-.vstats strong {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--deep);
-}
-.vstats-price {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding-left: 22px;
-  border-left: 1px solid var(--border);
-  flex: none;
-}
-.vstats-price p {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 6px;
-}
-.vstats-price small {
-  flex-basis: 100%;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-.vstats-price strong {
-  font-size: 1.85rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--deep);
-}
-.vstats-price strong.vstats-ask {
-  font-size: 1.05rem;
-}
-.vstats-price span {
-  color: var(--muted);
-}
-.vstats-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  height: 58px;
-  padding: 0 30px;
-  border-radius: 16px;
-  background: var(--deep);
-  color: #fff;
-  font-weight: 700;
-  font-size: 1.05rem;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.vstats-cta:hover {
-  background: var(--deep-hover);
-}
 #rezervasyon {
   scroll-margin-top: 100px;
 }
@@ -3026,29 +2895,6 @@ body:has(.photo-sheet:target, .photo-sheet :target) {
   display: block;
 }
 
-@media (max-width: 1100px) {
-  .vstats {
-    flex-direction: column;
-    align-items: stretch;
-    margin: -60px 20px 0;
-  }
-  .vstats ul {
-    flex-wrap: wrap;
-    row-gap: 12px;
-  }
-  .vstats li {
-    flex: 1 1 30%;
-  }
-  .vstats li + li {
-    border-left: 0;
-  }
-  .vstats-price {
-    border-left: 0;
-    border-top: 1px solid var(--border);
-    padding: 14px 0 0;
-    justify-content: space-between;
-  }
-}
 @media (max-width: 720px) {
   .vhero {
     border-radius: 18px;
@@ -3076,25 +2922,6 @@ body:has(.photo-sheet:target, .photo-sheet :target) {
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
   }
-  .vstats {
-    margin: -50px 10px 0;
-    padding: 14px;
-  }
-  .vstats li {
-    flex: 1 1 45%;
-    padding: 4px 6px;
-  }
-  .vstat-ic {
-    width: 38px;
-    height: 38px;
-  }
-  .vstats-price {
-    flex-wrap: wrap;
-  }
-  .vstats-cta {
-    flex: 1;
-    justify-content: center;
-  }
   .photo-grid {
     grid-template-columns: 1fr;
     padding: 8px 10px 30px;
@@ -3104,67 +2931,7 @@ body:has(.photo-sheet:target, .photo-sheet :target) {
 .container-wide {
   max-width: 1400px;
 }
-.vstat-ic {
-  width: 42px;
-  height: 42px;
-}
-.vstats li {
-  padding: 6px 12px;
-  gap: 10px;
-}
-.vstats small {
-  hyphens: auto;
-}
-.vstats-price p {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: baseline;
-  column-gap: 6px;
-}
-.vstats-price small {
-  grid-column: 1 / -1;
-}
-.vstats-price {
-  gap: 14px;
-}
-.vstats-cta {
-  padding: 0 22px;
-}
-.vstats {
-  padding-left: 18px;
-}
-@media (max-width: 1280px) {
-  .vstats {
-    flex-direction: column;
-    align-items: stretch;
-    margin: -70px 24px 0;
-  }
-  .vstats ul {
-    flex-wrap: wrap;
-    row-gap: 12px;
-  }
-  .vstats li {
-    flex: 1 1 30%;
-  }
-  .vstats li + li {
-    border-left: 0;
-  }
-  .vstats-price {
-    border-left: 0;
-    border-top: 1px solid var(--border);
-    padding: 14px 0 0;
-    justify-content: space-between;
-  }
-}
 @media (max-width: 720px) {
-  .vstats {
-    margin: -50px 10px 0;
-    padding: 14px;
-  }
-  .vstats li {
-    flex: 1 1 45%;
-    padding: 4px 6px;
-  }
   .vhero-meta span + span {
     padding-left: 0;
     border-left: 0;
@@ -3302,9 +3069,6 @@ html.lb-open {
 .lb :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
-}
-.vstats-price:not(:has(*)) {
-  display: none;
 }
 @media (max-width: 720px) {
   .lb-stage {
