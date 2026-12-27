@@ -3,8 +3,8 @@ import "../styles/villa-spaces.css";
 import type { Villa } from "../lib/api.ts";
 import { t } from "../lib/i18n.ts";
 /**
- * Villa sayfası, odalar: her yatak odası ve banyo kuş bakışı küçük bir kat planıdır; yatak türü ve banyonun yeri
- * (odanın içinde / ayrı) çizimden de anlaşılır. Banyolar yatak odalarına eşlenmez (veride eşleşme yok).
+ * Villa sayfası, odalar: her yatak odası ve banyo küçük resimli kısa bir satır. Yatağın türü resimden de anlaşılır.
+ * Banyolar yatak odalarına eşlenmez (veride eşleşme yok).
  */
 interface Props {
   data: Villa;
@@ -15,112 +15,49 @@ const L = t(locale);
 const beds = (data.bedroomLayout ?? []).flatMap((b) => Array.from({ length: b.count }, () => b.bed));
 const baths = (data.bathroomLayout ?? []).flatMap((b) => Array.from({ length: b.count }, () => b.bath));
 const rooms = [
-  ...beds.map((type, i) => ({ type, title: L.bedroomN.replace("{n}", String(i + 1)), sub: L.bedLabels[type] })),
-  ...baths.map((type, i) => ({ type, title: L.bathroomN.replace("{n}", String(i + 1)), sub: L.bathTypes[type] })),
+  ...beds.map((type, i) => ({ bed: type, title: L.bedroomN.replace("{n}", String(i + 1)), sub: L.bedLabels[type] })),
+  ...baths.map((type, i) => ({ bed: null, title: L.bathroomN.replace("{n}", String(i + 1)), sub: L.bathTypes[type] })),
 ];
-/** Yatakların yatay yeri ve eni (planda 200 birim genişlik). */
+/** Yatakların yatay yeri ve eni (56 birim genişlikte, yukarıdan bakış). */
 const BEDS = {
-  single: [[77, 46]],
-  double: [[60, 80]],
+  single: [[18, 20]],
+  double: [[11, 34]],
   double_single: [
-    [16, 80],
-    [106, 44],
+    [2, 32],
+    [36, 18],
   ],
 } as const;
 ---
 
 {rooms.length > 0 && (
-  <section class="vsp" aria-labelledby="villa-odalar" data-spaces>
+  <section class="vsp" aria-labelledby="villa-odalar">
     <h2 id="villa-odalar">{L.roomsTitle}</h2>
     <ul class="vroom">
       {rooms.map((r) => (
         <li>
-          <svg viewBox="0 0 200 134" aria-hidden="true">
-            {r.type === "ensuite" || r.type === "shared" ? (
-              <>
-                <rect class="vroom-tiles" x="6" y="6" width="188" height="122" />
-                <path class="vroom-grid" d={r.type === "ensuite" ? "M118 6v122M142 6v122M166 6v122M96 30h98M96 54h98M96 78h98M96 102h98" : "M30 6v122M54 6v122M78 6v122M102 6v122M126 6v122M150 6v122M174 6v122M6 30h188M6 54h188M6 78h188M6 102h188"} />
-                {r.type === "ensuite" && (
-                  <>
-                    <rect class="vroom-wood" x="6" y="6" width="88" height="122" />
-                    <g class="vroom-in is-dim"><rect class="vroom-frame" x="9" y="22" width="52" height="64" rx="5" /><rect class="vroom-pillow" x="13" y="27" width="15" height="24" rx="5" /><rect class="vroom-pillow" x="13" y="57" width="15" height="24" rx="5" /><rect class="vroom-blanket" x="33" y="24" width="28" height="60" rx="4" /></g>
-                    <path class="vroom-wall" d="M94 6v66M94 104v24" />
-                    <path class="vroom-door" d="M94 72h-30M94 104a32 32 0 0 1-30-32" />
-                  </>
-                )}
-                <g transform={r.type === "ensuite" ? "translate(100 0)" : "translate(50 0)"}>
-                  <g class="vroom-in"><path class="vroom-white" d="M12 9h30v9a15 15 0 0 1-30 0Z" /><circle class="vroom-water" cx="27" cy="17" r="7" /></g>
-                  <g class="vroom-in is-2"><rect class="vroom-white" x="57" y="9" width="28" height="11" rx="3" /><ellipse class="vroom-white" cx="71" cy="33" rx="12" ry="15" /><ellipse class="vroom-water" cx="71" cy="34" rx="7" ry="9.5" /></g>
-                  <g class="vroom-in is-3"><rect class="vroom-white" x="46" y="80" width="42" height="42" rx="5" /><circle class="vroom-sun" cx="67" cy="101" r="8" /><path class="vroom-drops" d="M67 86v4M67 112v4M52 101h4M78 101h4M56.5 90.5l3 3M74.5 108.5l3 3M77.5 90.5l-3 3M59.5 108.5l-3 3" /></g>
+          <svg viewBox="0 0 56 44" aria-hidden="true">
+            {r.bed ? (
+              BEDS[r.bed].map(([x, w]) => (
+                <g transform={`translate(${x} 0)`}>
+                  <rect class="vroom-frame" x="0" y="2" width={w} height="40" rx="5" />
+                  {w > 24 ? (
+                    <path class="vroom-pillow" d={`M8 11h${w / 2 - 12}M${w / 2 + 4} 11h${w / 2 - 12}`} />
+                  ) : (
+                    <path class="vroom-pillow" d={`M7 11h${w - 14}`} />
+                  )}
+                  <rect class="vroom-blanket" x="1" y="19" width={w - 2} height="22" rx="4" />
                 </g>
-              </>
+              ))
             ) : (
               <>
-                <rect class="vroom-wood" x="6" y="6" width="188" height="122" />
-                {BEDS[r.type].map(([x, w], i) => (
-                  <g transform={`translate(${x} 0)`}>
-                    <g class={i ? "vroom-in is-2" : "vroom-in"}>
-                      <rect class="vroom-frame" x="0" y="9" width={w} height="90" rx="6" />
-                      {w > 60 ? (
-                        <>
-                          <rect class="vroom-pillow" x="6" y="15" width="31" height="18" rx="6" />
-                          <rect class="vroom-pillow" x="43" y="15" width="31" height="18" rx="6" />
-                        </>
-                      ) : (
-                        <rect class="vroom-pillow" x="7" y="15" width="32" height="18" rx="6" />
-                      )}
-                    </g>
-                    <g class="vroom-cover">
-                      <rect class="vroom-blanket" x="1.5" y="40" width={w - 3} height="58" rx="5" />
-                      <path class="vroom-fold" d={`M1.5 46h${w - 3}`} />
-                    </g>
-                  </g>
-                ))}
-                {r.type !== "double_single" && (
-                  <g class="vroom-in is-3">
-                    <rect class="vroom-frame" x={r.type === "single" ? 128 : 146} y="9" width="20" height="20" rx="4" />
-                    <circle class="vroom-sun" cx={r.type === "single" ? 138 : 156} cy="19" r="6" />
-                  </g>
-                )}
-              </>
-            )}
-            {r.type === "ensuite" ? (
-              <>
-                <path class="vroom-wall" pathLength="1" d="M56 128h138V6H6v122h20" />
-                <path class="vroom-door" d="M26 128V100M56 128a30 30 0 0 0-30-28" />
-              </>
-            ) : (
-              <>
-                <path class="vroom-wall" pathLength="1" d="M182 128h12V6H6v122h144" />
-                <path class="vroom-door" d="M150 128V98M182 128a32 32 0 0 0-32-30" />
+                <path class="vroom-blanket" d="M7 23h42v3a12 12 0 0 1-12 12H19A12 12 0 0 1 7 26Z" />
+                <path class="vroom-line" d="M4 22h48M7 22v4a12 12 0 0 0 12 12h18a12 12 0 0 0 12-12v-4M17 38l-2 4M39 38l2 4M10 22V9a5 5 0 0 1 10 0" />
               </>
             )}
           </svg>
-          <strong>{r.title}</strong>
-          <span>{r.sub}</span>
+          <p><strong>{r.title}</strong><span>{r.sub}</span></p>
         </li>
       ))}
     </ul>
   </section>
 )}
-
-<script>
-  // Oda planları ve havuz çizimi ekrana girince bir kez canlanır. JS yoksa hazır hâliyle durur.
-  const waiting = [...document.querySelectorAll<HTMLElement>("[data-spaces] li, [data-spaces] .vpool")].filter(
-    (el) => el.getBoundingClientRect().top > innerHeight * 0.8,
-  );
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries)
-        if (e.isIntersecting) {
-          e.target.classList.remove("is-waiting");
-          io.unobserve(e.target);
-        }
-    },
-    { threshold: 0.3 },
-  );
-  for (const el of waiting) {
-    el.classList.add("is-waiting");
-    io.observe(el);
-  }
-</script>
