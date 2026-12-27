@@ -772,8 +772,29 @@ main {
   border-radius: 20px;
   padding: 24px 28px;
 }
+.detail > div:first-child h2:not(.prose h2) {
+  color: var(--deep);
+  font-size: clamp(1.55rem, 2.4vw, 1.95rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.vdesc h2:not(.prose h2) {
+  margin: 0 0 14px;
+}
+.vsp h2 {
+  margin: 0 0 20px;
+}
 .vdesc .prose {
   max-width: none;
+  color: #3d5264;
+  line-height: 1.7;
+}
+/* Kısa ilk paragraf giriş yazısıdır. */
+.vdesc .has-lead > p:first-child {
+  color: var(--deep);
+  font-size: 1.22rem;
+  line-height: 1.6;
+  text-wrap: pretty;
 }
 .vdesc .prose > :first-child {
   margin-top: 0;
@@ -992,56 +1013,6 @@ main {
   align-items: center;
   gap: 14px;
 }
-/* Odalar: fiyatların üstünde beyaz kart; her yatak odası / banyo ayrı küçük kart (ikon kutusu + ad + tür). */
-.vrooms {
-  margin-top: 20px;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 24px 28px;
-}
-.vrooms h2 {
-  margin: 0 0 14px;
-}
-.vrooms ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-}
-.vrooms li {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
-.vpools ul {
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-}
-.vroom-ic {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: #f1f5f4;
-}
-.vroom-ic svg {
-  display: block;
-}
-.vrooms strong {
-  display: block;
-}
-.vrooms small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
 /* Mesafeler: aynı beyaz kart; iki sütun, ikon + yer + sağda mesafe. */
 .vdistances {
   margin-top: 20px;
@@ -1134,7 +1105,6 @@ main {
   }
 }
 @media (max-width: 700px) {
-  .vrooms,
   .vdesc,
   .vprices,
   .vdistances,

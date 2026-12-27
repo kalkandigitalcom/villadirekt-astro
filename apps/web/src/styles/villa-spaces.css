@@ -1,0 +1,380 @@
+/* Villa sayfası: odalar (kat planı) ve havuz (ölçekli çizim) */
+.vsp {
+  margin-top: 20px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: #fff;
+}
+.vroom {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 26px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vroom li {
+  display: flex;
+  flex-direction: column;
+}
+.vroom svg {
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  margin-bottom: 12px;
+}
+.vroom strong {
+  color: var(--deep);
+  font-size: 1.1rem;
+}
+.vroom span {
+  color: #3d5264;
+  line-height: 1.4;
+}
+.vroom-wood {
+  fill: #fdf6cf;
+}
+.vroom-tiles {
+  fill: var(--mist);
+}
+.vroom-grid {
+  fill: none;
+  stroke: #c9e1f0;
+  stroke-width: 1.2;
+}
+.vroom-wall {
+  fill: none;
+  stroke: var(--deep);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.vroom-door {
+  fill: none;
+  stroke: var(--deep);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.vroom-frame {
+  fill: #fff;
+  stroke: var(--deep);
+  stroke-width: 2;
+}
+.vroom-pillow {
+  fill: var(--mist);
+  stroke: var(--deep);
+  stroke-width: 1.4;
+}
+.vroom-blanket {
+  fill: #3590cb;
+}
+.vroom-fold {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  opacity: 0.55;
+}
+.vroom-white {
+  fill: #fff;
+  stroke: var(--deep);
+  stroke-width: 2;
+}
+.vroom-water {
+  fill: #9fd0ef;
+}
+.vroom-sun {
+  fill: var(--accent);
+  stroke: var(--deep);
+  stroke-width: 1.6;
+}
+.vroom-drops {
+  fill: none;
+  stroke: #3590cb;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.is-dim {
+  opacity: 0.4;
+}
+
+.vpool + .vpool {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+.vpool-head h3 {
+  margin: 0 0 6px;
+  color: var(--deep);
+  font-size: 1.25rem;
+}
+.vpool-head dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0;
+}
+.vpool-head dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.vpool-head dt {
+  color: var(--muted);
+}
+.vpool-head dd {
+  margin: 0;
+  color: var(--deep);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.vpool-safe {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  color: var(--deep);
+}
+.vpool-safe svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: var(--accent);
+  stroke: var(--deep);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vpool-safe path + path {
+  fill: none;
+}
+.vpool-draw {
+  display: grid;
+  grid-template-columns: 410fr 220fr;
+  align-items: center;
+  gap: 4px;
+  margin-top: 18px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--sand);
+}
+.vpool-draw.is-one {
+  grid-template-columns: minmax(0, auto);
+  justify-content: center;
+}
+.vpool-draw.is-one > svg {
+  width: 400px;
+  max-width: 100%;
+}
+.vpool-draw.is-one > .vpool-cut {
+  width: 230px;
+}
+.vpool-draw svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.vpool-edge {
+  fill: #fff;
+}
+.vpool-water {
+  fill: #3590cb;
+}
+.vpool-ripples path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.28;
+}
+.vpool-body {
+  fill: none;
+  stroke: #f3c9a5;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vpool-cap {
+  fill: var(--accent);
+}
+.vpool-wake {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.vpool-dim path {
+  fill: none;
+  stroke: var(--deep);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.vpool-dim path[pathLength] {
+  stroke-dasharray: 1;
+}
+.vpool-dim text {
+  fill: var(--deep);
+  font-size: 18px;
+  font-weight: 700;
+}
+.vpool-skin,
+.vpool-man {
+  fill: #f3c9a5;
+}
+.vpool-short {
+  fill: var(--deep);
+}
+.vpool-back {
+  fill: #8cc6ea;
+}
+.vpool-front {
+  fill: rgb(53 144 203 / 0.18);
+}
+.vpool-ring-in {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 14;
+}
+.vpool-ring-mark {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 14;
+  stroke-dasharray: 16.5 16.49;
+}
+.vpool-shell {
+  fill: none;
+  stroke: var(--deep);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.vpool-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 720px) {
+  .vsp {
+    padding: 22px 18px;
+  }
+  .vroom {
+    grid-template-columns: 1fr 1fr;
+    gap: 22px 16px;
+  }
+  .vpool-draw {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .vpool-draw svg + svg {
+    max-width: 230px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Duvarlar çizilir, eşyalar yerine konur, örtü serilir. */
+  .vroom-wall[pathLength] {
+    stroke-dasharray: 1;
+    animation: vsp-draw 0.9s ease-out both;
+  }
+  .vroom-in {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: vsp-put 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.45s both;
+  }
+  .vroom-in.is-2 {
+    animation-delay: 0.6s;
+  }
+  .vroom-in.is-3 {
+    animation-delay: 0.75s;
+  }
+  .vroom-in.is-dim {
+    animation: none;
+  }
+  .vroom-cover {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: vsp-cover 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) 0.8s both;
+  }
+  .vpool-dim path[pathLength] {
+    animation: vsp-draw 0.9s ease-out 0.3s both;
+  }
+  .vpool-ripples {
+    animation: vsp-ripple 5s linear infinite;
+  }
+  .vpool-rise {
+    animation: vsp-rise 1.6s cubic-bezier(0.3, 0.7, 0.3, 1) 0.4s both;
+  }
+  .vpool-swim {
+    animation: vsp-swim 9s ease-in-out 2;
+  }
+  .vpool:hover .vpool-swim {
+    animation-iteration-count: infinite;
+  }
+  .vpool-ring {
+    animation: vsp-float 7s ease-in-out 3;
+  }
+  .is-waiting .vroom-wall,
+  .is-waiting .vroom-in,
+  .is-waiting .vroom-cover,
+  .is-waiting .vpool-dim path,
+  .is-waiting .vpool-rise,
+  .is-waiting .vpool-swim,
+  .is-waiting .vpool-ripples {
+    animation-play-state: paused;
+  }
+}
+@keyframes vsp-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes vsp-put {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes vsp-cover {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+@keyframes vsp-ripple {
+  to {
+    transform: translateX(48px);
+  }
+}
+@keyframes vsp-rise {
+  from {
+    transform: translateY(150px);
+  }
+}
+@keyframes vsp-float {
+  50% {
+    transform: translate(18px, -10px) rotate(70deg);
+  }
+}
+@keyframes vsp-swim {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(60px);
+  }
+  28% {
+    transform: translateX(60px) scaleX(-1);
+  }
+  72% {
+    transform: translateX(-60px) scaleX(-1);
+  }
+  78% {
+    transform: translateX(-60px);
+  }
+}

@@ -6,6 +6,8 @@ import { CATALOG_ICON_FALLBACK, DEFAULT_FEATURE_ICON_STYLE, featureIconFor, feat
 import Img from "../components/Img.astro";
 import VillaCard from "../components/VillaCard.astro";
 import VillaFacts from "../components/VillaFacts.astro";
+import VillaRooms from "../components/VillaRooms.astro";
+import VillaPools from "../components/VillaPools.astro";
 import VillaReviews from "../components/VillaReviews.astro";
 import BookingWidget from "../islands/BookingWidget.tsx";
 import { sitePath } from "@villa/domain";
@@ -25,14 +27,9 @@ const thumbs = rest.slice(0, 3);
 const lastRegion = data.region.at(-1)?.name ?? null;
 // Mesafe sayısı dile göre (tr: 1,5 — en: 1.5).
 const fmtDistance = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
-// Odalar: her yatak odası ve banyo ayrı kart (yatak odaları önce). Banyolar odalara eşlenmez (veride eşleşme yok).
-const roomCards = [
-  ...(data.bedroomLayout ?? []).flatMap((b) => Array.from({ length: b.count }, () => ({ kind: "bed" as const, sub: L.bedLabels[b.bed], icon: b.bed === "single" ? ("bed-single" as const) : ("bed-double" as const) }))),
-  ...(data.bathroomLayout ?? []).flatMap((b) => Array.from({ length: b.count }, () => ({ kind: "bath" as const, sub: L.bathTypes[b.bath], icon: "bath" as const }))),
-].map((r, _i, all) => ({
-  ...r,
-  title: (r.kind === "bed" ? L.bedroomN : L.bathroomN).replace("{n}", String(all.filter((x) => x.kind === r.kind).indexOf(r) + 1)),
-}));
+// Açıklamanın ilk paragrafı kısaysa giriş yazısı gibi büyük dizilir.
+const firstPara = /^\s*<p>([\s\S]*?)<\/p>/.exec(data.descriptionHtml ?? "")?.[1]?.replace(/<[^>]+>/g, "") ?? "";
+const leadIntro = firstPara.length > 0 && firstPara.length <= 420;
 // Fiyat tablosu tarihleri: "1 Haz 2027" (gün, kısa ay, yıl; takvim günü olduğu için UTC).
 const fmtDay = new Intl.DateTimeFormat(localeTag(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const day = (iso: string) => fmtDay.format(new Date(`${iso}T00:00:00Z`));
@@ -59,18 +56,6 @@ const distanceList = data.distances.map((d) => ({
 // Para birimi seçimi: yalnız kuru tanımlı olanlar (sıra: GBP, EUR, USD, TL). TL her zaman var.
 const rateCodes = (["GBP", "EUR", "USD"] as const).filter((c) => (data.rates?.[c] ?? 0) > 0);
 const currencyChoices = [...rateCodes, "TRY"] as const;
-// Havuz kartları: tür başlık; ölçüler (en × boy, derinlik) ve korunaklılık alt satırlarda.
-const meters = (v: string | null) => (v === null ? null : fmtDistance(Number(v)));
-const poolCards = data.pools.map((p) => {
-  const size = p.widthM && p.lengthM ? `${meters(p.widthM)} × ${meters(p.lengthM)} m` : null;
-  const depth = p.depthM ? `${L.poolDepth} ${meters(p.depthM)} m` : null;
-  return {
-    title: L.poolKinds[p.kind as keyof typeof L.poolKinds] ?? L.pools,
-    lines: [p.poolType, [size, depth].filter(Boolean).join(" · ") || null, p.sheltered ? L.shelteredShort : null].filter(
-      (x): x is string => Boolean(x),
-    ),
-  };
-});
 const similar = (data.similar ?? []).slice(0, 3);
 // Ek ücretler (TL; para birimi seçimiyle birlikte çevrilir).
 const fees = data.fees ?? null;
@@ -224,8 +209,9 @@ const dirLinks = data.location
     <div>
       {/* API'de izinli etiketlere göre temizlenmiş HTML. */}
       {data.descriptionHtml && (
-        <section class="vdesc" data-desc>
-          <div class="prose vdesc-body" id="villa-aciklama" set:html={data.descriptionHtml} />
+        <section class="vdesc" aria-labelledby="villa-hakkinda" data-desc>
+          <h2 id="villa-hakkinda">{fill(L.aboutVilla, { villa: data.title })}</h2>
+          <div class={leadIntro ? "prose vdesc-body has-lead" : "prose vdesc-body"} id="villa-aciklama" set:html={data.descriptionHtml} />
           {/* JS yoksa metnin tamamı görünür; uzun metinde betik kısaltır ve düğmeyi gösterir. */}
           <button type="button" class="vdesc-more" data-desc-toggle aria-controls="villa-aciklama" aria-expanded="false" data-more={L.readMore} data-less={L.readLess} hidden>
             <span>{L.readMore}</span>
@@ -233,35 +219,8 @@ const dirLinks = data.location
           </button>
         </section>
       )}
-      {roomCards.length > 0 && (
-        <section class="vrooms" aria-labelledby="villa-odalar">
-          <h2 id="villa-odalar">{L.roomsTitle}</h2>
-          <ul>
-            {roomCards.map((r) => (
-              <li>
-                <span class="vroom-ic" set:html={featureIconSvg(r.icon, { color: iconStyle.color, size: 24 })} />
-                <span><strong>{r.title}</strong><small>{r.sub}</small></span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {poolCards.length > 0 && (
-        <section class="vrooms vpools" aria-labelledby="villa-havuz">
-          <h2 id="villa-havuz">{L.poolsTitle}</h2>
-          <ul>
-            {poolCards.map((p) => (
-              <li>
-                <span class="vroom-ic" set:html={featureIconSvg("waves-ladder", { color: iconStyle.color, size: 24 })} />
-                <span>
-                  <strong>{p.title}</strong>
-                  {p.lines.map((l) => <small>{l}</small>)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <VillaRooms data={data} locale={locale} />
+      <VillaPools data={data} locale={locale} />
       {(pricePeriods.length > 0 || feeRows.length > 0) && (
         <section class="vprices" aria-labelledby="villa-fiyatlar" data-prices data-locale={localeTag(locale)} data-rates={JSON.stringify(data.rates ?? {})}>
           <div class="vprices-head">

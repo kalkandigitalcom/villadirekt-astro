@@ -1,0 +1,130 @@
+---
+import "../styles/villa-spaces.css";
+import type { Villa } from "../lib/api.ts";
+import { localeTag, t } from "../lib/i18n.ts";
+/**
+ * Villa sayfası, havuzlar: solda ölçekli kuş bakışı çizim (en × boy), sağda derinliği 1,75 m boyunda bir kişiyle
+ * karşılaştıran kesit. Bilgiler yazıyla da verilir; girilmemiş ölçünün çizimi çıkmaz.
+ */
+interface Props {
+  data: Villa;
+  locale: string;
+}
+const { data, locale } = Astro.props;
+const L = t(locale);
+const fmt = new Intl.NumberFormat(localeTag(locale), { maximumFractionDigits: 2 });
+const m = (n: number) => `${fmt.format(n)} m`;
+const positive = (v: string | null) => (v !== null && Number(v) > 0 ? Number(v) : null);
+const PERSON = 1.75;
+
+const pools = data.pools.map((p) => {
+  const a = positive(p.widthM);
+  const b = positive(p.lengthM);
+  const depth = positive(p.depthM);
+  // Uzun kenar her zaman yatay çizilir ("3 × 6" ile "6 × 3" aynı görünür).
+  const long = a && b ? Math.max(a, b) : null;
+  const short = a && b ? Math.min(a, b) : null;
+  const scale = long && short ? Math.min(290 / long, 168 / short) : null;
+  const w = scale && long ? long * scale : 250;
+  const h = scale && short ? Math.max(short * scale, 44) : 120;
+  // Kesit: 1 metre kaç birim; derin havuz sığsın diye küçülür.
+  const unit = Math.min(92, 205 / Math.max(depth ?? 0, PERSON));
+  return {
+    title: L.poolKinds[p.kind as keyof typeof L.poolKinds] ?? L.poolsTitle,
+    type: p.poolType,
+    sheltered: Boolean(p.sheltered),
+    long,
+    short,
+    depth,
+    w,
+    h,
+    x: 52 + (340 - w) / 2,
+    y: 48 + (190 - h) / 2,
+    unit,
+    top: 240 - Math.max(depth ?? 0, PERSON) * unit - 24,
+    level: 240 - (depth ?? 0) * unit,
+  };
+});
+---
+
+{pools.length > 0 && (
+  <section class="vsp" aria-labelledby="villa-havuz" data-spaces>
+    <h2 id="villa-havuz">{L.poolsTitle}</h2>
+    {pools.map((p, i) => (
+      <div class="vpool">
+        <div class="vpool-head">
+          <h3>{p.title}</h3>
+          <dl>
+            {p.long && p.short && <div><dt>{L.poolSize}</dt><dd>{fmt.format(p.long)} × {m(p.short)}</dd></div>}
+            {p.depth && <div><dt>{L.poolDepth}</dt><dd>{m(p.depth)}</dd></div>}
+            {p.type && <div><dt>{L.poolTypeLabel}</dt><dd>{p.type}</dd></div>}
+          </dl>
+          {p.sheltered && (
+            <p class="vpool-safe">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.3 8 10 4.6-1.7 8-5 8-10v-6Z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg>
+              {L.poolShelteredNote}
+            </p>
+          )}
+        </div>
+        {(p.long || p.depth) && <div class={p.long && p.depth ? "vpool-draw" : "vpool-draw is-one"} aria-hidden="true">
+          {p.long && <svg viewBox={`0 ${p.y - 56} 410 ${p.h + 78}`}>
+            <clipPath id={`vpool-${i}`}><rect x={p.x} y={p.y} width={p.w} height={p.h} rx="10" /></clipPath>
+            <rect class="vpool-edge" x={p.x - 6} y={p.y - 6} width={p.w + 12} height={p.h + 12} rx="15" />
+            <g clip-path={`url(#vpool-${i})`}>
+              <rect class="vpool-water" x={p.x} y={p.y} width={p.w} height={p.h} />
+              <g class="vpool-ripples">
+                {[0, 1, 2, 3, 4, 5].map((r) => (
+                  <path d={`M${p.x - 60} ${p.y + 18 + r * 34}${"q12-8 24 0t24 0 24 0 24 0".repeat(5)}`} />
+                ))}
+              </g>
+              <g transform={`translate(${p.x + p.w / 2} ${p.y + p.h / 2})`}>
+                {p.w >= 230 ? (
+                  <g class="vpool-swim">
+                    <path class="vpool-wake" d="M-22-7q-12-5-24-2M-22 7q-12 5-24 2" />
+                    <path class="vpool-body" d="M-20-3h20l12-11M-20 3H0l12 11" />
+                    <circle class="vpool-cap" cx="11" cy="0" r="6.5" />
+                  </g>
+                ) : (
+                  <g class="vpool-ring">
+                    <circle class="vpool-ring-in" r="21" />
+                    <circle class="vpool-ring-mark" r="21" />
+                  </g>
+                )}
+              </g>
+            </g>
+            {p.long && p.short && (
+              <g class="vpool-dim">
+                <path pathLength="1" d={`M${p.x} ${p.y - 20}h${p.w}`} />
+                <path pathLength="1" d={`M${p.x - 20} ${p.y}v${p.h}`} />
+                <path d={`M${p.x} ${p.y - 26}v12M${p.x + p.w} ${p.y - 26}v12M${p.x - 26} ${p.y}h12M${p.x - 26} ${p.y + p.h}h12`} />
+                <text x={p.x + p.w / 2} y={p.y - 29} text-anchor="middle">{m(p.long)}</text>
+                <text transform={`translate(${p.x - 29} ${p.y + p.h / 2}) rotate(-90)`} text-anchor="middle">{m(p.short)}</text>
+              </g>
+            )}
+          </svg>}
+          {p.depth && (
+            <svg class="vpool-cut" viewBox={`0 ${p.top} 220 ${262 - p.top}`}>
+              <g class="vpool-rise"><path class="vpool-back" d={`M16 ${p.level}${"q8-6 16 0t16 0".repeat(4)}V240H16Z`} /></g>
+              <g transform={`translate(78 240) scale(${p.unit / 100})`}>
+                <circle class="vpool-skin" cx="0" cy="-160" r="15" />
+                <path class="vpool-cap" d="M-15.5-161a15.5 15.5 0 0 1 31 0Z" />
+                <path class="vpool-man" d="M-13-140h26q9 0 10 9l5 52-10 2-6-38v36L9 0H1L0-68-1 0h-8l-3-79v-36l-6 38-10-2 5-52q1-9 10-9Z" />
+                <path class="vpool-short" d="M-12-84h24l-2 36H2L0-64l-2 16h-8Z" />
+              </g>
+              <g class="vpool-rise">
+                <path class="vpool-front" d={`M16 ${p.level}${"q8-6 16 0t16 0".repeat(4)}V240H16Z`} />
+              </g>
+              <path class="vpool-shell" d={`M4 ${p.level - 12}h10V240h132V${p.level - 12}h12`} />
+              <g class="vpool-dim">
+                <path pathLength="1" d={`M176 ${p.level}V240`} />
+                <path d={`M170 ${p.level}h12M170 240h12`} />
+                <text transform={`translate(200 ${(p.level + 240) / 2}) rotate(-90)`} text-anchor="middle">{m(p.depth)}</text>
+              </g>
+            </svg>
+          )}
+        </div>}
+        {p.depth && <p class="vpool-note">{L.poolPerson.replace("{n}", m(PERSON))}</p>}
+      </div>
+    ))}
+  </section>
+)}
