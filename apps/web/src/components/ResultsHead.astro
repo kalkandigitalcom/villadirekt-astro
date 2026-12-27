@@ -21,10 +21,8 @@ interface Props {
   applied: SearchApplied;
   filters: SearchFilters | null;
   today: string;
-  /** Alt bölgeler. */
-  links?: { name: string; path: string }[] | undefined;
 }
-const { locale, title, crumbs, count, cover = null, applied: a, filters, today, links = [] } = Astro.props;
+const { locale, title, crumbs, count, cover = null, applied: a, filters, today } = Astro.props;
 const L = t(locale);
 const countLabel = Astro.props.countLabel ?? L.sxVillaCount;
 const summary = [
@@ -41,11 +39,6 @@ const summary = [
     <div class="ls-words">
       {crumbs.length > 1 && <Breadcrumbs items={crumbs} label={L.location} />}
       <h1>{title}</h1>
-      {links.length > 0 && (
-        <nav class="ls-links" aria-label={L.subRegions}>
-          <ul>{links.map((x) => <li><a href={x.path}>{x.name}</a></li>)}</ul>
-        </nav>
-      )}
     </div>
     {count > 0 && <p class="ls-sun"><strong>{count.toLocaleString(locale)}</strong> <span>{countLabel}</span></p>}
   </div>

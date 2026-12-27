@@ -11,7 +11,15 @@ import {
   PERMISSIONS,
   type PermissionKey,
 } from "@villa/domain";
-import { auditEvents, rolePermissions, roles } from "@villa/db/schema";
+import {
+  auditEvents,
+  regionTranslations,
+  rolePermissions,
+  roles,
+  villas,
+  villaTranslations,
+} from "@villa/db/schema";
+import type { Database } from "@villa/db";
 import { and, asc, desc, eq, inArray, like, lt, sql, type SQL } from "drizzle-orm";
 import type { Context } from "hono";
 import type { AppEnv } from "../http/context.ts";
@@ -208,7 +216,58 @@ export function auditRoutes(): AdminRouter {
       .where(and(...filters))
       .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
       .limit(q.limit);
-    return c.json(rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })));
+    const names = await missingTitles(db, rows);
+    return c.json(
+      rows.map((row) => ({
+        ...row,
+        entityTitle: row.entityTitle ?? names.get(row.entityId ?? "") ?? null,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    );
   });
   return r;
 }
+
+/** Kayıtta adı olmayan villa ve bölge işlemleri (ör. görsel, fiyat) için güncel ad; silinmişse boş kalır. */
+async function missingTitles(
+  db: Database,
+  rows: { entityType: string | null; entityId: string | null; entityTitle: string | null }[],
+): Promise<Map<string, string>> {
+  const idsOf = (type: string) => [
+    ...new Set(
+      rows
+        .filter((x) => x.entityType === type && !x.entityTitle && UUID.test(x.entityId ?? ""))
+        .map((x) => x.entityId ?? ""),
+    ),
+  ];
+  const names = new Map<string, string>();
+  const villaIds = idsOf("villas");
+  if (villaIds.length) {
+    const found = await db
+      .select({
+        id: villas.id,
+        real: villas.realTitle,
+        locale: villaTranslations.locale,
+        title: villaTranslations.title,
+      })
+      .from(villas)
+      .leftJoin(villaTranslations, eq(villaTranslations.villaId, villas.id))
+      .where(inArray(villas.id, villaIds))
+      .orderBy(desc(sql`${villaTranslations.locale} = 'tr'`), asc(villaTranslations.locale));
+    for (const v of found) {
+      const name = v.real ?? v.title;
+      if (name && !names.has(v.id)) names.set(v.id, name);
+    }
+  }
+  const regionIds = idsOf("regions");
+  if (regionIds.length) {
+    const found = await db
+      .select({ id: regionTranslations.regionId, name: regionTranslations.name })
+      .from(regionTranslations)
+      .where(inArray(regionTranslations.regionId, regionIds))
+      .orderBy(desc(sql`${regionTranslations.locale} = 'tr'`), asc(regionTranslations.locale));
+    for (const x of found) if (!names.has(x.id)) names.set(x.id, x.name);
+  }
+  return names;
+}
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

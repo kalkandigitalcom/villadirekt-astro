@@ -512,4 +512,12 @@ describe.skipIf(!hasInfra)("villa yönetimi", () => {
     ])
       expect(actions, a).toContain(a);
   });
+
+  it("denetim listesi görsel işlemlerinde de villanın adını gösterir", async () => {
+    const list = await json<{ entityTitle: string | null }[]>(
+      await expectStatus(await root.client.get("/audit-events?action=villa.image.added"), 200),
+    );
+    expect(list.length).toBeGreaterThan(0);
+    for (const x of list) expect(x.entityTitle).toBeTruthy();
+  });
 });

@@ -54,26 +54,7 @@
 .ls-words .breadcrumb [aria-current="page"] {
   color: #fff;
 }
-.ls-links ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.ls-links a {
-  display: inline-block;
-  padding: 4px 0;
-  color: #fff;
-  font-weight: 600;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
-}
-.ls-links a:hover {
-  color: var(--accent);
-}
+
 /* Güneş: villa sayısını taşır, altı arama çubuğunun arkasında kalır. */
 .ls-sun {
   flex: none;
@@ -369,10 +350,6 @@
   }
   .ls-words h1 {
     font-size: clamp(1.9rem, 8vw, 3rem);
-  }
-  .ls-links ul {
-    gap: 0 16px;
-    margin-top: 10px;
   }
   .ls-sun {
     width: 124px;

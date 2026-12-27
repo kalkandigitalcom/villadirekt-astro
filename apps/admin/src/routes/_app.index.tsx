@@ -579,7 +579,18 @@ function ActivityFeed({ audit }: { audit: ReturnType<typeof useQuery<AuditEvent[
             <div>
               <p className="feed-text">
                 {a.label}
-                {e.entityTitle ? <span className="feed-entity"> · {e.entityTitle}</span> : null}
+                {e.entityTitle ? (
+                  <span className="feed-entity">
+                    {" · "}
+                    {e.entityType === "villas" && e.entityId ? (
+                      <Link to="/villalar/$id" params={{ id: e.entityId }}>
+                        {e.entityTitle}
+                      </Link>
+                    ) : (
+                      e.entityTitle
+                    )}
+                  </span>
+                ) : null}
               </p>
               <p className="feed-meta">
                 {e.actorEmail ?? "Sistem"} ·{" "}

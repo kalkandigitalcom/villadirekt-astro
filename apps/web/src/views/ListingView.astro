@@ -36,7 +36,7 @@ const crumbs =
     : [{ name: L.home, path: sitePath(locale, "home") }, { name: data.name, path: basePath }];
 ---
 
-<ResultsHead locale={locale} title={data.name} crumbs={crumbs} count={data.total} cover={data.cover} applied={applied} filters={filters} today={today} links={data.children} />
+<ResultsHead locale={locale} title={data.name} crumbs={crumbs} count={data.total} cover={data.cover} applied={applied} filters={filters} today={today} />
 
 <div class="container ls-body">
   {data.villas.length === 0 ? (

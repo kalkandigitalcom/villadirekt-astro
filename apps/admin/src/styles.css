@@ -1564,6 +1564,10 @@ a.kpi:focus-visible {
   font-weight: 500;
   color: var(--kd-muted);
 }
+.feed-entity a {
+  color: var(--kd-text);
+  font-weight: 600;
+}
 .feed-meta {
   margin: 2px 0 0;
   font-size: 0.75rem;
