@@ -681,6 +681,7 @@ export function registerPublicContent(app: Hono<AppEnv>) {
           const imgs = await assetImages(services, [
             s.siteLogoAssetId,
             s.footerLogoAssetId,
+            s.adminLogoAssetId,
             s.defaultOgImageAssetId,
             s.heroBackgroundAssetId,
             s.pageHeroBackgroundAssetId,
@@ -709,6 +710,8 @@ export function registerPublicContent(app: Hono<AppEnv>) {
             // Sekme simgesi (kare): boyut → adres. Yüklenmemişse site varsayılan simgeyi kullanır.
             favicon: await faviconSizes(services, s.faviconAssetId),
             footerLogo: img(s.footerLogoAssetId),
+            // Alt bilgideki "Web geliştirici" imzası: panelin beyaz (koyu tema) logosu.
+            developerLogo: img(s.adminLogoAssetId),
             hero: {
               enabled: s.heroEnabled,
               title: t?.heroTitle ?? null,

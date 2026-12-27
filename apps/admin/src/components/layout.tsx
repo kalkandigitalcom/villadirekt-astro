@@ -34,6 +34,7 @@ export const NAV: {
   },
   {
     group: "Portföy",
+    collapsible: true,
     items: [
       { to: "/villalar", label: "Villalar", perms: ["villas.view"] },
       { to: "/ana-sayfa-villalari", label: "Ana sayfa villaları", perms: ["content.view"] },

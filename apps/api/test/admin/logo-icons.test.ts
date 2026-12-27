@@ -105,6 +105,11 @@ describe.skipIf(!hasInfra)("Logo ve simgeler", () => {
       icons: { size: number }[];
     }>(await expectStatus(await anon(), 200));
     expect(b.logo?.width).toBe(800);
+    // Beyaz logo sitenin alt bilgisinde "Web geliştirici" imzası olarak da yayınlanır.
+    const site = await json<{ developerLogo: { width: number } | null }>(
+      await env.app.request("/public/v1/site/tr", { headers: { "x-real-ip": "203.0.113.9" } }),
+    );
+    expect(site.developerLogo).not.toBeNull();
     expect(b.logoLight?.width).toBe(600);
     expect(b.icons.map((i) => i.size)).toEqual([256, 192, 64, 32]);
     // Bağlı siyah logo temizlik işinde silinmez.

@@ -102,6 +102,8 @@ export interface Site {
   seo: { title: string | null; description: string | null; image: Img | null };
   logo: Img | null;
   footerLogo: Img | null;
+  /** Siteyi yapanın logosu (panel logosu, beyaz); yüklenmemişse adı yazılır. */
+  developerLogo?: Img | null;
   hero: {
     enabled: boolean;
     title: string | null;

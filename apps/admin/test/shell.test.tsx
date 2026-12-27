@@ -102,6 +102,14 @@ describe("kabuk", () => {
     fireEvent.click(head);
     expect(panel.hidden).toBe(false);
     localStorage.removeItem("nav-group:Satış");
+    // Portföy de aynı şekilde açılıp kapanır.
+    const portfolio = within(nav).getByRole("button", { name: "Portföy" });
+    fireEvent.click(portfolio);
+    expect(portfolio.getAttribute("aria-expanded")).toBe("false");
+    expect(within(nav).queryByRole("link", { name: "Villalar" })).toBeNull();
+    fireEvent.click(portfolio);
+    expect(within(nav).getByRole("link", { name: "Villalar" })).toBeTruthy();
+    localStorage.removeItem("nav-group:Portföy");
   });
 
   it("alt sayfada en uzun eşleşen menü öğesi seçilir", () => {

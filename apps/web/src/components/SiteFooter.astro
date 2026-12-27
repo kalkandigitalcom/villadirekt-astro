@@ -104,6 +104,11 @@ const wave = "M0 40C100 0 200 0 300 40S500 80 600 40S800 0 900 40S1100 80 1200 4
             {cookieLink && <li><a href={cookieLink} data-cookie-settings hidden>{L.ccFooterLink}</a></li>}
           </ul>
         )}
+        {/* Siteyi yapanın imzası: panelin beyaz logosu (Ayarlar → Logo ve simgeler). */}
+        <a class="ft-dev" href="https://kalkandigital.com" rel="nofollow noopener" target="_blank">
+          <span>{L.footerDeveloper}</span>
+          {site.developerLogo ? <Img image={site.developerLogo} sizes="124px" alt="Kalkan Digital" /> : <strong>Kalkan Digital</strong>}
+        </a>
       </div>
     </div>
   </div>
