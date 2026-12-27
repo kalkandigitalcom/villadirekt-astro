@@ -9241,9 +9241,38 @@ body.loc-map-lock {
   display: flex;
   gap: 8px;
 }
-@media (min-width: 560px) {
+.room-card-body.is-beds {
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+.room-beds {
+  width: 100%;
+  height: 64px;
+}
+.rb-frame {
+  fill: #fff;
+  stroke: #17395c;
+  stroke-width: 2;
+}
+.rb-pillow {
+  fill: #f7d513;
+}
+.rb-cover {
+  fill: #3590cb;
+}
+.room-beds-custom {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+@media (max-width: 560px) {
   .room-card-body.is-beds {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .room-beds {
+    height: 48px;
   }
 }
 .pc-card-facts {

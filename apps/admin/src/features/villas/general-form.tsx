@@ -652,10 +652,7 @@ export function VillaGeneralForm({
           <>
             <section className="rfw-sec" aria-labelledby="vf-odalar">
               <h3 id="vf-odalar">Yatak odaları</h3>
-              <p className="rfw-sec-desc">
-                Her kart bir odadır. Odada kaç yatak olduğunu seçin; aynı düzende başka oda varsa
-                Kopyala’ya basın.
-              </p>
+              <p className="rfw-sec-desc">Her kart bir odadır. Odadaki yatakları listeden seçin.</p>
               <BedroomsEditor
                 rows={v.bedroomRows}
                 err={err}

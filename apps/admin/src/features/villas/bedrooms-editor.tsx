@@ -87,6 +87,8 @@ function RoomsEditor<T extends string>({
 export interface BedroomRow {
   double: number;
   single: number;
+  /** "Başka bir düzen" seçildi: yatak sayıları ayrı ayrı girilir (kaydedilmez). */
+  custom?: boolean;
 }
 /** Kayıttaki odalar → kartlar (aynı düzende 2 oda varsa 2 kart). */
 export const bedroomRows = (layout: Bedroom[] | null): BedroomRow[] =>
@@ -96,14 +98,68 @@ export const bedroomRows = (layout: Bedroom[] | null): BedroomRow[] =>
 export const hasBed = (r: BedroomRow) => r.double + r.single > 0;
 /** Kartlar → kayıt belgesi (boş liste null). */
 export const bedroomsPayload = (rows: BedroomRow[]): Bedroom[] | null =>
-  rows.length ? rows.map((r) => ({ ...r, count: 1 })) : null;
+  rows.length ? rows.map((r) => ({ double: r.double, single: r.single, count: 1 })) : null;
 
-const bedCounts = Array.from({ length: MAX_BEDS + 1 }, (_, n) => ({
-  value: String(n),
-  label: n === 0 ? "Yok" : String(n),
-}));
+/** Odadaki yataklar yazıyla: "1 çift kişilik + 2 tek kişilik yatak". */
+export const bedsText = (r: BedroomRow) =>
+  hasBed(r)
+    ? `${[r.double && `${r.double} çift kişilik`, r.single && `${r.single} tek kişilik`].filter(Boolean).join(" + ")} yatak`
+    : "Yatak seçilmedi";
+/** Sık görülen düzenler; başkası "Başka bir düzen" ile girilir. */
+const PRESETS: BedroomRow[] = [
+  { double: 1, single: 0 },
+  { double: 0, single: 2 },
+  { double: 0, single: 1 },
+  { double: 1, single: 1 },
+  { double: 1, single: 2 },
+  { double: 2, single: 0 },
+  { double: 0, single: 3 },
+];
+const keyOf = (r: BedroomRow) => `${r.double}-${r.single}`;
+const isPreset = (r: BedroomRow) => PRESETS.some((p) => keyOf(p) === keyOf(r));
+const presetOptions = [
+  ...PRESETS.map((p) => ({ value: keyOf(p), label: bedsText(p) })),
+  { value: "custom", label: "Başka bir düzen…" },
+];
+const countOptions = (kind: string) =>
+  Array.from({ length: MAX_BEDS + 1 }, (_, n) => ({
+    value: String(n),
+    label: n === 0 ? `${kind} yatak yok` : `${n} ${kind.toLocaleLowerCase("tr")} yatak`,
+  }));
+const doubleOptions = countOptions("Çift kişilik");
+const singleOptions = countOptions("Tek kişilik");
 
-/** Yatak odaları: her kart bir oda; odada kaç çift, kaç tek kişilik yatak olduğu seçilir. */
+/** Odadaki yatakların yukarıdan küçük çizimi (çift geniş, tek dar). */
+function BedsDrawing({ row }: { row: BedroomRow }) {
+  let x = 1;
+  const beds = [...Array<number>(row.double).fill(34), ...Array<number>(row.single).fill(20)].map(
+    (w) => {
+      const at = x;
+      x += w + 4;
+      return { at, w };
+    },
+  );
+  return (
+    <svg className="room-beds" viewBox={`0 0 ${Math.max(x - 3, 2)} 46`} aria-hidden="true">
+      {beds.map(({ at, w }) => (
+        <g key={at}>
+          <rect className="rb-frame" x={at} y="1" width={w} height="44" rx="5" />
+          {w > 24 ? (
+            <>
+              <rect className="rb-pillow" x={at + 4} y="6" width="12" height="8" rx="3" />
+              <rect className="rb-pillow" x={at + 18} y="6" width="12" height="8" rx="3" />
+            </>
+          ) : (
+            <rect className="rb-pillow" x={at + 4} y="6" width="12" height="8" rx="3" />
+          )}
+          <rect className="rb-cover" x={at + 1} y="19" width={w - 2} height="25" rx="4" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** Yatak odaları: her kart bir oda; odadaki yataklar yazılı seçeneklerden seçilir, çizimi yanında görünür. */
 export function BedroomsEditor({
   rows,
   onChange,
@@ -128,7 +184,7 @@ export function BedroomsEditor({
                 aria-label={`${i + 1}. yatak odasını kopyala`}
                 onClick={() => onChange([...rows.slice(0, i + 1), { ...r }, ...rows.slice(i + 1)])}
               >
-                Kopyala
+                Aynısından ekle
               </Button>
               <Button
                 size="sm"
@@ -141,22 +197,39 @@ export function BedroomsEditor({
             </div>
           </div>
           <div className="room-card-body is-beds">
-            <SelectField
-              label="Çift kişilik yatak"
-              value={String(r.double)}
-              options={bedCounts}
-              error={
-                err(`bedroomLayout.${i}`) ??
-                (hasBed(r) ? undefined : "Bu odada kaç yatak olduğunu seçin.")
-              }
-              onChange={(e) => set(i, { double: Number(e.target.value) })}
-            />
-            <SelectField
-              label="Tek kişilik yatak"
-              value={String(r.single)}
-              options={bedCounts}
-              onChange={(e) => set(i, { single: Number(e.target.value) })}
-            />
+            <BedsDrawing row={r} />
+            <div className="stack">
+              <SelectField
+                label="Bu odada hangi yataklar var?"
+                value={r.custom || !isPreset(r) ? "custom" : keyOf(r)}
+                options={presetOptions}
+                error={
+                  err(`bedroomLayout.${i}`) ??
+                  (hasBed(r) ? undefined : "Bu odadaki yatakları seçin.")
+                }
+                onChange={(e) => {
+                  if (e.target.value === "custom") return set(i, { custom: true });
+                  const [double = 0, single = 0] = e.target.value.split("-").map(Number);
+                  set(i, { double, single, custom: false });
+                }}
+              />
+              {r.custom || !isPreset(r) ? (
+                <div className="room-beds-custom">
+                  <SelectField
+                    label="Çift kişilik"
+                    value={String(r.double)}
+                    options={doubleOptions}
+                    onChange={(e) => set(i, { double: Number(e.target.value), custom: true })}
+                  />
+                  <SelectField
+                    label="Tek kişilik"
+                    value={String(r.single)}
+                    options={singleOptions}
+                    onChange={(e) => set(i, { single: Number(e.target.value), custom: true })}
+                  />
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       ))}

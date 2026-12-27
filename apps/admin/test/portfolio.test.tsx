@@ -823,8 +823,21 @@ describe("villa detayı", () => {
     // Kayıttaki "2 oda" iki ayrı karttır.
     const val = (g: HTMLElement, l: string) =>
       (within(g).getByLabelText(l) as HTMLSelectElement).value;
-    expect(val(first, "Çift kişilik yatak")).toBe("1");
-    expect(val(first, "Tek kişilik yatak")).toBe("0");
+    const beds = "Bu odada hangi yataklar var?";
+    expect(val(first, beds)).toBe("1-0");
+    // Seçenekler yazıyla: sayı tek başına durmaz.
+    expect(
+      [...(within(first).getByLabelText(beds) as HTMLSelectElement).options].map((o) => o.text),
+    ).toEqual([
+      "1 çift kişilik yatak",
+      "2 tek kişilik yatak",
+      "1 tek kişilik yatak",
+      "1 çift kişilik + 1 tek kişilik yatak",
+      "1 çift kişilik + 2 tek kişilik yatak",
+      "2 çift kişilik yatak",
+      "3 tek kişilik yatak",
+      "Başka bir düzen…",
+    ]);
     expect(within(form).getByRole("group", { name: "2. Yatak odası" })).toBeTruthy();
     // Oda kartlarında video alanı yok.
     expect(within(first).queryByLabelText("Video")).toBeNull();
@@ -857,13 +870,13 @@ describe("villa detayı", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Yatak odası ekle" }));
     // Bir odada iki tek kişilik yatak.
     const third = within(form).getByRole("group", { name: "3. Yatak odası" });
-    fireEvent.change(within(third).getByLabelText("Çift kişilik yatak"), {
-      target: { value: "0" },
-    });
+    fireEvent.change(within(third).getByLabelText(beds), { target: { value: "custom" } });
+    fireEvent.change(within(third).getByLabelText("Çift kişilik"), { target: { value: "0" } });
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
     expect(await within(form).findByText(/3\. yatak odasında en az bir yatak/)).toBeTruthy();
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
-    fireEvent.change(within(third).getByLabelText("Tek kişilik yatak"), { target: { value: "2" } });
+    fireEvent.change(within(third).getByLabelText(beds), { target: { value: "0-2" } });
+    expect(within(third).queryByLabelText("Tek kişilik")).toBeNull();
     fireEvent.click(within(third).getByRole("button", { name: "3. yatak odasını kopyala" }));
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
