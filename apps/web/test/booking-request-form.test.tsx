@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Quote } from "../src/lib/api.ts";
+import { placeOptions } from "../src/lib/countries.ts";
+import { composePhone } from "../src/lib/phone.ts";
 import BookingRequestForm from "../src/islands/BookingRequestForm.tsx";
 
 /** Talep formu (jsdom, sahte API): doğrulama, mükerrer koruma, fiyat değişimi onayı, hata durumları, sonuç. */
@@ -77,12 +79,23 @@ const props = {
     privacy: { title: "KVKK Aydınlatma Metni", path: "/tr/kvkk" },
     terms: { title: "Kiralama Koşulları", path: "/tr/kosullar" },
   },
+  places: placeOptions("tr"),
+  methods: [
+    { id: "m1", type: "bank_transfer" as const, name: "Havale / EFT" },
+    { id: "m2", type: "credit_card" as const, name: null },
+  ],
+  days: {
+    in: { day: "1", month: "Haziran 2027", weekday: "Salı" },
+    out: { day: "5", month: "Haziran 2027", weekday: "Cumartesi" },
+  },
+  villaHref: "/tr/villa/deniz-villa",
 };
 
 function fillValid() {
-  fireEvent.change(screen.getByLabelText(/^Ad \*/), { target: { value: "Ayşe" } });
-  fireEvent.change(screen.getByLabelText(/^Soyad/), { target: { value: "Yılmaz" } });
-  fireEvent.change(screen.getByLabelText(/^Telefon/), { target: { value: "+90 532 123 45 67" } });
+  fireEvent.change(screen.getByLabelText(/^Ad soyad/), { target: { value: "Ayşe Yılmaz" } });
+  fireEvent.change(screen.getByLabelText(/^TC Kimlik/), { target: { value: "12345678901" } });
+  fireEvent.change(screen.getByLabelText(/^Telefon/), { target: { value: "0532 123 45 67" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Kredi kartı" }));
   fireEvent.change(screen.getByLabelText(/^E-posta/), { target: { value: "ayse@example.com" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /KVKK Aydınlatma Metni okudum/ }));
   fireEvent.click(
@@ -111,16 +124,20 @@ describe("rezervasyon talep formu", () => {
     expect(screen.getAllByText("Bu alan zorunlu.").length).toBeGreaterThanOrEqual(4);
     expect(screen.getAllByText("Devam etmek için onaylamanız gerekir.")).toHaveLength(2);
     expect(sent).toHaveLength(0);
-    expect(document.activeElement?.getAttribute("name")).toBe("firstName");
+    expect(document.activeElement?.getAttribute("name")).toBe("fullName");
     fireEvent.change(screen.getByLabelText(/^E-posta/), { target: { value: "x@y" } });
     submit();
     expect(screen.getByText("Geçerli bir e-posta adresi girin.")).toBeTruthy();
+    expect(screen.getByText("Bir ödeme yöntemi seçin.")).toBeTruthy();
   });
 
   it("başarılı gönderim: tutar alanı yalnız onaylanan toplam; çift tıklama tek istek; sonuç sayfasına gider", async () => {
     render(<BookingRequestForm {...props} />);
     fillValid();
-    fireEvent.click(screen.getByRole("radio", { name: /Tamamı/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Tamamını ödemek/ }));
+    fireEvent.change(screen.getByLabelText(/^Şehir/), { target: { value: "İzmir" } });
+    fireEvent.click(screen.getByRole("button", { name: "Misafir azalt" }));
+    fireEvent.change(screen.getByLabelText("3. misafir"), { target: { value: " Ali Yılmaz " } });
     submit();
     submit();
     await waitFor(() =>
@@ -133,7 +150,14 @@ describe("rezervasyon talep formu", () => {
       checkOut: "2027-06-05",
       guestName: "Ayşe Yılmaz",
       email: "ayse@example.com",
-      guests: 4,
+      phone: "+905321234567",
+      identityNumber: "12345678901",
+      country: "Türkiye",
+      city: "İzmir",
+      address: null,
+      guests: 3,
+      guestNames: ["Ali Yılmaz"],
+      paymentMethodId: "m2",
       paymentPreference: "full_payment",
       privacyAcknowledged: true,
       termsAccepted: true,
@@ -209,5 +233,25 @@ describe("rezervasyon talep formu", () => {
     submit();
     await waitFor(() => expect(assign).toHaveBeenCalled());
     expect(new Set(sent.map((b) => b["requestKey"])).size).toBe(1);
+  });
+});
+
+describe("telefon ve ülke listesi", () => {
+  it.each([
+    ["49", "0151 23456789", "+4915123456789"],
+    ["49", "+43 660 1234567", "+436601234567"],
+    ["90", "90 532 123 45 67", "+905321234567"],
+    ["90", "532 123 45", null],
+    ["44", "07700 900123", "+447700900123"],
+    ["39", "06 1234 5678", "+390612345678"],
+    ["49", "", null],
+  ])("+%s %s → %s", (dial, raw, expected) => {
+    expect(composePhone(dial, raw)).toBe(expected);
+  });
+  it("Almanca sitede ülke adı Almanca görünür, Türkçe ad kaydedilir", () => {
+    const p = placeOptions("de");
+    expect(p.countries[0]).toEqual({ value: "Almanya", label: "Deutschland" });
+    expect(p.homeDial).toBe("DE");
+    expect(new Set(p.countries.map((c) => c.value)).size).toBe(p.countries.length);
   });
 });

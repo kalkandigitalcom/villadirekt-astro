@@ -1,6 +1,7 @@
 import {
   mailOutbox,
   pages,
+  paymentMethods,
   reservations,
   siteSettings,
   villaBlocks,
@@ -121,6 +122,20 @@ describe.skipIf(!hasInfra)("Faz 8.4 — public rezervasyon talebi", () => {
   });
   afterAll(() => env?.close());
   beforeEach(async () => ensureSession(env, root));
+
+  it("ödeme yöntemleri: yalnız açık olanlar; bu dilde ad yoksa null", async () => {
+    const list = await json<{ id: string; type: string; name: string | null }[]>(
+      await expectStatus(await pub("GET", "/payment-methods/tr"), 200),
+    );
+    const all = await env.database.db.select().from(paymentMethods);
+    expect(list.map((m) => m.id).sort()).toEqual(
+      all
+        .filter((m) => m.isActive)
+        .map((m) => m.id)
+        .sort(),
+    );
+    await expectStatus(await pub("GET", "/payment-methods/xxx"), 404);
+  });
 
   it("başarılı talep: bekleyen kayıt, ödeme alınmaz, tutar sunucu teklifiyle aynı, voucher bağlantısı çalışır, mail ve denetim", async () => {
     const expected = await quoteTotal(d(6, 1), d(6, 5));

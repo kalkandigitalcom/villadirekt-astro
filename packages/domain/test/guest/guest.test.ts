@@ -16,6 +16,8 @@ describe("TC kimlik veya pasaport", () => {
     "AB1234C5",
     "a1234567",
     "U 1234-567",
+    "533401372",
+    "12AB34567",
   ])("geçerli: %s", (v) => {
     expect(isValidIdentityOrPassport(v)).toBe(true);
   });

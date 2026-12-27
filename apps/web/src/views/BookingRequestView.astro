@@ -2,7 +2,9 @@
 import Icon from "../components/Icon.astro";
 import { sitePath } from "@villa/domain";
 import type { BookingRequestData, Site } from "../lib/api.ts";
-import { formatShortDate, t } from "../lib/i18n.ts";
+import { placeOptions } from "../lib/countries.ts";
+import { formatShortDate, localeTag, t } from "../lib/i18n.ts";
+import "../styles/request.css";
 import Img from "../components/Img.astro";
 import QuoteSummary from "../components/QuoteSummary.astro";
 import BookingRequestForm from "../islands/BookingRequestForm.tsx";
@@ -25,12 +27,36 @@ const villaHref = (() => {
 })();
 const legal = site.legal.privacy && site.legal.terms ? { privacy: site.legal.privacy, terms: site.legal.terms } : null;
 const canRequest = !!(stay && quote?.bookable && legal);
+const ticketDay = (iso: string) => {
+  const date = new Date(`${iso}T00:00:00Z`);
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(localeTag(locale), { ...o, timeZone: "UTC" }).format(date);
+  return { day: String(date.getUTCDate()), month: part({ month: "long", year: "numeric" }), weekday: part({ weekday: "long" }) };
+};
 const tel = site.contact.phone ? `tel:${site.contact.phone.replace(/[^\d+]/g, "")}` : null;
 const mailto = site.contact.email ? `mailto:${site.contact.email}?subject=${encodeURIComponent(`${L.bookingRequestTitle}: ${villa.title}`)}` : null;
 ---
 
 <div class="container booking-request">
-  <h1>{L.bookingRequestTitle}</h1>
+  <header class="rq-head">
+    <h1>{L.bookingRequestTitle}</h1>
+    {canRequest && <p>{L.rqLead}</p>}
+  </header>
+  {canRequest && stay && quote && legal ? (
+    <BookingRequestForm
+      client:load
+      locale={locale}
+      villa={{ id: villa.id, title: villa.title, maxGuests: villa.maxGuests }}
+      stay={stay}
+      quote={quote}
+      legal={legal}
+      places={placeOptions(locale)}
+      methods={data.paymentMethods}
+      days={{ in: ticketDay(stay.checkIn), out: ticketDay(stay.checkOut) }}
+      villaHref={villaHref}
+    >
+      {villa.images[0] && <Img slot="photo" image={villa.images[0]} sizes="96px" priority />}
+    </BookingRequestForm>
+  ) : (
   <div class="request-layout">
     <aside class="panel request-villa">
       {villa.images[0] && <Img image={villa.images[0]} sizes="(max-width: 900px) 100vw, 380px" />}
@@ -47,16 +73,6 @@ const mailto = site.contact.email ? `mailto:${site.contact.email}?subject=${enco
       <p><a href={villaHref}><Icon name="arrow-left" size={15} /> {L.changeDates}</a></p>
     </aside>
     <div class="request-main">
-      {canRequest && stay && quote && legal ? (
-        <BookingRequestForm
-          client:load
-          locale={locale}
-          villa={{ id: villa.id, title: villa.title, maxGuests: villa.maxGuests }}
-          stay={stay}
-          quote={quote}
-          legal={legal}
-        />
-      ) : (
         <section class="panel">
           {quote && <QuoteSummary quote={quote} locale={locale} />}
           {(!quote || quote.bookable) && <p>{stay ? L.bookingUnavailable : L.selectDates}</p>}
@@ -65,8 +81,8 @@ const mailto = site.contact.email ? `mailto:${site.contact.email}?subject=${enco
             {mailto && <a class="btn btn-light" href={mailto}>{L.emailUs}</a>}
           </div>
         </section>
-      )}
-      <noscript><p class="notice">{L.noscriptCalendar}</p></noscript>
     </div>
   </div>
+  )}
+  <noscript><p class="notice">{L.noscriptCalendar}</p></noscript>
 </div>

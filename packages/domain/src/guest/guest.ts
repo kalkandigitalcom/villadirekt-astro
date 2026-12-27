@@ -5,11 +5,14 @@
 
 const TC_IDENTITY = /^\d{11}$/;
 const PASSPORT = /^[A-Z][A-Z0-9]{5,11}$/;
+/** Harfle başlamayan yaygın pasaportlar: İngiltere/ABD (9 rakam), Fransa (2 rakam + 2 harf + 5 rakam). */
+const PASSPORT_NUMERIC = /^(\d{9}|\d{2}[A-Z]{2}\d{5})$/;
 
 /**
  * TC kimlik (11 hane) VEYA pasaport numarası.
  * Pasaport: harfle başlar, harf/rakam, 6–12 karakter, en az bir rakam.
- * 11 hane olmayan salt rakamlı değer pasaport sayılmaz (geçersiz TC reddedilir).
+ * İngiltere/ABD (9 rakam) ve Fransa (12AB34567) numaraları da geçerlidir; bunların dışında 11 hane olmayan salt
+ * rakamlı değer pasaport sayılmaz (geçersiz TC reddedilir).
  * Doğrulama değeri değiştirmez; boşluk/tire yalnız kontrol sırasında yok sayılır.
  */
 export function isValidIdentityOrPassport(raw: string | null | undefined): boolean {
@@ -17,6 +20,7 @@ export function isValidIdentityOrPassport(raw: string | null | undefined): boole
   if (!value) return false;
   if (TC_IDENTITY.test(value)) return true;
   const passport = value.replace(/[\s-]/g, "").toUpperCase();
+  if (PASSPORT_NUMERIC.test(passport)) return true;
   return PASSPORT.test(passport) && /\d/.test(passport);
 }
 

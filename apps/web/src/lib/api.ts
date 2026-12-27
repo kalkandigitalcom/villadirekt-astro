@@ -499,4 +499,11 @@ export interface BookingRequestData {
   villa: Villa;
   stay: { checkIn: string; checkOut: string; guests: number | null; poolHeating: boolean } | null;
   quote: Quote | null;
+  paymentMethods: PaymentMethod[];
+}
+/** Rezervasyon formundaki ödeme yöntemi; `name` bu dilde girilmemişse null. */
+export interface PaymentMethod {
+  id: string;
+  type: "credit_card" | "bank_transfer" | "western_union";
+  name: string | null;
 }

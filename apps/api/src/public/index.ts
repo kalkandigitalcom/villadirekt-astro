@@ -23,6 +23,7 @@ import {
   contactMessages,
   offerRequests,
   paymentMethods,
+  paymentMethodTranslations,
   reservations,
   villaReviews,
   villas,
@@ -35,7 +36,7 @@ import { createShareLink, resolveShareToken } from "../reservations/share.ts";
 import { sha256Hex } from "../security/crypto.ts";
 import { voucherData } from "../reservations/voucher.ts";
 import { adminRecipients, enqueueMail } from "../mail/outbox.ts";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { consume, type Limit } from "../auth/rate-limit.ts";
@@ -281,6 +282,30 @@ export function createPublicApi(services: AdminServices) {
       prepayment: view(prepayment),
       fullPayment: view(fullPayment),
     });
+  });
+
+  /** Rezervasyon formundaki ödeme yöntemleri (yalnız açık olanlar). Bu dilde ad yoksa null: site türün adını yazar. */
+  app.get("/payment-methods/:locale", async (c) => {
+    const locale = c.req.param("locale");
+    if (!/^[a-z]{2}$/.test(locale)) throw new AppError("NOT_FOUND", "Dil bulunamadı.");
+    const { db } = c.get("services");
+    const rows = await db
+      .select({
+        id: paymentMethods.id,
+        type: paymentMethods.type,
+        name: paymentMethodTranslations.name,
+      })
+      .from(paymentMethods)
+      .leftJoin(
+        paymentMethodTranslations,
+        and(
+          eq(paymentMethodTranslations.paymentMethodId, paymentMethods.id),
+          eq(paymentMethodTranslations.locale, locale),
+        ),
+      )
+      .where(eq(paymentMethods.isActive, true))
+      .orderBy(asc(paymentMethods.sortOrder));
+    return c.json(rows);
   });
 
   /**

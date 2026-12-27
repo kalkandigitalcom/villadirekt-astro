@@ -10,6 +10,7 @@ import {
   type Post,
   type Quote,
   type BookingRequestData,
+  type PaymentMethod,
   type SearchData,
   type SearchFilters,
   type SearchResult,
@@ -253,6 +254,8 @@ export async function loadPage(
           );
           quote = r.data;
         }
+        const paymentMethods =
+          (await apiGet<PaymentMethod[]>(`/payment-methods/${locale}`).catch(() => null)) ?? [];
         const data: BookingRequestData = {
           villa,
           stay:
@@ -265,6 +268,7 @@ export async function loadPage(
                 }
               : null,
           quote,
+          paymentMethods,
         };
         return { kind: "render", status: 200, cache: "private", site, view, data };
       }
