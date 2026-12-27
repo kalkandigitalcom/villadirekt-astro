@@ -725,32 +725,44 @@ export function registerPublicContent(app: Hono<AppEnv>) {
             : [];
           const countOf = new Map(counts.map((r) => [r.typeId, r.n]));
 
-          // Öne çıkan bölgeler: kapak görseli olan, etkin aktif ve sitede görünen villası bulunan bölgeler
-          // (alt bölgelerdeki villalar dahil); en çok villası olan 6 bölge.
+          // Öne çıkan bölgeler: etkin aktif ve sitede görünen villası bulunan (alt bölgelerdeki villalar dahil) en
+          // çok 6 bölge. Önce kapak görseli yüklenenler, sonra en çok villası olanlar seçilir; kapağı olmayan bölge
+          // içindeki bir villanın fotoğrafıyla gösterilir. İl gibi en üst bölgeler yalnız kapağı varsa çıkar.
           const regionRows = (await services.db.execute(sql`
             SELECT r.id, r.cover_asset_id AS "coverAssetId", t.name, t.slug,
                    coalesce(t.seo_description, t.description) AS "about",
-                   array_agg(DISTINCT v.id)::text[] AS "villaIds"
+                   array_agg(DISTINCT v.id)::text[] AS "villaIds",
+                   (SELECT coalesce(json_agg(c.variants), '[]'::json) FROM (
+                      SELECT i.variants FROM villa_images i
+                      JOIN villas cv ON cv.id = i.villa_id
+                      WHERE i.is_cover AND i.status = 'ready' AND cv.id = ANY (array_agg(v.id))
+                      ORDER BY cv.sort_order, cv.id LIMIT 6
+                   ) c) AS "villaCovers"
             FROM regions r
             JOIN region_translations t ON t.region_id = r.id AND t.locale = ${locale}
             JOIN regions vr ON r.id = ANY (vr.path)
             JOIN villas v ON v.region_id = vr.id
             JOIN villa_translations vt ON vt.villa_id = v.id AND vt.locale = ${locale}
-            WHERE r.cover_asset_id IS NOT NULL
+            WHERE (r.cover_asset_id IS NOT NULL OR r.depth > 0)
               AND ${regionEffectivelyActive(sql`r.id`)}
               AND v.is_active AND v.deleted_at IS NULL
               AND ${regionEffectivelyActive(sql`v.region_id`)}
             GROUP BY r.id, t.name, t.slug, t.seo_description, t.description
-            ORDER BY count(DISTINCT v.id) DESC, r.sort_order, t.name
+            HAVING r.cover_asset_id IS NOT NULL OR EXISTS (
+              SELECT 1 FROM villa_images i
+              WHERE i.is_cover AND i.status = 'ready' AND i.villa_id = ANY (array_agg(v.id)))
+            ORDER BY (r.cover_asset_id IS NOT NULL) DESC, count(DISTINCT v.id) DESC, r.sort_order, t.name
             LIMIT 6
           `)) as unknown as {
             id: string;
-            coverAssetId: string;
+            coverAssetId: string | null;
             name: string;
             slug: string;
             about: string | null;
             villaIds: string[];
+            villaCovers: unknown[];
           }[];
+          regionRows.sort((a, b) => b.villaIds.length - a.villaIds.length);
           const [regionCovers, regionPrices] = await Promise.all([
             assetImages(
               services,
@@ -764,6 +776,16 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               .filter((p): p is number => typeof p === "number");
             return ps.length ? Math.min(...ps) : null;
           };
+          // İç içe bölgelerde (Kaş, Üzümlü) aynı villa fotoğrafı mümkünse iki kez kullanılmaz.
+          const usedCovers = new Set<string>();
+          const regionImage = (r: (typeof regionRows)[number]) => {
+            const own = r.coverAssetId ? regionCovers.get(r.coverAssetId) : null;
+            if (own) return own;
+            const images = r.villaCovers.flatMap((v) => toImage(services.storage, v, r.name) ?? []);
+            const pick = images.find((i) => !usedCovers.has(i.src)) ?? images[0] ?? null;
+            if (pick) usedCovers.add(pick.src);
+            return pick;
+          };
           return {
             villaTypes: types.map((t) => ({
               name: t.name,
@@ -775,7 +797,7 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               name: r.name,
               path: sitePath(locale, "region", r.slug),
               about: plainExcerpt(r.about, 90),
-              image: regionCovers.get(r.coverAssetId) ?? null,
+              image: regionImage(r),
               villaCount: r.villaIds.length,
               fromNightlyMinor: minPrice(r.villaIds),
             })),

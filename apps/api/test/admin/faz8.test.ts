@@ -8,6 +8,7 @@ import {
   villaTranslations,
   urlRedirects,
   villaDistances,
+  villaImages,
   villaTypeLinks,
   villaTypeTranslations,
   villaTypes,
@@ -430,12 +431,10 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
           .hero.primaryCta?.href;
       expect(await href("tr")).toBe("/tr/kiralik-villalar");
       expect(await href("en")).toBe("/en/villas-for-rent");
-      await db
-        .update(siteSettings)
-        .set({
-          heroPrimaryCtaHref: before.heroPrimaryCtaHref,
-          multilingualEnabled: before.multilingualEnabled,
-        });
+      await db.update(siteSettings).set({
+        heroPrimaryCtaHref: before.heroPrimaryCtaHref,
+        multilingualEnabled: before.multilingualEnabled,
+      });
       await expectStatus(
         await root.client.patch("/settings/locales/en", { isEnabled: false }),
         200,
@@ -674,6 +673,34 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
           path: "/tr/bolge/likya-kiyisi",
         }),
       ]);
+
+      // Kapağı olmayan alt bölge, içindeki villanın kapak fotoğrafıyla çıkar; kapağı olmayan en üst bölge çıkmaz.
+      await env.database.db.insert(villaImages).values({
+        villaId: v.id,
+        status: "ready",
+        isCover: true,
+        fileBase: "test-region-villa",
+        originalKey: "private/test-region-villa",
+        contentType: "image/webp",
+        width: 640,
+        height: 480,
+        variants: [{ key: "public/test-region-villa-640.webp", width: 640, height: 480 }],
+      });
+      type Home3 = { regions: { path: string; image: { src: string } | null }[] };
+      const sources = async () => {
+        await bumpCache(env.services.redis, "regions");
+        const h = await json<Home3>(await expectStatus(await pub("/home/tr"), 200));
+        return h.regions.map((r) => [r.path, r.image?.src.includes("test-region-villa") ?? null]);
+      };
+      const withCover = await sources();
+      expect(withCover).toContainEqual(["/tr/bolge/likya-kiyisi", false]);
+      expect(withCover.length).toBe(2);
+      expect(withCover.find(([path]) => path !== "/tr/bolge/likya-kiyisi")?.[1]).toBe(true);
+      await env.database.db
+        .update(regions)
+        .set({ coverAssetId: null })
+        .where(eq(regions.id, parent));
+      expect((await sources()).map(([path]) => path)).not.toContain("/tr/bolge/likya-kiyisi");
     });
 
     it("gizli bağlantı: taslak villa token ile açılır (noindex, önbelleksiz); yenilenince eski token geçersiz", async () => {
