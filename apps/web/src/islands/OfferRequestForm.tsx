@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { fill, t } from "../lib/i18n.ts";
 import { EMAIL_RE, consent, newKey, phoneLooksValid, postForm } from "./forms/common.tsx";
+import { track } from "../lib/track.ts";
 
 /**
  * TEKLİF AL FORMU (Faz 8.5): villa seçmeden "bana uygun villa bulun". Tarihler isteğe bağlı (ikisi birlikte),
@@ -175,6 +176,7 @@ export default function OfferRequestForm({
       requestKey: requestKey.current,
     });
     if (r.kind === "ok") {
+      void track("offer_request");
       setDone({ email });
       return; // form kapanır; düğme kapalı kalır
     }
@@ -247,6 +249,8 @@ export default function OfferRequestForm({
     <form
       ref={formRef}
       className="request-form panel"
+      // Ekran kaydı aracı (Clarity) formdaki yazıları kaydetmesin.
+      data-clarity-mask="True"
       noValidate
       // Ada yüklenmeden gönderilirse tarayıcı alanları adrese (GET) yazmasın: kişisel veri URL'ye/loglara düşmez.
       method="post"

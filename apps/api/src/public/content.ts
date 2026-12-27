@@ -51,6 +51,7 @@ import {
   featureIconFor,
   storedBathrooms,
   storedBedrooms,
+  cleanTracking,
   GTM_ID,
   HOMEPAGE_DEALS_MAX,
   SOCIAL_KEYS,
@@ -735,9 +736,10 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               metaDescription: t?.allVillasMetaDescription ?? null,
             },
             legal: await legalPages(services.db, locale),
-            // Google Tag Manager: yalnız geçerli kimlik (DB kısıtı + burada tekrar); ziyaretçi izni olmadan yüklenmez.
+            // İzleme ve doğrulama kodları: yalnız geçerli biçimde olanlar; izleme ziyaretçi izni olmadan yüklenmez.
             analytics: {
               gtmId: s.gtmContainerId && GTM_ID.test(s.gtmContainerId) ? s.gtmContainerId : null,
+              ...cleanTracking(s.tracking),
             },
             menu: await resolveMenu(services, locale),
             // Görüntüleme para birimi seçici (TL'den çeviri; 1 birim = kaç TL). Önbellek süresi kadar gecikebilir.

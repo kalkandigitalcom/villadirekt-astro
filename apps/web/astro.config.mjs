@@ -36,15 +36,15 @@ export default defineConfig({
       : {}),
     csp: {
       // strict-dynamic: sitenin kendi (hash'li) betiklerinin eklediği betikler çalışabilir. Google Tag Manager
-      // yalnız ziyaretçi izin verince çerez bandı betiğiyle eklenir; GTM içindeki etiketler (GA4, Google Ads,
-      // Meta Pixel, özel HTML) de bu zincirle çalışır. Başka yoldan eklenen satır içi betik çalışmaz.
+      // ve panelde girilen araçlar yalnız ziyaretçi izin verince çerez bandı betiğiyle eklenir; onların eklediği
+      // betikler de bu zincirle çalışır. Başka yoldan eklenen satır içi betik çalışmaz.
       scriptDirective: { strictDynamic: true },
       directives: [
         "default-src 'self'",
         "img-src 'self' https: data:",
         "font-src 'self'",
-        // Ölçüm istekleri (yalnız izin verilip GTM yüklenince gider): Google Analytics / Tag Manager / Ads, Meta.
-        "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://www.googleadservices.com https://*.facebook.com https://*.facebook.net",
+        // Ölçüm istekleri (yalnız izin verilince gider): Google Analytics / Tag Manager / Ads, Meta, Clarity, TikTok.
+        "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://www.googleadservices.com https://*.googlesyndication.com https://www.google.de https://www.google.com.tr https://www.google.co.uk https://*.facebook.com https://*.facebook.net https://*.clarity.ms https://c.bing.com https://*.tiktok.com https://*.tiktokw.us",
         "frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org https://www.googletagmanager.com https://td.doubleclick.net https://*.facebook.com",
         "form-action 'self'",
         "upgrade-insecure-requests",

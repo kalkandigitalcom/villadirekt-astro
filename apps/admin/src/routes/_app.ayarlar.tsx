@@ -28,6 +28,7 @@ import { methodLabel, usePaymentMethods } from "../features/reservations/hooks.t
 import type { PaymentMethodOption } from "../features/reservations/types.ts";
 import { AssetPicker, type AssetView } from "../features/content/asset-picker.tsx";
 import { useEnabledLocales } from "../features/content/locale-editor.tsx";
+import { TrackingTab } from "../features/settings/tracking-tab.tsx";
 import { useLocales } from "../features/villas/hooks.ts";
 import { ApiError, del, get, patch, post, put } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
@@ -35,11 +36,30 @@ import { formatDateTime, PAYMENT_METHOD } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
 import { BRANDING_KEY } from "../components/brand-mark.tsx";
 
-type Tab = "genel" | "logo" | "gorseller" | "diller" | "odeme" | "hesaplar" | "kurlar" | "ucretli";
+type Tab =
+  | "genel"
+  | "logo"
+  | "gorseller"
+  | "analiz"
+  | "diller"
+  | "odeme"
+  | "hesaplar"
+  | "kurlar"
+  | "ucretli";
 export const Route = createFileRoute("/_app/ayarlar")({
   validateSearch: z.object({
     tab: z
-      .enum(["genel", "logo", "gorseller", "diller", "odeme", "hesaplar", "kurlar", "ucretli"])
+      .enum([
+        "genel",
+        "logo",
+        "gorseller",
+        "analiz",
+        "diller",
+        "odeme",
+        "hesaplar",
+        "kurlar",
+        "ucretli",
+      ])
       .optional(),
   }),
   component: guarded(["settings.view", "payments.view"], SettingsPage),
@@ -92,6 +112,11 @@ function SettingsPage() {
               <GeneralSettings />
             </RequirePermission>
           ) : null}
+          {tab === "analiz" ? (
+            <RequirePermission perms={["settings.view"]}>
+              <TrackingTab />
+            </RequirePermission>
+          ) : null}
           {tab === "diller" ? (
             <RequirePermission perms={["settings.view"]}>
               <LocalesTab />
@@ -137,6 +162,12 @@ const SECTIONS: {
     value: "gorseller",
     label: "Görseller",
     desc: "Vitrin ve paylaşım görselleri",
+    visible: (c) => c("settings.view"),
+  },
+  {
+    value: "analiz",
+    label: "Analiz ve reklam",
+    desc: "Google, Meta, TikTok kodları, çerez bandı",
     visible: (c) => c("settings.view"),
   },
   {
@@ -199,8 +230,6 @@ interface Settings {
   translations: Record<string, string | null>[];
   privacyPageId: string | null;
   termsPageId: string | null;
-  cookiePageId: string | null;
-  gtmContainerId: string | null;
 }
 
 function GeneralSettings() {
@@ -255,8 +284,6 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
         featureIconSize: f.featureIconSize,
         privacyPageId: f.privacyPageId || null,
         termsPageId: f.termsPageId || null,
-        cookiePageId: f.cookiePageId || null,
-        gtmContainerId: f.gtmContainerId?.trim() || null,
         translations: f.translations
           .filter((t) => Object.entries(t).some(([k, v]) => k !== "locale" && v))
           .map(
@@ -453,15 +480,6 @@ function SettingsForm({ s, onReload }: { s: Settings; onReload: () => void }) {
           termsPageId={f.termsPageId}
           disabled={ro}
           errors={{ privacy: err("privacyPageId"), terms: err("termsPageId") }}
-          onChange={up}
-        />
-      </Card>
-      <Card title="Çerezler ve analiz (Google Tag Manager)">
-        <CookieAnalyticsFields
-          gtmContainerId={f.gtmContainerId}
-          cookiePageId={f.cookiePageId}
-          disabled={ro}
-          errors={{ gtm: err("gtmContainerId"), cookie: err("cookiePageId") }}
           onChange={up}
         />
       </Card>
@@ -1580,70 +1598,6 @@ function LegalPageFields(props: {
       <p className="muted">
         Rezervasyon talep formu bu sayfalara bağlantı verir ve misafirden onay alır. Metin içeriği
         hukuki sorumluluk gerektirir; sayfaları İçerik &gt; Sayfalar bölümünden yazıp yayınlayın.
-      </p>
-    </div>
-  );
-}
-
-/**
- * Google Tag Manager ve çerez bandı. GTM kimliği girilince sitede çerez bandı çıkar; GTM yalnız ziyaretçi analiz
- * veya pazarlama çerezine izin verince yüklenir (Google Consent Mode v2: izin durumu GTM'ye iletilir). Kimlik
- * boşsa izleme kodu ve bant yoktur (site izin gerektiren çerez kullanmaz).
- */
-function CookieAnalyticsFields(props: {
-  gtmContainerId: string | null;
-  cookiePageId: string | null;
-  disabled: boolean;
-  errors: { gtm: string | undefined; cookie: string | undefined };
-  onChange: (p: { gtmContainerId?: string | null; cookiePageId?: string | null }) => void;
-}) {
-  const can = useCan();
-  const pages = useQuery({
-    queryKey: ["pages", "legal-options"],
-    queryFn: () =>
-      get<{ items: { id: string; title: string | null; isActive: boolean }[] }>(
-        "/pages?limit=100&sort=title_asc",
-      ),
-    enabled: can("content.view"),
-  });
-  const gtm = props.gtmContainerId ?? "";
-  return (
-    <div className="stack">
-      <div className="grid grid-2">
-        <TextField
-          label="GTM kapsayıcı kimliği"
-          placeholder="GTM-XXXXXXX"
-          value={gtm}
-          maxLength={20}
-          spellCheck={false}
-          autoComplete="off"
-          disabled={props.disabled}
-          error={props.errors.gtm}
-          hint="Tag Manager > Yönetici > Kapsayıcı kimliği. Boş bırakırsanız izleme kapalı olur."
-          onChange={(e) => props.onChange({ gtmContainerId: e.target.value.toUpperCase() })}
-        />
-        {can("content.view") ? (
-          <SelectField
-            label="Çerez politikası sayfası"
-            value={props.cookiePageId ?? ""}
-            disabled={props.disabled || pages.isPending}
-            error={props.errors.cookie}
-            onChange={(e) => props.onChange({ cookiePageId: e.target.value || null })}
-            hint="Çerez bandındaki bağlantı. Seçilmezse KVKK aydınlatma metni kullanılır."
-            options={[
-              { value: "", label: "— KVKK aydınlatma metni kullanılsın —" },
-              ...(pages.data?.items ?? []).map((p) => ({
-                value: p.id,
-                label: `${p.title ?? "(başlıksız)"}${p.isActive ? "" : " (taslak — yayında değil)"}`,
-              })),
-            ]}
-          />
-        ) : null}
-      </div>
-      <p className="muted">
-        {gtm
-          ? "Sitede çerez bandı gösterilir: ziyaretçi Kabul et, Reddet veya Tercihler (analiz / pazarlama) seçer. GTM yalnız izin verildiğinde yüklenir ve izin durumu Consent Mode v2 ile GTM'ye iletilir; etiketlerinizi (GA4, Google Ads, Meta Pixel) GTM içinden yönetin."
-          : "GTM kimliği girilmediği sürece sitede izleme kodu ve çerez bandı yoktur (site yalnız zorunlu tercih kayıtlarını kullanır)."}
       </p>
     </div>
   );

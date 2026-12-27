@@ -126,7 +126,18 @@ export interface Site {
   /** Sekme simgesi boyutları (kare, WebP); yüklenmemişse null. Eski API'de yok. */
   favicon?: { size: number; url: string }[] | null;
   /** Google Tag Manager kimliği (yoksa izleme ve çerez bandı yok). Eski API'de yok. */
-  analytics?: { gtmId: string | null };
+  analytics?: { gtmId: string | null } & TrackingCodes;
+}
+/** Panelde Ayarlar › Analiz ve reklam'da girilen kodlar (boş = araç kapalı). Eski API'de yok. */
+export interface TrackingCodes {
+  ga4Id?: string | null;
+  clarityId?: string | null;
+  metaPixelId?: string | null;
+  googleAdsId?: string | null;
+  googleAdsLabel?: string | null;
+  tiktokPixelId?: string | null;
+  googleVerification?: string | null;
+  metaVerification?: string | null;
 }
 export interface VillaCard {
   id: string;

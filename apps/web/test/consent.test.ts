@@ -101,6 +101,13 @@ describe("çerez izni", () => {
     expect(trackingCookieNames(all, { analytics: true, marketing: true })).toEqual([]);
   });
 
+  it("izin, sonradan eklenen aracı kapsamaz: yeniden sorulur", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const raw = serializeConsent({ analytics: true, marketing: true }, now, ["ga4Id"]);
+    expect(parseConsent(raw, now, ["ga4Id"])).toEqual({ analytics: true, marketing: true });
+    expect(parseConsent(raw, now, ["ga4Id", "metaPixelId"])).toBeNull();
+  });
+
   it("GTM kimliği yalnız harf/rakam (betiğe güvenle yerleşir)", () => {
     expect(GTM_ID.test("GTM-AB12CD3")).toBe(true);
     for (const bad of ["gtm-ab12cd3", "GTM-12", "GTM-AB'); x//", "UA-123456"])

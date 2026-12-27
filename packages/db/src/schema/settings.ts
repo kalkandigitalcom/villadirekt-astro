@@ -119,6 +119,8 @@ export const siteSettings = pgTable(
     // Google Tag Manager kapsayıcı kimliği (GTM-XXXXXXX). Boşsa izleme ve çerez bandı yok; doluysa GTM yalnız
     // ziyaretçi analiz veya pazarlama çerezine izin verince yüklenir (Consent Mode v2).
     gtmContainerId: text(),
+    /** Analiz, reklam ve site doğrulama kodları (contracts: TRACKING_FIELDS); boş alan = araç kapalı. */
+    tracking: jsonb().$type<Partial<Record<string, string | null>>>().notNull().default({}),
 
     ...timestamps(),
   },

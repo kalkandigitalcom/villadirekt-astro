@@ -293,7 +293,7 @@ if (site && view.kind !== "unavailable") {
 {view.kind === "unavailable" || !site || !seo ? (
   <UnavailableView />
 ) : (
-  <Layout site={site} seo={seo}>
+  <Layout site={site} seo={seo} secret={["private_villa", "shared_list", "shared_favorites", "reservation_check"].includes(view.kind)}>
     {view.kind === "home" && <HomeView site={site} data={loaded.data as Home} filters={homeFilters} today={today} shortStays={shortStays} />}
     {view.kind === "short_stays" && <ShortStaysView data={loaded.data as ShortStaysData} locale={site.locale} cover={site.pageHeroBackground} />}
     {view.kind === "search" && <SearchView data={loaded.data as SearchData} locale={site.locale} today={today} cover={site.pageHeroBackground} />}

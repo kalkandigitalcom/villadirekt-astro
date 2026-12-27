@@ -23,7 +23,7 @@ describe.skipIf(!hasInfra)("Çerez onayı ve GTM ayarları", () => {
 
   const site = async () =>
     json<{
-      analytics: { gtmId: string | null };
+      analytics: { gtmId: string | null } & Record<string, string | null>;
       legal: { cookies: { title: string; path: string } | null };
     }>(
       await expectStatus(
@@ -44,6 +44,34 @@ describe.skipIf(!hasInfra)("Çerez onayı ve GTM ayarları", () => {
       watermarkEnabled: false,
     };
   };
+
+  it("Analiz ve reklam: kodlar ayıklanıp kaydedilir, yayınlanır; bozuk kod reddedilir; genel ayar kaydı silmez", async () => {
+    const put = async (tracking: Record<string, string | null>) =>
+      root.client.put("/settings/tracking", {
+        expectedUpdatedAt: (await base()).expectedUpdatedAt,
+        tracking,
+      });
+    expect((await put({ metaPixelId: "abc" })).status).toBe(400);
+    const saved = await json<{ tracking: Record<string, string | null> }>(
+      await expectStatus(
+        await put({ ga4Id: "g-abc123def4", metaPixelId: "fbq('init', '123456789012345');" }),
+        200,
+      ),
+    );
+    expect(saved.tracking).toMatchObject({
+      ga4Id: "G-ABC123DEF4",
+      metaPixelId: "123456789012345",
+      tiktokPixelId: null,
+    });
+    await expectStatus(await root.client.put("/settings", await base()), 200);
+    expect((await site()).analytics).toMatchObject({
+      gtmId: null,
+      ga4Id: "G-ABC123DEF4",
+      metaPixelId: "123456789012345",
+    });
+    await expectStatus(await put({}), 200);
+    expect((await site()).analytics["ga4Id"]).toBeNull();
+  });
 
   it("GTM kimliği doğrulanır, büyük harfe çevrilir; boş = kapalı; gönderilmezse değişmez", async () => {
     expect((await site()).analytics.gtmId).toBeNull();

@@ -11,6 +11,7 @@ import type { PaymentMethod, Quote } from "../lib/api.ts";
 import type { PlaceOptions } from "../lib/countries.ts";
 import { fill, t } from "../lib/i18n.ts";
 import { composePhone } from "../lib/phone.ts";
+import { track } from "../lib/track.ts";
 import { Icon } from "./Icon.tsx";
 import { useCurrency } from "./useCurrency.ts";
 import { QuoteDetails } from "./booking/QuoteDetails.tsx";
@@ -202,6 +203,7 @@ export default function BookingRequestForm({
       if (res.ok) {
         const body = (await res.json()) as { checkPath: string };
         const [path, token] = body.checkPath.split("#");
+        await track("reservation_request", total);
         window.location.assign(`${path}?talep=alindi#${token ?? ""}`);
         return; // sayfa değişiyor; düğme kapalı kalır
       }
@@ -613,6 +615,8 @@ export default function BookingRequestForm({
     <form
       ref={formRef}
       className="rq"
+      // Ekran kaydı aracı (Clarity) formdaki yazıları kaydetmesin.
+      data-clarity-mask="True"
       noValidate
       // Ada yüklenmeden gönderilirse tarayıcı alanları adrese (GET) yazmasın: kişisel veri URL'ye/loglara düşmez.
       method="post"

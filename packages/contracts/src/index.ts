@@ -13,6 +13,7 @@ export * from "./catalog.ts";
 export * from "./reservations.ts";
 export * from "./inquiries.ts";
 export * from "./settings.ts";
+export * from "./tracking.ts";
 export * from "./content.ts";
 export * from "./reviews.ts";
 export * from "./search.ts";

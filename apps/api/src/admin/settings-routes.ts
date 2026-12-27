@@ -7,6 +7,7 @@ import {
   PaidFeaturesSchema,
   SiteImagesSchema,
   SiteSettingsSchema,
+  TrackingSettingsSchema,
   type AssetPurpose,
   WesternUnionAccountSchema,
   WesternUnionAccountUpdateSchema,
@@ -191,6 +192,58 @@ export function settingsRoutes(): AdminRouter {
     await flushStorageDeletions(services);
     await bumpCache(redis, "settings", "content");
     return c.json(await siteImagesView(services));
+  });
+
+  /** Analiz ve reklam sekmesi: yalnız izleme kodları, GTM ve çerez politikası sayfası. */
+  r.on("PUT", "/tracking", access.permission("settings.update"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const input = await parseBody(c, TrackingSettingsSchema);
+    if (input.cookiePageId) {
+      const [page] = await db
+        .select({ id: pages.id })
+        .from(pages)
+        .where(eq(pages.id, input.cookiePageId));
+      if (!page)
+        throw new AppError("VALIDATION_FAILED", "Seçilen sayfa bulunamadı.", [
+          { path: "cookiePageId", message: "Sayfa bulunamadı" },
+        ]);
+    }
+    const after = await withActor(db, auth.userId, async (tx) => {
+      const [current] = await tx.select().from(siteSettings).for("update");
+      if (!current) throw new Error("site_settings yok");
+      if (current.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString())
+        throw new AppError(
+          "CONFLICT",
+          "Ayarlar siz düzenlerken başka biri tarafından değiştirildi. Sayfayı yenileyin.",
+        );
+      const pick = (s: typeof current) => ({
+        tracking: s.tracking,
+        gtmContainerId: s.gtmContainerId,
+        cookiePageId: s.cookiePageId,
+      });
+      const [updated] = await tx
+        .update(siteSettings)
+        .set({
+          tracking: input.tracking,
+          ...(input.gtmContainerId !== undefined ? { gtmContainerId: input.gtmContainerId } : {}),
+          ...(input.cookiePageId !== undefined ? { cookiePageId: input.cookiePageId } : {}),
+        })
+        .where(eq(siteSettings.id, 1))
+        .returning();
+      if (!updated) throw new Error("site_settings yok");
+      await audit(tx, c, {
+        action: "settings.tracking",
+        actorId: auth.userId,
+        entityType: "site_settings",
+        entityId: "1",
+        before: pick(current),
+        after: pick(updated),
+      });
+      return settingsView(tx);
+    });
+    await bumpCache(redis, "settings");
+    return c.json(after);
   });
 
   r.on("PUT", "/", access.permission("settings.update"), async (c) => {

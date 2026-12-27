@@ -11,22 +11,24 @@ import Flag from "./Flag.astro";
 import Img from "./Img.astro";
 import SiteFooter from "./SiteFooter.astro";
 import CookieConsent from "./CookieConsent.astro";
-import { GTM_ID } from "../lib/consent.ts";
+import { toolIds } from "../lib/trackers.ts";
 
 /** Ortak düzen: SEO başlıkları, üst bar + menü (JS'siz; mobilde <details>), dil seçici, alt bilgi. */
 interface Props {
   site: Site;
   seo: Omit<SeoProps, "siteName" | "defaultLocale" | "locale">;
+  /** Adresinde gizli anahtar olan sayfalar (gizli villa, paylaşım, rezervasyon kontrol): izleme aracı yüklenmez. */
+  secret?: boolean;
 }
-const { site, seo } = Astro.props;
+const { site, seo, secret = false } = Astro.props;
 const locale = site.locale;
 const L = t(locale);
 const langLinks = site.locales.length > 1 ? site.locales.map((l) => ({ locale: l, href: seo.alternates?.find((a) => a.locale === l)?.path ?? `/${l}/` })) : [];
 // Adminden yüklenen sekme simgesi (kare WebP boyutları); yoksa varsayılan simge.
 const favicons = site.favicon ?? [];
 const appleIcon = favicons.find((f) => f.size === 180) ?? favicons.find((f) => f.size >= 180) ?? null;
-// GTM yalnız geçerli kimlikle (API de doğrular); yoksa izleme ve çerez bandı çizilmez.
-const gtmId = site.analytics?.gtmId && GTM_ID.test(site.analytics.gtmId) ? site.analytics.gtmId : null;
+// Yalnız geçerli kodlar (API de doğrular); hiç araç yoksa izleme ve çerez bandı çizilmez.
+const tools = secret ? null : toolIds(site.analytics);
 // Bulunulan sayfanın menü öğesi: güneş onun altında durur (açılır menüde alt sayfa da sayılır).
 const here = Astro.url.pathname.replace(/\/$/, "");
 const isHere = (href: string | null | undefined) => !!href && href.split(/[?#]/)[0]!.replace(/\/$/, "") === here;
@@ -59,6 +61,8 @@ Astro.locals.display = { cur: baseCurrency, rates };
     ) : (
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     )}
+    {site.analytics?.googleVerification && <meta name="google-site-verification" content={site.analytics.googleVerification} />}
+    {site.analytics?.metaVerification && <meta name="facebook-domain-verification" content={site.analytics.metaVerification} />}
     <Seo {...seo} siteName={site.siteName} defaultLocale={site.defaultLocale} locale={locale} />
     <slot name="head" />
   </head>
@@ -195,9 +199,9 @@ Astro.locals.display = { cur: baseCurrency, rates };
     <main id="main">
       <slot />
     </main>
-    <SiteFooter site={site} waHref={waHref} cookieLink={gtmId ? (site.legal.cookies?.path ?? "#") : null} />
+    <SiteFooter site={site} waHref={waHref} cookieLink={tools ? (site.legal.cookies?.path ?? "#") : null} />
 
-    {gtmId && <CookieConsent locale={locale} gtmId={gtmId} policy={site.legal.cookies ?? site.legal.privacy} />}
+    {tools && <CookieConsent locale={locale} tools={tools} policy={site.legal.cookies ?? site.legal.privacy} />}
     <dialog class="qs" aria-labelledby="qs-title" data-qs data-locale={locale} data-t={JSON.stringify({ hint: L.searchByNameHint, loading: L.searching, none: L.searchByNameNone, count: L.searchByNameCount, error: L.searchError, night: L.perNight })}>
       <form class="qs-box" method="get" action={sitePath(locale, "search")} role="search" data-qs-form>
         <h2 id="qs-title" class="sr-only">{L.searchByName}</h2>

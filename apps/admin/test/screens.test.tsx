@@ -265,7 +265,7 @@ describe("ayarlar", () => {
     expect(
       screen.getAllByRole("option", { name: /Kiralama Koşulları \(taslak — yayında değil\)/ })
         .length,
-    ).toBe(3); // KVKK, kiralama koşulları ve çerez politikası seçicileri
+    ).toBe(2); // KVKK ve kiralama koşulları seçicileri
     fireEvent.change(privacy, { target: { value: "11111111-1111-4111-8111-111111111111" } });
     fireEvent.change(screen.getByLabelText("Kiralama koşulları sayfası"), {
       target: { value: "22222222-2222-4222-8222-222222222222" },
@@ -279,20 +279,24 @@ describe("ayarlar", () => {
     );
   });
 
-  it("GTM kimliği büyük harfle, çerez politikası sayfası seçilerek kaydedilir", async () => {
+  it("Analiz ve reklam: yapıştırılan kod parçasından yalnız kod kalır, çift sayım uyarılır, kaydedilir", async () => {
     const calls = mockApi({
       "GET /me": { body: me() },
       "GET /settings": { body: settings },
       ...locales,
       ...pagesList,
-      "PUT /settings": { body: settings },
+      "PUT /settings/tracking": { body: settings },
     });
-    renderAt("/ayarlar");
+    renderAt("/ayarlar?tab=analiz");
     const gtm = (await screen.findByLabelText("GTM kapsayıcı kimliği")) as HTMLInputElement;
     expect(screen.getByText(/izleme kodu ve çerez bandı yoktur/)).toBeTruthy();
+    const pixel = screen.getByLabelText(/^Meta Pixel/) as HTMLInputElement;
+    fireEvent.change(pixel, { target: { value: "fbq('init', '123456789012345');" } });
+    expect(pixel.value).toBe("123456789012345");
+    expect(screen.queryByText(/iki kez sayılır/)).toBeNull();
     fireEvent.change(gtm, { target: { value: "gtm-ab12cd3" } });
     expect(gtm.value).toBe("GTM-AB12CD3");
-    expect(screen.getByText(/Sitede çerez bandı gösterilir/)).toBeTruthy();
+    expect(screen.getByText(/iki kez sayılır/)).toBeTruthy();
     const cookie = screen.getByLabelText("Çerez politikası sayfası") as HTMLSelectElement;
     await waitFor(() => expect(cookie.disabled).toBe(false));
     fireEvent.change(cookie, { target: { value: "11111111-1111-4111-8111-111111111111" } });
@@ -301,6 +305,7 @@ describe("ayarlar", () => {
       expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
         gtmContainerId: "GTM-AB12CD3",
         cookiePageId: "11111111-1111-4111-8111-111111111111",
+        tracking: { metaPixelId: "123456789012345", ga4Id: null },
       }),
     );
   });
