@@ -157,6 +157,46 @@ describe.skipIf(!hasInfra)("Misafir yorumları", () => {
     );
     expect(cards.villas[0]!.rating).toEqual({ average: 4, count: 1 });
 
+    // Anasayfa: yalnız onaylılar, öne çıkan önce; puana göre elenmez, uzun yorum kısalır.
+    interface HomeReviews {
+      count: number;
+      average: number;
+      items: {
+        guestName: string;
+        comment: string;
+        villa: { title: string; path: string | null };
+      }[];
+    }
+    const home = async (locale = "tr") =>
+      (
+        await json<{ reviews: HomeReviews }>(
+          await expectStatus(
+            await env.app.request(`/public/v1/home/${locale}`, {
+              headers: { "x-real-ip": "203.0.113.7" },
+            }),
+            200,
+          ),
+        )
+      ).reviews;
+    expect((await home()).items.map((i) => i.guestName)).toEqual(["Mehmet"]);
+    await root.client.post("/reviews", {
+      ...ok,
+      villaId,
+      guestName: "Uzun",
+      rating: 1,
+      comment: "çok uzun yorum ".repeat(60),
+    });
+    await expectStatus(
+      await root.client.post(`/reviews/${id("Mehmet")}/feature`, { featured: true }),
+      200,
+    );
+    const h = await home();
+    expect(h).toMatchObject({ count: 2, average: 2.5 });
+    expect(h.items.map((i) => i.guestName)).toEqual(["Mehmet", "Uzun"]);
+    expect(h.items[0]!.villa).toMatchObject({ title: "Yorum Villası", path: `/tr/villa/${slug}` });
+    expect(h.items[1]!.comment.length).toBeLessThanOrEqual(321);
+    expect(h.items[1]!.comment.endsWith("…")).toBe(true);
+
     expect((await editor.client.delete(`/reviews/${id("Can")}`)).status).toBe(403);
     await expectStatus(await root.client.delete(`/reviews/${id("Can")}`), 204);
     expect((await auditActions(env, "review.")).map((a) => a.action)).toEqual(

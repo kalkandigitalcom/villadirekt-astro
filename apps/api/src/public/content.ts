@@ -435,6 +435,77 @@ async function villaReviewsFor(services: Services, villaId: string) {
   return { count: stats?.count ?? 0, average: stats?.average ?? null, items };
 }
 
+/** Yorum özeti: boşluklar sadeleşir, uzun yorum sözcük sınırında kesilir (tamamı villa sayfasındadır). */
+function shortComment(text: string, max = 320): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (flat.length <= max) return flat;
+  return `${flat.slice(0, max).replace(/\s+\S*$/, "")}…`;
+}
+
+export const REVIEWS_ON_HOME = 9;
+
+/**
+ * Anasayfadaki misafir yorumları: sitede görünen villaların onaylı yorumları; önce öne çıkanlar, sonra en yeniler.
+ * Puana göre eleme yapılmaz; ortalama ve sayı bütün onaylı yorumlardandır. Villa bu dilde yayında değilse adı
+ * başka bir dildeki başlıkla, bağlantısız yazılır.
+ */
+async function homepageReviews(services: Services, locale: string) {
+  const { db } = services;
+  const approved = and(villaVisible, eq(villaReviews.isApproved, true));
+  const [stats] = await db
+    .select({
+      count: sql<number>`count(*)::int`,
+      average: sql<number | null>`round(avg(${villaReviews.rating}), 1)::float`,
+    })
+    .from(villaReviews)
+    .innerJoin(villas, eq(villas.id, villaReviews.villaId))
+    .where(approved);
+  const rows = await db
+    .select({
+      id: villaReviews.id,
+      guestName: villaReviews.guestName,
+      rating: villaReviews.rating,
+      comment: villaReviews.comment,
+      stayDate: villaReviews.stayDate,
+      createdAt: villaReviews.createdAt,
+      title: villaTranslations.title,
+      slug: villaTranslations.slug,
+      otherTitle: sql<
+        string | null
+      >`(SELECT t.title FROM villa_translations t WHERE t.villa_id = ${villas.id} ORDER BY (t.locale = (SELECT s.default_locale FROM site_settings s LIMIT 1)) DESC, t.locale LIMIT 1)`,
+      cover: sql<unknown>`(SELECT i.variants FROM villa_images i WHERE i.villa_id = ${villas.id} AND i.is_cover AND i.status = 'ready')`,
+    })
+    .from(villaReviews)
+    .innerJoin(villas, eq(villas.id, villaReviews.villaId))
+    .leftJoin(
+      villaTranslations,
+      and(eq(villaTranslations.villaId, villas.id), eq(villaTranslations.locale, locale)),
+    )
+    .where(approved)
+    .orderBy(desc(villaReviews.isFeatured), desc(villaReviews.createdAt), desc(villaReviews.id))
+    .limit(REVIEWS_ON_HOME);
+  return {
+    count: stats?.count ?? 0,
+    average: stats?.average ?? null,
+    items: rows.map((r) => {
+      const villa = r.title ?? r.otherTitle ?? "";
+      return {
+        id: r.id,
+        guestName: r.guestName,
+        rating: r.rating,
+        comment: shortComment(r.comment),
+        stayDate: r.stayDate,
+        createdAt: r.createdAt,
+        villa: {
+          title: villa,
+          path: r.slug ? sitePath(locale, "villa", r.slug) : null,
+          image: toImage(services.storage, r.cover, villa),
+        },
+      };
+    }),
+  };
+}
+
 /* ───────────── Menü ───────────── */
 
 async function resolveMenu(services: Services, locale: string) {
@@ -813,6 +884,7 @@ export function registerPublicContent(app: Hono<AppEnv>) {
             villas: await homepageVillas(services, locale),
             deals: await discountedVillas(services, locale),
             posts: (await blogList(services, locale, { page: 1, perPage: 3 })).items,
+            reviews: await homepageReviews(services, locale),
             // Sık sorulan sorular: yayındaki ve bu dilde çevirisi olanlar, admin sırasıyla.
             faqs: await services.db
               .select({ question: faqTranslations.question, answer: faqTranslations.answer })

@@ -103,7 +103,7 @@ function ReviewsPage() {
     <>
       <PageHeader
         title="Misafir yorumları"
-        subtitle="Sitedeki formdan gelen yorumlar onayınızdan sonra villa sayfasında görünür."
+        subtitle="Sitedeki formdan gelen yorumlar onayınızdan sonra villa sayfasında ve ana sayfada görünür. Ana sayfada önce öne çıkardıklarınız, sonra en yeniler gelir."
         actions={
           can("reviews.approve") ? (
             <Button variant="primary" onClick={() => setEdit("new")}>

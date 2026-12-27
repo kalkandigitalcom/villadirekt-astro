@@ -176,6 +176,20 @@ export interface PostCard {
   image: Img | null;
   category: { name: string; path: string } | null;
 }
+export interface HomeReviews {
+  count: number;
+  average: number | null;
+  items: {
+    id: string;
+    guestName: string;
+    rating: number;
+    comment: string;
+    stayDate: string | null;
+    createdAt: string;
+    /** `path`: villa bu dilde yayında değilse null. */
+    villa: { title: string; path: string | null; image: Img | null };
+  }[];
+}
 export interface Home {
   /** Anasayfada gösterilen villa tipleri; `villaCount`: tipte sitede görünen villa sayısı. */
   villaTypes: { name: string; path: string; image: Img | null; villaCount: number }[];
@@ -193,6 +207,8 @@ export interface Home {
   deals?: VillaCard[];
   /** Sık sorulan sorular (yayındaki, bu dilde çevirisi olan; admin sırasıyla). Düz metin. */
   faqs?: { question: string; answer: string }[];
+  /** Misafir yorumları (öne çıkan önce, sonra en yeni; en çok 9). Ortalama ve sayı bütün onaylı yorumlardandır. */
+  reviews?: HomeReviews;
   posts: PostCard[];
 }
 export interface Page {
