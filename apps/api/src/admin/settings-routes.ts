@@ -273,7 +273,7 @@ export function settingsRoutes(): AdminRouter {
   r.on(
     "GET",
     "/locales",
-    access.anyOf("settings.view", "content.view", "villas.view"),
+    access.anyOf("settings.view", "content.view", "villas.view", "payments.view"),
     async (c) => {
       const { db } = c.get("services");
       const rows = await db.select().from(locales).orderBy(asc(locales.sortOrder));

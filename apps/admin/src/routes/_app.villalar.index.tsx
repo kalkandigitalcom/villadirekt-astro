@@ -7,6 +7,7 @@ import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { DataTable } from "../components/table.tsx";
 import { Badge, Button, Modal, Pagination, SelectField, TextField } from "../components/ui.tsx";
+import { useEnabledLocales } from "../features/content/locale-editor.tsx";
 import { flattenRegions, useRegions } from "../features/villas/hooks.ts";
 import { VillaList, type VillaRow } from "../features/villas/villa-list.tsx";
 import { get, post, qs } from "../lib/api.ts";
@@ -259,6 +260,8 @@ function CreateVillaDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const can = useCan();
   const regions = useRegions(can("regions.view"));
+  const { defaultLocale, ready } = useEnabledLocales();
+  const language = new Intl.DisplayNames(["tr"], { type: "language" }).of(defaultLocale);
   const [realTitle, setRealTitle] = useState("");
   const [title, setTitle] = useState("");
   const [regionId, setRegionId] = useState("");
@@ -268,7 +271,7 @@ function CreateVillaDialog({ onClose }: { onClose: () => void }) {
       post<{ id: string }>("/villas", {
         realTitle: realTitle.trim() || null,
         regionId: regionId || null,
-        translations: [{ locale: "tr", title }],
+        translations: [{ locale: defaultLocale, title }],
       }),
     {
       success: "Villa taslağı oluşturuldu.",
@@ -287,6 +290,7 @@ function CreateVillaDialog({ onClose }: { onClose: () => void }) {
           <Button
             variant="primary"
             busy={m.isPending}
+            disabled={!ready}
             onClick={() => {
               if (!title.trim()) return setTitleError("Başlık zorunlu.");
               setTitleError(null);
@@ -308,9 +312,11 @@ function CreateVillaDialog({ onClose }: { onClose: () => void }) {
         />
         <TextField
           label="Başlık"
-          hint="Sitede görünen ad (Türkçe)."
+          hint={`Sitede görünen ad (${language}). Diğer dilleri villa sayfasında ekleyebilirsiniz.`}
           value={title}
-          error={titleError ?? m.fieldErrors["translations.0.title"]}
+          error={
+            titleError ?? m.fieldErrors["translations.0.title"] ?? m.fieldErrors["translations"]
+          }
           onChange={(e) => setTitle(e.target.value)}
           required
         />

@@ -27,6 +27,7 @@ import {
 import { methodLabel, usePaymentMethods } from "../features/reservations/hooks.ts";
 import type { PaymentMethodOption } from "../features/reservations/types.ts";
 import { AssetPicker, type AssetView } from "../features/content/asset-picker.tsx";
+import { useEnabledLocales } from "../features/content/locale-editor.tsx";
 import { useLocales } from "../features/villas/hooks.ts";
 import { ApiError, del, get, patch, post, put } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
@@ -738,6 +739,15 @@ function MethodsTab() {
   );
 }
 
+/** Türün sitedeki dillerde hazır adı (elle yazılmadıysa bu kaydedilir). */
+const METHOD_NAMES: Record<string, Record<string, string>> = {
+  credit_card: { tr: "Kredi kartı", en: "Credit card", de: "Kreditkarte" },
+  bank_transfer: { tr: "Havale / EFT", en: "Bank transfer", de: "Überweisung" },
+  western_union: { tr: "Western Union", en: "Western Union", de: "Western Union" },
+  paypal: { tr: "PayPal", en: "PayPal", de: "PayPal" },
+  cash: { tr: "Nakit", en: "Cash", de: "Barzahlung" },
+};
+
 function MethodDialog({
   method,
   onClose,
@@ -745,16 +755,20 @@ function MethodDialog({
   method: PaymentMethodOption | null;
   onClose: () => void;
 }) {
+  const { locales, defaultLocale, ready } = useEnabledLocales();
   const [f, setF] = useState({
     type: method?.type ?? "bank_transfer",
     isActive: method?.isActive ?? true,
-    tr: method?.translations.find((t) => t.locale === "tr")?.name ?? "",
-    en: method?.translations.find((t) => t.locale === "en")?.name ?? "",
+    names: Object.fromEntries((method?.translations ?? []).map((t) => [t.locale, t.name])),
   });
+  // Yazılmayan ad, türün o dildeki adıdır: hiçbir dili elle doldurmak gerekmez.
+  const nameIn = (l: string) => f.names[l] ?? METHOD_NAMES[f.type]?.[l] ?? "";
   const body = () => ({
     type: f.type,
     isActive: f.isActive,
-    translations: [{ locale: "tr", name: f.tr }, ...(f.en ? [{ locale: "en", name: f.en }] : [])],
+    translations: locales
+      .map((locale) => ({ locale, name: nameIn(locale).trim() }))
+      .filter((t) => t.name),
   });
   const m = useAction(
     () =>
@@ -769,7 +783,12 @@ function MethodDialog({
       footer={
         <>
           <Button onClick={onClose}>Vazgeç</Button>
-          <Button variant="primary" busy={m.isPending} onClick={() => m.mutate(undefined)}>
+          <Button
+            variant="primary"
+            disabled={!ready}
+            busy={m.isPending}
+            onClick={() => m.mutate(undefined)}
+          >
             Kaydet
           </Button>
         </>
@@ -784,25 +803,22 @@ function MethodDialog({
               ? "Misafir PayPal'ı seçince rezervasyon sayfasında “Link ekle”ye basıp PayPal linkinizi (ör. https://paypal.me/…) girin; misafire e-postayla gider."
               : undefined
           }
-          onChange={(e) => {
-            const type = e.target.value;
-            // Ad boşsa veya önceki türün adıysa yeni türün adı yazılır; elle yazılan ad korunur.
-            const auto = !f.tr.trim() || Object.values(PAYMENT_METHOD).includes(f.tr);
-            setF({ ...f, type, tr: auto ? (PAYMENT_METHOD[type] ?? "") : f.tr });
-          }}
+          onChange={(e) => setF({ ...f, type: e.target.value })}
           options={Object.entries(PAYMENT_METHOD).map(([value, label]) => ({ value, label }))}
         />
-        <TextField
-          label="Ad (TR)"
-          value={f.tr}
-          error={m.fieldErrors["translations.0.name"] ?? m.fieldErrors["translations"]}
-          onChange={(e) => setF({ ...f, tr: e.target.value })}
-        />
-        <TextField
-          label="Ad (EN)"
-          value={f.en}
-          onChange={(e) => setF({ ...f, en: e.target.value })}
-        />
+        {locales.map((l) => (
+          <TextField
+            key={l}
+            label={`Ad (${l.toUpperCase()})${l === defaultLocale ? " *" : ""}`}
+            value={nameIn(l)}
+            error={
+              l === defaultLocale
+                ? (m.fieldErrors["translations.0.name"] ?? m.fieldErrors["translations"])
+                : undefined
+            }
+            onChange={(e) => setF({ ...f, names: { ...f.names, [l]: e.target.value } })}
+          />
+        ))}
         <Checkbox
           label="Aktif (sitede ve panelde seçilebilir)"
           checked={f.isActive}
