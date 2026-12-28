@@ -272,18 +272,12 @@
 
 /* Kart kısayolları (villa ve rezervasyon): her işin kendi rengi, aynı iş her listede aynı renk */
 .vl-quick {
-  --q-cal: #5aa9f5;
-  --q-price: #4fd394;
-  --q-photo: #f7d513;
-  --q-call: #4fd3cf;
+  --q-cal: var(--kd-blue-text);
+  --q-price: var(--kd-ok);
+  --q-photo: var(--kd-orange);
+  --q-call: var(--kd-teal);
   gap: 8px;
   min-width: 156px;
-}
-:root[data-theme="light"] .vl-quick {
-  --q-cal: #17699f;
-  --q-price: #17935a;
-  --q-photo: #d08a00;
-  --q-call: #0f8a8f;
 }
 .vl-quick a {
   --act: var(--q-cal);
@@ -329,8 +323,8 @@
   padding: 0 13px;
   border: 0;
   border-radius: 999px;
-  color: #0f2f4a;
-  background: #f7d513;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
   box-shadow: 0 8px 20px -8px rgba(6, 20, 40, 0.7);
   font: 600 1rem / 1 var(--font-body);
 }
@@ -345,7 +339,7 @@ button.vl-pos {
     background-color 0.2s ease;
 }
 button.vl-pos:hover {
-  background: #ffe24a;
+  background: var(--kd-accent-bg-2);
   transform: scale(1.06);
 }
 button.vl-pos:active {
@@ -385,8 +379,8 @@ button.vl-pos:focus-visible {
   min-width: 38px;
   padding: 9px 10px;
   border-radius: 999px;
-  color: #0f2f4a;
-  background: #f7d513;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
   font-weight: 750;
   line-height: 1;
   text-align: center;

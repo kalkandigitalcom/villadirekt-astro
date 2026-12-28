@@ -46,9 +46,9 @@
   inset: 0;
   background: linear-gradient(
     to top,
-    rgb(8 26 44 / 0.9),
-    rgb(8 26 44 / 0.62) 38%,
-    rgb(8 26 44 / 0.12) 78%
+    rgb(5 11 31 / 0.9),
+    rgb(5 11 31 / 0.62) 38%,
+    rgb(5 11 31 / 0.12) 78%
   );
 }
 
@@ -71,7 +71,7 @@
   overflow: hidden;
   border-radius: 26px;
   color: #fff;
-  box-shadow: 0 20px 44px -30px rgb(8 26 44 / 0.8);
+  box-shadow: 0 20px 44px -30px rgb(5 11 31 / 0.8);
   transition:
     transform 0.5s var(--ease-spring),
     box-shadow 0.3s var(--ease-out),
@@ -111,7 +111,7 @@
   outline: none;
 }
 .rg-name:focus-visible::after {
-  outline: 3px solid #f7d513;
+  outline: 3px solid #19d3cb;
   outline-offset: -4px;
 }
 .rg-count {
@@ -124,7 +124,7 @@
 .rg-flag {
   padding: 3px 10px;
   border-radius: 999px;
-  color: #0f2f4a;
+  color: #0b1b3f;
   background: #fff;
   font-size: 0.8rem;
   font-weight: 650;
@@ -151,17 +151,17 @@
 }
 .rg-chips b {
   margin-left: 3px;
-  color: #f7d513;
+  color: #5fe6e0;
   font-variant-numeric: tabular-nums;
 }
 .rg-chips a:hover,
 .rg-chips a:focus-visible {
-  color: #0f2f4a;
-  background: #f7d513;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
 }
 .rg-chips a:hover b,
 .rg-chips a:focus-visible b {
-  color: #0f2f4a;
+  color: inherit;
 }
 
 /* Kart düğmeleri */
@@ -188,9 +188,9 @@
   height: 40px;
   border: 0;
   border-radius: 50%;
-  color: #0f2f4a;
+  color: #0b1b3f;
   background: rgb(255 255 255 / 0.94);
-  box-shadow: 0 8px 20px -10px rgb(8 26 44 / 0.8);
+  box-shadow: 0 8px 20px -10px rgb(5 11 31 / 0.8);
   cursor: pointer;
   pointer-events: auto;
   transition:
@@ -199,14 +199,15 @@
     opacity 0.2s ease;
 }
 .rg-tool:hover:not(:disabled) {
-  background: #f7d513;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
   transform: scale(1.08);
 }
 .rg-tool:active:not(:disabled) {
   transform: scale(0.94);
 }
 .rg-tool:focus-visible {
-  outline: 3px solid #f7d513;
+  outline: 3px solid #19d3cb;
   outline-offset: 2px;
 }
 .rg-tool:disabled {
@@ -227,7 +228,7 @@
     opacity: 0.45;
   }
   .rg-card:hover {
-    box-shadow: 0 30px 56px -30px rgb(8 26 44 / 0.95);
+    box-shadow: 0 30px 56px -30px rgb(5 11 31 / 0.95);
     transform: translateY(-4px);
   }
   .rg-card:hover .rg-photo > :first-child {
@@ -238,7 +239,7 @@
   opacity: 0.45;
 }
 .rg-card.is-over {
-  box-shadow: 0 0 0 4px #f7d513;
+  box-shadow: 0 0 0 4px var(--kd-blue);
   transform: scale(1.02);
 }
 
@@ -269,8 +270,8 @@
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  color: #0f2f4a;
-  background: #f7d513;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
   transition: transform 0.5s var(--ease-spring);
 }
 .rg-add:hover {
@@ -313,7 +314,7 @@
   padding: 0 15px;
   border: 0;
   border-radius: 999px;
-  color: #0f2f4a;
+  color: #0b1b3f;
   background: rgb(255 255 255 / 0.92);
   font: 600 0.9rem / 1.2 var(--font-body);
   text-decoration: none;
@@ -324,8 +325,8 @@
 }
 .rg-trail a:hover,
 .rg-act:hover {
-  color: #0f2f4a;
-  background: #f7d513;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
 }
 .rg-act.is-danger {
   color: #b3202c;
@@ -339,7 +340,7 @@
 }
 .rg-trail a:focus-visible,
 .rg-act:focus-visible {
-  outline: 3px solid #f7d513;
+  outline: 3px solid #19d3cb;
   outline-offset: 2px;
 }
 .rg-hero-main {

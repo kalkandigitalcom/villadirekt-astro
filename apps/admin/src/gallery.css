@@ -50,8 +50,8 @@
 }
 .g-cover {
   padding: 0 14px 0 11px;
-  background: #ffd43b;
-  color: #0b1b3f;
+  background: var(--kd-accent-bg);
+  color: var(--kd-on-accent);
 }
 .g-state {
   position: absolute;
@@ -127,7 +127,7 @@
   outline-offset: 2px;
 }
 .g-btn.is-missing {
-  background: #ffe9a8;
+  background: #dfe8ff;
 }
 .g-btn.is-delete {
   margin-left: auto;

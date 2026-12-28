@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -179,5 +179,16 @@ describe("takvim renk standardı (tokens.css --kd-cal-*)", () => {
     expect(styles).toMatch(/\.cal-day\.night-owner \{\s*background: var\(--night-owner\)/);
     // Hücrenin tamamı tıklanır (görünmez düğme) — panel erişimi korunur.
     expect(styles).toMatch(/\.cal-hit \{[^}]*position: absolute;[^}]*background: transparent;/);
+  });
+});
+
+describe("panel markası", () => {
+  it("panel Kalkan Digital renklerini taşır; VillaDirekt sitesinin sarı ve mavileri kullanılmaz", () => {
+    const dir = resolve(__dirname, "../src");
+    const site = /#(f7d513|3590cb|17699f|0f2f4a)\b/i;
+    const bad = readdirSync(dir)
+      .filter((f) => f.endsWith(".css"))
+      .filter((f) => site.test(readFileSync(resolve(dir, f), "utf8")));
+    expect(bad).toEqual([]);
   });
 });

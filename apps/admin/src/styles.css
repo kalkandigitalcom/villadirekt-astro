@@ -9084,14 +9084,14 @@ body.loc-map-lock {
 }
 .rb-frame {
   fill: #fff;
-  stroke: #17395c;
+  stroke: #0b1b3f;
   stroke-width: 2;
 }
 .rb-pillow {
-  fill: #f7d513;
+  fill: #19d3cb;
 }
 .rb-cover {
-  fill: #3590cb;
+  fill: #2a5ee8;
 }
 .room-beds-custom {
   display: grid;

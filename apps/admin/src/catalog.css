@@ -3,36 +3,20 @@
  * Fotoğraflı kartlar, sıralama okları ve ekleme kartı bölgelerle ortaktır (regions.css).
  */
 .ct-villa-types {
-  --ct: #5aa9f5;
+  --ct: var(--kd-blue-text);
 }
 .ct-features {
-  --ct: #4fd3cf;
+  --ct: var(--kd-teal);
 }
 .ct-house-rules {
-  --ct: #f7b84a;
+  --ct: var(--kd-orange);
 }
 .ct-price-inclusions {
-  --ct: #4fd394;
+  --ct: var(--kd-ok);
 }
 .ct-distance-places {
-  --ct: #c3a5ff;
+  --ct: var(--kd-violet);
 }
-:root[data-theme="light"] .ct-villa-types {
-  --ct: #17699f;
-}
-:root[data-theme="light"] .ct-features {
-  --ct: #0f8a8f;
-}
-:root[data-theme="light"] .ct-house-rules {
-  --ct: #b86e00;
-}
-:root[data-theme="light"] .ct-price-inclusions {
-  --ct: #17935a;
-}
-:root[data-theme="light"] .ct-distance-places {
-  --ct: #7650c4;
-}
-
 .ct-glyph {
   display: grid;
   flex: none;
@@ -234,8 +218,8 @@ button.ct-open:focus-visible::after {
   box-shadow: none;
 }
 .ct-card .rg-tool:hover:not(:disabled) {
-  color: #0f2f4a;
-  background: #f7d513;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
 }
 @media (hover: hover) {
   .ct-card:hover {
@@ -266,7 +250,7 @@ button.ct-open:focus-visible::after {
   letter-spacing: -0.02em;
 }
 .rg-card .ct-lack {
-  color: #0f2f4a;
+  color: #0b1b3f;
   background: #fff;
 }
 .ct-star {
@@ -277,9 +261,9 @@ button.ct-open:focus-visible::after {
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  color: #0f2f4a;
+  color: #0b1b3f;
   background: rgb(255 255 255 / 0.92);
-  box-shadow: 0 8px 20px -10px rgb(8 26 44 / 0.8);
+  box-shadow: 0 8px 20px -10px rgb(5 11 31 / 0.8);
   font: 600 0.88rem / 1 var(--font-body);
   pointer-events: auto;
 }
@@ -291,7 +275,8 @@ button.ct-star {
 }
 .ct-star.is-on,
 .ct-star[aria-pressed="true"] {
-  background: #f7d513;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
 }
 button.ct-star:hover {
   transform: scale(1.04);
@@ -300,7 +285,7 @@ button.ct-star:active {
   transform: scale(0.95);
 }
 button.ct-star:focus-visible {
-  outline: 3px solid #f7d513;
+  outline: 3px solid #19d3cb;
   outline-offset: 2px;
 }
 button.ct-star:disabled {
