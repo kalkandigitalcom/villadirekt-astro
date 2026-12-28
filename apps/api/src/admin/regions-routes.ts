@@ -66,7 +66,56 @@ async function loadRegions(
   return rows;
 }
 
-type Tree = RegionTreeNode<RegionRow & { effectivelyActive: boolean; subtreeVillaCount: number }>;
+interface RegionPhoto {
+  url: string;
+  largeUrl: string;
+  /** false: bölgenin kendi kapağı yok, fotoğraf içindeki bir villadan. */
+  own: boolean;
+}
+
+/** Bölge fotoğrafları (sitedeki kuralla aynı): kendi kapağı, yoksa alt bölgeler dahil ilk yayındaki villanın kapağı. */
+async function regionPhotos({
+  db,
+  storage,
+}: AppEnv["Variables"]["services"]): Promise<Map<string, RegionPhoto>> {
+  const rows = (await db.execute(sql`
+    SELECT r.id, a.id IS NOT NULL AS own, coalesce(a.variants, (
+      SELECT i.variants FROM villas v
+        JOIN regions vr ON vr.id = v.region_id
+        JOIN villa_images i ON i.villa_id = v.id AND i.is_cover AND i.status = 'ready'
+       WHERE r.id = ANY (vr.path) AND v.is_active AND v.deleted_at IS NULL
+       ORDER BY v.sort_order, v.id LIMIT 1)) AS variants
+      FROM regions r
+      LEFT JOIN media_assets a ON a.id = r.cover_asset_id AND a.status = 'ready'
+  `)) as unknown as {
+    id: string;
+    own: boolean;
+    variants: { width: number; key: string }[] | null;
+  }[];
+  return new Map(
+    rows.flatMap((r) => {
+      const sizes = [...(r.variants ?? [])].sort((a, b) => a.width - b.width);
+      const large = sizes.findLast((v) => v.width <= 1920) ?? sizes[0];
+      const card = sizes.find((v) => v.width >= 640) ?? large;
+      return large && card
+        ? [
+            [
+              r.id,
+              {
+                url: storage.publicUrl(card.key),
+                largeUrl: storage.publicUrl(large.key),
+                own: r.own,
+              },
+            ] as const,
+          ]
+        : [];
+    }),
+  );
+}
+
+type Tree = RegionTreeNode<
+  RegionRow & { effectivelyActive: boolean; subtreeVillaCount: number; photo: RegionPhoto | null }
+>;
 
 function toJson(node: Tree): unknown {
   const { region } = node;
@@ -103,12 +152,14 @@ async function writeTranslations(
       source: t.name,
       path: `translations.${i}.slug`,
     });
+    // Gönderilmeyen metinler korunur (panel yalnız ad ve adres gönderir).
     const values = {
       name: t.name,
       slug,
-      description: t.description ?? null,
-      seoTitle: t.seoTitle ?? null,
-      seoDescription: t.seoDescription ?? null,
+      description: t.description === undefined ? (old?.description ?? null) : t.description,
+      seoTitle: t.seoTitle === undefined ? (old?.seoTitle ?? null) : t.seoTitle,
+      seoDescription:
+        t.seoDescription === undefined ? (old?.seoDescription ?? null) : t.seoDescription,
     };
     await tx
       .insert(regionTranslations)
@@ -132,14 +183,20 @@ export function regionsRoutes(): AdminRouter {
 
   /** Ağaç: her düğümde villa sayısı (kendisi ve alt ağaç) ve etkin aktiflik (tüm üstleri aktif mi). */
   r.on("GET", "/", access.permission("regions.view"), async (c) => {
-    const rows = await loadRegions(c.get("services").db);
+    const services = c.get("services");
+    const [rows, photos] = await Promise.all([loadRegions(services.db), regionPhotos(services)]);
     const byId = new Map(rows.map((x) => [x.id, x]));
     const effective = (row: RegionRow | undefined): boolean =>
       row !== undefined &&
       row.isActive &&
       (row.parentId === null || effective(byId.get(row.parentId)));
     const tree = buildRegionTree(
-      rows.map((x) => ({ ...x, effectivelyActive: effective(x), subtreeVillaCount: 0 })),
+      rows.map((x) => ({
+        ...x,
+        effectivelyActive: effective(x),
+        subtreeVillaCount: 0,
+        photo: photos.get(x.id) ?? null,
+      })),
     ) as Tree[];
     const total = (node: Tree): number => {
       const n = node.region.villaCount + node.children.reduce((s, ch) => s + total(ch), 0);

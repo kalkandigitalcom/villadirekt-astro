@@ -28,7 +28,10 @@ export function CoverField({
       put<{ cover: AssetView | null }>(`${base}/${id}/cover`, { assetId }),
     {
       success: "Kapak görseli kaydedildi.",
-      onSuccess: (r) => qc.setQueryData(key, r),
+      onSuccess: (r) => {
+        qc.setQueryData(key, r);
+        void qc.invalidateQueries({ queryKey: [base.slice(1)] });
+      },
     },
   );
   return (

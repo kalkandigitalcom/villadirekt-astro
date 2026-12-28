@@ -1,7 +1,7 @@
-import { urlRedirects } from "@villa/db/schema";
-import { eq } from "drizzle-orm";
+import { regionTranslations, urlRedirects, villaImages, villas } from "@villa/db/schema";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createRegion, createVilla, expectStatus, json } from "./fixtures.ts";
+import { createRegion, createVilla, expectStatus, json, uploadImage } from "./fixtures.ts";
 import {
   auditActions,
   bootstrapSuperAdmin,
@@ -19,7 +19,8 @@ interface TreeNode {
   villaCount: number;
   subtreeVillaCount: number;
   effectivelyActive: boolean;
-  translations: { locale: string; name: string; slug: string }[];
+  photo: { url: string; largeUrl: string; own: boolean } | null;
+  translations: { locale: string; name: string; slug: string; description?: string | null }[];
   children: TreeNode[];
 }
 
@@ -51,6 +52,45 @@ describe.skipIf(!hasInfra)("bölgeler ve katalog", () => {
   const tree = async () => json<TreeNode[]>(await root.client.get("/regions"));
 
   describe("bölge ağacı", () => {
+    it("ağaçta fotoğraf: kapağı yoksa alt bölgedeki yayındaki villanınki; ad düzenlemek açıklamayı silmez", async () => {
+      const ust = await createRegion(root, "Foto Üst");
+      const alt = await createRegion(root, "Foto Alt", ust);
+      const v = await createVilla(root, "Foto Villa", alt);
+      const { imageId } = await uploadImage(env, root, v.id);
+      const { db } = env.database;
+      await db
+        .update(villaImages)
+        .set({
+          status: "ready",
+          isCover: true,
+          variants: [{ width: 800, height: 533, key: "k/800.webp", bytes: 1 }],
+        })
+        .where(eq(villaImages.id, imageId));
+      expect(find(await tree(), ust)!.photo).toBeNull(); // taslak villa sitede yok
+      await db.execute(sql`ALTER TABLE villas DISABLE TRIGGER USER`);
+      await db.update(villas).set({ isActive: true }).where(eq(villas.id, v.id));
+      await db.execute(sql`ALTER TABLE villas ENABLE TRIGGER USER`);
+      expect(find(await tree(), ust)!.photo).toMatchObject({
+        own: false,
+        url: expect.stringContaining("k/800.webp"),
+      });
+
+      await db
+        .update(regionTranslations)
+        .set({ description: "Eski metin" })
+        .where(eq(regionTranslations.regionId, ust));
+      await expectStatus(
+        await root.client.patch(`/regions/${ust}`, {
+          translations: [{ locale: "tr", name: "Foto Üst 2" }],
+        }),
+        200,
+      );
+      expect(find(await tree(), ust)!.translations[0]).toMatchObject({
+        name: "Foto Üst 2",
+        description: "Eski metin",
+      });
+    });
+
     it("alt bölge oluşturma, ağaç, slug üretimi (Türkçe karakter), alt ağaç villa sayısı", async () => {
       const antalya = await createRegion(editor, "Antalya");
       const kas = await createRegion(editor, "Kaş", antalya);

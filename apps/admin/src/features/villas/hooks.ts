@@ -11,6 +11,12 @@ export interface RegionNode {
   latitude: string | null;
   longitude: string | null;
   villaCount: number;
+  /** Alt bölgelerdekiler dahil. */
+  subtreeVillaCount?: number;
+  /** Kendisi ve bütün üstleri açık mı (sitede sayfası var mı). */
+  effectivelyActive?: boolean;
+  /** Kendi kapağı, yoksa içindeki bir villanın fotoğrafı. */
+  photo?: { url: string; largeUrl: string; own: boolean } | null;
   translations: {
     locale: string;
     name: string;

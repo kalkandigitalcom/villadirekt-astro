@@ -1141,43 +1141,70 @@ describe("villaSaveBody (fiyat adımı gibi tam kayıtlar)", () => {
 });
 
 describe("bölgeler", () => {
-  it("özet, aç/kapa ve arama; tüm işlem düğmeleri korunur", async () => {
+  const tree = [
+    region("r1", "Kaş", {
+      villaCount: 7,
+      subtreeVillaCount: 12,
+      photo: {
+        url: "https://cdn.test/kas.webp",
+        largeUrl: "https://cdn.test/kas-l.webp",
+        own: false,
+      },
+      children: [
+        region("r2", "Kalkan", { parentId: "r1", depth: 1, villaCount: 5 }),
+        region("r3", "Patara", { parentId: "r1", depth: 1, isActive: false }),
+      ],
+    }),
+    region("r4", "Fethiye", { villaCount: 2 }),
+  ];
+  const api = () =>
     mockApi({
       "GET /me": { body: me(P63) },
-      "GET /regions": {
-        body: [
-          region("r1", "Kaş", {
-            villaCount: 7,
-            children: [
-              region("r2", "Kalkan", { parentId: "r1", depth: 1, villaCount: 5 }),
-              region("r3", "Patara", { parentId: "r1", depth: 1, isActive: false }),
-            ],
-          }),
-          region("r4", "Fethiye", { villaCount: 2 }),
-        ],
-      },
+      "GET /regions": { body: tree },
+      "PUT /regions/root/children-order": { body: null },
+      "PUT /regions/r1/children-order": { body: null },
     });
+
+  it("kartlar alt bölgeler dahil villa sayısıyla; içine girilir; arama her seviyede bulur", async () => {
+    api();
     renderAt("/bolgeler");
-    expect(await screen.findByRole("heading", { name: "Bölgeler" })).toBeTruthy();
-    const stats = (await screen.findByText("Toplam bölge")).closest("dl") as HTMLElement;
-    expect(within(stats).getByText("4")).toBeTruthy();
-    expect(within(stats).getByText("9")).toBeTruthy();
-    expect(screen.getByText("Kalkan")).toBeTruthy();
-    expect(screen.getByText("Pasif")).toBeTruthy();
-    for (const name of ["Düzenle", "Taşı", "Alt bölge", "Sil"])
-      expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Ana bölge ekle" })).toBeTruthy();
-    const toggle = screen.getByRole("button", { name: "Kaş alt bölgeleri" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(toggle);
-    expect(screen.queryByText("Kalkan")).toBeNull();
-    fireEvent.click(toggle);
+    expect(await screen.findByText(/^4 bölge, 14 villa/)).toBeTruthy();
+    expect(screen.getByText("12 villa")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Kalkan 5" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Yeni ana bölge" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("link", { name: "Kaş" }));
+    expect(await screen.findByRole("heading", { name: "Kaş" })).toBeTruthy();
+    for (const name of ["Düzenle", "Taşı", "Sil", "Kaş içine bölge ekle"])
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Villaları gör" }).getAttribute("href")).toContain(
+      "regionId=r1",
+    );
+    expect(screen.queryByText("Fethiye")).toBeNull();
+    expect(screen.getByText("Sitede gizli")).toBeTruthy(); // Patara
+    // İçi dolu bölge silinemez; neden baştan yazar.
+    fireEvent.click(screen.getByRole("button", { name: "Sil" }));
+    const why = await screen.findByRole("dialog", { name: "Kaş şu an silinemez" });
+    expect(within(why).getByText(/2 alt bölge ve 7 villa/)).toBeTruthy();
+    fireEvent.click(within(why).getByRole("button", { name: "Tamam" }));
+
     const search = screen.getByLabelText("Bölge ara");
     fireEvent.change(search, { target: { value: "patara" } });
     fireEvent.keyDown(search, { key: "Enter" });
-    await waitFor(() => expect(screen.queryByText("Fethiye")).toBeNull());
-    expect(screen.getByText("Patara")).toBeTruthy();
-    expect(screen.getByText("Kaş")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Kalkan")).toBeNull());
+    expect(screen.getByRole("link", { name: "Patara" })).toBeTruthy();
+  });
+
+  it("oklarla sıralama aynı seviyedeki bölgelerin tamamını gönderir", async () => {
+    const calls = api();
+    renderAt("/bolgeler?bolge=r1");
+    fireEvent.click(await screen.findByRole("button", { name: "Patara: öne al" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")).toMatchObject({
+        path: "/regions/r1/children-order",
+        body: { ids: ["r3", "r2"] },
+      }),
+    );
   });
 });
 
