@@ -3252,17 +3252,6 @@ input[type="color"] {
   font: 600 0.9rem / 1.2 var(--font-body);
   cursor: pointer;
 }
-.toast-action {
-  display: block;
-  margin-top: 8px;
-  padding: 7px 14px;
-  border: 0;
-  border-radius: 999px;
-  color: var(--kd-text);
-  background: var(--kd-tint-info);
-  font: 600 0.9rem / 1.2 var(--font-body);
-  cursor: pointer;
-}
 .toast::before {
   content: "";
   position: absolute;

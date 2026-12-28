@@ -172,6 +172,14 @@
   overflow: clip;
 }
 
+/* Dört kısayol kartın yüksekliğine sığar */
+.rl-card .vl-quick {
+  gap: 7px;
+}
+.rl-card .vl-quick a {
+  padding-block: 9px;
+}
+
 @media (max-width: 1360px) {
   .vl-link.rl-link,
   .vl-card:hover .vl-link.rl-link {
@@ -221,8 +229,9 @@
   .rl-money {
     padding: 4px 20px 16px;
   }
-  .rl-card .vl-actions a {
-    padding-inline: 6px;
+  .rl-card .vl-quick a {
+    padding: 10px 4px;
+    font-size: 0.82rem;
   }
 }
 

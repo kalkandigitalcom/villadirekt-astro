@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { MouseEvent } from "react";
 import { dayMonth } from "../../components/filters.tsx";
+import { Icon } from "../../components/icon.tsx";
 import { useCan } from "../../lib/auth.ts";
 import { formatMoneyShort, RESERVATION_STATUS, todayIso } from "../../lib/format.ts";
 import { useMorphOpen } from "../../lib/morph.ts";
@@ -167,20 +168,28 @@ function ReservationCard({
           </span>
         </span>
       </Link>
-      <nav className="vl-actions" aria-label={`${r.code} kısayolları`}>
-        {callable ? <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`}>Ara</a> : null}
+      <nav className="vl-actions vl-quick" aria-label={`${r.code} kısayolları`}>
+        {callable ? (
+          <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} className="is-call">
+            <Icon name="phone" />
+            Ara
+          </a>
+        ) : null}
         {wa ? (
-          <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener">
+          <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener" className="is-wa">
+            <Icon name="chat" />
             WhatsApp
           </a>
         ) : null}
         {can("reservations.update") && !r.piiMasked ? (
-          <Link to="/rezervasyonlar/$id/duzenle" params={{ id: r.id }}>
+          <Link to="/rezervasyonlar/$id/duzenle" params={{ id: r.id }} className="is-edit">
+            <Icon name="edit" />
             Düzenle
           </Link>
         ) : null}
         {can("availability.view") ? (
-          <Link to="/takvim" search={{ villaId: r.villaId }}>
+          <Link to="/takvim" search={{ villaId: r.villaId }} className="is-cal">
+            <Icon name="calendar" />
             Takvim
           </Link>
         ) : null}
