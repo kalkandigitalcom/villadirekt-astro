@@ -1,0 +1,357 @@
+/*
+ * Katalog (routes/_app.katalog.tsx). Her liste kendi rengini taşır: sekmesi, ikonları ve seçili hali aynı renktedir.
+ * Fotoğraflı kartlar, sıralama okları ve ekleme kartı bölgelerle ortaktır (regions.css).
+ */
+.ct-villa-types {
+  --ct: #5aa9f5;
+}
+.ct-features {
+  --ct: #4fd3cf;
+}
+.ct-house-rules {
+  --ct: #f7b84a;
+}
+.ct-price-inclusions {
+  --ct: #4fd394;
+}
+.ct-distance-places {
+  --ct: #c3a5ff;
+}
+:root[data-theme="light"] .ct-villa-types {
+  --ct: #17699f;
+}
+:root[data-theme="light"] .ct-features {
+  --ct: #0f8a8f;
+}
+:root[data-theme="light"] .ct-house-rules {
+  --ct: #b86e00;
+}
+:root[data-theme="light"] .ct-price-inclusions {
+  --ct: #17935a;
+}
+:root[data-theme="light"] .ct-distance-places {
+  --ct: #7650c4;
+}
+
+.ct-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--ct);
+  background: color-mix(in srgb, var(--ct) 16%, transparent);
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.5s var(--ease-spring);
+}
+
+/* Listeler */
+.ct-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.ct-tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 20px;
+  color: var(--kd-text);
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+  font: 400 0.95rem / 1.25 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    box-shadow 0.25s ease,
+    transform 0.45s var(--ease-spring);
+}
+.ct-tab b,
+.ct-tab small {
+  display: block;
+}
+.ct-tab small {
+  margin-top: 2px;
+  color: var(--kd-muted);
+  font-size: 0.83rem;
+}
+.ct-tab:hover {
+  box-shadow: inset 0 0 0 1px var(--ct);
+}
+.ct-tab:hover .ct-glyph {
+  transform: scale(1.08) rotate(-4deg);
+}
+.ct-tab:active {
+  transform: scale(0.98);
+}
+.ct-tab[aria-selected="true"] {
+  box-shadow:
+    inset 0 0 0 2px var(--ct),
+    0 16px 30px -24px var(--ct);
+}
+.ct-tab[aria-selected="true"] .ct-glyph {
+  color: var(--kd-panel-solid);
+  background: var(--ct);
+}
+.ct-tab:focus-visible,
+.ct-chip:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+
+/* Arama ve süzgeçler */
+.ct-hint {
+  margin: 0 0 14px;
+  color: var(--kd-muted);
+}
+.ct-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 18px;
+}
+.ct-chip {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--kd-text);
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line-strong);
+  font: 550 0.9rem / 1 var(--font-body);
+  cursor: pointer;
+}
+.ct-chip b {
+  margin-left: 4px;
+  color: var(--ct);
+  font-variant-numeric: tabular-nums;
+}
+.ct-chip:hover {
+  box-shadow: inset 0 0 0 1px var(--ct);
+}
+.ct-chip[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ct) 16%, var(--kd-panel-solid));
+  box-shadow: inset 0 0 0 2px var(--ct);
+}
+
+/* İkonlu kartlar */
+.ct-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ct-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 168px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+  transition:
+    transform 0.5s var(--ease-spring),
+    box-shadow 0.25s ease,
+    opacity 0.2s ease;
+}
+.ct-card .ct-glyph {
+  width: 54px;
+  height: 54px;
+  margin-bottom: auto;
+  border-radius: 17px;
+}
+.ct-open {
+  padding: 0;
+  border: 0;
+  color: var(--kd-text);
+  background: none;
+  font: 650 1.02rem / 1.3 var(--font-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.ct-open {
+  cursor: pointer;
+}
+/* Kartın her yeri düzenlemeyi açar; oklar ve yıldız bunun üstünde kalır. */
+button.ct-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+}
+button.ct-open:focus-visible {
+  outline: none;
+}
+button.ct-open:focus-visible::after {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: -3px;
+}
+.ct-card .ct-open {
+  margin-top: 14px;
+}
+.ct-use {
+  color: var(--kd-muted);
+  font-size: 0.88rem;
+}
+.ct-lack {
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--kd-warn, var(--kd-text));
+  background: var(--kd-tint-warn, var(--kd-raise));
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.ct-card.is-dragging {
+  opacity: 0.45;
+}
+.ct-card.is-over {
+  box-shadow: 0 0 0 3px var(--ct);
+  transform: scale(1.03);
+}
+.ct-card .rg-tools {
+  top: 12px;
+  right: 12px;
+  left: auto;
+}
+.ct-card .rg-tool {
+  width: 34px;
+  height: 34px;
+  color: var(--kd-text);
+  background: var(--kd-raise);
+  box-shadow: none;
+}
+.ct-card .rg-tool:hover:not(:disabled) {
+  color: #0f2f4a;
+  background: #f7d513;
+}
+@media (hover: hover) {
+  .ct-card:hover {
+    box-shadow:
+      inset 0 0 0 1px var(--ct),
+      0 22px 36px -28px var(--ct);
+    transform: translateY(-3px);
+  }
+  .ct-card:hover .ct-glyph {
+    color: var(--kd-panel-solid);
+    background: var(--ct);
+    transform: scale(1.06) rotate(-4deg);
+  }
+  .ct-card:hover .rg-tool,
+  .ct-card:focus-within .rg-tool {
+    opacity: 1;
+  }
+  .ct-card:hover .rg-tool:disabled,
+  .ct-card:focus-within .rg-tool:disabled {
+    opacity: 0.4;
+  }
+}
+
+/* Villa tipi kartı: yazılar fotoğrafın üstünde */
+.rg-card .ct-open {
+  color: #fff;
+  font: 700 1.6rem / 1.15 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.rg-card .ct-lack {
+  color: #0f2f4a;
+  background: #fff;
+}
+.ct-star {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  color: #0f2f4a;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 8px 20px -10px rgb(8 26 44 / 0.8);
+  font: 600 0.88rem / 1 var(--font-body);
+  pointer-events: auto;
+}
+button.ct-star {
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.ct-star.is-on,
+.ct-star[aria-pressed="true"] {
+  background: #f7d513;
+}
+button.ct-star:hover {
+  transform: scale(1.04);
+}
+button.ct-star:active {
+  transform: scale(0.95);
+}
+button.ct-star:focus-visible {
+  outline: 3px solid #f7d513;
+  outline-offset: 2px;
+}
+button.ct-star:disabled {
+  cursor: progress;
+}
+
+/* Pencerede silme solda, kaydetmeden uzakta durur */
+.ct-delete {
+  margin-right: auto;
+  color: var(--kd-danger);
+}
+
+@media (max-width: 1240px) {
+  .ct-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .ct-tabs {
+    display: flex;
+    margin-inline: -16px;
+    padding: 2px 16px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ct-tab {
+    flex: none;
+  }
+  .ct-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ct-card {
+    padding: 14px;
+  }
+  .ct-card .ct-glyph {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ct-card {
+    animation: rg-in 0.45s var(--ease-out) backwards;
+    animation-delay: calc(var(--i) * 25ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct *,
+  .ct-tab,
+  .ct-tab * {
+    transition: none !important;
+  }
+}

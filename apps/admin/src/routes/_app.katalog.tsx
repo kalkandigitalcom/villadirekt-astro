@@ -1,29 +1,30 @@
-import { CATALOG_ICON_FALLBACK, featureIconFor } from "@villa/contracts";
-import { FeatureIconGlyph, FeatureIconPicker } from "../features/catalog/icon-picker.tsx";
-import { CoverField } from "../features/content/cover.tsx";
+import { CATALOG_ICON_FALLBACK, featureIconFor, type FeatureIconKey } from "@villa/contracts";
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
+import { SearchBox } from "../components/filters.tsx";
+import { Icon } from "../components/icon.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Checkbox, Modal, Tabs } from "../components/ui.tsx";
+import { FeatureIconGlyph } from "../features/catalog/icon-picker.tsx";
+import { hasIcon, ItemDialog } from "../features/catalog/item-dialog.tsx";
+import { useEnabledLocales } from "../features/content/locale-editor.tsx";
 import {
-  cleanTranslations,
-  TranslationFields,
-  type NameTranslation,
-} from "../features/translations.tsx";
-import {
-  CATALOG_KINDS,
   nameOf,
   useCatalog,
   type CatalogItem,
   type CatalogPath,
 } from "../features/villas/hooks.ts";
-import { del, patch, post, put } from "../lib/api.ts";
+import { VillaScene } from "../features/villas/villa-scene.tsx";
+import { patch, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
+import { useCardSort } from "../lib/card-sort.ts";
 import { useAction } from "../lib/mutation.ts";
-import { Icon } from "../components/icon.tsx";
+import { searchKey } from "../lib/search.ts";
+import "../villas.css";
+import "../regions.css";
+import "../catalog.css";
 
 export const Route = createFileRoute("/_app/katalog")({
   validateSearch: z.object({
@@ -34,285 +35,302 @@ export const Route = createFileRoute("/_app/katalog")({
   component: guarded(["catalog.view"], CatalogPage),
 });
 
-/** Villa tipleri, özellikler, ev kuralları, fiyata dahiller. Kullanımdaki kayıt silinemez (sunucu 409). */
+interface Kind {
+  path: CatalogPath;
+  label: string;
+  add: string;
+  hint: string;
+  icon: FeatureIconKey;
+}
+const KINDS: Kind[] = [
+  {
+    path: "villa-types",
+    label: "Villa tipleri",
+    add: "Yeni villa tipi",
+    hint: "Sitede kategori olarak çıkar. Yıldızlı olanlar anasayfada gösterilir.",
+    icon: "house",
+  },
+  {
+    path: "features",
+    label: "Özellikler",
+    add: "Yeni özellik",
+    hint: "Villa sayfasında ve aramada görünen olanaklar.",
+    icon: "waves-ladder",
+  },
+  {
+    path: "house-rules",
+    label: "Ev kuralları",
+    add: "Yeni kural",
+    hint: "Villa sayfasında misafire gösterilen kurallar.",
+    icon: "info",
+  },
+  {
+    path: "price-inclusions",
+    label: "Fiyata dahil",
+    add: "Yeni hizmet",
+    hint: "Villa sayfasında fiyata dahil olduğu yazılan hizmetler.",
+    icon: "check",
+  },
+  {
+    path: "distance-places",
+    label: "Mesafe yerleri",
+    add: "Yeni yer",
+    hint: "Plaj, market, havalimanı gibi yerler. Uzaklığı villanın kendi sayfasında girilir.",
+    icon: "map-pin",
+  },
+];
+
+type Filter = "unused" | "missing" | null;
+const languageName = (locale: string) =>
+  new Intl.DisplayNames(["tr"], { type: "language" }).of(locale) ?? locale;
+
+/** Villa tipleri fotoğraflı, ötekiler ikonlu kartlarla. Kullanımdaki kayıt silinemez (sunucu 409). */
 function CatalogPage() {
   const { tur = "villa-types" } = Route.useSearch();
+  const kind = KINDS.find((k) => k.path === tur) ?? (KINDS[0] as Kind);
   const navigate = Route.useNavigate();
-  const kind = CATALOG_KINDS.find((k) => k.path === tur) ?? CATALOG_KINDS[0];
-  const can = useCan();
-  const q = useCatalog(kind.path);
-  const [edit, setEdit] = useState<CatalogItem | "new" | null>(null);
-  const inv = [["catalog", kind.path]];
-  const order = useAction((ids: string[]) => put(`/${kind.path}/order`, { ids }), {
-    success: "Sıra kaydedildi.",
-    invalidate: inv,
-  });
-  const remove = useAction((id: string) => del(`/${kind.path}/${id}`), {
-    success: "Silindi.",
-    invalidate: inv,
-  });
   return (
     <RequirePermission perms={["catalog.view"]}>
       <PageHeader
         title="Katalog"
-        subtitle="Villa tipleri, özellikler, ev kuralları, fiyata dahil hizmetler ve mesafe yerleri."
-        actions={
-          can("catalog.create") ? (
-            <Button variant="primary" onClick={() => setEdit("new")}>
-              Yeni kayıt
-            </Button>
-          ) : null
-        }
+        subtitle="Villa eklerken seçtiğiniz listeler. Burada yaptığınız değişiklik bütün villalara yansır."
       />
-      <Tabs<CatalogPath>
-        value={kind.path}
-        onChange={(t) => void navigate({ search: { tur: t } })}
-        tabs={CATALOG_KINDS.map((k) => ({ value: k.path, label: k.label }))}
-      />
-      <p className="muted cat-hint">{KIND_HINT[kind.path]}</p>
-      <QueryView
-        query={q}
-        isEmpty={(d) => d.length === 0}
-        empty={
-          <EmptyState title="Kayıt yok">
-            {kind.label} henüz eklenmemiş. Villa formunda seçilebilmesi için kayıt ekleyin.
-          </EmptyState>
-        }
-      >
-        {(rows) => {
-          const maxUse = Math.max(1, ...rows.map((r) => r.usage));
-          return (
-            <div className="stack">
-              <dl className="mini-stats">
-                <div>
-                  <dt>Kayıt</dt>
-                  <dd>{rows.length}</dd>
-                </div>
-                <div>
-                  <dt>Kullanımda</dt>
-                  <dd>{rows.filter((r) => r.usage > 0).length}</dd>
-                </div>
-                <div>
-                  <dt>Kullanılmıyor</dt>
-                  <dd>{rows.filter((r) => r.usage === 0).length}</dd>
-                </div>
-                {kind.slug ? (
-                  <div>
-                    <dt>Anasayfada</dt>
-                    <dd>{rows.filter((r) => r.showOnHomepage).length}</dd>
-                  </div>
-                ) : null}
-              </dl>
-              <DataTable
-                rows={rows}
-                rowKey={(r) => r.id}
-                columns={[
-                  {
-                    key: "ord",
-                    header: "Sıra",
-                    render: (r) => <span className="ord-num">{rows.indexOf(r) + 1}</span>,
-                  },
-                  {
-                    key: "name",
-                    header: "Ad",
-                    render: (r) => (
-                      <span className="cat-name">
-                        {hasIcon(kind.path) ? (
-                          <span
-                            className="cat-icon"
-                            title={r.icon ? "Seçilen ikon" : "Otomatik ikon (addan)"}
-                          >
-                            <FeatureIconGlyph
-                              icon={featureIconFor(
-                                r.icon,
-                                nameOf(r.translations),
-                                CATALOG_ICON_FALLBACK[kind.path],
-                              )}
-                            />
-                          </span>
-                        ) : null}
-                        <strong>{nameOf(r.translations)}</strong>
-                        <span className="locale-chips">
-                          {r.translations.map((t) => (
-                            <span key={t.locale} className="locale-chip">
-                              {t.locale.toUpperCase()}
-                            </span>
-                          ))}
-                        </span>
-                      </span>
-                    ),
-                  },
-                  ...(kind.slug
-                    ? [
-                        {
-                          key: "home",
-                          header: "Anasayfa",
-                          render: (r: CatalogItem) =>
-                            r.showOnHomepage ? <Badge tone="info">Gösteriliyor</Badge> : "—",
-                        },
-                      ]
-                    : []),
-                  {
-                    key: "usage",
-                    header: "Kullanan villa",
-                    align: "right" as const,
-                    render: (r) => (
-                      <span className="usage">
-                        <span className="usage-bar" aria-hidden>
-                          <span style={{ width: `${(r.usage / maxUse) * 100}%` }} />
-                        </span>
-                        <span className="num">{r.usage}</span>
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "act",
-                    header: "İşlem",
-                    render: (r) => {
-                      const i = rows.indexOf(r);
-                      const ids = rows.map((x) => x.id);
-                      const sw = (a: number, b: number) => {
-                        const x = [...ids];
-                        [x[a], x[b]] = [x[b] as string, x[a] as string];
-                        return x;
-                      };
-                      return (
-                        <span className="row">
-                          {can("catalog.update") ? (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                aria-label="Yukarı"
-                                disabled={i === 0}
-                                onClick={() => order.mutate(sw(i, i - 1))}
-                              >
-                                <Icon name="arrow-up" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                aria-label="Aşağı"
-                                disabled={i === rows.length - 1}
-                                onClick={() => order.mutate(sw(i, i + 1))}
-                              >
-                                <Icon name="arrow-down" />
-                              </Button>
-                              <Button size="sm" variant="ghost" onClick={() => setEdit(r)}>
-                                Düzenle
-                              </Button>
-                            </>
-                          ) : null}
-                          {can("catalog.delete") ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={r.usage > 0}
-                              title={
-                                r.usage > 0 ? "Kullanımda; önce villalardan kaldırın" : undefined
-                              }
-                              onClick={() => confirm("Silinsin mi?") && remove.mutate(r.id)}
-                            >
-                              Sil
-                            </Button>
-                          ) : null}
-                        </span>
-                      );
-                    },
-                  },
-                ]}
-              />
-            </div>
-          );
-        }}
-      </QueryView>
-      {edit ? (
-        <ItemDialog
-          path={kind.path}
-          withSlug={kind.slug}
-          item={edit === "new" ? null : edit}
-          onClose={() => setEdit(null)}
-        />
-      ) : null}
+      <div className="ct-tabs" role="tablist" aria-label="Katalog listeleri">
+        {KINDS.map((k) => (
+          <KindTab
+            key={k.path}
+            kind={k}
+            selected={k === kind}
+            onSelect={() => void navigate({ search: { tur: k.path } })}
+          />
+        ))}
+      </div>
+      <KindPanel key={kind.path} kind={kind} />
     </RequirePermission>
   );
 }
 
-/** İkon seçilebilen katalog türleri (sitede ikonla listelenir). */
-const hasIcon = (p: CatalogPath): p is keyof typeof CATALOG_ICON_FALLBACK =>
-  p === "features" || p === "house-rules" || p === "price-inclusions" || p === "distance-places";
-
-const KIND_HINT: Record<CatalogPath, string> = {
-  "villa-types":
-    "Sitede kategori olarak listelenir; kapak görseli ve anasayfa görünürlüğü buradan yönetilir.",
-  features:
-    "Villa detayında ve filtrelerde gösterilen olanaklar. Her özelliğe ikon seçilebilir; seçilmezse addan otomatik önerilir. İkon rengi ve boyutu Ayarlar'dan.",
-  "house-rules":
-    "Villa sayfasında misafirlere gösterilen kurallar. Her kurala ikon seçilebilir; seçilmezse addan otomatik önerilir.",
-  "price-inclusions":
-    "Fiyata dahil olan hizmetler; villa sayfasında listelenir. İkon seçilmezse addan önerilir, eşleşme yoksa tik işareti.",
-  "distance-places":
-    "Plaj, market, havalimanı gibi yerler; villa formunda Mesafeler adımında seçilip mesafesi girilir. İkon seçilmezse addan önerilir, eşleşme yoksa konum işareti.",
-};
-
-function ItemDialog({
-  path,
-  withSlug,
-  item,
-  onClose,
+function KindTab({
+  kind,
+  selected,
+  onSelect,
 }: {
-  path: CatalogPath;
-  withSlug: boolean;
-  item: CatalogItem | null;
-  onClose: () => void;
+  kind: Kind;
+  selected: boolean;
+  onSelect: () => void;
 }) {
-  const [tr, setTr] = useState<NameTranslation[]>(item?.translations.map((t) => ({ ...t })) ?? []);
-  const [home, setHome] = useState(item?.showOnHomepage ?? false);
-  const [icon, setIcon] = useState<string | null>(item?.icon ?? null);
-  const withIcon = hasIcon(path);
-  const body = () => ({
-    translations: cleanTranslations(tr),
-    ...(withSlug ? { showOnHomepage: home } : {}),
-    ...(withIcon ? { icon } : {}),
-  });
-  const m = useAction(
-    () => (item ? patch(`/${path}/${item.id}`, body()) : post(`/${path}`, body())),
-    { success: "Kaydedildi.", invalidate: [["catalog", path]], onSuccess: onClose },
-  );
+  const q = useCatalog(kind.path);
   return (
-    <Modal
-      open
-      title={item ? "Düzenle" : "Yeni kayıt"}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Vazgeç</Button>
-          <Button variant="primary" busy={m.isPending} onClick={() => m.mutate(undefined)}>
-            Kaydet
-          </Button>
-        </>
-      }
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      className={`ct-tab ct-${kind.path}`}
+      onClick={onSelect}
     >
-      <div className="stack">
-        <TranslationFields value={tr} onChange={setTr} withSlug={withSlug} errors={m.fieldErrors} />
-        {withSlug ? <Checkbox label="Anasayfada göster" checked={home} onChange={setHome} /> : null}
-        {withIcon ? (
-          <FeatureIconPicker
-            value={icon}
-            name={tr.find((t) => t.locale === "tr")?.name ?? tr[0]?.name ?? ""}
-            fallback={CATALOG_ICON_FALLBACK[path]}
-            onChange={setIcon}
-          />
-        ) : null}
-        {withSlug && item ? (
-          <CoverField
-            base="/villa-types"
-            id={item.id}
-            purpose="villa_type_cover"
-            permission="catalog.update"
-          />
+      <span className="ct-glyph">
+        <FeatureIconGlyph icon={kind.icon} size={22} />
+      </span>
+      <span>
+        <b>{kind.label}</b>
+        <small>{q.data ? `${q.data.length} kayıt` : " "}</small>
+      </span>
+    </button>
+  );
+}
+
+function KindPanel({ kind }: { kind: Kind }) {
+  const can = useCan();
+  const qc = useQueryClient();
+  const q = useCatalog(kind.path);
+  const { locales, ready } = useEnabledLocales();
+  const [term, setTerm] = useState("");
+  const [filter, setFilter] = useState<Filter>(null);
+  const [edit, setEdit] = useState<CatalogItem | "new" | null>(null);
+  const key = ["catalog", kind.path];
+  const order = useAction((ids: string[]) => put(`/${kind.path}/order`, { ids }), {
+    success: "Sıra kaydedildi.",
+    invalidate: [key],
+  });
+  const home = useAction(
+    (r: CatalogItem) => patch(`/${kind.path}/${r.id}`, { showOnHomepage: !r.showOnHomepage }),
+    { success: "Kaydedildi.", invalidate: [key] },
+  );
+  const reorder = (ids: string[]) => {
+    qc.setQueryData<CatalogItem[]>(key, (xs) =>
+      xs ? [...xs].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) : xs,
+    );
+    order.mutate(ids, { onError: () => void qc.invalidateQueries({ queryKey: key }) });
+  };
+  const missing = (r: CatalogItem) =>
+    ready ? locales.filter((l) => !r.translations.some((t) => t.locale === l && t.name)) : [];
+  const rows = q.data ?? [];
+  const unused = rows.filter((r) => r.usage === 0);
+  const untranslated = rows.filter((r) => missing(r).length);
+  const shown = rows.filter(
+    (r) =>
+      (!term || r.translations.some((t) => searchKey(t.name).includes(searchKey(term)))) &&
+      (filter !== "unused" || r.usage === 0) &&
+      (filter !== "missing" || missing(r).length > 0),
+  );
+  const filtered = Boolean(term || filter);
+  const sort = useCardSort(
+    shown.map((r) => r.id),
+    can("catalog.update") && !filtered ? reorder : undefined,
+  );
+  const chip = (value: Exclude<Filter, null>, label: string, n: number) =>
+    n || filter === value ? (
+      <button
+        type="button"
+        className="ct-chip"
+        aria-pressed={filter === value}
+        onClick={() => setFilter(filter === value ? null : value)}
+      >
+        {label} <b>{n}</b>
+      </button>
+    ) : null;
+  const photos = !hasIcon(kind.path);
+
+  return (
+    <section className={`ct ct-${kind.path}`} role="tabpanel" aria-label={kind.label}>
+      <p className="ct-hint">{kind.hint}</p>
+      <div className="ct-tools">
+        <SearchBox
+          label="Ara"
+          placeholder={`${kind.label} içinde ara`}
+          value={term}
+          onCommit={(v) => setTerm(v ?? "")}
+        />
+        {chip("unused", "Hiçbir villada yok", unused.length)}
+        {chip("missing", "Çevirisi eksik", untranslated.length)}
+        {sort.enabled ? (
+          <span className="muted rg-hint">
+            <span className="on-mouse">Sitedeki sırayı sürükleyerek değiştirebilirsiniz.</span>
+            <span className="on-touch">Sitedeki sırayı oklarla değiştirebilirsiniz.</span>
+          </span>
         ) : null}
       </div>
-    </Modal>
+      <QueryView query={q} isEmpty={() => false} empty={null}>
+        {() =>
+          filtered && !shown.length ? (
+            <EmptyState title="Kayıt bulunamadı">Aramayı veya süzgeci kaldırın.</EmptyState>
+          ) : (
+            <ul className={photos ? "rg-grid" : "ct-grid"}>
+              {shown.map((r, i) => {
+                const name = nameOf(r.translations);
+                const lacks = missing(r);
+                const use = r.usage ? `${r.usage} villada` : "Hiçbir villada yok";
+                const open = can("catalog.update") ? () => setEdit(r) : undefined;
+                const title = open ? (
+                  <button type="button" className="ct-open" title="Düzenle" onClick={open}>
+                    {name}
+                  </button>
+                ) : (
+                  <span className="ct-open">{name}</span>
+                );
+                const lack = lacks.length ? (
+                  <span className="ct-lack">{lacks.map(languageName).join(", ")} adı yok</span>
+                ) : null;
+                const arrows = sort.enabled ? (
+                  <span className="rg-arrows">
+                    <button
+                      type="button"
+                      className="rg-tool"
+                      aria-label={`${name}: öne al`}
+                      disabled={i === 0}
+                      onClick={() => sort.place(r.id, i - 1)}
+                    >
+                      <Icon name="arrow-left" size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="rg-tool"
+                      aria-label={`${name}: arkaya al`}
+                      disabled={i === shown.length - 1}
+                      onClick={() => sort.place(r.id, i + 1)}
+                    >
+                      <Icon name="arrow-right" size={16} />
+                    </button>
+                  </span>
+                ) : null;
+                const item = {
+                  style: { ["--i" as string]: Math.min(i, 12) },
+                  ...sort.props(r.id, i),
+                };
+                return hasIcon(kind.path) ? (
+                  <li key={r.id} className={`ct-card ${sort.classOf(r.id)}`} {...item}>
+                    <span className="ct-glyph">
+                      <FeatureIconGlyph
+                        icon={featureIconFor(r.icon, name, CATALOG_ICON_FALLBACK[kind.path])}
+                        size={26}
+                      />
+                    </span>
+                    {title}
+                    <span className={`ct-use ${r.usage ? "" : "is-none"}`}>{use}</span>
+                    {lack}
+                    {arrows ? <div className="rg-tools">{arrows}</div> : null}
+                  </li>
+                ) : (
+                  <li key={r.id} className={`rg-card ${sort.classOf(r.id)}`} {...item}>
+                    <div className="rg-photo">
+                      {r.photo ? (
+                        <img src={r.photo.url} alt="" loading="lazy" draggable={false} />
+                      ) : (
+                        <VillaScene id={r.id} bedrooms={3} />
+                      )}
+                    </div>
+                    <div className="rg-tools">
+                      {arrows}
+                      {can("catalog.update") ? (
+                        <button
+                          type="button"
+                          className="ct-star"
+                          aria-pressed={Boolean(r.showOnHomepage)}
+                          aria-label={`${name}: anasayfada göster`}
+                          disabled={home.isPending}
+                          onClick={() => home.mutate(r)}
+                        >
+                          <Icon name="star" size={15} />
+                          {r.showOnHomepage ? "Anasayfada" : "Anasayfaya ekle"}
+                        </button>
+                      ) : r.showOnHomepage ? (
+                        <span className="ct-star is-on">
+                          <Icon name="star" size={15} /> Anasayfada
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="rg-body">
+                      {title}
+                      <span className="rg-count">
+                        <span>{use}</span>
+                        {lack}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+              {can("catalog.create") && !filtered ? (
+                <li>
+                  <button type="button" className="rg-add" onClick={() => setEdit("new")}>
+                    <span>
+                      <Icon name="plus" size={22} />
+                    </span>
+                    {kind.add}
+                  </button>
+                </li>
+              ) : null}
+            </ul>
+          )
+        }
+      </QueryView>
+      {edit ? (
+        <ItemDialog
+          path={kind.path}
+          addLabel={kind.add}
+          item={edit === "new" ? null : edit}
+          onClose={() => setEdit(null)}
+        />
+      ) : null}
+    </section>
   );
 }

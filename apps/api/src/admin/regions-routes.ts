@@ -15,6 +15,7 @@ import { single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, uuidParam } from "../http/validate.ts";
 import { assertTranslationLocales, localeSettings, resolveSlug, syncRedirects } from "./content.ts";
+import { cardPhoto, type CardPhoto } from "./cover-photo.ts";
 import { access, AdminRouter } from "./router.ts";
 
 /**
@@ -66,18 +67,11 @@ async function loadRegions(
   return rows;
 }
 
-interface RegionPhoto {
-  url: string;
-  largeUrl: string;
-  /** false: bölgenin kendi kapağı yok, fotoğraf içindeki bir villadan. */
-  own: boolean;
-}
-
 /** Bölge fotoğrafları (sitedeki kuralla aynı): kendi kapağı, yoksa alt bölgeler dahil ilk yayındaki villanın kapağı. */
 async function regionPhotos({
   db,
   storage,
-}: AppEnv["Variables"]["services"]): Promise<Map<string, RegionPhoto>> {
+}: AppEnv["Variables"]["services"]): Promise<Map<string, CardPhoto>> {
   const rows = (await db.execute(sql`
     SELECT r.id, a.id IS NOT NULL AS own, coalesce(a.variants, (
       SELECT i.variants FROM villas v
@@ -94,27 +88,14 @@ async function regionPhotos({
   }[];
   return new Map(
     rows.flatMap((r) => {
-      const sizes = [...(r.variants ?? [])].sort((a, b) => a.width - b.width);
-      const large = sizes.findLast((v) => v.width <= 1920) ?? sizes[0];
-      const card = sizes.find((v) => v.width >= 640) ?? large;
-      return large && card
-        ? [
-            [
-              r.id,
-              {
-                url: storage.publicUrl(card.key),
-                largeUrl: storage.publicUrl(large.key),
-                own: r.own,
-              },
-            ] as const,
-          ]
-        : [];
+      const photo = cardPhoto(storage, r.variants, r.own);
+      return photo ? [[r.id, photo] as const] : [];
     }),
   );
 }
 
 type Tree = RegionTreeNode<
-  RegionRow & { effectivelyActive: boolean; subtreeVillaCount: number; photo: RegionPhoto | null }
+  RegionRow & { effectivelyActive: boolean; subtreeVillaCount: number; photo: CardPhoto | null }
 >;
 
 function toJson(node: Tree): unknown {

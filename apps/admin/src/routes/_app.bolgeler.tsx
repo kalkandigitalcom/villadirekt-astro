@@ -18,6 +18,7 @@ import {
 } from "../features/villas/hooks.ts";
 import { VillaScene } from "../features/villas/villa-scene.tsx";
 import { put } from "../lib/api.ts";
+import { useCardSort } from "../lib/card-sort.ts";
 import { useCan, useMe } from "../lib/auth.ts";
 import { useAction } from "../lib/mutation.ts";
 import { searchKey } from "../lib/search.ts";
@@ -31,7 +32,6 @@ export const Route = createFileRoute("/_app/bolgeler")({
 });
 
 const CHIPS = 8;
-const DRAG_TYPE = "application/x-region";
 const countOf = (n: RegionNode) => n.subtreeVillaCount ?? n.villaCount;
 
 /** Kökten bölgeye giden yol (bölge dahil); bulunamazsa boş. */
@@ -319,18 +319,13 @@ function RegionGrid({
   addLabel?: string;
 }) {
   const can = useCan();
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
-  const sortable = Boolean(onReorder) && can("regions.update") && nodes.length > 1;
-  const ids = nodes.map((n) => n.id);
-  const place = (id: string, to: number) => {
-    const next = ids.filter((x) => x !== id);
-    next.splice(to, 0, id);
-    onReorder?.(next);
-  };
+  const sort = useCardSort(
+    nodes.map((n) => n.id),
+    can("regions.update") ? onReorder : undefined,
+  );
   return (
     <>
-      {sortable ? (
+      {sort.enabled ? (
         <p className="muted rg-hint">
           <span className="on-mouse">Sıralamak için kartı sürükleyip bırakın.</span>
           <span className="on-touch">Sıralamak için ok düğmelerini kullanın.</span>
@@ -343,44 +338,22 @@ function RegionGrid({
           return (
             <li
               key={n.id}
-              className={`rg-card ${n.isActive ? "" : "is-off"} ${dragId === n.id ? "is-dragging" : ""} ${overId === n.id && dragId !== n.id ? "is-over" : ""}`}
+              className={`rg-card ${n.isActive ? "" : "is-off"} ${sort.classOf(n.id)}`}
               style={{ ["--i" as string]: Math.min(i, 12) }}
-              draggable={sortable}
-              onDragStart={(e) => {
-                e.dataTransfer.effectAllowed = "move";
-                e.dataTransfer.setData(DRAG_TYPE, n.id);
-                setDragId(n.id);
-              }}
-              onDragEnd={() => {
-                setDragId(null);
-                setOverId(null);
-              }}
-              onDragOver={(e) => {
-                if (!dragId) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = "move";
-                if (overId !== n.id) setOverId(n.id);
-              }}
-              onDrop={(e) => {
-                if (!dragId) return;
-                e.preventDefault();
-                if (dragId !== n.id) place(dragId, i);
-                setDragId(null);
-                setOverId(null);
-              }}
+              {...sort.props(n.id, i)}
             >
               <div className="rg-photo">
                 <RegionPhoto node={n} />
               </div>
               <div className="rg-tools">
-                {sortable ? (
+                {sort.enabled ? (
                   <span className="rg-arrows">
                     <button
                       type="button"
                       className="rg-tool"
                       aria-label={`${name}: öne al`}
                       disabled={i === 0}
-                      onClick={() => place(n.id, i - 1)}
+                      onClick={() => sort.place(n.id, i - 1)}
                     >
                       <Icon name="arrow-left" size={16} />
                     </button>
@@ -389,7 +362,7 @@ function RegionGrid({
                       className="rg-tool"
                       aria-label={`${name}: arkaya al`}
                       disabled={i === nodes.length - 1}
-                      onClick={() => place(n.id, i + 1)}
+                      onClick={() => sort.place(n.id, i + 1)}
                     >
                       <Icon name="arrow-right" size={16} />
                     </button>

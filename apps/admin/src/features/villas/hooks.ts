@@ -32,20 +32,16 @@ export interface CatalogItem {
   id: string;
   sortOrder: number;
   showOnHomepage?: boolean;
+  /** Yalnız villa tiplerinde: kendi kapağı, yoksa bu tipteki bir villanın fotoğrafı. */
+  photo?: { url: string; own: boolean } | null;
   /** Yalnız özelliklerde: ikon anahtarı (null = addan otomatik). */
   icon?: string | null;
   usage: number;
   translations: { locale: string; name: string; slug?: string }[];
 }
 
-export const CATALOG_KINDS = [
-  { path: "villa-types", label: "Villa tipleri", slug: true },
-  { path: "features", label: "Özellikler", slug: false },
-  { path: "house-rules", label: "Ev kuralları", slug: false },
-  { path: "price-inclusions", label: "Fiyata dahil", slug: false },
-  { path: "distance-places", label: "Mesafe yerleri", slug: false },
-] as const;
-export type CatalogPath = (typeof CATALOG_KINDS)[number]["path"];
+export type CatalogPath =
+  "villa-types" | "features" | "house-rules" | "price-inclusions" | "distance-places";
 
 export const useRegions = (enabled = true) =>
   useQuery({

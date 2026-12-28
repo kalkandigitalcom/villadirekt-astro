@@ -1,4 +1,10 @@
-import { regionTranslations, urlRedirects, villaImages, villas } from "@villa/db/schema";
+import {
+  regionTranslations,
+  urlRedirects,
+  villaImages,
+  villaTypeLinks,
+  villas,
+} from "@villa/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createRegion, createVilla, expectStatus, json, uploadImage } from "./fixtures.ts";
@@ -74,6 +80,26 @@ describe.skipIf(!hasInfra)("bölgeler ve katalog", () => {
         own: false,
         url: expect.stringContaining("k/800.webp"),
       });
+
+      const type = await json<{ id: string }>(
+        await expectStatus(
+          await root.client.post("/villa-types", {
+            translations: [{ locale: "tr", name: "Fotoğraflı Tip" }],
+          }),
+          201,
+        ),
+      );
+      const photoOf = async () =>
+        (
+          await json<{ id: string; photo: { own: boolean } | null }[]>(
+            await root.client.get("/villa-types"),
+          )
+        ).find((x) => x.id === type.id)?.photo;
+      expect(await photoOf()).toBeNull();
+      await db.insert(villaTypeLinks).values({ villaId: v.id, typeId: type.id });
+      expect(await photoOf()).toMatchObject({ own: false });
+      await db.delete(villaTypeLinks).where(eq(villaTypeLinks.typeId, type.id));
+      await expectStatus(await root.client.delete(`/villa-types/${type.id}`), 204);
 
       await db
         .update(regionTranslations)

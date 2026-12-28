@@ -1209,44 +1209,82 @@ describe("bölgeler", () => {
 });
 
 describe("katalog", () => {
-  it("sekmeler, özet, sıra ve kullanım; kullanımda kayıt silinemez", async () => {
+  const types = [
+    {
+      id: "c1",
+      sortOrder: 0,
+      usage: 4,
+      showOnHomepage: true,
+      translations: [
+        { locale: "tr", name: "Muhafazakar" },
+        { locale: "en", name: "Secluded" },
+      ],
+    },
+    {
+      id: "c2",
+      sortOrder: 1,
+      usage: 0,
+      showOnHomepage: false,
+      translations: [{ locale: "tr", name: "Balayı" }],
+    },
+  ];
+  const api = () =>
     mockApi({
       "GET /me": { body: me(P63) },
-      "GET /villa-types": {
-        body: [
-          {
-            id: "c1",
-            sortOrder: 0,
-            usage: 4,
-            showOnHomepage: true,
-            translations: [
-              { locale: "tr", name: "Muhafazakar" },
-              { locale: "en", name: "Secluded" },
-            ],
-          },
-          {
-            id: "c2",
-            sortOrder: 1,
-            usage: 0,
-            showOnHomepage: false,
-            translations: [{ locale: "tr", name: "Balayı" }],
-          },
-        ],
+      "GET /settings/locales": {
+        body: {
+          defaultLocale: "tr",
+          items: [
+            { code: "tr", isEnabled: true, sortOrder: 0 },
+            { code: "en", isEnabled: true, sortOrder: 1 },
+          ],
+        },
       },
+      "GET /villa-types": { body: types },
+      "GET /features": {
+        body: [{ ...types[1], id: "f1", translations: [{ locale: "tr", name: "Klima" }] }],
+      },
+      "GET /house-rules": { body: [] },
+      "GET /price-inclusions": { body: [] },
+      "GET /distance-places": { body: [] },
+      "PATCH /villa-types/c2": { body: types[1] },
+      "PUT /villa-types/order": { body: null },
     });
+
+  it("kartlar, eksik çeviri ve kullanım; süzgeç; yıldız ve oklar kaydeder", async () => {
+    const calls = api();
     renderAt("/katalog");
-    expect(await screen.findByText("Muhafazakar")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Villa tipleri" })).toBeTruthy();
-    expect(screen.getByText("Anasayfada")).toBeTruthy();
-    expect(screen.getByText("EN")).toBeTruthy();
-    const del = screen.getAllByRole("button", { name: "Sil" }) as HTMLButtonElement[];
-    expect(del[0]?.disabled).toBe(true);
-    expect(del[1]?.disabled).toBe(false);
-    expect(
-      (screen.getAllByRole("button", { name: "Yukarı" })[0] as HTMLButtonElement).disabled,
-    ).toBe(true);
-    expect(screen.getByRole("button", { name: "Yeni kayıt" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Mesafe yerleri" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Muhafazakar" })).toBeTruthy();
+    expect(screen.getByText("4 villada")).toBeTruthy();
+    expect(await screen.findByText("İngilizce adı yok")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Balayı: anasayfada göster" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ showOnHomepage: true }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Balayı: öne al" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ ids: ["c2", "c1"] }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Hiçbir villada yok/ }));
+    expect(screen.queryByRole("button", { name: "Muhafazakar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Balayı: öne al" })).toBeNull(); // süzülüyken sıralanmaz
+    fireEvent.click(screen.getByRole("tab", { name: /^Özellikler/ }));
+    expect(await screen.findByRole("button", { name: "Klima" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Yeni özellik" })).toBeTruthy();
+  });
+
+  it("silme pencerenin içinden; kullanımdaki kayıtta neden silinemediği yazar", async () => {
+    api();
+    renderAt("/katalog");
+    fireEvent.click(await screen.findByRole("button", { name: "Muhafazakar" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog", { name: "Muhafazakar" })).getByRole("button", {
+        name: "Sil",
+      }),
+    );
+    const why = await screen.findByRole("dialog", { name: "Muhafazakar şu an silinemez" });
+    expect(within(why).getByText(/4 villada kullanılıyor/)).toBeTruthy();
+    expect(within(why).queryByRole("button", { name: "Sil" })).toBeNull();
   });
 });
 

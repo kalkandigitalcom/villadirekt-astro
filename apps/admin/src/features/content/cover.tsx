@@ -30,7 +30,9 @@ export function CoverField({
       success: "Kapak görseli kaydedildi.",
       onSuccess: (r) => {
         qc.setQueryData(key, r);
-        void qc.invalidateQueries({ queryKey: [base.slice(1)] });
+        void qc.invalidateQueries({
+          queryKey: base === "/regions" ? ["regions"] : ["catalog", "villa-types"],
+        });
       },
     },
   );

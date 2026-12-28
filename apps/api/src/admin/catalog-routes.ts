@@ -34,6 +34,7 @@ import { single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, uuidParam } from "../http/validate.ts";
 import { assertTranslationLocales, localeSettings, resolveSlug, syncRedirects } from "./content.ts";
+import { cardPhoto } from "./cover-photo.ts";
 import { access, AdminRouter } from "./router.ts";
 
 /**
@@ -219,9 +220,28 @@ export function catalogRoutes(): AdminRouter[] {
     const r = new AdminRouter(`/admin/v1/${kind.path}`);
     const cacheTags = ["catalog", "villas"];
 
-    r.on("GET", "/", access.permission("catalog.view"), async (c) =>
-      c.json(await listItems(c.get("services").db, kind)),
-    );
+    r.on("GET", "/", access.permission("catalog.view"), async (c) => {
+      const { db, storage } = c.get("services");
+      const items = await listItems(db, kind);
+      if (!kind.slug) return c.json(items);
+      // Villa tipi kartının fotoğrafı: kendi kapağı, yoksa bu tipteki ilk yayındaki villanın kapağı.
+      const covers = (await db.execute(sql`
+        SELECT t.id, a.id IS NOT NULL AS own, coalesce(a.variants, (
+          SELECT i.variants FROM villa_type_links l
+            JOIN villas v ON v.id = l.villa_id
+            JOIN villa_images i ON i.villa_id = v.id AND i.is_cover AND i.status = 'ready'
+           WHERE l.type_id = t.id AND v.is_active AND v.deleted_at IS NULL
+           ORDER BY v.sort_order, v.id LIMIT 1)) AS variants
+          FROM villa_types t
+          LEFT JOIN media_assets a ON a.id = t.cover_asset_id AND a.status = 'ready'
+      `)) as unknown as {
+        id: string;
+        own: boolean;
+        variants: { width: number; key: string }[] | null;
+      }[];
+      const photos = new Map(covers.map((r) => [r.id, cardPhoto(storage, r.variants, r.own)]));
+      return c.json(items.map((x) => ({ ...x, photo: photos.get(x.id as string) ?? null })));
+    });
 
     r.on("POST", "/", access.permission("catalog.create"), async (c) => {
       const { db, redis } = c.get("services");
