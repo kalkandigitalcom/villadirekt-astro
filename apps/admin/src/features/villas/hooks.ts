@@ -78,6 +78,8 @@ export interface OwnerRow {
   email: string | null;
   iban: string | null;
   villaCount?: number;
+  /** Villa görme izni varsa gelir. */
+  villas?: { id: string; name: string | null; isActive: boolean; coverUrl: string | null }[];
 }
 export const useOwners = (enabled = true) =>
   useQuery({

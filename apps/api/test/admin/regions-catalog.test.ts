@@ -405,6 +405,22 @@ describe.skipIf(!hasInfra)("bölgeler ve katalog", () => {
         200,
       );
       expect((await root.client.delete(`/owners/${owner.id}`)).status).toBe(409);
+      // Kartta villası görünür; IBAN gönderilmeden telefon değişir, IBAN durur; null gönderilirse silinir.
+      const cards = async () =>
+        (
+          await json<{ iban: string | null; phone: string | null; villas: { name: string }[] }[]>(
+            await root.client.get("/owners"),
+          )
+        )[0]!;
+      expect((await cards()).villas).toEqual([
+        { id: v.id, name: "Sahipli Villa", isActive: false, coverUrl: null },
+      ]);
+      const names = { firstName: "Ali", lastName: "Kaya" };
+      await expectStatus(
+        await root.client.put(`/owners/${owner.id}`, { ...names, phone: "+905551112233" }),
+        200,
+      );
+      expect(await cards()).toMatchObject({ iban: "TR** **** **** 1326", phone: "+905551112233" });
       const audit = JSON.stringify(
         await env.database.db.execute(
           "SELECT before::text, after::text FROM audit_events WHERE action LIKE 'owner.%'" as never,
@@ -412,6 +428,11 @@ describe.skipIf(!hasInfra)("bölgeler ve katalog", () => {
       );
       expect(audit).toContain("TR** **** **** 1326");
       expect(audit).not.toContain("TR330006100519786457841326");
+      await expectStatus(
+        await root.client.put(`/owners/${owner.id}`, { ...names, iban: null }),
+        200,
+      );
+      expect((await cards()).iban).toBeNull();
     });
   });
 });

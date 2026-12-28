@@ -112,6 +112,11 @@ export const OwnerInputSchema = z.object({
   iban: z.string().trim().max(42).nullable().default(null),
 });
 
+/** Düzenlemede IBAN gönderilmezse kayıtlı IBAN değişmez (telefon düzeltmek için IBAN açtırılmaz); null siler. */
+export const OwnerUpdateSchema = OwnerInputSchema.extend({
+  iban: z.string().trim().max(42).nullable().optional(),
+});
+
 /* ───────────── Villalar ───────────── */
 
 export const VillaTranslationInput = z.object({

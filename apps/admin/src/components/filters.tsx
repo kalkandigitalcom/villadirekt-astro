@@ -9,11 +9,14 @@ export function SearchBox({
   placeholder,
   value,
   onCommit,
+  live = false,
 }: {
   label: string;
   placeholder?: string;
   value: string;
   onCommit: (v: string | undefined) => void;
+  /** Yazdıkça süzer (liste zaten tarayıcıdaysa); yoksa Enter ya da alandan çıkınca aranır. */
+  live?: boolean;
 }) {
   const id = useId();
   return (
@@ -37,14 +40,16 @@ export function SearchBox({
       <input
         id={id}
         type="search"
-        key={value}
-        defaultValue={value}
+        {...(live
+          ? { value, onChange: (e) => onCommit(e.target.value || undefined) }
+          : { key: value, defaultValue: value })}
         placeholder={placeholder}
         onKeyDown={(e) => {
-          if (e.key === "Enter") onCommit((e.target as HTMLInputElement).value.trim() || undefined);
+          if (!live && e.key === "Enter")
+            onCommit((e.target as HTMLInputElement).value.trim() || undefined);
         }}
         onBlur={(e) =>
-          e.target.value.trim() !== value && onCommit(e.target.value.trim() || undefined)
+          !live && e.target.value.trim() !== value && onCommit(e.target.value.trim() || undefined)
         }
       />
     </div>

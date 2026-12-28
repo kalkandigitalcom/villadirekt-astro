@@ -1,0 +1,269 @@
+/*
+ * Mülk sahipleri (routes/_app.sahipler.tsx): kişi kartı. Arama araçları ve ekleme kartı katalog ve bölgelerle,
+ * iletişim düğmeleri villa listesiyle ortaktır.
+ */
+.ow {
+  --ct: #5aa9f5;
+}
+:root[data-theme="light"] .ow {
+  --ct: #17699f;
+}
+.ow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ow-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 26px;
+  background: var(--kd-panel-solid);
+  box-shadow:
+    inset 0 0 0 1px var(--kd-line),
+    0 20px 44px -38px rgb(8 26 44 / 0.7);
+  transition:
+    box-shadow 0.3s ease,
+    transform 0.5s var(--ease-spring);
+}
+.ow-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ow-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 20px;
+  color: #fff;
+  background: #17699f;
+  font: 700 1.2rem / 1 var(--font-display);
+  letter-spacing: -0.02em;
+  transition: transform 0.5s var(--ease-spring);
+}
+.ow-avatar.is-1 {
+  background: #0c7b80;
+}
+.ow-avatar.is-2 {
+  color: #0f2f4a;
+  background: #f7d513;
+}
+.ow-avatar.is-3 {
+  background: #0f2f4a;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+.ow-avatar.is-4 {
+  background: #137a4a;
+}
+.ow-who {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.ow-who strong {
+  font: 700 1.2rem / 1.2 var(--font-display);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.ow-who > span {
+  overflow: hidden;
+  color: var(--kd-muted);
+  font-size: 0.92rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ow-edit {
+  display: grid;
+  flex: none;
+  align-self: flex-start;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--kd-text);
+  background: var(--kd-raise);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.ow-edit:hover {
+  color: #0f2f4a;
+  background: #f7d513;
+  transform: scale(1.08);
+}
+.ow-edit:active {
+  transform: scale(0.94);
+}
+
+/* Villaları */
+.ow-villas {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ow-villas a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline: -8px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  color: var(--kd-text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+.ow-villas a > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ow-villas a:hover {
+  background: var(--kd-tint-info);
+}
+.ow-villas small {
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--kd-muted);
+  background: var(--kd-raise);
+  font-weight: 600;
+}
+.ow-thumb {
+  flex: none;
+  width: 60px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--vs-sky);
+}
+.ow-thumb > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ow-more {
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  color: var(--kd-blue-text);
+  background: none;
+  font: 600 0.9rem / 1 var(--font-body);
+  cursor: pointer;
+}
+.ow-more:hover {
+  text-decoration: underline;
+}
+.ow-none {
+  margin: 0;
+  color: var(--kd-muted);
+  font-size: 0.92rem;
+}
+
+/* IBAN */
+.ow-iban {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: auto 0 0;
+  padding: 10px 10px 10px 16px;
+  border-radius: 16px;
+  background: var(--kd-raise);
+  font-variant-numeric: tabular-nums;
+}
+.ow-iban.is-none {
+  padding: 14px 16px;
+  color: var(--kd-muted);
+}
+.ow-iban small {
+  display: block;
+  color: var(--kd-muted);
+  font-size: 0.78rem;
+}
+.ow-iban button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--kd-text);
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line-strong);
+  font: 600 0.88rem / 1 var(--font-body);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.ow-iban button:hover:not(:disabled) {
+  color: #0f2f4a;
+  background: #f7d513;
+}
+.ow-iban button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.ow-iban button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.ow-edit:focus-visible,
+.ow-more:focus-visible,
+.ow-villas a:focus-visible,
+.ow-iban button:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+
+/* İletişim */
+.vl-actions.ow-quick {
+  flex-direction: row;
+  min-width: 0;
+  padding: 0;
+}
+.vl-actions.ow-quick a {
+  flex: 1;
+  flex-direction: row;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 6px;
+}
+
+@media (hover: hover) {
+  .ow-card:hover {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--ct) 55%, transparent),
+      0 28px 50px -34px rgb(8 26 44 / 0.75);
+    transform: translateY(-3px);
+  }
+  .ow-card:hover .ow-avatar {
+    transform: scale(1.06) rotate(-4deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ow-card {
+    animation: rg-in 0.5s var(--ease-out) backwards;
+    animation-delay: calc(var(--i) * 35ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ow * {
+    transition: none !important;
+  }
+}

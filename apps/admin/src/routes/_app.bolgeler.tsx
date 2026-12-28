@@ -90,7 +90,9 @@ function RegionsPage() {
   const all = flattenRegions(tree).map((r) => r.node);
   const villas = tree.reduce((n, r) => n + countOf(r), 0);
   const found = term
-    ? all.filter((n) => n.translations.some((t) => searchKey(t.name).includes(searchKey(term))))
+    ? all.filter((n) =>
+        n.translations.some((t) => searchKey(t.name).includes(searchKey(term.trim()))),
+      )
     : null;
 
   return (
@@ -124,6 +126,7 @@ function RegionsPage() {
           <div className="rg">
             <div className="rg-search">
               <SearchBox
+                live
                 label="Bölge ara"
                 placeholder="Bölge adı ara"
                 value={term}

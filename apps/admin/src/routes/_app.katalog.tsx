@@ -169,7 +169,7 @@ function KindPanel({ kind }: { kind: Kind }) {
   const untranslated = rows.filter((r) => missing(r).length);
   const shown = rows.filter(
     (r) =>
-      (!term || r.translations.some((t) => searchKey(t.name).includes(searchKey(term)))) &&
+      (!term || r.translations.some((t) => searchKey(t.name).includes(searchKey(term.trim())))) &&
       (filter !== "unused" || r.usage === 0) &&
       (filter !== "missing" || missing(r).length > 0),
   );
@@ -196,6 +196,7 @@ function KindPanel({ kind }: { kind: Kind }) {
       <p className="ct-hint">{kind.hint}</p>
       <div className="ct-tools">
         <SearchBox
+          live
           label="Ara"
           placeholder={`${kind.label} içinde ara`}
           value={term}

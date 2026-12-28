@@ -3,6 +3,7 @@ import {
   CatalogItemUpdateSchema,
   OrderSchema,
   OwnerInputSchema,
+  OwnerUpdateSchema,
 } from "@villa/contracts";
 import { isValidIban, maskIban, normalizeIban } from "@villa/domain";
 import {
@@ -440,7 +441,42 @@ export function ownersRoutes(): AdminRouter {
       .db.select(ownerColumns)
       .from(propertyOwners)
       .orderBy(asc(propertyOwners.lastName), asc(propertyOwners.firstName));
-    return c.json(rows.map((row) => presentOwner(c, row, false)));
+    const list = rows.map((row) => presentOwner(c, row, false));
+    if (!c.get("auth").authz.permissions.has("villas.view")) return c.json(list);
+    // Kartta gösterilen villalar: ad, küçük kapak, yayın durumu.
+    const { db, storage } = c.get("services");
+    const { defaultLocale } = await localeSettings(db);
+    const owned = (await db.execute(sql`
+      SELECT v.id, v.owner_id AS "ownerId", v.is_active AS "isActive",
+             coalesce(v.real_title, (SELECT t.title FROM villa_translations t
+                WHERE t.villa_id = v.id ORDER BY (t.locale = ${defaultLocale}) DESC, t.locale LIMIT 1)) AS name,
+             (SELECT i.variants FROM villa_images i WHERE i.villa_id = v.id AND i.is_cover AND i.status = 'ready' LIMIT 1) AS variants
+        FROM villas v
+       WHERE v.owner_id IS NOT NULL AND v.deleted_at IS NULL
+       ORDER BY v.sort_order, v.id
+    `)) as unknown as {
+      id: string;
+      ownerId: string;
+      isActive: boolean;
+      name: string | null;
+      variants: { width: number; key: string }[] | null;
+    }[];
+    const byOwner = new Map<string, typeof owned>();
+    for (const v of owned) byOwner.set(v.ownerId, [...(byOwner.get(v.ownerId) ?? []), v]);
+    return c.json(
+      list.map((o) => ({
+        ...o,
+        villas: (byOwner.get(o.id) ?? []).map((v) => {
+          const small = [...(v.variants ?? [])].sort((a, b) => a.width - b.width)[0];
+          return {
+            id: v.id,
+            name: v.name,
+            isActive: v.isActive,
+            coverUrl: small ? storage.publicUrl(small.key) : null,
+          };
+        }),
+      })),
+    );
   });
 
   /** Detay: IBAN açık; her görüntüleme denetim kaydına yazılır (banka verisi). */
@@ -499,8 +535,8 @@ export function ownersRoutes(): AdminRouter {
     const { db, cipher } = c.get("services");
     const auth = c.get("auth");
     const id = uuidParam(c, "id");
-    const input = await parseBody(c, OwnerInputSchema);
-    const iban = validIban(input.iban);
+    const input = await parseBody(c, OwnerUpdateSchema);
+    const iban = input.iban === undefined ? undefined : validIban(input.iban);
     const [before] = await db
       .select(ownerColumns)
       .from(propertyOwners)
@@ -514,7 +550,9 @@ export function ownersRoutes(): AdminRouter {
           lastName: input.lastName,
           phone: input.phone,
           email: input.email,
-          ibanEncrypted: iban ? cipher.encrypt(Buffer.from(iban)) : null,
+          ...(iban === undefined
+            ? {}
+            : { ibanEncrypted: iban ? cipher.encrypt(Buffer.from(iban)) : null }),
         })
         .where(eq(propertyOwners.id, id));
       const beforeIban = before.ibanEncrypted
@@ -526,7 +564,11 @@ export function ownersRoutes(): AdminRouter {
         entityType: "property_owners",
         entityId: id,
         before: { ...presentOwner(c, before, false) },
-        after: { ...input, iban: iban ? maskIban(iban) : null, ibanChanged: beforeIban !== iban },
+        after: {
+          ...input,
+          iban: iban ? maskIban(iban) : iban,
+          ibanChanged: iban !== undefined && beforeIban !== iban,
+        },
       });
     });
     const row = single(

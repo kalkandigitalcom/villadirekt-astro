@@ -1289,44 +1289,84 @@ describe("katalog", () => {
 });
 
 describe("mülk sahipleri", () => {
-  it("kartlar maskeli IBAN ve villa sayısıyla; arama süzer; düzenle/sil korunur", async () => {
+  const owners = [
+    {
+      id: "o1",
+      firstName: "Ayşe",
+      lastName: "Kaya",
+      phone: "+90 555 111 22 33",
+      email: "ayse@example.com",
+      iban: "TR** **** 1234",
+      villaCount: 4,
+      villas: ["Deniz", "Güneş", "Mavi", "Zeytin"].map((n, i) => ({
+        id: `v${i}`,
+        name: `Villa ${n}`,
+        isActive: i > 0,
+        coverUrl: null,
+      })),
+    },
+    {
+      id: "o2",
+      firstName: "Mehmet",
+      lastName: "Demir",
+      phone: "0555 000 00 00",
+      email: null,
+      iban: null,
+      villaCount: 0,
+      villas: [],
+    },
+  ];
+  const api = () =>
     mockApi({
       "GET /me": { body: me(P63) },
-      "GET /owners": {
-        body: [
-          {
-            id: "o1",
-            firstName: "Ayşe",
-            lastName: "Kaya",
-            phone: "+905551112233",
-            email: "ayse@example.com",
-            iban: "TR** **** 1234",
-            villaCount: 2,
-          },
-          {
-            id: "o2",
-            firstName: "Mehmet",
-            lastName: "Demir",
-            phone: null,
-            email: null,
-            iban: null,
-            villaCount: 0,
-          },
-        ],
-      },
+      "GET /owners": { body: owners },
+      "PUT /owners/o1": { body: owners[0] },
     });
+
+  it("kartta villaları ve iletişim; villa adıyla aranır; eksikler süzülür", async () => {
+    api();
     renderAt("/sahipler");
     expect(await screen.findByText("Ayşe Kaya")).toBeTruthy();
-    expect(screen.getByText("TR** **** 1234")).toBeTruthy();
     expect(screen.getByText("AK")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Düzenle" })).toHaveLength(2);
+    expect(screen.queryByText("Villa Zeytin")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "1 villa daha" }));
+    expect(screen.getByRole("link", { name: "Villa Zeytin" }).getAttribute("href")).toBe(
+      "/villalar/v3",
+    );
+    // WhatsApp yalnız ülke kodlu numarada.
+    expect(
+      screen.getAllByRole("link", { name: "WhatsApp" }).map((a) => a.getAttribute("href")),
+    ).toEqual(["https://wa.me/905551112233"]);
     const search = screen.getByLabelText("Ara");
-    fireEvent.change(search, { target: { value: "mehmet" } });
+    fireEvent.change(search, { target: { value: "zeytin" } });
     fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByText("Mehmet Demir")).toBeNull());
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(await screen.findByText("Mehmet Demir")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^IBAN yok/ }));
     await waitFor(() => expect(screen.queryByText("Ayşe Kaya")).toBeNull());
     expect(screen.getByText("Mehmet Demir")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Yeni mülk sahibi" }));
-    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("telefon düzeltmek IBAN açtırmaz ve IBAN'a dokunmaz; villası olan silinemez", async () => {
+    const calls = api();
+    renderAt("/sahipler");
+    fireEvent.click(await screen.findByRole("button", { name: "Ayşe Kaya: düzenle" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ayşe Kaya" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sil" }));
+    const why = await screen.findByRole("dialog", { name: "Ayşe Kaya şu an silinemez" });
+    fireEvent.click(within(why).getByRole("button", { name: "Tamam" }));
+    const form = await screen.findByRole("dialog", { name: "Ayşe Kaya" });
+    fireEvent.change(within(form).getByLabelText("Telefon"), {
+      target: { value: "+905559998877" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = calls.find((c) => c.method === "PUT")?.body as Record<string, unknown>;
+    expect(body["phone"]).toBe("+905559998877");
+    expect("iban" in body).toBe(false);
+    expect(calls.some((c) => c.path === "/owners/o1" && c.method === "GET")).toBe(false);
   });
 });
 
