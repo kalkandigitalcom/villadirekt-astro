@@ -132,7 +132,6 @@ export function villaSaveBody(villa: VillaDetail, patch: Record<string, unknown>
     longitude: numOrNull(villa.longitude),
     tourismDocumentNumber: villa.tourismDocumentNumber || null,
     noindex: villa.noindex,
-    sortOrder: villa.sortOrder,
     translations: villa.translations
       .filter((t) => t.title.trim())
       .map((t) => ({
@@ -172,7 +171,7 @@ const stepOfField = (key: string, defaultLocale: string): VfStep => {
   if (/^(pools|bedroomLayout|bathroomLayout)\b/.test(key)) return "odalar";
   if (/^distances\b/.test(key)) return "ek";
   if (/^(latitude|longitude)\b/.test(key)) return "temel";
-  if (/^(sortOrder|noindex)\b/.test(key)) return "diger";
+  if (/^noindex\b/.test(key)) return "diger";
   return "rezervasyon";
 };
 
@@ -414,7 +413,6 @@ export function VillaGeneralForm({
       longitude: v.longitude === "" || v.longitude === null ? null : Number(v.longitude),
       tourismDocumentNumber: v.tourismDocumentNumber || null,
       noindex: v.noindex,
-      sortOrder: Number(v.sortOrder) || 0,
       translations: v.translations
         .filter((t) => t.title.trim())
         .map((t) => ({
@@ -946,23 +944,15 @@ export function VillaGeneralForm({
           </section>
         ) : (
           <section className="rfw-sec">
-            <div className="grid grid-3">
-              <TextField
-                label="Sıra"
-                type="number"
-                min={0}
-                value={v.sortOrder}
-                error={err("sortOrder")}
-                onChange={(e) => up({ sortOrder: Number(e.target.value) })}
-              />
-            </div>
-            <div style={{ marginTop: 8 }}>
-              <Checkbox
-                label="Arama motorlarından gizle (noindex)"
-                checked={v.noindex}
-                onChange={(x) => up({ noindex: x })}
-              />
-            </div>
+            <Checkbox
+              label="Google'da çıkmasın"
+              checked={v.noindex}
+              onChange={(x) => up({ noindex: x })}
+            />
+            <p className="muted">
+              İşaretlerseniz villa sitede görünmeye devam eder, yalnız Google gibi aramalarda
+              çıkmaz.
+            </p>
           </section>
         )}
 

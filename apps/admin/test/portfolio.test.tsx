@@ -71,6 +71,40 @@ describe("villa listesi", () => {
   });
 });
 
+describe("villa sırası", () => {
+  it("karttaki numaradan yer değişir; o sıradaki villa görünür; bildirimden geri alınır", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me(P6) },
+      "GET /villas": {
+        body: {
+          items: [villaRow(1, { position: 800 })],
+          total: 1,
+          from: "2026-12-28",
+          positions: 811,
+        },
+      },
+      "GET /regions": { body: [] },
+      "POST /villas/v1/position": { body: { from: 800, to: 2 } },
+    });
+    renderAt("/villalar");
+    fireEvent.click(await screen.findByRole("button", { name: /800\. sırada, değiştir/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Sırayı değiştir" });
+    const box = within(dialog).getByLabelText("Kaçıncı sıraya geçsin?");
+    fireEvent.change(box, { target: { value: "900" } });
+    expect(within(dialog).getByText("1 ile 811 arasında bir sayı yazın.")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "2" } });
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Yer değiştir/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Geri al" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
+        { position: 2, mode: "swap" },
+        { position: 800, mode: "swap" },
+      ]),
+    );
+    expect(calls.some((c) => c.path.includes("offset=1") && c.path.includes("limit=1"))).toBe(true);
+  });
+});
+
 describe("villa satırı", () => {
   it("dolu geceler, fiyat, fotoğraf ve kısayollar; eksikler açıkça yazar; fotoğrafsız villa çizimle gösterilir", async () => {
     mockApi({
@@ -796,7 +830,8 @@ describe("villa detayı", () => {
       longitude: 29.400912,
     });
     fireEvent.click(within(form).getByRole("button", { name: /Diğer bilgiler/ }));
-    expect(await within(form).findByLabelText("Sıra")).toBeTruthy();
+    expect(await within(form).findByLabelText("Google'da çıkmasın")).toBeTruthy();
+    expect(within(form).queryByLabelText("Sıra")).toBeNull(); // sıra villa kartından değişir
     expect(within(form).queryByLabelText("Enlem")).toBeNull();
     expect(within(form).queryByLabelText("KTB belge no")).toBeNull();
   });

@@ -270,7 +270,6 @@ export const VillaSaveSchema = z.object({
   longitude: coordinate(180),
   tourismDocumentNumber: z.string().trim().max(40).nullable(),
   noindex: z.boolean(),
-  sortOrder: z.number().int().min(0).max(100_000),
   translations: z.array(VillaTranslationInput).min(1).max(10),
   typeIds: z.array(uuid).max(50),
   featureIds: z.array(uuid).max(300),
@@ -436,3 +435,10 @@ export const PriceQuerySchema = z.object({
   from: CalendarDateSchema.optional(),
   to: CalendarDateSchema.optional(),
 });
+
+/** Villanın sırası (1'den başlar). swap: o sıradakiyle yer değiştirir; insert: araya girer, aradakiler birer kayar. */
+export const VillaPositionSchema = z.object({
+  position: z.number().int().min(1).max(100_000),
+  mode: z.enum(["swap", "insert"]),
+});
+export type VillaPositionInput = z.infer<typeof VillaPositionSchema>;

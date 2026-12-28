@@ -3,6 +3,8 @@ import { useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { useCan } from "../../lib/auth.ts";
 import { addDaysIso, formatMoneyShort } from "../../lib/format.ts";
 import { useMorphOpen } from "../../lib/morph.ts";
+import { Icon } from "../../components/icon.tsx";
+import { PositionDialog } from "./position-dialog.tsx";
 import { VillaScene } from "./villa-scene.tsx";
 import "../../villas.css";
 
@@ -18,6 +20,8 @@ export interface VillaRow {
   bedrooms?: number | null;
   bathrooms?: number | null;
   imageCount: number;
+  /** Sitedeki sırası (1'den başlar); silinmiş villada null. */
+  position?: number | null;
   coverUrl: string | null;
   /** Kapak önce, en çok 6 geniş fotoğraf. */
   photos?: string[];
@@ -41,20 +45,46 @@ export function litSpans(nights: string): [number, number][] {
  * desteklemeyen tarayıcıda durağan). Fotoğrafın üstünde gezinen fare villanın fotoğraflarını akıtır. Tıklanınca
  * görsel, detay sayfasının başlığına dönüşür (View Transitions; yoksa normal geçiş).
  */
-export function VillaList({ rows, from }: { rows: VillaRow[]; from: string | undefined }) {
+export function VillaList({
+  rows,
+  from,
+  positions,
+}: {
+  rows: VillaRow[];
+  from: string | undefined;
+  /** En büyük sıra numarası. */
+  positions?: number | undefined;
+}) {
+  const [moving, setMoving] = useState<VillaRow | null>(null);
   const { openingId, open } = useMorphOpen("/villalar/$id", "villa", "/villas");
   return (
-    <ul className="vl-list">
-      {rows.map((v, i) => (
-        <li
-          key={v.id}
-          className={i < 6 ? "vl-row is-first" : "vl-row"}
-          style={{ ["--i" as string]: i }}
-        >
-          <VillaCard v={v} from={from} opening={openingId === v.id} onOpen={open} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="vl-list">
+        {rows.map((v, i) => (
+          <li
+            key={v.id}
+            className={i < 6 ? "vl-row is-first" : "vl-row"}
+            style={{ ["--i" as string]: i }}
+          >
+            <VillaCard
+              v={v}
+              from={from}
+              opening={openingId === v.id}
+              onOpen={open}
+              onMove={positions ? setMoving : undefined}
+            />
+          </li>
+        ))}
+      </ul>
+      {moving ? (
+        <PositionDialog
+          villa={moving}
+          from={from}
+          positions={positions ?? 0}
+          onClose={() => setMoving(null)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -63,11 +93,13 @@ function VillaCard({
   from,
   opening,
   onOpen,
+  onMove,
 }: {
   v: VillaRow;
   from: string | undefined;
   opening: boolean;
   onOpen: (e: MouseEvent, id: string) => void;
+  onMove: ((v: VillaRow) => void) | undefined;
 }) {
   const can = useCan();
   const name = v.realTitle ?? v.title ?? "Adsız villa";
@@ -122,18 +154,47 @@ function VillaCard({
           {v.nights && from ? <Nights nights={v.nights} from={from} /> : null}
         </span>
       </Link>
-      <nav className="vl-actions" aria-label={`${name} kısayolları`}>
+      {!v.position ? null : onMove && can("villas.update") ? (
+        <button
+          type="button"
+          className="vl-pos"
+          aria-label={`${name}: ${v.position}. sırada, değiştir`}
+          title="Sırasını değiştir"
+          onClick={() => onMove(v)}
+        >
+          <b>{v.position}</b>
+          <Icon name="swap" size={15} />
+        </button>
+      ) : (
+        <span className="vl-pos" title="Sitedeki sırası">
+          <b>{v.position}</b>
+        </span>
+      )}
+      <nav className="vl-actions vl-quick" aria-label={`${name} kısayolları`}>
         {can("availability.view") ? (
-          <Link to="/takvim" search={{ villaId: v.id }}>
+          <Link to="/takvim" search={{ villaId: v.id }} className="is-cal">
+            <Icon name="calendar" />
             Takvim
           </Link>
         ) : null}
         {can("prices.view") ? (
-          <Link to="/villalar/$id" params={{ id: v.id }} search={{ tab: "fiyatlar" }}>
+          <Link
+            to="/villalar/$id"
+            params={{ id: v.id }}
+            search={{ tab: "fiyatlar" }}
+            className="is-price"
+          >
+            <Icon name="tag" />
             Fiyatlar
           </Link>
         ) : null}
-        <Link to="/villalar/$id" params={{ id: v.id }} search={{ tab: "gorseller" }}>
+        <Link
+          to="/villalar/$id"
+          params={{ id: v.id }}
+          search={{ tab: "gorseller" }}
+          className="is-photo"
+        >
+          <Icon name="image" />
           {v.imageCount ? `${v.imageCount} görsel` : "Görsel ekle"}
         </Link>
       </nav>
@@ -199,7 +260,7 @@ export function VillaMedia({
 }
 
 /** Önümüzdeki 60 gece, 60 küçük pencere: dolu geceler ışıklı. */
-function Nights({ nights, from }: { nights: string; from: string }) {
+export function Nights({ nights, from }: { nights: string; from: string }) {
   const n = nights.length;
   const full = nights.replaceAll("0", "").length;
   return (

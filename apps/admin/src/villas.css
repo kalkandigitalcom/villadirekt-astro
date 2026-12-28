@@ -270,6 +270,370 @@
   background: var(--kd-tint-info);
 }
 
+/* Villa listesindeki kısayollar: her işin kendi rengi */
+.vl-quick {
+  gap: 8px;
+  min-width: 156px;
+}
+.vl-quick a {
+  --act: var(--kd-blue);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: color-mix(in srgb, var(--act) 72%, var(--kd-text));
+  background: color-mix(in srgb, var(--act) 15%, transparent);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.vl-quick .is-price {
+  --act: #17935a;
+}
+.vl-quick .is-photo {
+  --act: #d08a00;
+}
+:root:not([data-theme="light"]) .vl-quick .is-cal {
+  --act: #5aa9f5;
+}
+:root:not([data-theme="light"]) .vl-quick .is-price {
+  --act: #4fd394;
+}
+:root:not([data-theme="light"]) .vl-quick .is-photo {
+  --act: #f7d513;
+}
+.vl-quick a:hover,
+.vl-quick a:focus-visible {
+  color: color-mix(in srgb, var(--act) 60%, var(--kd-text));
+  background: color-mix(in srgb, var(--act) 28%, transparent);
+}
+.vl-quick a:active {
+  transform: scale(0.96);
+}
+
+/* Sıra numarası: fotoğrafın üstünde durduğu için temadan bağımsız renkler */
+.vl-pos {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  color: #0f2f4a;
+  background: #f7d513;
+  box-shadow: 0 8px 20px -8px rgba(6, 20, 40, 0.7);
+  font: 600 1rem / 1 var(--font-body);
+}
+.vl-pos b {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+button.vl-pos {
+  cursor: pointer;
+  transition:
+    transform 0.45s var(--ease-spring),
+    background-color 0.2s ease;
+}
+button.vl-pos:hover {
+  background: #ffe24a;
+  transform: scale(1.06);
+}
+button.vl-pos:active {
+  transform: scale(0.95);
+}
+button.vl-pos:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Sıra değiştirme penceresi (position-dialog.tsx) */
+.vp {
+  display: grid;
+  gap: 18px;
+}
+.vp-label {
+  margin: 0 0 8px;
+  color: var(--kd-muted);
+  font-size: 0.9rem;
+}
+.vp-villa {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--kd-raise);
+}
+.vp-villa > img {
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.vp-num {
+  min-width: 38px;
+  padding: 9px 10px;
+  border-radius: 999px;
+  color: #0f2f4a;
+  background: #f7d513;
+  font-weight: 750;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.vp-name {
+  display: grid;
+  gap: 2px;
+}
+.vp-name > span {
+  color: var(--kd-muted);
+  font-size: 0.88rem;
+}
+.vp-villa .vl-nights {
+  grid-column: 1 / -1;
+}
+.vp-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.vp-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 16px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--kd-text);
+  background: var(--kd-raise);
+  box-shadow: inset 0 0 0 1px var(--kd-line-strong);
+  font: 400 0.9rem / 1.4 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.vp-choice.is-main {
+  background: color-mix(in srgb, var(--kd-blue) 14%, transparent);
+  box-shadow: inset 0 0 0 2px var(--kd-blue);
+}
+.vp-choice b {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 1rem;
+}
+.vp-choice .ui-icon {
+  flex: none;
+}
+.vp-choice:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.vp-choice:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.vp-choice:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.vp-choice:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+@media (max-width: 560px) {
+  .vp-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Villa listesindeki kısayollar: her işin kendi rengi */
+.vl-quick {
+  --q-cal: #5aa9f5;
+  --q-price: #4fd394;
+  --q-photo: #f7d513;
+  gap: 8px;
+  min-width: 156px;
+}
+:root[data-theme="light"] .vl-quick {
+  --q-cal: #17699f;
+  --q-price: #17935a;
+  --q-photo: #d08a00;
+}
+.vl-quick a {
+  --act: var(--q-cal);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: color-mix(in srgb, var(--act) 60%, var(--kd-text));
+  background: color-mix(in srgb, var(--act) 16%, transparent);
+  transition:
+    background-color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.vl-quick .is-price {
+  --act: var(--q-price);
+}
+.vl-quick .is-photo {
+  --act: var(--q-photo);
+}
+.vl-quick a:hover,
+.vl-quick a:focus-visible {
+  color: color-mix(in srgb, var(--act) 50%, var(--kd-text));
+  background: color-mix(in srgb, var(--act) 30%, transparent);
+}
+.vl-quick a:active {
+  transform: scale(0.96);
+}
+
+/* Sıra numarası: fotoğrafın üstünde durduğu için temadan bağımsız renkler */
+.vl-pos {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  color: #0f2f4a;
+  background: #f7d513;
+  box-shadow: 0 8px 20px -8px rgba(6, 20, 40, 0.7);
+  font: 600 1rem / 1 var(--font-body);
+}
+.vl-pos b {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+button.vl-pos {
+  cursor: pointer;
+  transition:
+    transform 0.45s var(--ease-spring),
+    background-color 0.2s ease;
+}
+button.vl-pos:hover {
+  background: #ffe24a;
+  transform: scale(1.06);
+}
+button.vl-pos:active {
+  transform: scale(0.95);
+}
+button.vl-pos:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Sıra değiştirme penceresi (position-dialog.tsx) */
+.vp {
+  display: grid;
+  gap: 18px;
+}
+.vp-label {
+  margin: 0 0 8px;
+  color: var(--kd-muted);
+  font-size: 0.9rem;
+}
+.vp-villa {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--kd-raise);
+}
+.vp-villa > img {
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.vp-num {
+  min-width: 38px;
+  padding: 9px 10px;
+  border-radius: 999px;
+  color: #0f2f4a;
+  background: #f7d513;
+  font-weight: 750;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.vp-name {
+  display: grid;
+  gap: 2px;
+}
+.vp-name > span {
+  color: var(--kd-muted);
+  font-size: 0.88rem;
+}
+.vp-villa .vl-nights {
+  grid-column: 1 / -1;
+}
+.vp-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.vp-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 16px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--kd-text);
+  background: var(--kd-raise);
+  box-shadow: inset 0 0 0 1px var(--kd-line-strong);
+  font: 400 0.9rem / 1.4 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.vp-choice.is-main {
+  background: color-mix(in srgb, var(--kd-blue) 14%, transparent);
+  box-shadow: inset 0 0 0 2px var(--kd-blue);
+}
+.vp-choice b {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 1rem;
+}
+.vp-choice .ui-icon {
+  flex: none;
+}
+.vp-choice:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.vp-choice:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.vp-choice:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.vp-choice:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+@media (max-width: 560px) {
+  .vp-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Çizim */
 .villa-scene {
   display: block;
@@ -335,7 +699,7 @@
     opacity: 1;
   }
 }
-@media (hover: hover) and (min-width: 1200px) {
+@media (hover: hover) and (min-width: 1500px) {
   .vl-card:hover .vl-link {
     grid-template-columns: 374px minmax(0, 1fr) minmax(260px, 340px);
   }
@@ -481,5 +845,17 @@
   .vl-actions a {
     flex: 1;
     text-align: center;
+  }
+  .vl-quick a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 10px 6px;
+  }
+  .vl-quick a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 10px 6px;
   }
 }

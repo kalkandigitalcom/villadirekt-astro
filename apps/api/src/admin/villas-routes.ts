@@ -5,6 +5,7 @@ import {
   storedBedrooms,
   VillaCreateSchema,
   VillaListQuerySchema,
+  VillaPositionSchema,
   VillaSaveSchema,
   type VillaSave,
 } from "@villa/contracts";
@@ -418,6 +419,16 @@ async function nextPrices(db: Db, ids: string[], from: CalendarDate) {
   return new Map(rows.map(({ villaId, ...p }) => [villaId, p]));
 }
 
+/** Silinmemiş villaların sitedeki sırası (site listeleriyle aynı kural: sıra numarası, eşitse kimlik). */
+async function villaOrder(db: Db | Tx): Promise<string[]> {
+  const rows = await db
+    .select({ id: villas.id })
+    .from(villas)
+    .where(isNull(villas.deletedAt))
+    .orderBy(asc(villas.sortOrder), asc(villas.id));
+  return rows.map((r) => r.id);
+}
+
 export function villasRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/villas");
 
@@ -482,7 +493,7 @@ export function villasRoutes(): AdminRouter {
             ]
           : q.sort === "updated_desc"
             ? [desc(villas.updatedAt), asc(villas.id)]
-            : [asc(villas.sortOrder), desc(villas.updatedAt), asc(villas.id)]),
+            : [asc(villas.sortOrder), asc(villas.id)]),
       )
       .limit(q.limit)
       .offset(q.offset);
@@ -494,10 +505,14 @@ export function villasRoutes(): AdminRouter {
     const { permissions } = c.get("auth").authz;
     const from = todayIn(BUSINESS_TIME_ZONE, c.get("services").now());
     const ids = rows.map((v) => v.id);
+    const order = await villaOrder(db);
+    const position = new Map(order.map((id, i) => [id, i + 1]));
     const nights = permissions.has("availability.view") ? await nightsOf(db, ids, from) : null;
     const prices = permissions.has("prices.view") ? await nextPrices(db, ids, from) : null;
     return c.json({
       from,
+      /** Sıralanan villa sayısı (silinmişler hariç): en büyük sıra numarası. */
+      positions: order.length,
       items: rows.map(({ coverVariants, photoVariants, ...row }) => {
         const thumb = coverVariants?.find((v) => v.width <= 400) ?? coverVariants?.at(-1);
         return {
@@ -511,6 +526,7 @@ export function villasRoutes(): AdminRouter {
             return v ? [storage.publicUrl(v.key)] : [];
           }),
           ...(nights ? { nights: nights.get(row.id) ?? "0".repeat(LIST_NIGHTS) } : {}),
+          position: position.get(row.id) ?? null,
           ...(prices ? { price: prices.get(row.id) ?? null } : {}),
         };
       }),
@@ -628,6 +644,8 @@ export function villasRoutes(): AdminRouter {
           .values({
             realTitle: input.realTitle,
             regionId: input.regionId,
+            // Yeni villa sıranın sonuna eklenir; öne almak panelde ayrı bir karardır.
+            sortOrder: sql`(SELECT coalesce(max(v.sort_order), 0) + 1 FROM villas v WHERE v.deleted_at IS NULL)`,
             isActive: false,
             checkInTime: DEFAULT_CHECK_IN_TIME,
             checkOutTime: DEFAULT_CHECK_OUT_TIME,
@@ -775,6 +793,53 @@ export function villasRoutes(): AdminRouter {
     });
     await bumpCache(redis, "villas", `villa:${id}`);
     return c.json(await villaDetail(c, id));
+  });
+
+  /**
+   * Sıra değiştirme. Bütün villalar 1..N numaralanır (eski boşluk ve eşitlikler kapanır), sonra villa istenen sıraya
+   * geçer. Aynı anda iki kişi sıralarsa işlemler birbirini bekler; villanın "son güncelleme"si değişmez.
+   */
+  r.on("POST", "/:id/position", access.permission("villas.update"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const { position, mode } = await parseBody(c, VillaPositionSchema);
+    const villa = await villaOr404(db, id);
+    const moved = await withActor(db, auth.userId, async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('villa-order'))`);
+      await tx.execute(sql`SELECT set_config('app.keep_updated_at', 'on', true)`);
+      const order = await villaOrder(tx);
+      const from = order.indexOf(id);
+      if (from < 0) throw new AppError("NOT_FOUND", "Villa bulunamadı.");
+      if (position > order.length)
+        throw new AppError("VALIDATION_FAILED", `En çok ${order.length} yazabilirsiniz.`, [
+          { path: "position", message: `En çok ${order.length} yazabilirsiniz` },
+        ]);
+      const to = position - 1;
+      if (mode === "swap") {
+        const [other = id] = order.splice(to, 1, id);
+        if (to !== from) order.splice(from, 1, other);
+      } else {
+        order.splice(from, 1);
+        order.splice(to, 0, id);
+      }
+      await tx.execute(sql`
+        UPDATE villas v SET sort_order = o.n
+          FROM jsonb_array_elements_text(${JSON.stringify(order)}::jsonb) WITH ORDINALITY AS o(id, n)
+         WHERE v.id = o.id::uuid AND v.sort_order <> o.n`);
+      await audit(tx, c, {
+        action: "villa.position",
+        actorId: auth.userId,
+        entityType: "villas",
+        entityId: id,
+        entityTitle: villa.realTitle ?? undefined,
+        before: { position: from + 1 },
+        after: { position, mode },
+      });
+      return { from: from + 1, to: position };
+    });
+    await bumpCache(redis, "villas");
+    return c.json(moved);
   });
 
   /** Yayına alma: yayın kontrolünde engelleyici eksik varsa 409 ve eksik listesi. */

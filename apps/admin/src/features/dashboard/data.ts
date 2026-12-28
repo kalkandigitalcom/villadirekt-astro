@@ -169,6 +169,7 @@ const ACTIONS: [prefix: string, label: string][] = [
   ["villa.unpublish", "Villa yayından kaldırıldı"],
   ["villa.create", "Villa oluşturuldu"],
   ["villa.update", "Villa güncellendi"],
+  ["villa.position", "Villa sırası değişti"],
   ["villa.delete", "Villa silindi"],
   ["villa.restore", "Villa geri yüklendi"],
   ["villa.image", "Villa görselleri güncellendi"],

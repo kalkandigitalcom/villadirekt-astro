@@ -60,7 +60,7 @@ function VillasPage() {
   const q = useQuery({
     queryKey: ["villas", "list", s],
     queryFn: () =>
-      get<{ items: VillaRow[]; total: number; from?: string }>(
+      get<{ items: VillaRow[]; total: number; from?: string; positions?: number }>(
         `/villas${qs({ ...s, limit: LIMIT })}`,
       ),
     placeholderData: keepPreviousData,
@@ -182,11 +182,11 @@ function VillasPage() {
           </EmptyState>
         }
       >
-        {({ items: rows, total, from }) => (
+        {({ items: rows, total, from, positions }) => (
           <div className={q.isPlaceholderData ? "is-refreshing" : undefined}>
             <p className="muted list-count">{total} villa</p>
             {view === "grid" ? (
-              <VillaList rows={rows} from={from} />
+              <VillaList rows={rows} from={from} positions={positions} />
             ) : (
               <DataTable
                 rows={rows}
@@ -194,6 +194,12 @@ function VillasPage() {
                 caption="Villa listesi"
                 onRowClick={(v) => void navigate({ to: "/villalar/$id", params: { id: v.id } })}
                 columns={[
+                  {
+                    key: "pos",
+                    header: "Sıra",
+                    align: "right",
+                    render: (v) => v.position ?? "—",
+                  },
                   {
                     key: "img",
                     header: "",
