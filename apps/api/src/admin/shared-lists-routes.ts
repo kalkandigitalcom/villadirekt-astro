@@ -8,7 +8,7 @@ import { sharedVillaLists, villaFeatureLinks, villaTranslations, villas } from "
 import { and, desc, eq, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { audit } from "../http/audit.ts";
 import type { AdminServices } from "../http/context.ts";
-import { single, withActor } from "../http/db.ts";
+import { outer, single, withActor } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
 import { searchContext } from "../public/prices.ts";
@@ -29,17 +29,17 @@ async function pickerCards({ db, storage }: AdminServices, ids: string[], defaul
       realTitle: villas.realTitle,
       title: sql<
         string | null
-      >`(SELECT t.title FROM villa_translations t WHERE t.villa_id = ${villas.id} ORDER BY (t.locale = ${defaultLocale}) DESC, t.locale LIMIT 1)`,
+      >`(SELECT t.title FROM villa_translations t WHERE t.villa_id = ${outer(villas.id)} ORDER BY (t.locale = ${defaultLocale}) DESC, t.locale LIMIT 1)`,
       regionName: sql<
         string | null
-      >`(SELECT t.name FROM region_translations t WHERE t.region_id = ${villas.regionId} ORDER BY (t.locale = 'tr') DESC, t.locale LIMIT 1)`,
+      >`(SELECT t.name FROM region_translations t WHERE t.region_id = ${outer(villas.regionId)} ORDER BY (t.locale = 'tr') DESC, t.locale LIMIT 1)`,
       maxGuests: villas.maxGuests,
       bedrooms: villas.bedrooms,
       bathrooms: villas.bathrooms,
       isActive: villas.isActive,
       cover: sql<
         { width: number; key: string }[] | null
-      >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = ${villas.id} AND i.is_cover AND i.status = 'ready' LIMIT 1)`,
+      >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = ${outer(villas.id)} AND i.is_cover AND i.status = 'ready' LIMIT 1)`,
     })
     .from(villas)
     .where(inArray(villas.id, ids));

@@ -1,5 +1,6 @@
 import type { Database } from "@villa/db";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 
 export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -42,3 +43,10 @@ export function pgError(
   }
   return null;
 }
+
+/**
+ * Select alanındaki ALT SORGUDA dıştaki tablonun sütunu ("villas"."id"). Drizzle, tek tablolu select'te alanlardaki
+ * sütunları öneksiz yazar; `${villas.id}` alt sorguda "id" olur ve içteki tablonun aynı adlı sütununa bağlanır:
+ * hata vermeden yanlış satır gelir. Drizzle iç içe `sql` parçasına dokunmadığı için sütunu sarmak öneki korur. Join'li sorguda ve WHERE içinde gerekmez, zararı da yoktur.
+ */
+export const outer = (column: PgColumn): SQL => sql`${column}`;

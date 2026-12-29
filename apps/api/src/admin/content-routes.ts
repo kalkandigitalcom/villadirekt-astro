@@ -20,7 +20,7 @@ import type { z } from "zod";
 import { audit } from "../http/audit.ts";
 import { bumpCache } from "../http/cache.ts";
 import type { AdminServices, AppEnv } from "../http/context.ts";
-import { single, withActor, type Tx } from "../http/db.ts";
+import { outer, single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
 import { sanitizeRichText } from "../content/html.ts";
@@ -421,7 +421,7 @@ export function blogCategoriesRoutes(): AdminRouter {
         slug: sql<
           string | null
         >`(SELECT t.slug FROM blog_category_translations t WHERE t.category_id = ${blogCategories.id} AND t.locale = ${defaultLocale})`,
-        postCount: sql<number>`(SELECT count(*)::int FROM blog_posts p WHERE p.category_id = ${blogCategories.id})`,
+        postCount: sql<number>`(SELECT count(*)::int FROM blog_posts p WHERE p.category_id = ${outer(blogCategories.id)})`,
       })
       .from(blogCategories)
       .orderBy(asc(blogCategories.sortOrder), asc(blogCategories.createdAt));
@@ -608,7 +608,7 @@ export function blogPostsRoutes(): AdminRouter {
         categoryId: blogPosts.categoryId,
         categoryName: sql<
           string | null
-        >`(SELECT t.name FROM blog_category_translations t WHERE t.category_id = ${blogPosts.categoryId} AND t.locale = ${defaultLocale})`,
+        >`(SELECT t.name FROM blog_category_translations t WHERE t.category_id = ${outer(blogPosts.categoryId)} AND t.locale = ${defaultLocale})`,
         author: blogPosts.author,
         title,
         locales: sql<

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { audit } from "../http/audit.ts";
 import { bumpCache } from "../http/cache.ts";
 import type { AppEnv } from "../http/context.ts";
-import { single, withActor, type Tx } from "../http/db.ts";
+import { outer, single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
 import { access, AdminRouter } from "./router.ts";
@@ -23,7 +23,7 @@ const ReviewIdBody = z.object({ featured: z.boolean() });
 
 const villaTitle = sql<
   string | null
->`(SELECT t.title FROM villa_translations t WHERE t.villa_id = ${villaReviews.villaId} ORDER BY (t.locale = (SELECT s.default_locale FROM site_settings s LIMIT 1)) DESC, t.locale LIMIT 1)`;
+>`(SELECT t.title FROM villa_translations t WHERE t.villa_id = ${outer(villaReviews.villaId)} ORDER BY (t.locale = (SELECT s.default_locale FROM site_settings s LIMIT 1)) DESC, t.locale LIMIT 1)`;
 
 async function loadReview(tx: Tx, id: string) {
   const [row] = await tx.select().from(villaReviews).where(eq(villaReviews.id, id)).for("update");

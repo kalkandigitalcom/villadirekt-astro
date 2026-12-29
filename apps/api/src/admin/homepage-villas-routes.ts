@@ -16,7 +16,7 @@ import { and, asc, eq, inArray, isNull, notInArray, sql, type SQL } from "drizzl
 import { audit } from "../http/audit.ts";
 import { bumpCache } from "../http/cache.ts";
 import type { AdminServices } from "../http/context.ts";
-import { withActor } from "../http/db.ts";
+import { outer, withActor } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody } from "../http/validate.ts";
 import { regionEffectivelyActive } from "../public/content.ts";
@@ -107,10 +107,10 @@ async function describe(services: Services, where: SQL): Promise<HomepageVilla[]
       regionActive: sql<boolean>`(${villas.regionId} IS NULL OR ${regionEffectivelyActive(villas.regionId)})`,
       regionName: sql<
         string | null
-      >`(SELECT t.name FROM region_translations t WHERE t.region_id = ${villas.regionId} ORDER BY (t.locale = ${defaultLocale}) DESC, t.locale LIMIT 1)`,
+      >`(SELECT t.name FROM region_translations t WHERE t.region_id = ${outer(villas.regionId)} ORDER BY (t.locale = ${defaultLocale}) DESC, t.locale LIMIT 1)`,
       cover: sql<
         { width: number; key: string }[] | null
-      >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = ${villas.id} AND i.is_cover AND i.status = 'ready')`,
+      >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = ${outer(villas.id)} AND i.is_cover AND i.status = 'ready')`,
     })
     .from(villas)
     .where(where);
