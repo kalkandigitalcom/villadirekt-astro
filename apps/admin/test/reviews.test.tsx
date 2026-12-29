@@ -18,7 +18,7 @@ const row = (n: number, extra: Record<string, unknown> = {}) => ({
   createdAt: "2026-12-01T10:00:00.000Z",
   ...extra,
 });
-const counts = { pending: 1, approved: 1, average: 4.5 };
+const counts = { pending: 1, approved: 1, average: 4.5, stars: [0, 0, 0, 0, 1] };
 const villas = { "GET /villas/options": { body: { items: [] } } };
 
 describe("Misafir yorumları ekranı", () => {
@@ -28,6 +28,7 @@ describe("Misafir yorumları ekranı", () => {
       ...villas,
       "GET /reviews": { body: { items: [row(1)], total: 1, counts } },
       "POST /reviews/*/approve": { body: row(1, { isApproved: true }) },
+      "POST /reviews/*/unapprove": { body: row(1) },
     });
     renderAt("/yorumlar");
     const card = (await screen.findByText("Misafir 1")).closest("li")!;
@@ -35,10 +36,21 @@ describe("Misafir yorumları ekranı", () => {
     expect(within(card).getByText("Onay bekliyor")).toBeTruthy();
     expect(within(card).getByRole("img", { name: "5 üzerinden 4 puan" })).toBeTruthy();
     expect(screen.getByText("4,5")).toBeTruthy();
-    fireEvent.click(within(card).getByRole("button", { name: "Onayla" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Yayına al" }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/approve"))).toBe(true),
     );
+    // Yanlışlıkla yayına alınan yorum bildirimden geri alınır.
+    fireEvent.click(await screen.findByRole("button", { name: "Geri al" }));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/unapprove"))).toBe(true));
+    // Dağılımdaki satır o puandaki yorumları getirir.
+    fireEvent.click(screen.getByRole("button", { name: "5 yıldız: 1 yorum" }));
+    await waitFor(() =>
+      expect(calls.some((c) => /status=approved.*rating=5/.test(c.path))).toBe(true),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Sil" }));
+    expect(await screen.findByRole("dialog", { name: "Yorum silinsin mi?" })).toBeTruthy();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 
   it("yayındaki yorum: öne çıkar ve yayından kaldır; Görüntüleyici düğme görmez", async () => {
@@ -65,7 +77,7 @@ describe("Misafir yorumları ekranı", () => {
     });
     renderAt("/yorumlar");
     expect(await screen.findAllByText("Misafir 3")).toBeTruthy();
-    for (const name of ["Yorum ekle", "Onayla", "Düzenle", "Sil"])
+    for (const name of ["Yorum ekle", "Yayına al", "Düzenle", "Sil"])
       expect([name, screen.queryAllByRole("button", { name }).length]).toEqual([name, 0]);
   });
 });

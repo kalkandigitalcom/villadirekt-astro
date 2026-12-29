@@ -9,6 +9,7 @@ import type { AppEnv } from "../http/context.ts";
 import { outer, single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
+import { cardPhoto } from "./cover-photo.ts";
 import { access, AdminRouter } from "./router.ts";
 
 /**
@@ -59,7 +60,7 @@ export function reviewsRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/reviews");
 
   r.on("GET", "/", access.permission("reviews.view"), async (c) => {
-    const { db } = c.get("services");
+    const { db, storage } = c.get("services");
     const q = parseQuery(c, ReviewListQuerySchema);
     const where = and(
       q.status === "pending"
@@ -68,12 +69,16 @@ export function reviewsRoutes(): AdminRouter {
           ? eq(villaReviews.isApproved, true)
           : undefined,
       q.villaId ? eq(villaReviews.villaId, q.villaId) : undefined,
+      q.rating ? eq(villaReviews.rating, q.rating) : undefined,
     );
-    const items = await db
+    const rows = await db
       .select({
         id: villaReviews.id,
         villaId: villaReviews.villaId,
         villaTitle,
+        cover: sql<
+          { width: number; key: string }[] | null
+        >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = ${outer(villaReviews.villaId)} AND i.is_cover AND i.status = 'ready' LIMIT 1)`,
         guestName: villaReviews.guestName,
         rating: villaReviews.rating,
         comment: villaReviews.comment,
@@ -89,6 +94,10 @@ export function reviewsRoutes(): AdminRouter {
       .orderBy(desc(villaReviews.createdAt), desc(villaReviews.id))
       .limit(q.limit)
       .offset(q.offset);
+    const items = rows.map(({ cover, ...x }) => ({
+      ...x,
+      villaPhoto: cardPhoto(storage, cover, true)?.url ?? null,
+    }));
     const [total] = await db.select({ n: count() }).from(villaReviews).where(where);
     const scope = q.villaId ? eq(villaReviews.villaId, q.villaId) : undefined;
     const [counts] = await db
@@ -98,6 +107,14 @@ export function reviewsRoutes(): AdminRouter {
         average: sql<
           number | null
         >`round(avg(${villaReviews.rating}) FILTER (WHERE ${villaReviews.isApproved}), 1)::float`,
+        /** Yayındaki yorumlar: 1, 2, 3, 4, 5 yıldız sayıları. */
+        stars: sql<number[]>`ARRAY[${sql.join(
+          [1, 2, 3, 4, 5].map(
+            (n) =>
+              sql`count(*) FILTER (WHERE ${villaReviews.isApproved} AND ${villaReviews.rating} = ${sql.raw(String(n))})::int`,
+          ),
+          sql`, `,
+        )}]`,
       })
       .from(villaReviews)
       .where(scope);
@@ -108,6 +125,7 @@ export function reviewsRoutes(): AdminRouter {
         pending: counts?.pending ?? 0,
         approved: counts?.approved ?? 0,
         average: counts?.average ?? null,
+        stars: counts?.stars ?? [0, 0, 0, 0, 0],
       },
     });
   });

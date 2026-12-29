@@ -1,0 +1,391 @@
+/* Misafir yorumları (routes/_app.yorumlar.tsx): puan özeti ve alıntı kartları. */
+.rev-stars {
+  display: inline-flex;
+  gap: 2px;
+  color: color-mix(in srgb, var(--kd-muted) 40%, transparent);
+}
+.rev-stars > span {
+  display: grid;
+}
+.rev-stars .on {
+  color: var(--kd-orange);
+}
+.rev-stars .on svg {
+  fill: currentColor;
+}
+
+/* Puan özeti */
+.rev-score {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.3fr);
+  align-items: center;
+  gap: 24px 48px;
+  padding: 24px 28px;
+  border-radius: 28px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.rev-average {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.rev-average > strong {
+  font: 750 4.4rem / 0.95 var(--font-display);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.rev-average > span {
+  display: grid;
+  gap: 7px;
+  color: var(--kd-muted);
+  line-height: 1.3;
+}
+.rev-bars {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rev-bars button {
+  display: grid;
+  grid-template-columns: 12px 14px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--kd-text);
+  background: none;
+  font: 500 0.92rem / 1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+.rev-bars button:hover:not(:disabled),
+.rev-bars button[aria-pressed="true"] {
+  background: var(--kd-tint-info);
+}
+.rev-bars button:disabled {
+  color: var(--kd-muted);
+  cursor: default;
+}
+.rev-bars svg {
+  color: var(--kd-orange);
+  fill: currentColor;
+}
+.rev-bars b {
+  text-align: right;
+}
+.rev-bars progress {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--kd-tint-neutral);
+  appearance: none;
+}
+.rev-bars progress::-webkit-progress-bar {
+  background: var(--kd-tint-neutral);
+}
+.rev-bars progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--kd-orange);
+}
+.rev-bars progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--kd-orange);
+}
+
+/* Süzgeçler */
+.rev-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rev-villa {
+  flex: 0 1 320px;
+  min-width: 240px;
+}
+.rev-only {
+  margin: 0;
+  color: var(--kd-muted);
+}
+.rev-only button,
+.rev-more {
+  padding: 6px;
+  border: 0;
+  color: var(--kd-blue-text);
+  background: none;
+  font: 600 0.92rem / 1.2 var(--font-body);
+  cursor: pointer;
+}
+
+/* Kartlar */
+.rev-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rev-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 26px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.rev-card.is-featured {
+  box-shadow:
+    inset 0 0 0 2px var(--kd-blue),
+    0 22px 40px -32px var(--kd-blue);
+}
+.rev-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.rev-state {
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--kd-ok);
+  background: var(--kd-tint-ok);
+  font-size: 0.84rem;
+  font-weight: 650;
+  line-height: 1;
+}
+.is-pending .rev-state {
+  color: var(--kd-warn);
+  background: var(--kd-tint-warn);
+}
+.is-featured .rev-state {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.rev-comment {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--kd-text);
+  font-size: 1.06rem;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.rev-comment.is-cut {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+.rev-more {
+  margin: -8px 0 0 -6px;
+}
+.rev-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+}
+.rev-who > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.rev-who small {
+  color: var(--kd-muted);
+  font-size: 0.87rem;
+}
+.rev-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--kd-blue-text);
+  background: var(--kd-tint-info);
+  font: 700 0.95rem / 1 var(--font-display);
+}
+.rev-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 14px 7px 7px;
+  border-radius: 16px;
+  color: var(--kd-text);
+  background: var(--kd-raise);
+  font-weight: 600;
+  text-decoration: none;
+}
+a.rev-place:hover {
+  color: var(--kd-text);
+  background: var(--kd-tint-info);
+}
+.rev-photo {
+  flex: none;
+  width: 62px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--vs-sky);
+}
+.rev-photo > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* İşlemler: her işin kendi rengi */
+.rev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.rev-actions button {
+  --act: var(--kd-blue-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 13px;
+  color: color-mix(in srgb, var(--act) 65%, var(--kd-text));
+  background: color-mix(in srgb, var(--act) 14%, transparent);
+  font: 600 0.92rem / 1 var(--font-body);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.rev-actions .is-ok {
+  flex: 1;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.rev-actions .is-ok:hover:not(:disabled) {
+  background: var(--kd-accent-bg-2);
+}
+.rev-actions .is-edit {
+  --act: var(--kd-orange);
+}
+.rev-actions .is-hide {
+  --act: var(--kd-muted);
+}
+.rev-actions .is-danger {
+  --act: var(--kd-danger);
+  margin-left: auto;
+}
+.rev-actions button:not(.is-ok):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--act) 26%, transparent);
+}
+.rev-actions .is-star[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.rev-actions button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.rev-actions button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.rev-actions button:focus-visible,
+.rev-bars button:focus-visible,
+.rev-more:focus-visible,
+.rev-only button:focus-visible,
+.rev-place:focus-visible,
+.rev-rate-btns button:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+
+/* Penceredeki puan seçimi */
+.rev-rate {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rev-rate legend {
+  margin-bottom: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.rev-rate-btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.rev-rate-btns button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  color: color-mix(in srgb, var(--kd-muted) 40%, transparent);
+  background: none;
+  cursor: pointer;
+  transition: transform 0.4s var(--ease-spring);
+}
+.rev-rate-btns button:hover {
+  transform: scale(1.14);
+}
+.rev-rate-btns button.on {
+  color: var(--kd-orange);
+}
+.rev-rate-btns button.on svg {
+  fill: currentColor;
+}
+.rev-rate-btns .muted {
+  margin-left: 8px;
+}
+
+@media (max-width: 760px) {
+  .rev-score {
+    grid-template-columns: 1fr;
+    padding: 20px;
+  }
+  .rev-average > strong {
+    font-size: 3.6rem;
+  }
+  .rev-villa {
+    flex: 1 1 100%;
+  }
+  .rev-card {
+    padding: 18px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rev-card {
+    animation: rev-in 0.45s var(--ease-out) backwards;
+    animation-delay: calc(var(--i) * 35ms);
+  }
+  @keyframes rev-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rev-actions button,
+  .rev-rate-btns button {
+    transition: none;
+  }
+}

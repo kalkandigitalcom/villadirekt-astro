@@ -95,6 +95,20 @@ describe.skipIf(!hasInfra)("Villa kartlarında fotoğraf ve bölge", () => {
       made.map((m) => [`Misafir ${m.name}`, m.name]).sort(),
     );
 
+    const five = await json<{
+      total: number;
+      items: { villaId: string; villaPhoto: string }[];
+      counts: { stars: number[] };
+    }>(await expectStatus(await root.client.get("/reviews?status=approved&rating=5"), 200));
+    expect(five.counts.stars).toEqual([0, 0, 0, 0, 2]);
+    expect(five.total).toBe(2);
+    for (const x of five.items)
+      expect(x.villaPhoto).toContain(made.find((m) => m.id === x.villaId)!.key);
+    const four = await json<{ total: number }>(
+      await expectStatus(await root.client.get("/reviews?status=approved&rating=4"), 200),
+    );
+    expect(four.total).toBe(0);
+
     const { db } = env.database;
     for (const [name, posts] of [
       ["Gezi", 2],

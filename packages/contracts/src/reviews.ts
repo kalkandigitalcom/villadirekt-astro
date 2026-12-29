@@ -43,6 +43,7 @@ export const REVIEW_STATUSES = ["pending", "approved", "all"] as const;
 export const ReviewListQuerySchema = z.object({
   status: z.enum(REVIEW_STATUSES).default("pending"),
   villaId: z.uuid().optional(),
+  rating: z.coerce.number().int().min(1).max(5).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
   offset: z.coerce.number().int().min(0).default(0),
 });
