@@ -419,3 +419,127 @@
     }
   }
 }
+
+/* ── Blog yazıları ── */
+.bl-cats {
+  --ct: var(--kd-blue-text);
+
+  display: flex;
+  flex: 1 0 100%;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.bl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.bl-cats .bl-sort {
+  flex: none;
+  width: auto;
+  min-width: 160px;
+  height: 40px;
+  margin-left: auto;
+  padding-block: 0;
+  border-radius: 999px;
+}
+.bl-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+.bl-card {
+  padding: 0;
+}
+.bl-photo {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 9;
+  margin: 8px 8px 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--kd-tint-info);
+}
+.bl-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.7s var(--ease-out);
+}
+.bl-card:hover .bl-photo img {
+  transform: scale(1.04);
+}
+.bl-photo.is-empty > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  place-self: center;
+  gap: 10px;
+  color: var(--kd-muted);
+  font-weight: 600;
+}
+/* Fotoğrafın üstünde durduğu için temadan bağımsız renkler */
+.bl-state {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  color: #fff;
+  background: #0b1b3f;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.bl-state.is-live {
+  background: #0c7a4d;
+}
+.bl-state.is-planned {
+  background: #1f4fe0;
+}
+.bl-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 18px 20px 20px;
+}
+.bl-card h3 {
+  font-size: 1.25rem;
+}
+.bl-cat {
+  margin: 0 0 6px;
+  color: var(--kd-blue-text);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.bl-when {
+  margin: 8px 0 0;
+  color: var(--kd-muted);
+  font-size: 0.9rem;
+}
+.bl-when + .bl-when {
+  margin-top: 2px;
+}
+@media (max-width: 560px) {
+  .bl-cats {
+    flex-direction: column;
+  }
+  .bl-chips {
+    flex-wrap: nowrap;
+    width: 100%;
+    margin-block: -3px;
+    padding-block: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .bl-chips .ct-chip {
+    flex: none;
+  }
+  .bl-cats .bl-sort {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bl-photo img {
+    transition: none;
+  }
+}

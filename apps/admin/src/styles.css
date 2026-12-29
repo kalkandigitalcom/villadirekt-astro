@@ -5033,10 +5033,6 @@ a.inq-chip:hover {
   align-items: center;
   gap: 8px;
 }
-.locale-chips {
-  display: inline-flex;
-  gap: 4px;
-}
 .locale-chip {
   padding: 1px 6px;
   border-radius: 5px;
@@ -5230,42 +5226,6 @@ a.inq-chip:hover {
 
 /* ── T7 İçerik ve finans ── */
 /* Liste başlık hücresi */
-.ct-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.ct-title > span:last-child {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.ct-title a {
-  font-weight: 600;
-  color: var(--kd-text);
-}
-.ct-title a:hover {
-  color: var(--kd-blue-text);
-}
-.ct-icon {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--kd-tint-info);
-  color: var(--kd-blue-text);
-}
-.ct-sub {
-  font: 500 0.76rem / 1.4 var(--font-mono);
-  color: var(--kd-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 42ch;
-}
 .cat-pill {
   display: inline-block;
   padding: 2px 10px;
@@ -5615,15 +5575,6 @@ a.inq-chip:hover {
   .fin .kpi-value {
     font-size: 1.6rem;
   }
-}
-.ct-sub.is-text {
-  font-family: var(--font-body);
-}
-.ct-title a {
-  text-decoration: none;
-}
-.ct-title a:hover {
-  text-decoration: underline;
 }
 
 /* ── T8 Yönetim ── */

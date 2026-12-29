@@ -8,8 +8,8 @@ import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { Pagination } from "../components/ui.tsx";
 import type { PageUse } from "../features/content/editor.tsx";
+import { LocaleState } from "../features/content/locale-state.tsx";
 import { useEnabledLocales } from "../features/content/locale-editor.tsx";
-import { formLocale } from "../features/inquiries.tsx";
 import { get, qs } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
 import { formatDate, formatDateTime, waited } from "../lib/format.ts";
@@ -138,10 +138,9 @@ function PagesPage() {
 function PageCard({ r }: { r: Row }) {
   const can = useCan();
   const me = useMe();
-  const { locales, defaultLocale } = useEnabledLocales();
+  const { defaultLocale } = useEnabledLocales();
   const path = r.slug ? sitePath(defaultLocale, "page", r.slug) : null;
   const site = r.isActive && path ? me.data?.siteUrl?.replace(/\/$/, "") : undefined;
-  const missing = locales.filter((l) => !r.locales.includes(l));
   const uses = [...new Set((r.uses ?? []).map((u) => USE[u]))];
   const old = Date.now() - Date.parse(r.updatedAt) > MONTH;
   return (
@@ -169,20 +168,7 @@ function PageCard({ r }: { r: Row }) {
         </ul>
       ) : null}
       <div className="pg-foot">
-        <ul className="pg-langs" aria-label="Diller">
-          {locales
-            .filter((l) => r.locales.includes(l))
-            .map((l) => (
-              <li key={l}>
-                <Icon name="check" size={14} /> {formLocale(l)}
-              </li>
-            ))}
-          {missing.map((l) => (
-            <li key={l} className="is-missing">
-              {formLocale(l)} yok
-            </li>
-          ))}
-        </ul>
+        <LocaleState written={r.locales} />
         <div className="vl-actions vl-quick pg-quick">
           <Link to="/icerik/sayfalar/$id" params={{ id: r.id }} className="is-edit">
             <Icon name="edit" /> {can("content.update") ? "Düzenle" : "Aç"}

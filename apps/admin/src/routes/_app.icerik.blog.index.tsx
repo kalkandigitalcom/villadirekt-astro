@@ -1,19 +1,28 @@
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { sitePath } from "@villa/domain";
 import { z } from "zod";
-import { FilterChips, MoreFilters, SearchBox, StatusTabs } from "../components/filters.tsx";
+import { SearchBox, StatusTabs } from "../components/filters.tsx";
+import { Icon } from "../components/icon.tsx";
 import { guarded, PageHeader } from "../components/layout.tsx";
-import { NavIcon } from "../components/nav-icons.tsx";
-import { LocaleChips } from "../features/content/locale-chips.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge, Pagination, SelectField } from "../components/ui.tsx";
+import { Pagination } from "../components/ui.tsx";
 import { useBlogCategories } from "../features/content/hooks.ts";
+import { useEnabledLocales } from "../features/content/locale-editor.tsx";
+import { LocaleState } from "../features/content/locale-state.tsx";
 import { get, qs } from "../lib/api.ts";
-import { useCan } from "../lib/auth.ts";
+import { useCan, useMe } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
+import "../villas.css";
+import "../catalog.css";
+import "../content.css";
 
-const LIMIT = 25;
+const LIMIT = 24;
+const SORTS = [
+  ["updated_desc", "Son değişen"],
+  ["published_desc", "Yayın tarihi"],
+  ["title_asc", "Ada göre"],
+] as const;
 const Search = z.object({
   search: z.string().optional(),
   status: z.enum(["all", "active", "draft"]).optional(),
@@ -29,6 +38,10 @@ export const Route = createFileRoute("/_app/icerik/blog/")({
 interface Row {
   id: string;
   title: string | null;
+  titleTr?: string | null;
+  /** Sitenin ana dilindeki adres. */
+  slug?: string | null;
+  coverUrl?: string | null;
   isActive: boolean;
   publishedAt: string | null;
   updatedAt: string;
@@ -39,7 +52,7 @@ interface Row {
 
 const TABS = [
   { value: "all", label: "Tümü" },
-  { value: "active", label: "Yayında / planlı", tone: "ok" },
+  { value: "active", label: "Yayında ve planlı", tone: "ok" },
   { value: "draft", label: "Taslak", tone: "neutral" },
 ] as const;
 
@@ -66,140 +79,88 @@ function PostsPage() {
     queryFn: () => get<{ items: Row[]; total: number }>(`/blog/posts${qs(params)}`),
     placeholderData: keepPreviousData,
   });
-  const now = Date.now();
+  const filled = (cats.data ?? []).filter((c) => c.postCount > 0 || c.id === s.categoryId);
   return (
     <>
       <PageHeader
         title="Blog yazıları"
-        subtitle="Sitedeki blog içerikleri; planlı yazılar yayın tarihinde görünür."
+        subtitle="İleri tarihli yazılar, günü gelince kendiliğinden yayına girer."
         actions={
           can("content.create") ? (
             <Link className="btn btn-primary btn-md" to="/icerik/blog/$id" params={{ id: "yeni" }}>
-              Yeni yazı
+              <Icon name="plus" size={16} /> Yeni yazı
             </Link>
           ) : null
         }
       />
-      <div className="list-toolbar" role="search">
+      <div className="pg-tools" role="search">
         <StatusTabs<"all" | "active" | "draft">
           label="Durum"
           value={s.status ?? "all"}
           onChange={(v) => set({ status: v ?? "all" })}
           options={TABS.map((t, i) => ({ ...t, count: counts[i]?.data?.total }))}
         />
-        <div className="filters list-filters">
-          <SearchBox
-            label="Ara"
-            placeholder="Başlık veya adres"
-            value={s.search ?? ""}
-            onCommit={(search) => set({ search })}
-          />
-          <MoreFilters
-            active={
-              [s.categoryId, s.sort && s.sort !== "updated_desc" ? s.sort : undefined].filter(
-                Boolean,
-              ).length
-            }
-          >
-            <SelectField
-              label="Kategori"
-              value={s.categoryId ?? ""}
-              onChange={(e) => set({ categoryId: e.target.value || undefined })}
-              options={[
-                { value: "", label: "Tümü" },
-                ...(cats.data ?? []).map((c) => ({ value: c.id, label: c.name ?? "—" })),
-              ]}
-            />
-            <SelectField
-              label="Sıralama"
-              value={s.sort ?? "updated_desc"}
-              onChange={(e) => set({ sort: e.target.value as "title_asc" })}
-              options={[
-                { value: "updated_desc", label: "Son değişen" },
-                { value: "published_desc", label: "Yayın tarihi" },
-                { value: "title_asc", label: "Başlık (A–Z)" },
-              ]}
-            />
-          </MoreFilters>
-        </div>
-        <FilterChips
-          chips={[
-            s.search
-              ? {
-                  key: "q",
-                  label: `Arama: “${s.search}”`,
-                  onRemove: () => set({ search: undefined }),
-                }
-              : null,
-            s.categoryId
-              ? {
-                  key: "c",
-                  label: `Kategori: ${cats.data?.find((c) => c.id === s.categoryId)?.name ?? "—"}`,
-                  onRemove: () => set({ categoryId: undefined }),
-                }
-              : null,
-          ].filter((c) => c !== null)}
-          onClearAll={() => set({ search: undefined, categoryId: undefined })}
+        <SearchBox
+          live
+          label="Ara"
+          placeholder="Yazı adı veya adresi ara"
+          value={s.search ?? ""}
+          onCommit={(search) => set({ search })}
         />
+        <div className="bl-cats">
+          {filled.length ? (
+            <div className="bl-chips" role="group" aria-label="Kategori">
+              <button
+                type="button"
+                className="ct-chip"
+                aria-pressed={!s.categoryId}
+                onClick={() => set({ categoryId: undefined })}
+              >
+                Bütün kategoriler
+              </button>
+              {filled.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="ct-chip"
+                  aria-pressed={s.categoryId === c.id}
+                  onClick={() => set({ categoryId: s.categoryId === c.id ? undefined : c.id })}
+                >
+                  {c.name ?? "(adsız)"} <b>{c.postCount}</b>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <select
+            className="bl-sort"
+            aria-label="Sıralama"
+            value={s.sort ?? "updated_desc"}
+            onChange={(e) => set({ sort: e.target.value as (typeof SORTS)[number][0] })}
+          >
+            {SORTS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <QueryView
         query={q}
         isEmpty={(d) => d.items.length === 0}
-        empty={<EmptyState title="Yazı bulunamadı" />}
+        empty={
+          <EmptyState title="Yazı bulunamadı">
+            {s.search || s.categoryId ? "Aramayı veya kategoriyi değiştirin." : undefined}
+          </EmptyState>
+        }
       >
         {(d) => (
           <div className={q.isPlaceholderData ? "is-refreshing" : undefined}>
-            <p className="muted list-count">{d.total} yazı</p>
-            <DataTable
-              rows={d.items}
-              rowKey={(r) => r.id}
-              onRowClick={(r) => void navigate({ to: "/icerik/blog/$id", params: { id: r.id } })}
-              columns={[
-                {
-                  key: "t",
-                  header: "Başlık",
-                  render: (r) => (
-                    <span className="ct-title">
-                      <span className="ct-icon" aria-hidden>
-                        <NavIcon name="/icerik/blog" size={16} />
-                      </span>
-                      <span>
-                        <Link to="/icerik/blog/$id" params={{ id: r.id }}>
-                          {r.title ?? "(başlıksız)"}
-                        </Link>
-                        <span className="ct-sub is-text">{r.author ?? "Yazar belirtilmemiş"}</span>
-                      </span>
-                    </span>
-                  ),
-                },
-                {
-                  key: "c",
-                  header: "Kategori",
-                  render: (r) =>
-                    r.categoryName ? <span className="cat-pill">{r.categoryName}</span> : "—",
-                  hideOnMobile: true,
-                },
-                {
-                  key: "s",
-                  header: "Durum",
-                  render: (r) =>
-                    !r.isActive ? (
-                      <Badge>Taslak</Badge>
-                    ) : r.publishedAt && Date.parse(r.publishedAt) > now ? (
-                      <Badge tone="info">Planlı</Badge>
-                    ) : (
-                      <Badge tone="success">Yayında</Badge>
-                    ),
-                },
-                { key: "p", header: "Yayın", render: (r) => formatDateTime(r.publishedAt) },
-                {
-                  key: "l",
-                  header: "Diller",
-                  render: (r) => <LocaleChips locales={r.locales} />,
-                  hideOnMobile: true,
-                },
-              ]}
-            />
+            <ul className="pg-grid bl-grid">
+              {d.items.map((r) => (
+                <PostCard key={r.id} r={r} />
+              ))}
+            </ul>
             <Pagination
               offset={params.offset}
               limit={LIMIT}
@@ -210,5 +171,61 @@ function PostsPage() {
         )}
       </QueryView>
     </>
+  );
+}
+
+function PostCard({ r }: { r: Row }) {
+  const can = useCan();
+  const me = useMe();
+  const { defaultLocale } = useEnabledLocales();
+  const planned = r.isActive && !!r.publishedAt && Date.parse(r.publishedAt) > Date.now();
+  const state = !r.isActive ? "draft" : planned ? "planned" : "live";
+  const site = me.data?.siteUrl?.replace(/\/$/, "");
+  const href =
+    state === "live" && site && r.slug ? site + sitePath(defaultLocale, "blog_post", r.slug) : null;
+  return (
+    <li className="pg-card bl-card">
+      <div className={`bl-photo ${r.coverUrl ? "" : "is-empty"}`}>
+        {r.coverUrl ? (
+          <img src={r.coverUrl} alt="" loading="lazy" />
+        ) : (
+          <span>
+            <Icon name="image" size={26} /> Kapak görseli yok
+          </span>
+        )}
+        <span className={`bl-state is-${state}`}>
+          {state === "draft" ? "Taslak" : state === "planned" ? "Planlı" : "Yayında"}
+        </span>
+      </div>
+      <div className="bl-body">
+        {r.categoryName ? <p className="bl-cat">{r.categoryName}</p> : null}
+        <h3>
+          <Link to="/icerik/blog/$id" params={{ id: r.id }}>
+            {r.titleTr ?? r.title ?? "(başlıksız)"}
+          </Link>
+        </h3>
+        <p className="bl-when">
+          {state === "draft"
+            ? `Son değişiklik: ${formatDateTime(r.updatedAt)}`
+            : planned
+              ? `Yayınlanacak: ${formatDateTime(r.publishedAt)}`
+              : `Yayınlandı: ${formatDateTime(r.publishedAt ?? r.updatedAt)}`}
+        </p>
+        {r.author ? <p className="bl-when">{r.author}</p> : null}
+        <div className="pg-foot">
+          <LocaleState written={r.locales} />
+          <div className="vl-actions vl-quick pg-quick">
+            <Link to="/icerik/blog/$id" params={{ id: r.id }} className="is-edit">
+              <Icon name="edit" /> {can("content.update") ? "Düzenle" : "Aç"}
+            </Link>
+            {href ? (
+              <a href={href} target="_blank" rel="noopener" className="is-cal">
+                <Icon name="external" /> Sitede gör
+              </a>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }

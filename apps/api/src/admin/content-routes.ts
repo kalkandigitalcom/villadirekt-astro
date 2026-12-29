@@ -10,6 +10,7 @@ import {
   blogCategoryTranslations,
   blogPostTranslations,
   blogPosts,
+  mediaAssets,
   menuItems,
   pageTranslations,
   pages,
@@ -34,6 +35,7 @@ import {
   syncRedirects,
   type SlugEntity,
 } from "./content.ts";
+import { cardPhoto } from "./cover-photo.ts";
 import { flushStorageDeletions } from "./media-routes.ts";
 import { access, AdminRouter } from "./router.ts";
 
@@ -464,6 +466,10 @@ export function blogCategoriesRoutes(): AdminRouter {
         name: sql<string | null>`(SELECT coalesce(
           (SELECT t.name FROM blog_category_translations t WHERE t.category_id = ${blogCategories.id} AND t.locale = ${defaultLocale}),
           (SELECT t.name FROM blog_category_translations t WHERE t.category_id = ${blogCategories.id} ORDER BY t.locale LIMIT 1)))`,
+        /** Panel Türkçedir: kategori varsa Türkçe adıyla gösterilir. */
+        nameTr: sql<
+          string | null
+        >`(SELECT t.name FROM blog_category_translations t WHERE t.category_id = ${blogCategories.id} AND t.locale = 'tr')`,
         slug: sql<
           string | null
         >`(SELECT t.slug FROM blog_category_translations t WHERE t.category_id = ${blogCategories.id} AND t.locale = ${defaultLocale})`,
@@ -624,7 +630,7 @@ export function blogPostsRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/blog/posts");
 
   r.on("GET", "/", access.permission("content.view"), async (c) => {
-    const { db } = c.get("services");
+    const { db, storage } = c.get("services");
     const q = parseQuery(c, ContentListQuerySchema);
     const { defaultLocale } = await localeSettings(db);
     const where = and(
@@ -652,22 +658,36 @@ export function blogPostsRoutes(): AdminRouter {
         publishedAt: blogPosts.publishedAt,
         updatedAt: blogPosts.updatedAt,
         categoryId: blogPosts.categoryId,
-        categoryName: sql<
-          string | null
-        >`(SELECT t.name FROM blog_category_translations t WHERE t.category_id = ${outer(blogPosts.categoryId)} AND t.locale = ${defaultLocale})`,
+        categoryName: sql<string | null>`(SELECT coalesce(
+          (SELECT t.name FROM blog_category_translations t WHERE t.category_id = ${outer(blogPosts.categoryId)} AND t.locale = 'tr'),
+          (SELECT t.name FROM blog_category_translations t WHERE t.category_id = ${outer(blogPosts.categoryId)} AND t.locale = ${defaultLocale})))`,
         author: blogPosts.author,
+        cover: sql<{ width: number; key: string }[] | null>`${mediaAssets.variants}`,
         title,
+        titleTr: sql<
+          string | null
+        >`(SELECT t.title FROM blog_post_translations t WHERE t.post_id = ${blogPosts.id} AND t.locale = 'tr')`,
+        slug: sql<
+          string | null
+        >`(SELECT t.slug FROM blog_post_translations t WHERE t.post_id = ${blogPosts.id} AND t.locale = ${defaultLocale})`,
         locales: sql<
           string[]
         >`(SELECT coalesce(array_agg(t.locale ORDER BY t.locale), '{}') FROM blog_post_translations t WHERE t.post_id = ${blogPosts.id})`,
       })
       .from(blogPosts)
+      .leftJoin(mediaAssets, eq(mediaAssets.id, blogPosts.coverAssetId))
       .where(where)
       .orderBy(order, asc(blogPosts.id))
       .limit(q.limit)
       .offset(q.offset);
     const [total] = await db.select({ n: count() }).from(blogPosts).where(where);
-    return c.json({ items: rows, total: total?.n ?? 0 });
+    return c.json({
+      items: rows.map(({ cover, ...x }) => ({
+        ...x,
+        coverUrl: cardPhoto(storage, cover, true)?.url ?? null,
+      })),
+      total: total?.n ?? 0,
+    });
   });
 
   r.on("GET", "/:id", access.permission("content.view"), async (c) =>

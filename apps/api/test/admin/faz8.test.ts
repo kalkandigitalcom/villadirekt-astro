@@ -418,6 +418,15 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
         await root.client.get("/blog/posts?sort=title_asc"),
       );
       expect(sorted.items[0]!.title).toBe("Gelecek Yazı");
+      // Kartlar: her yazı kendi adresi ve Türkçe adıyla; kapağı yoksa null.
+      const cards = await json<{
+        items: { titleTr: string; slug: string; coverUrl: string | null }[];
+      }>(await root.client.get("/blog/posts?sort=title_asc"));
+      expect(cards.items.map((x) => [x.titleTr, x.slug, x.coverUrl])).toContainEqual([
+        "Kaş Restoranları",
+        "kas-restoranlari",
+        null,
+      ]);
       expect((await viewer.client.get("/blog/posts")).status).toBe(200); // Görüntüleyici içerik görür
       expect((await rm.client.get("/blog/posts")).status).toBe(403);
     });

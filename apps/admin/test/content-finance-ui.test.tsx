@@ -71,8 +71,8 @@ describe("içerik listeleri", () => {
     );
   });
 
-  it("blog: kategori filtresi 'Filtreler' içinde, planlı yazı rozeti, yazar satırı", async () => {
-    mockApi({
+  it("blog: kategori düğmesi süzer; planlı yazı ne zaman çıkacağını söyler, siteye bağlantısı olmaz", async () => {
+    const calls = mockApi({
       "GET /me": { body: me() },
       "GET /blog/categories": {
         body: {
@@ -110,7 +110,15 @@ describe("içerik listeleri", () => {
     expect(await screen.findByText("Gün batımı")).toBeTruthy();
     expect(screen.getByText("Planlı")).toBeTruthy();
     expect(screen.getByText("Örnek Yazar")).toBeTruthy();
-    expect(screen.getByLabelText("Kategori")).toBeTruthy();
+    expect(screen.getByText(/Yayınlanacak: .*2099/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Sitede gör" })).toBeNull();
+    const chips = within(screen.getByRole("group", { name: "Kategori" }));
+    fireEvent.click(chips.getByRole("button", { name: /^Rehber/ }));
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.path.startsWith("/blog/posts?") && c.path.includes("categoryId=c1")),
+      ).toBe(true),
+    );
     expect(screen.getByRole("link", { name: "Yeni yazı" })).toBeTruthy();
   });
 

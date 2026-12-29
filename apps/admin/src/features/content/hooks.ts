@@ -13,6 +13,9 @@ export interface CategoryRow {
 export const useBlogCategories = () =>
   useQuery({
     queryKey: ["blog-categories"],
-    queryFn: async () => (await get<{ items: CategoryRow[] }>("/blog/categories")).items,
+    queryFn: async () =>
+      (
+        await get<{ items: (CategoryRow & { nameTr?: string | null })[] }>("/blog/categories")
+      ).items.map(({ nameTr, ...c }): CategoryRow => ({ ...c, name: nameTr ?? c.name })),
     staleTime: 60_000,
   });
