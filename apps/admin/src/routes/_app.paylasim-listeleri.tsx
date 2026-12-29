@@ -3,13 +3,18 @@ import { z } from "zod";
 import { Icon } from "../components/icon.tsx";
 import { guarded, PageHeader } from "../components/layout.tsx";
 import { VillaFinder } from "../features/share/finder.tsx";
+import { OfferFinder } from "../features/share/offer-finder.tsx";
 import { listState, SentLists, useSentLists } from "../features/share/sent-lists.tsx";
 import { useCan } from "../lib/auth.ts";
 import "../villas.css";
 import "../share.css";
 
 export const Route = createFileRoute("/_app/paylasim-listeleri")({
-  validateSearch: z.object({ sekme: z.enum(["gonderilen"]).optional() }),
+  validateSearch: z.object({
+    sekme: z.enum(["gonderilen"]).optional(),
+    /** Teklif talebinden gelindi. */
+    talep: z.uuid().optional(),
+  }),
   component: guarded(["villas.view"], SharedListsPage),
 });
 
@@ -17,11 +22,11 @@ export const Route = createFileRoute("/_app/paylasim-listeleri")({
 function SharedListsPage() {
   const can = useCan();
   const canShare = can("villas.update", "reservations.create");
-  const { sekme } = Route.useSearch();
+  const { sekme, talep } = Route.useSearch();
   const navigate = Route.useNavigate();
   const sent = useSentLists();
   const open = (sent.data ?? []).filter((r) => listState(r, Date.now()) === "active").length;
-  const go = (s: "gonderilen" | undefined) => void navigate({ search: { sekme: s } });
+  const go = (s: "gonderilen" | undefined) => void navigate({ search: { sekme: s, talep } });
   return (
     <>
       <PageHeader
@@ -44,7 +49,11 @@ function SharedListsPage() {
       </div>
       {/* Sekme değişince seçim kaybolmasın diye ekran kapanmaz, gizlenir. */}
       <div hidden={sekme === "gonderilen"}>
-        <VillaFinder canShare={canShare} />
+        {talep && canShare && can("inquiries.view") ? (
+          <OfferFinder key={talep} id={talep} />
+        ) : (
+          <VillaFinder canShare={canShare} />
+        )}
       </div>
       {sekme === "gonderilen" ? (
         <SentLists canCancel={canShare} onNew={() => go(undefined)} />

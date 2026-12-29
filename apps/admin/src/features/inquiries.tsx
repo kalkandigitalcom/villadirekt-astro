@@ -5,7 +5,7 @@ import { QueryView } from "../components/states.tsx";
 import { Badge, Button, KeyValue } from "../components/ui.tsx";
 import { del, get, patch } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
-import { formatDate, formatDateTime, formatMoney, type Tone } from "../lib/format.ts";
+import { formatDateTime, type Tone } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
 
 export interface Offer {
@@ -59,124 +59,6 @@ export const formLocale = (l: string | null | undefined) =>
 /** KVKK aydınlatma onayı: Faz 8.5 öncesi kayıtlarda onay kaydı tutulmuyordu. */
 export const privacyAck = (at: string | null | undefined) =>
   at ? `Onaylandı (${formatDateTime(at)})` : "Kayıt yok (eski form)";
-
-/** Bütçe tam TL/döviz birimi olarak tutulur (kuruş değil). */
-const budget = (o: Offer) =>
-  o.budgetMin === null && o.budgetMax === null
-    ? "—"
-    : `${o.budgetMin !== null ? formatMoney(o.budgetMin * 100, o.budgetCurrency) : "…"} – ${o.budgetMax !== null ? formatMoney(o.budgetMax * 100, o.budgetCurrency) : "…"}`;
-
-export function OfferDetail({ id }: { id: string }) {
-  const can = useCan();
-  const navigate = useNavigate();
-  const q = useQuery({
-    queryKey: ["inquiries", "offer", id],
-    queryFn: () => get<Offer>(`/inquiries/offers/${id}`),
-  });
-  const status = useAction(
-    (s: Offer["status"]) => patch(`/inquiries/offers/${id}`, { status: s }),
-    { success: "Durum güncellendi.", invalidate: [["inquiries"], ["dashboard"]] },
-  );
-  const remove = useAction(() => del(`/inquiries/offers/${id}`), {
-    success: "Talep silindi.",
-    invalidate: [["inquiries"], ["dashboard"]],
-    onSuccess: () => void navigate({ to: "/teklif-talepleri" }),
-  });
-  return (
-    <QueryView query={q}>
-      {(o) => (
-        <article className="inq">
-          <header className="inq-head">
-            <span className="inq-avatar" aria-hidden>
-              {initials(o.fullName)}
-            </span>
-            <div className="inq-who">
-              <h2>{o.fullName}</h2>
-              <div className="row">
-                <Badge tone={OFFER_STATUS[o.status].tone}>{OFFER_STATUS[o.status].label}</Badge>
-                <span className="muted inq-time">{formatDateTime(o.createdAt)}</span>
-              </div>
-            </div>
-          </header>
-          <ContactLinks phone={o.phone} email={o.email} />
-          {can("inquiries.update") || can("inquiries.delete") ? (
-            <div className="inq-actions" aria-label="Talep işlemleri">
-              {can("inquiries.update")
-                ? (Object.keys(OFFER_STATUS) as Offer["status"][])
-                    .filter((s) => s !== o.status)
-                    .map((s) => (
-                      <Button
-                        key={s}
-                        size="sm"
-                        busy={status.isPending && status.variables === s}
-                        onClick={() => status.mutate(s)}
-                      >
-                        {OFFER_STATUS[s].label}
-                      </Button>
-                    ))
-                : null}
-              {can("inquiries.delete") ? (
-                <Button
-                  size="sm"
-                  variant="danger"
-                  busy={remove.isPending}
-                  onClick={() =>
-                    confirm("Talep kalıcı olarak silinsin mi?") && remove.mutate(undefined)
-                  }
-                >
-                  Sil
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-          <section className="inq-block">
-            <h3 className="pv-title">Konaklama isteği</h3>
-            <dl className="inq-facts">
-              <div>
-                <dt>Tarih</dt>
-                <dd>
-                  {o.startDate
-                    ? `${formatDate(o.startDate)} – ${o.endDate ? formatDate(o.endDate) : "…"}`
-                    : "Esnek"}
-                </dd>
-              </div>
-              <div>
-                <dt>Kişi</dt>
-                <dd>
-                  {`${o.adults} yetişkin${o.children ? `, ${o.children} çocuk` : ""}${o.travelGroup ? ` (${o.travelGroup})` : ""}`}
-                </dd>
-              </div>
-              <div>
-                <dt>Bütçe</dt>
-                <dd>{budget(o)}</dd>
-              </div>
-            </dl>
-          </section>
-          <section className="inq-block">
-            <h3 className="pv-title">Tercihler</h3>
-            <TokenRow label="Bölge" tokens={o.regionTokens} />
-            <TokenRow label="Villa tipi" tokens={o.villaTypeTokens} />
-            <TokenRow label="Özellikler" tokens={o.featureTokens} />
-          </section>
-          <section className="inq-block">
-            <h3 className="pv-title">Not</h3>
-            {o.note ? <p className="pv-note">{o.note}</p> : <p className="muted inq-none">—</p>}
-          </section>
-          <section className="inq-block">
-            <h3 className="pv-title">Kayıt bilgisi</h3>
-            <KeyValue
-              items={[
-                ["Form dili", formLocale(o.locale)],
-                ["KVKK aydınlatma", privacyAck(o.privacyAcknowledgedAt)],
-                ["Gönderim", formatDateTime(o.createdAt)],
-              ]}
-            />
-          </section>
-        </article>
-      )}
-    </QueryView>
-  );
-}
 
 export function MessageDetail({ id }: { id: string }) {
   const can = useCan();
@@ -300,25 +182,6 @@ function ContactLinks({ phone, email }: { phone: string | null; email: string | 
           </a>
         )
       ) : null}
-    </div>
-  );
-}
-
-function TokenRow({ label, tokens }: { label: string; tokens: string[] }) {
-  return (
-    <div className="token-row">
-      <span className="token-label">{label}</span>
-      {tokens.length ? (
-        <span className="token-list">
-          {tokens.map((t) => (
-            <span key={t} className="token">
-              {t}
-            </span>
-          ))}
-        </span>
-      ) : (
-        <span className="muted">—</span>
-      )}
     </div>
   );
 }

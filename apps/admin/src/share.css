@@ -579,3 +579,92 @@
 .sh-made p {
   margin: 0;
 }
+
+/* Teklif talebi için seçim */
+.sh-offer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 16px;
+  padding: 20px 24px;
+  border-radius: 26px;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.sh-offer h2 {
+  margin: 0 0 6px;
+  color: inherit;
+  font-size: 1.35rem;
+}
+.sh-offer p {
+  margin: 0;
+}
+.sh-offer blockquote {
+  max-width: 80ch;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  white-space: pre-line;
+}
+.sh-offer a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: #0b1b3f;
+  background: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sh-offer a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.sh-wishes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sh-wishes > span:first-child {
+  color: var(--kd-muted);
+}
+.sh-wishes button,
+.sh-wishes .is-lost {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--kd-text);
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line-strong);
+  font: 550 0.9rem / 1 var(--font-body);
+}
+.sh-wishes button {
+  cursor: pointer;
+}
+.sh-wishes button[aria-pressed="true"] {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+  box-shadow: none;
+}
+.sh-wishes button:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.sh-wishes .is-lost {
+  color: var(--kd-muted);
+  background: none;
+}
+@media (max-width: 760px) {
+  .sh-offer {
+    flex-direction: column;
+    padding: 18px;
+  }
+}

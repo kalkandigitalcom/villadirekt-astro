@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { waitingSince } from "../src/features/offers/offer-card.tsx";
 import { ALL, me, mockApi, renderAt } from "./harness.tsx";
 
 /* T5.5 — Teklif talepleri ve mesajlar: sekme sayıları, sağ önizleme, korunan işlemler (taklit API). */
@@ -43,12 +44,19 @@ const msg = {
 };
 
 describe("teklif talepleri", () => {
-  it("durum sekmeleri sayıları ister; satır sağ panelde talebi gösterir; işlem aynı isteği gönderir", async () => {
+  it("bekleme süresinin eki doğru yazılır", () => {
+    const t = Date.parse("2027-06-10T10:00:00Z");
+    expect(waitingSince("2027-06-10T09:55:00Z", t)).toBe("5 dakikadır");
+    expect(waitingSince("2027-06-10T07:00:00Z", t)).toBe("3 saattir");
+    expect(waitingSince("2027-06-08T10:00:00Z", t)).toBe("2 gündür");
+  });
+
+  it("durum sekmeleri sayıları ister; kart isteği ve iletişimi gösterir; durum düğmesi aynı isteği gönderir", async () => {
     const calls = mockApi({
       "GET /me": { body: me(ALL) },
       "GET /inquiries/offers": { body: { items: [offer], total: 1 } },
-      "GET /inquiries/offers/*": { body: offer },
       "PATCH /inquiries/offers/*": { body: { ...offer, status: "contacted" } },
+      "DELETE /inquiries/offers/*": { body: { ok: true } },
     });
     renderAt("/teklif-talepleri");
     const tabs = await screen.findByRole("tablist", { name: "Durum" });
@@ -56,28 +64,71 @@ describe("teklif talepleri", () => {
       expect(within(tabs).getByRole("tab", { name: new RegExp(`^${t}`) })).toBeTruthy();
     await waitFor(() =>
       expect(
-        calls.filter((c) => c.path.startsWith("/inquiries/offers?") && c.path.includes("limit=1")),
+        calls.filter((c) => c.path.startsWith("/inquiries/offers?") && c.path.endsWith("limit=1")),
       ).toHaveLength(4),
     );
-    fireEvent.click(await screen.findByRole("cell", { name: "+905321112233" }));
-    const dlg = await screen.findByRole("dialog", { name: "Teklif talebi" });
-    expect(await within(dlg).findByRole("heading", { name: "Deniz Yıldız" })).toBeTruthy();
-    expect(within(dlg).getByRole("link", { name: "+905321112233" }).getAttribute("href")).toBe(
-      "tel:+905321112233",
+    const card = within(await screen.findByRole("article"));
+    expect(card.getByRole("link", { name: "Deniz Yıldız" }).getAttribute("href")).toBe(
+      `/teklif-talepleri/${offer.id}`,
     );
-    expect(within(dlg).getByText("Kalkan")).toBeTruthy();
-    expect(within(dlg).getByText("2 yetişkin, 1 çocuk (Aile)")).toBeTruthy();
-    expect(within(dlg).getByText("Deniz manzarası olsun")).toBeTruthy();
-    fireEvent.click(within(dlg).getByRole("button", { name: "İletişime geçildi" }));
+    expect(card.getByText("7 gece")).toBeTruthy();
+    expect(card.getByText("Kalkan")).toBeTruthy();
+    expect(card.getByText(/2 yetişkin, 1 çocuk/)).toBeTruthy();
+    expect(card.getByText("Deniz manzarası olsun")).toBeTruthy();
+    expect(card.getByRole("link", { name: "Ara" }).getAttribute("href")).toBe("tel:+905321112233");
+    expect(card.getByRole("link", { name: "WhatsApp" }).getAttribute("href")).toBe(
+      "https://wa.me/905321112233",
+    );
+    expect(card.getByRole("button", { name: "Bekliyor" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    fireEvent.click(card.getByRole("button", { name: "İletişime geçildi" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PATCH")).toMatchObject({
         path: `/inquiries/offers/${offer.id}`,
         body: { status: "contacted" },
       }),
     );
-    expect(within(dlg).getByRole("link", { name: "Tam sayfada aç" }).getAttribute("href")).toBe(
-      `/teklif-talepleri/${offer.id}`,
-    );
+    // Silme onay ister.
+    fireEvent.click(card.getByRole("button", { name: "Deniz Yıldız: talebi sil" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Talebi sil" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+  });
+
+  it("“Uygun villaları bul” talebin tarihi, kişisi ve bölgesiyle arar; istek basılınca süzer", async () => {
+    const tr = (name: string) => [{ locale: "tr", name, slug: name }];
+    const REGION = "66666666-6666-4666-8666-666666666661";
+    const TYPE = "66666666-6666-4666-8666-666666666662";
+    const calls = mockApi({
+      "GET /me": { body: me(ALL) },
+      "GET /inquiries/offers": { body: { items: [offer], total: 1 } },
+      "GET /inquiries/offers/*": { body: offer },
+      "GET /regions": {
+        body: [{ id: REGION, parentId: null, translations: tr("Kalkan"), children: [] }],
+      },
+      "GET /villa-types": { body: [{ id: TYPE, translations: tr("Muhafazakâr") }] },
+      "GET /features": { body: [] },
+      "GET /shared-lists/search": {
+        body: { items: [], ids: [], total: 0, page: 1, perPage: 24, flexible: [], dateError: null },
+      },
+      "GET /shared-lists": { body: { items: [] } },
+    });
+    renderAt("/teklif-talepleri");
+    fireEvent.click(await screen.findByRole("link", { name: "Uygun villaları bul" }));
+    expect(
+      await screen.findByRole("heading", { name: "Deniz Yıldız için villa seçiyorsunuz" }),
+    ).toBeTruthy();
+    // Kaydı olmayan bölge sessizce düşmez, söylenir.
+    expect(screen.getByText(/Süzgeçte bulunamayan bölge/).textContent).toContain("Kaş");
+    const asked = () => calls.filter((c) => c.path.startsWith("/shared-lists/search")).at(-1)?.path;
+    await waitFor(() => expect(asked()).toContain("checkIn=2027-07-01"));
+    expect(asked()).toContain("checkOut=2027-07-08");
+    expect(asked()).toContain("guests=3");
+    expect(asked()).toContain(`regions=${REGION}`);
+    expect(asked()).not.toContain("types=");
+    fireEvent.click(screen.getByRole("button", { name: "Muhafazakâr" }));
+    await waitFor(() => expect(asked()).toContain(`types=${TYPE}`));
   });
 
   it("izin yoksa işlem alanı görünmez", async () => {

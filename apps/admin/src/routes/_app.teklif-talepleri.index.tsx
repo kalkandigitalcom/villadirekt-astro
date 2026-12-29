@@ -1,18 +1,17 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { Drawer } from "../components/drawer.tsx";
 import { StatusTabs } from "../components/filters.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Pagination } from "../components/ui.tsx";
-import { OFFER_STATUS, OfferDetail, type Offer } from "../features/inquiries.tsx";
+import { Pagination } from "../components/ui.tsx";
+import { OFFER_STATUS, type Offer } from "../features/inquiries.tsx";
+import { OfferCard } from "../features/offers/offer-card.tsx";
 import { get, qs } from "../lib/api.ts";
-import { formatDate, formatDateTime } from "../lib/format.ts";
+import "../villas.css";
+import "../offers.css";
 
-const LIMIT = 50;
+const LIMIT = 24;
 const STATUSES = ["pending", "contacted", "closed"] as const;
 const TONE: Record<Offer["status"], string> = {
   pending: "warn",
@@ -31,7 +30,6 @@ export const Route = createFileRoute("/_app/teklif-talepleri/")({
 function OffersPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [preview, setPreview] = useState<Offer | null>(null);
   const params = { status: search.status, limit: LIMIT, offset: search.offset ?? 0 };
   const q = useQuery({
     queryKey: ["inquiries", "offers", params],
@@ -48,8 +46,8 @@ function OffersPage() {
   return (
     <RequirePermission perms={["inquiries.view"]}>
       <PageHeader
-        title="Teklif Talepleri"
-        subtitle="Sitedeki “bana villa bul” formundan gelen talepler."
+        title="Teklif talepleri"
+        subtitle="Sitedeki teklif formundan gelenler. Uygun villaları bulup müşteriye tek bağlantıyla gönderin."
       />
       <div className="list-toolbar">
         <StatusTabs
@@ -71,64 +69,24 @@ function OffersPage() {
         query={q}
         isEmpty={(d) => d.items.length === 0}
         empty={
-          <EmptyState title="Teklif talebi yok">
-            Sitedeki form doldurulduğunda talepler burada listelenir.
-          </EmptyState>
+          search.status ? (
+            <EmptyState title="Bu durumda talep yok">Başka bir durum seçin.</EmptyState>
+          ) : (
+            <EmptyState title="Teklif talebi yok">
+              Sitedeki teklif formu doldurulduğunda talepler burada görünür.
+            </EmptyState>
+          )
         }
       >
         {(d) => (
           <>
-            <DataTable
-              rows={d.items}
-              rowKey={(o) => o.id}
-              caption="Teklif talepleri. Satıra tıklayınca sağda önizleme açılır."
-              onRowClick={(o) => setPreview(o)}
-              columns={[
-                {
-                  key: "n",
-                  header: "Ad",
-                  render: (o) => (
-                    <Link
-                      to="/teklif-talepleri/$id"
-                      params={{ id: o.id }}
-                      className="cell-strong"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {o.fullName}
-                    </Link>
-                  ),
-                },
-                { key: "p", header: "Telefon", render: (o) => o.phone ?? "—", hideOnMobile: true },
-                {
-                  key: "d",
-                  header: "Tarih",
-                  render: (o) =>
-                    o.startDate
-                      ? `${formatDate(o.startDate)} – ${o.endDate ? formatDate(o.endDate) : "…"}`
-                      : "Esnek",
-                },
-                {
-                  key: "k",
-                  header: "Kişi",
-                  render: (o) => o.adults + o.children,
-                  hideOnMobile: true,
-                },
-                {
-                  key: "s",
-                  header: "Durum",
-                  render: (o) => (
-                    <Badge tone={OFFER_STATUS[o.status].tone}>{OFFER_STATUS[o.status].label}</Badge>
-                  ),
-                },
-                {
-                  key: "l",
-                  header: "Dil",
-                  render: (x) => (x.locale ? x.locale.toUpperCase() : "—"),
-                  hideOnMobile: true,
-                },
-                { key: "c", header: "Gönderim", render: (o) => formatDateTime(o.createdAt) },
-              ]}
-            />
+            <ul className="of-grid">
+              {d.items.map((o, i) => (
+                <li key={o.id}>
+                  <OfferCard o={o} index={i} />
+                </li>
+              ))}
+            </ul>
             <Pagination
               offset={params.offset}
               limit={LIMIT}
@@ -138,29 +96,6 @@ function OffersPage() {
           </>
         )}
       </QueryView>
-      <Drawer
-        open={!!preview}
-        onClose={() => setPreview(null)}
-        title="Teklif talebi"
-        footer={
-          preview ? (
-            <>
-              <Button variant="ghost" onClick={() => setPreview(null)}>
-                Kapat
-              </Button>
-              <Link
-                to="/teklif-talepleri/$id"
-                params={{ id: preview.id }}
-                className="btn btn-primary btn-md"
-              >
-                Tam sayfada aç
-              </Link>
-            </>
-          ) : null
-        }
-      >
-        {preview ? <OfferDetail id={preview.id} /> : null}
-      </Drawer>
     </RequirePermission>
   );
 }

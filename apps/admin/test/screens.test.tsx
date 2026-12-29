@@ -515,7 +515,7 @@ describe("talepler ve mesajlar", () => {
     expect(await screen.findByText("Kayıt yok (eski form)")).toBeTruthy();
   });
 
-  it("Faz 8.5: listelerde Dil sütunu (TR/EN; eski kayıtta —), mobilde gizli", async () => {
+  it("Faz 8.5: talep kartı yabancı dili söyler; mesaj listesinde Dil sütunu (eski kayıtta —)", async () => {
     const offerRow = (id: string, fullName: string, locale: string | null) => ({
       id,
       fullName,
@@ -564,7 +564,10 @@ describe("talepler ve mesajlar", () => {
     });
     renderAt("/teklif-talepleri");
     expect(await screen.findByText("New English")).toBeTruthy();
-    expect(langCells()).toEqual(["TR", "EN", "—"]);
+    expect(screen.getByText(/İngilizce yazdı/)).toBeTruthy();
+    expect(screen.queryByText(/Türkçe yazdı/)).toBeNull();
+    // Maskeli telefon bağlantı olmaz.
+    expect(screen.queryByRole("link", { name: "Ara" })).toBeNull();
     cleanup();
     mockApi({
       "GET /me": { body: me() },

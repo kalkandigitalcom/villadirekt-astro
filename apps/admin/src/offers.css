@@ -1,0 +1,293 @@
+/* Teklif talepleri (routes/_app.teklif-talepleri.*, features/offers): her talep, isteği ve sonraki adımıyla bir kart. */
+.of-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.of-grid > li {
+  display: grid;
+}
+.of-page {
+  max-width: 720px;
+}
+.of-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 22px;
+  border-radius: 26px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.of-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.of-head h2,
+.of-head h3 {
+  margin: 0;
+  font: 700 1.22rem / 1.2 var(--font-display);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.of-head a {
+  color: var(--kd-text);
+  text-decoration: none;
+}
+.of-head a:hover {
+  color: var(--kd-blue-text);
+}
+.of-head p {
+  margin: 4px 0 0;
+  color: var(--kd-muted);
+  font-size: 0.9rem;
+}
+.of-head p b {
+  color: var(--kd-warn);
+  font-weight: 650;
+}
+
+/* Tarih: iki uç ve arada gece sayısı */
+.of-stay {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: var(--kd-tint-info);
+}
+.of-stay > span:not(.of-nights) {
+  display: grid;
+  gap: 3px;
+}
+.of-stay > span:last-child:not(:first-child) {
+  text-align: right;
+}
+.of-stay b {
+  font: 700 1.45rem / 1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.of-stay small {
+  color: var(--kd-muted);
+  font-size: 0.85rem;
+}
+.of-nights {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  color: var(--kd-blue-text);
+  font-size: 0.92rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.of-nights::before,
+.of-nights::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--kd-blue) 38%, transparent);
+}
+
+.of-facts {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 16px;
+  margin: 0;
+}
+.of-facts dt,
+.of-record dt {
+  color: var(--kd-muted);
+  font-size: 0.85rem;
+}
+.of-facts dd,
+.of-record dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.of-facts small {
+  color: var(--kd-muted);
+  font-size: 0.88rem;
+  font-weight: 400;
+}
+.of-wishes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.of-wishes li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--kd-raise);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+  font-size: 0.88rem;
+}
+.of-wishes .is-region {
+  color: var(--kd-blue-text);
+  background: var(--kd-tint-info);
+  box-shadow: none;
+  font-weight: 600;
+}
+.of-note {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--kd-text);
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.of-note.is-cut {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+/* Sonraki adım, iletişim, durum */
+.of-foot {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+}
+.of-find {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  border-radius: 16px;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.of-find:hover {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg-2);
+}
+.of-find:active {
+  transform: scale(0.98);
+}
+.vl-actions.of-quick {
+  flex-direction: row;
+  min-width: 0;
+  padding: 0;
+}
+.vl-actions.of-quick a {
+  flex: 1;
+  flex-direction: row;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 6px;
+}
+.of-masked {
+  margin: 0;
+  color: var(--kd-muted);
+}
+.of-status {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 15px;
+  background: var(--kd-raise);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.of-status button {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--kd-muted);
+  background: none;
+  font: 550 0.88rem / 1.1 var(--font-body);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+.of-status button:hover:not(:disabled) {
+  color: var(--kd-text);
+}
+.of-status button:disabled {
+  cursor: progress;
+}
+.of-status [aria-pressed="true"] {
+  color: var(--kd-text);
+  background: var(--kd-tint-neutral);
+  font-weight: 650;
+}
+.of-status .is-pending[aria-pressed="true"] {
+  color: var(--kd-warn);
+  background: var(--kd-tint-warn);
+}
+.of-status .is-contacted[aria-pressed="true"] {
+  color: var(--kd-ok);
+  background: var(--kd-tint-ok);
+}
+.of-status .of-del {
+  display: grid;
+  flex: 0 0 42px;
+  place-items: center;
+  margin-left: auto;
+  color: var(--kd-danger);
+}
+.of-status .of-del:hover:not(:disabled) {
+  color: var(--kd-danger);
+  background: var(--kd-tint-danger);
+}
+.of-find:focus-visible,
+.of-status button:focus-visible,
+.of-head a:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.of-record {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--kd-line);
+}
+
+@media (max-width: 480px) {
+  .of-card {
+    padding: 18px;
+  }
+  .of-stay {
+    gap: 10px;
+    padding: 14px;
+  }
+  .of-stay b {
+    font-size: 1.2rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .of-grid .of-card {
+    animation: of-in 0.45s var(--ease-out) backwards;
+    animation-delay: calc(var(--i) * 35ms);
+  }
+  @keyframes of-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+}

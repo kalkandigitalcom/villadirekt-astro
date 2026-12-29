@@ -12,6 +12,7 @@ import { VillaScene } from "../features/villas/villa-scene.tsx";
 import { del, errorMessage, get, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { useAction } from "../lib/mutation.ts";
+import { telHref, waNumber } from "../lib/phone.ts";
 import { searchKey } from "../lib/search.ts";
 import "../villas.css";
 import "../regions.css";
@@ -30,10 +31,6 @@ const LACKS: { key: Lack; label: string; test: (o: OwnerRow) => boolean }[] = [
   { key: "iban", label: "IBAN yok", test: (o) => !o.iban },
 ];
 const fullName = (o: OwnerRow) => `${o.firstName ?? ""} ${o.lastName ?? ""}`.trim() || "Adsız";
-const digits = (phone: string) => phone.replace(/[^\d+]/g, "");
-/** WhatsApp yalnız ülke kodlu numarada (kodsuz numara yanlış kişiye gidebilir). */
-const waNumber = (phone: string) =>
-  /^(\+|00)/.test(phone.trim()) ? phone.replace(/^\s*00|\D/g, "") : "";
 
 /** Mülk sahipleri. IBAN şifreli saklanır; listede maskeli, kopyalama ve düzenlemede açık (görüntüleme denetlenir). */
 function OwnersPage() {
@@ -203,7 +200,7 @@ function OwnerCard({
       {o.phone || o.email ? (
         <nav className="vl-actions vl-quick ow-quick" aria-label={`${name} iletişim`}>
           {o.phone ? (
-            <a href={`tel:${digits(o.phone)}`} className="is-call">
+            <a href={telHref(o.phone)} className="is-call">
               <Icon name="phone" /> Ara
             </a>
           ) : null}

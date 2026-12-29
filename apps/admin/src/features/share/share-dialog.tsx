@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Icon } from "../../components/icon.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Button, Modal, TextAreaField, TextField } from "../../components/ui.tsx";
-import { post } from "../../lib/api.ts";
+import { patch, post } from "../../lib/api.ts";
+import { useCan } from "../../lib/auth.ts";
 import { formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/mutation.ts";
 import { useEnabledLocales } from "../content/locale-editor.tsx";
@@ -19,6 +20,17 @@ const LIVES: { value: Life; label: string }[] = [
 ];
 const languageName = (l: string) => new Intl.DisplayNames(["tr"], { type: "language" }).of(l) ?? l;
 
+/** Liste bir teklif talebi için hazırlanıyorsa. */
+export interface ShareCustomer {
+  offerId: string;
+  /** Talep hâlâ bekliyor: gönderince "İletişime geçildi" yapılabilir. */
+  pending: boolean;
+  title: string;
+  locale: string | null;
+  /** Ülke kodlu numara; yoksa boş (WhatsApp kişi seçtirir). */
+  whatsapp: string;
+}
+
 interface Created {
   url: string | null;
   path: string;
@@ -32,21 +44,26 @@ export function ShareDialog({
   villaIds,
   stay,
   guests,
+  customer,
   onClose,
   onDone,
 }: {
   villaIds: string[];
   stay: { checkIn: string; checkOut: string } | null;
   guests: number | null;
+  customer?: ShareCustomer | undefined;
   onClose: () => void;
   onDone: () => void;
 }) {
   const toast = useToast();
   const { locales, defaultLocale } = useEnabledLocales();
-  const [title, setTitle] = useState("");
+  const can = useCan();
+  const [title, setTitle] = useState(customer?.title ?? "");
   const [note, setNote] = useState("");
   const [life, setLife] = useState<Life>("24h");
   const [locale, setLocale] = useState<string | null>(null);
+  const wanted = locale ?? customer?.locale;
+  const chosen = wanted && locales.includes(wanted) ? wanted : defaultLocale;
   const [made, setMade] = useState<Created | null>(null);
   const save = useAction(
     () =>
@@ -58,9 +75,17 @@ export function ShareDialog({
         checkIn: stay?.checkIn ?? null,
         checkOut: stay?.checkOut ?? null,
         guests,
-        locale: locale ?? defaultLocale,
+        locale: chosen,
       }),
     { invalidate: [["shared-lists"]], onSuccess: setMade },
+  );
+  const answered = useAction(
+    () => patch(`/inquiries/offers/${customer?.offerId}`, { status: "contacted" }),
+    {
+      success: "Talep “İletişime geçildi” oldu.",
+      invalidate: [["inquiries"], ["dashboard"], ["notifications"]],
+      onSuccess: onDone,
+    },
   );
   if (made) {
     const url = made.url ?? made.path;
@@ -70,7 +95,22 @@ export function ShareDialog({
         open
         title="Bağlantı hazır"
         onClose={onDone}
-        footer={<Button onClick={onDone}>Bitti</Button>}
+        footer={
+          customer?.pending && can("inquiries.update") ? (
+            <>
+              <Button onClick={onDone}>Kapat</Button>
+              <Button
+                variant="primary"
+                busy={answered.isPending}
+                onClick={() => answered.mutate(undefined)}
+              >
+                Gönderdim, iletişime geçildi yap
+              </Button>
+            </>
+          ) : (
+            <Button onClick={onDone}>Bitti</Button>
+          )
+        }
       >
         <div className="stack sh-made">
           <p>
@@ -107,7 +147,7 @@ export function ShareDialog({
           </div>
           <a
             className="sh-wa"
-            href={`https://wa.me/?text=${encodeURIComponent([title.trim(), url].filter(Boolean).join("\n"))}`}
+            href={`https://wa.me/${customer?.whatsapp ?? ""}?text=${encodeURIComponent([title.trim(), url].filter(Boolean).join("\n"))}`}
             target="_blank"
             rel="noopener"
           >
@@ -167,7 +207,7 @@ export function ShareDialog({
           <Pills
             label="Müşterinin dili"
             options={locales.map((l) => ({ value: l, label: languageName(l) }))}
-            value={locale ?? defaultLocale}
+            value={chosen}
             onChange={setLocale}
           />
         ) : null}

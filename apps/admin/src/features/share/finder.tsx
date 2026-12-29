@@ -11,7 +11,7 @@ import { formatMoneyShort, todayIso } from "../../lib/format.ts";
 import { flattenRegions, nameOf, useCatalog, useRegions } from "../villas/hooks.ts";
 import { VillaScene } from "../villas/villa-scene.tsx";
 import { MultiPick } from "./multi-pick.tsx";
-import { ShareDialog } from "./share-dialog.tsx";
+import { ShareDialog, type ShareCustomer } from "./share-dialog.tsx";
 
 export interface FoundVilla {
   id: string;
@@ -55,11 +55,23 @@ export const villaName = (v: Pick<FoundVilla, "realTitle" | "title">) =>
  * Müşteriye villa bulma: tarih ve isteklere uyan villalar (sitedeki aramayla aynı kurallar), kartlardan seçim,
  * seçilenlerin tek bağlantıyla paylaşılması. Seçim, süzgeç ya da sayfa değişince korunur.
  */
-export function VillaFinder({ canShare }: { canShare: boolean }) {
+export function VillaFinder({
+  canShare,
+  start,
+  wishes = [],
+  customer,
+}: {
+  canShare: boolean;
+  /** Teklif talebinden gelen hazır süzgeçler. */
+  start?: Partial<typeof EMPTY>;
+  /** Müşterinin tip ve özellik istekleri: basılınca süzer. */
+  wishes?: { id: string | null; label: string; kind: "types" | "features" }[];
+  customer?: ShareCustomer;
+}) {
   const regions = useRegions();
   const types = useCatalog("villa-types");
   const features = useCatalog("features");
-  const [f, setF] = useState(EMPTY);
+  const [f, setF] = useState({ ...EMPTY, ...start });
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -198,6 +210,33 @@ export function VillaFinder({ canShare }: { canShare: boolean }) {
           ]}
         />
       </div>
+      {wishes.length ? (
+        <div className="sh-wishes" role="group" aria-label="Müşterinin istekleri">
+          <span>İstekleri, süzmek için basın:</span>
+          {wishes.map(({ id, label, kind }) =>
+            id ? (
+              <button
+                key={kind + id}
+                type="button"
+                aria-pressed={f[kind].includes(id)}
+                onClick={() =>
+                  up({
+                    [kind]: f[kind].includes(id)
+                      ? f[kind].filter((x) => x !== id)
+                      : [...f[kind], id],
+                  })
+                }
+              >
+                {label}
+              </button>
+            ) : (
+              <span key={kind + label} className="is-lost" title="Katalogda bu adla kayıt yok">
+                {label}
+              </span>
+            ),
+          )}
+        </div>
+      ) : null}
       {dated ? (
         <Checkbox
           label="Birkaç gün oynatınca boş olanları da göster (3 gün önce veya sonra)"
@@ -310,6 +349,7 @@ export function VillaFinder({ canShare }: { canShare: boolean }) {
           villaIds={picked}
           stay={dated ? { checkIn: f.checkIn, checkOut: f.checkOut } : null}
           guests={f.guests ? Number(f.guests) : null}
+          customer={customer}
           onClose={() => setSharing(false)}
           onDone={() => {
             setSharing(false);
