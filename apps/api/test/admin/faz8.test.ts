@@ -575,6 +575,34 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       ]);
       expect(site.menu[1]!.href).toBe("/tr/blog");
 
+      // Panel: sitede görünen menü kimlikleriyle gelir (taslak hedefli alt öğe yok); siteye kimlik gitmez.
+      type Shown = { id: string; children: { id: string }[] };
+      const shown = async () =>
+        (
+          await json<{ site: { locale: string; items: Shown[] }[] }>(await root.client.get("/menu"))
+        ).site.find((x) => x.locale === "tr")!.items;
+      expect((await shown()).map((x) => x.id)).toEqual((await tree()).map((x) => x.id));
+      expect((await shown())[0]!.children.map((x) => x.id)).toEqual([child.id]);
+      expect(site.menu[0]).not.toHaveProperty("id");
+      const hide = (who: typeof root, isActive: boolean) =>
+        who.client.post(`/menu/${child.id}/publish`, { isActive });
+      expect((await hide(editor, false)).status).toBe(403);
+      await expectStatus(await hide(root, false), 200);
+      expect((await shown())[0]!.children).toEqual([]);
+      await expectStatus(await hide(root, true), 200);
+      // Başka yere taşınan öğe orada sona gelir.
+      const move = (parentId: string | null) =>
+        root.client.put(`/menu/${child.id}`, {
+          parentId,
+          sourceType: "page",
+          sourceId: page.id,
+          translations: [{ locale: "tr", name: "İletişim" }],
+        });
+      await expectStatus(await move(null), 200);
+      expect((await tree()).map((x) => x.id).at(-1)).toBe(child.id);
+      await expectStatus(await move(top.id), 200);
+      expect((await tree())[0]!.children.map((x) => x.id).at(-1)).toBe(child.id);
+
       const roots = await tree();
       expect(
         (await root.client.put("/menu/order", { parentId: null, ids: [roots[1]!.id] })).status,

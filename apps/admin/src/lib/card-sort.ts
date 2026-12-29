@@ -24,6 +24,7 @@ export function useCardSort(ids: string[], onReorder: ((ids: string[]) => void) 
     props: (id: string, index: number) => ({
       draggable: enabled,
       onDragStart: (e: DragEvent) => {
+        e.stopPropagation(); // iç içe listelerde yalnız tutulan kart taşınır
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData(DRAG_TYPE, id);
         setDragId(id);

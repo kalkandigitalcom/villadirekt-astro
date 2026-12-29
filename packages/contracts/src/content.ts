@@ -197,6 +197,8 @@ export const MenuItemSaveSchema = z
       ctx.addIssue({ code: "custom", path: ["sourceId"], message: "Kaynak seçilmeli" });
   });
 
+export const MenuPublishSchema = z.object({ isActive: z.boolean() });
+
 export const MenuOrderSchema = z.object({
   parentId: uuid.nullable(),
   ids: z.array(uuid).min(1).max(200),

@@ -1,4 +1,4 @@
-import { MenuItemSaveSchema, MenuOrderSchema } from "@villa/contracts";
+import { MenuItemSaveSchema, MenuOrderSchema, MenuPublishSchema } from "@villa/contracts";
 import {
   blogCategories,
   blogCategoryTranslations,
@@ -19,6 +19,7 @@ import type { AdminServices, AppEnv } from "../http/context.ts";
 import { single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, uuidParam } from "../http/validate.ts";
+import { resolveMenu } from "../public/content.ts";
 import { assertTranslationLocales, localeSettings } from "./content.ts";
 import { access, AdminRouter } from "./router.ts";
 
@@ -156,7 +157,8 @@ async function menuTree(db: AdminServices["db"]) {
       parentId: r.parentId,
       sourceType: r.sourceType,
       sourceId: r.sourceId,
-      sourceTitle: await sourceTitle(db, r, defaultLocale),
+      // Panel Türkçedir: bağlı kayıt varsa Türkçe adıyla gösterilir.
+      sourceTitle: (await sourceTitle(db, r, "tr")) ?? (await sourceTitle(db, r, defaultLocale)),
       href: r.href,
       isActive: r.isActive,
       sortOrder: r.sortOrder,
@@ -180,9 +182,17 @@ function requirePublishIfChanged(c: Context<AppEnv>, before: boolean, after: boo
 export function menuRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/menu");
 
-  r.on("GET", "/", access.permission("content.view"), async (c) =>
-    c.json({ items: await menuTree(c.get("services").db) }),
-  );
+  r.on("GET", "/", access.permission("content.view"), async (c) => {
+    const { db } = c.get("services");
+    const { enabled } = await localeSettings(db);
+    return c.json({
+      items: await menuTree(db),
+      /** Her açık dilde sitede görünen menü (yayında olmayan hedefler ayıklanmış). */
+      site: await Promise.all(
+        enabled.map(async (locale) => ({ locale, items: await resolveMenu({ db }, locale) })),
+      ),
+    });
+  });
 
   const save = async (c: Context<AppEnv>, id: string | null) => {
     const { db, redis } = c.get("services");
@@ -209,14 +219,25 @@ export function menuRoutes(): AdminRouter {
         isActive: input.isActive,
       };
       let itemId = id;
-      if (itemId) await tx.update(menuItems).set(values).where(eq(menuItems.id, itemId));
+      // Yeni öğe ve başka başlığın altına taşınan öğe, yeni yerinin sonuna gelir.
+      const moved = before !== undefined && before.parentId !== input.parentId;
+      const [next] =
+        !before || moved
+          ? await tx
+              .select({ n: sql<number>`coalesce(max(${menuItems.sortOrder}) + 1, 0)::int` })
+              .from(menuItems)
+              .where(
+                input.parentId
+                  ? eq(menuItems.parentId, input.parentId)
+                  : isNull(menuItems.parentId),
+              )
+          : [];
+      if (itemId)
+        await tx
+          .update(menuItems)
+          .set({ ...values, ...(moved ? { sortOrder: next?.n ?? 0 } : {}) })
+          .where(eq(menuItems.id, itemId));
       else {
-        const [next] = await tx
-          .select({ n: sql<number>`coalesce(max(${menuItems.sortOrder}) + 1, 0)::int` })
-          .from(menuItems)
-          .where(
-            input.parentId ? eq(menuItems.parentId, input.parentId) : isNull(menuItems.parentId),
-          );
         itemId = single(
           await tx
             .insert(menuItems)
@@ -288,6 +309,30 @@ export function menuRoutes(): AdminRouter {
     });
     await bumpCache(redis, "content");
     return c.json({ items: await menuTree(db) });
+  });
+
+  /** Listeden tek dokunuşla gösterme / gizleme. */
+  r.on("POST", "/:id/publish", access.permission("content.publish"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const { isActive } = await parseBody(c, MenuPublishSchema);
+    await withActor(db, auth.userId, async (tx) => {
+      const [before] = await tx.select().from(menuItems).where(eq(menuItems.id, id)).for("update");
+      if (!before) throw new AppError("NOT_FOUND", "Menü öğesi bulunamadı.");
+      if (before.isActive === isActive) return;
+      await tx.update(menuItems).set({ isActive }).where(eq(menuItems.id, id));
+      await audit(tx, c, {
+        action: "menu.update",
+        actorId: auth.userId,
+        entityType: "menu_items",
+        entityId: id,
+        before: { isActive: before.isActive },
+        after: { isActive },
+      });
+    });
+    await bumpCache(redis, "content");
+    return c.json({ ok: true });
   });
 
   r.on("POST", "/", access.permission("content.create"), (c) => save(c, null));

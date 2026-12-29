@@ -562,7 +562,8 @@ async function homepageReviews(services: Services, locale: string) {
 
 /* ───────────── Menü ───────────── */
 
-async function resolveMenu(services: Services, locale: string) {
+/** Sitede gerçekten görünen menü. `id` yalnız panel içindir (hangi öğe neden görünmüyor); siteye gitmez. */
+export async function resolveMenu(services: Pick<Services, "db">, locale: string) {
   const { db } = services;
   const rows = await db
     .select({
@@ -680,12 +681,14 @@ async function resolveMenu(services: Services, locale: string) {
   return resolved
     .filter((r) => r.parentId === null)
     .map((root) => ({
+      id: root.id,
       name: root.name,
       href: root.target?.href ?? null,
       external: root.target?.external ?? false,
       children: resolved
         .filter((ch) => ch.parentId === root.id && ch.target)
         .map((ch) => ({
+          id: ch.id,
           name: ch.name,
           href: ch.target?.href ?? "",
           external: ch.target?.external ?? false,
@@ -790,7 +793,10 @@ export function registerPublicContent(app: Hono<AppEnv>) {
               gtmId: s.gtmContainerId && GTM_ID.test(s.gtmContainerId) ? s.gtmContainerId : null,
               ...cleanTracking(s.tracking),
             },
-            menu: await resolveMenu(services, locale),
+            menu: (await resolveMenu(services, locale)).map(({ id: _, children, ...m }) => ({
+              ...m,
+              children: children.map(({ id: _id, ...ch }) => ch),
+            })),
             // Görüntüleme para birimi seçici (TL'den çeviri; 1 birim = kaç TL). Önbellek süresi kadar gecikebilir.
             rates: await publicRates(services),
             /** Ana görüntüleme para birimi (sayfalar bunda açılır; kuru yoksa site TL gösterir). */

@@ -210,11 +210,17 @@ describe("içerik düzenleyici", () => {
 });
 
 describe("menü", () => {
-  it("kaynak türü çipi ve sitede görünüm önizlemesi (pasif öğe önizlemede yok)", async () => {
-    mockApi({
+  it("sitedeki menü önizlenir; açık olduğu hâlde görünmeyen öğe nedenini söyler; gizleme geri alınır", async () => {
+    const calls = mockApi({
       "GET /me": { body: me() },
+      ...locales,
+      "POST /menu/*/publish": { body: { ok: true } },
       "GET /menu": {
         body: {
+          site: [
+            { locale: "tr", items: [{ id: "m1", name: "Biz", children: [] }] },
+            { locale: "en", items: [] },
+          ],
           items: [
             {
               id: "m1",
@@ -252,8 +258,56 @@ describe("menü", () => {
     const preview = await screen.findByLabelText("Site menüsü önizlemesi");
     expect(within(preview).getAllByText("Biz").length).toBeGreaterThan(0);
     expect(within(preview).queryByText("Kampanya")).toBeNull();
-    expect(screen.getByText("Sayfa")).toBeTruthy();
-    expect(screen.getByText("Bağlantı")).toBeTruthy();
-    expect(screen.getByText("https://x.test")).toBeTruthy();
+    expect(screen.getByText("Yazı sayfası: Hakkımızda")).toBeTruthy();
+    expect(screen.getByText("Bağlantı: https://x.test")).toBeTruthy();
+    // m1 İngilizce adı olduğu hâlde orada yok; m2 zaten gizli, uyarı gerekmez.
+    expect(screen.getAllByText(/sitede görünmüyor/).map((x) => x.textContent)).toEqual([
+      "İngilizce sitede görünmüyor: bağlı olduğu kayıt yayında değil veya bu dilde yazılmamış.",
+    ]);
+    fireEvent.click(within(preview).getByRole("button", { name: "İngilizce" }));
+    expect(within(preview).getByText("Bu dilde görünen başlık yok.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Açık" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Geri al" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").map((c) => [c.path, c.body])).toEqual([
+        ["/menu/m1/publish", { isActive: false }],
+        ["/menu/m1/publish", { isActive: true }],
+      ]),
+    );
+  });
+
+  it("yeni başlık: hazır ekran seçilince adlar dolar, adres dil öneksiz gider", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me() },
+      ...locales,
+      "GET /menu": { body: { items: [], site: [] } },
+      "GET /pages": { body: { items: [], total: 0 } },
+      "GET /regions": { body: [] },
+      "GET /villa-types": { body: [] },
+      "GET /blog/categories": { body: { items: [] } },
+      "POST /menu": { status: 201, body: { items: [] } },
+    });
+    renderAt("/icerik/menu");
+    fireEvent.click(await screen.findByRole("button", { name: "Başlık ekle" }));
+    const save = (await screen.findByRole("button", { name: "Kaydet" })) as HTMLButtonElement;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText("Hazır ekran"), { target: { value: "contact" } });
+    fireEvent.change(screen.getByLabelText(/İngilizce/), { target: { value: "Write to us" } });
+    // Başka ekran seçilince yalnız elle değiştirilmeyen ad yenilenir.
+    fireEvent.change(screen.getByLabelText("Hazır ekran"), { target: { value: "offer_request" } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+        parentId: null,
+        sourceType: "custom",
+        sourceId: null,
+        href: "/teklif-al",
+        isActive: true,
+        translations: [
+          { locale: "tr", name: "Teklif al" },
+          { locale: "en", name: "Write to us" },
+        ],
+      }),
+    );
   });
 });

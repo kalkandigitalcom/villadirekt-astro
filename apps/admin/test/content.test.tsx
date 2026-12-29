@@ -191,15 +191,14 @@ describe("menü", () => {
         ids: ["m2", "m1"],
       }),
     );
-    expect(screen.getByText("Pasif")).toBeTruthy();
-    expect(screen.getByText("TR yalnız")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Göster" })).toBeTruthy();
   });
 
   it("Görüntüleyici: düzenleme/silme/ekleme yok", async () => {
     mockApi({ "GET /me": { body: me(["content.view"]) }, "GET /menu": { body: tree } });
     renderAt("/icerik/menu");
-    await screen.findByText("Pasif");
-    expect(screen.queryByRole("button", { name: /Öğe ekle|Düzenle|Sil|Aşağı taşı/ })).toBeNull();
+    await screen.findByText("Gizli");
+    expect(screen.queryByRole("button", { name: /ekle|Düzenle|Sil|Aşağı taşı|Göster/ })).toBeNull();
   });
 });
 
