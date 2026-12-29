@@ -110,6 +110,8 @@ export const FaqSaveSchema = z.object({
   translations: z.array(FaqTranslationInput).min(1).max(10),
 });
 
+export const FaqPublishSchema = z.object({ isActive: z.boolean() });
+
 export const FaqOrderSchema = z.object({
   ids: z.array(uuid).min(1).max(FAQ_MAX),
 });

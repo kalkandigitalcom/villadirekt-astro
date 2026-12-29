@@ -39,14 +39,14 @@ describe("SSS ekranı", () => {
     });
     renderAt("/icerik/sss");
     expect(await screen.findByText("Soru 1?")).toBeTruthy();
-    const items = screen.getAllByRole("listitem").filter((li) => li.className.includes("faq-row"));
+    const items = screen.getAllByRole("listitem").filter((li) => li.className.includes("fq-row"));
     expect(items.map((li) => within(li).getByText(/^Soru \d\?$/).textContent)).toEqual([
       "Soru 1?",
       "Soru 2?",
       "Soru 3?",
     ]);
-    expect(within(items[1]!).getByText("Taslak")).toBeTruthy();
-    expect(within(items[1]!).getByText("EN çevirisi yok")).toBeTruthy();
+    expect(within(items[1]!).getByRole("button", { name: "Yayına al" })).toBeTruthy();
+    expect(within(items[1]!).getByText("İngilizce yok")).toBeTruthy();
     expect(
       (within(items[0]!).getByRole("button", { name: "Yukarı taşı" }) as HTMLButtonElement)
         .disabled,
@@ -58,6 +58,35 @@ describe("SSS ekranı", () => {
     });
   });
 
+  it("listeden yayına alınır, geri alınır; arama cevapta da bulur ve sıralamayı kapatır; silme onay ister", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me() },
+      ...locales,
+      "GET /faqs": { body: { max: 100, items: [row(1), row(2, { isActive: false })] } },
+      "POST /faqs/*/publish": { body: { ok: true } },
+      "DELETE /faqs/*": { status: 204, body: null },
+    });
+    renderAt("/icerik/sss");
+    fireEvent.click(await screen.findByRole("button", { name: "Yayına al" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")).toMatchObject({
+        path: `/faqs/${row(2).id}/publish`,
+        body: { isActive: true },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Geri al" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ isActive: false }),
+    );
+    fireEvent.change(screen.getByLabelText("Ara"), { target: { value: "cevap 2" } });
+    await waitFor(() => expect(screen.queryByText("Soru 1?")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Aşağı taşı" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sil" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Kalıcı olarak sil" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+  });
+
   it("Görüntüleyici: ekleme, düzenleme, sıralama ve silme yok; boş liste açıklaması", async () => {
     mockApi({
       "GET /me": { body: me(["content.view"]) },
@@ -66,7 +95,7 @@ describe("SSS ekranı", () => {
     });
     renderAt("/icerik/sss");
     expect(await screen.findByText("Soru 1?")).toBeTruthy();
-    for (const name of ["Yeni soru", "Düzenle", "Sil", "Aşağı taşı"])
+    for (const name of ["Yeni soru", "Düzenle", "Sil", "Aşağı taşı", "Yayında"])
       expect(screen.queryByRole("button", { name })).toBeNull();
 
     mockApi({
@@ -87,7 +116,7 @@ describe("SSS ekranı", () => {
     });
     renderAt("/icerik/sss");
     fireEvent.click(await screen.findByRole("button", { name: "Yeni soru" }));
-    const box = (await screen.findByLabelText("Yayında (sitede görünür)")) as HTMLInputElement;
+    const box = (await screen.findByLabelText("Yayında")) as HTMLInputElement;
     expect(box.checked).toBe(false);
     expect(box.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(/^Soru/), { target: { value: "Giriş saati?" } });

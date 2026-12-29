@@ -122,6 +122,16 @@ describe.skipIf(!hasInfra)("SSS — yönetim ve site", () => {
     ).toBe(409);
     expect((await editor.client.put(`/faqs/${created.id}`, body("Kapat", false))).status).toBe(403);
     expect((await editor.client.delete(`/faqs/${created.id}`)).status).toBe(403);
+    // Listeden yayın anahtarı: aynı yetki ister, siteye hemen yansır.
+    const toggle = (who: typeof root, isActive: boolean) =>
+      who.client.post(`/faqs/${created.id}/publish`, { isActive });
+    const onSite = async () => (await pubHome()).faqs.some((f) => f.question.includes("(güncel)"));
+    expect((await toggle(editor, false)).status).toBe(403);
+    expect(await onSite()).toBe(true);
+    await expectStatus(await toggle(root, false), 200);
+    expect(await onSite()).toBe(false);
+    await expectStatus(await toggle(root, true), 200);
+    expect(await onSite()).toBe(true);
     await expectStatus(await root.client.put(`/faqs/${created.id}`, body("Kapat", false)), 200);
     expect((await pubHome()).faqs.map((f) => f.question)).not.toContain("Kapat");
     await expectStatus(await root.client.delete(`/faqs/${created.id}`), 204);

@@ -18,6 +18,8 @@ export interface LocaleField {
   kind: "text" | "textarea" | "rich";
   required?: boolean;
   hint?: string;
+  /** Uzun metin alanının satır sayısı. */
+  rows?: number;
   maxLength?: number;
 }
 export interface LocaleView {
@@ -141,7 +143,7 @@ export function LocaleEditor({
         {f.kind === "textarea" ? (
           <TextAreaField
             label={f.label}
-            rows={3}
+            rows={f.rows ?? 3}
             maxLength={f.maxLength}
             value={v[f.key] ?? ""}
             hint={f.hint}

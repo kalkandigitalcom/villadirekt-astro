@@ -1,4 +1,4 @@
-import { FAQ_MAX, FaqOrderSchema, FaqSaveSchema } from "@villa/contracts";
+import { FAQ_MAX, FaqOrderSchema, FaqPublishSchema, FaqSaveSchema } from "@villa/contracts";
 import { faqTranslations, faqs } from "@villa/db/schema";
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { Context } from "hono";
@@ -49,6 +49,7 @@ export function faqRoutes(): AdminRouter {
   r.on("GET", "/", access.permission("content.view"), async (c) => {
     const { db } = c.get("services");
     const { defaultLocale } = await localeSettings(db);
+    // Panel Türkçedir: soru varsa Türkçesiyle, yoksa sitenin ana diliyle gösterilir.
     const items = await db
       .select({
         id: faqs.id,
@@ -56,9 +57,11 @@ export function faqRoutes(): AdminRouter {
         sortOrder: faqs.sortOrder,
         updatedAt: faqs.updatedAt,
         question: sql<string | null>`(SELECT coalesce(
+          (SELECT t.question FROM faq_translations t WHERE t.faq_id = ${faqs.id} AND t.locale = 'tr'),
           (SELECT t.question FROM faq_translations t WHERE t.faq_id = ${faqs.id} AND t.locale = ${defaultLocale}),
           (SELECT t.question FROM faq_translations t WHERE t.faq_id = ${faqs.id} ORDER BY t.locale LIMIT 1)))`,
         answer: sql<string | null>`(SELECT coalesce(
+          (SELECT t.answer FROM faq_translations t WHERE t.faq_id = ${faqs.id} AND t.locale = 'tr'),
           (SELECT t.answer FROM faq_translations t WHERE t.faq_id = ${faqs.id} AND t.locale = ${defaultLocale}),
           (SELECT t.answer FROM faq_translations t WHERE t.faq_id = ${faqs.id} ORDER BY t.locale LIMIT 1)))`,
         locales: sql<
@@ -178,6 +181,33 @@ export function faqRoutes(): AdminRouter {
         actorId: auth.userId,
         entityType: "faqs",
         after: { ids },
+      });
+    });
+    await bumpCache(redis, "content");
+    return c.json({ ok: true });
+  });
+
+  /** Listeden tek dokunuşla yayına alma / yayından kaldırma. */
+  r.on("POST", "/:id/publish", access.permission("content.publish"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const { isActive } = await parseBody(c, FaqPublishSchema);
+    await withActor(db, auth.userId, async (tx) => {
+      const [before] = await tx.select().from(faqs).where(eq(faqs.id, id)).for("update");
+      if (!before) throw new AppError("NOT_FOUND", "Soru bulunamadı.");
+      if (before.isActive === isActive) return;
+      await tx
+        .update(faqs)
+        .set({ isActive, updatedAt: sql`now()` })
+        .where(eq(faqs.id, id));
+      await audit(tx, c, {
+        action: isActive ? "faq.publish" : "faq.unpublish",
+        actorId: auth.userId,
+        entityType: "faqs",
+        entityId: id,
+        before: { isActive: before.isActive },
+        after: { isActive },
       });
     });
     await bumpCache(redis, "content");

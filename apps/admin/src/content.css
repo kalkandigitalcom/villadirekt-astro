@@ -543,3 +543,183 @@
     transition: none;
   }
 }
+
+/* ── Sık sorulan sorular ── */
+.fq {
+  --ct: var(--kd-blue-text);
+}
+.fq-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fq-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: start;
+  padding: 16px 18px;
+  border-radius: 24px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.fq-row[draggable="true"] {
+  cursor: grab;
+}
+.fq-row.is-dragging {
+  opacity: 0.4;
+}
+.fq-row.is-over {
+  box-shadow: inset 0 0 0 3px var(--kd-blue);
+}
+.fq-pos {
+  display: grid;
+  justify-items: center;
+  min-width: 34px;
+}
+.fq-pos b {
+  color: var(--kd-blue-text);
+  font: 700 1.35rem / 1.3 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.fq-pos button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 28px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--kd-text);
+  background: none;
+  cursor: pointer;
+}
+.fq-pos button:hover:not(:disabled) {
+  background: var(--kd-tint-info);
+}
+.fq-pos button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.fq-main {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 6px;
+}
+.fq-q {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  color: var(--kd-text);
+  background: none;
+  font: 650 1.12rem / 1.35 var(--font-display);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.fq-q svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--kd-muted);
+  transition: rotate 0.3s var(--ease-out);
+}
+.is-open .fq-q svg {
+  rotate: 180deg;
+}
+.fq-q:hover {
+  color: var(--kd-blue-text);
+}
+.fq-a {
+  display: -webkit-box;
+  max-width: 78ch;
+  margin: 0;
+  overflow: hidden;
+  color: var(--kd-muted);
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.is-open .fq-a {
+  display: block;
+  color: var(--kd-text);
+}
+.fq-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+.fq-actions > * {
+  --act: var(--kd-blue-text);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 14px;
+  color: color-mix(in srgb, var(--act) 60%, var(--kd-text));
+  background: color-mix(in srgb, var(--act) 16%, transparent);
+  font: 600 0.9rem / 1 var(--font-body);
+}
+.fq-actions button {
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.fq-actions button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--act) 30%, transparent);
+}
+.fq-actions button:active {
+  transform: scale(0.96);
+}
+.fq-actions .is-live {
+  --act: var(--kd-ok);
+}
+.fq-actions .is-draft {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.fq-actions .is-draft:hover:not(:disabled) {
+  background: var(--kd-accent-bg-2);
+}
+.fq-actions .is-edit {
+  --act: var(--kd-orange);
+}
+.fq-actions .is-del {
+  --act: var(--kd-danger);
+
+  padding: 0 13px;
+}
+.fq-pos button:focus-visible,
+.fq-q:focus-visible,
+.fq-actions button:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.fq-live {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--kd-raise);
+}
+@media (max-width: 900px) {
+  .fq-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  .fq-actions {
+    grid-column: 1 / -1;
+  }
+  .fq-actions > :not(.is-del) {
+    flex: 1;
+  }
+}
