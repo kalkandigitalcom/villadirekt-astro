@@ -1,40 +1,44 @@
 import type { Role, UserDetail } from "@villa/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { DateTimeField } from "../components/date-picker.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import {
-  Badge,
-  Button,
-  Card,
-  Checkbox,
-  KeyValue,
-  Modal,
-  SelectField,
-  TextAreaField,
-  TextField,
-} from "../components/ui.tsx";
-import { initials } from "../features/inquiries.tsx";
-import { InviteCard } from "../features/users/invite.tsx";
+import { Button, Modal, SelectField, TextAreaField, TextField } from "../components/ui.tsx";
+import { InviteBox } from "../features/users/invite.tsx";
+import { moduleName, PermGroups, permissionName } from "../features/users/permissions.tsx";
+import { RolePicker, useRoles } from "../features/users/role-picker.tsx";
+import { lastLogin, STATE, stateOf, UserAvatar } from "../features/users/state.tsx";
 import { del, get, patch, post, put } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
 import { Icon } from "../components/icon.tsx";
+import "../users.css";
 
 export const Route = createFileRoute("/_app/kullanicilar/$id")({
   component: guarded(["users.view"], UserPage),
 });
 
-interface PermissionDef {
-  key: string;
-  module: string;
-  description: string;
-  critical: boolean;
-}
+/** Onay isteyen işlemler: ne olacağı söylenir, geri dönüşü olan da olmayan da. */
+const ASK = {
+  deactivate: {
+    title: "Hesap kapatılsın mı?",
+    text: "Bu kişi panele giremez ve açık oturumları hemen kapanır. İstediğinizde yeniden açabilirsiniz.",
+    label: "Hesabı kapat",
+  },
+  mfa: {
+    title: "Giriş koruması sıfırlansın mı?",
+    text: "Telefonundaki kod uygulaması artık çalışmaz ve oturumları kapanır. Bir sonraki girişinde korumayı yeniden kurar. Telefonunu değiştiren veya kaybeden kişi için kullanın.",
+    label: "Sıfırla",
+  },
+  revoke: {
+    title: "Bütün oturumlar kapatılsın mı?",
+    text: "Bu kişi açık olduğu her cihazda panelden çıkar, yeniden giriş yapması gerekir.",
+    label: "Oturumları kapat",
+  },
+} as const;
 
 /**
  * Kullanıcı yönetimi. Yetki yükseltme, kendi yetkisini değiştirme ve Super Admin koruması API + veritabanında
@@ -45,276 +49,247 @@ function UserPage() {
   const can = useCan();
   const me = useMe();
   const q = useQuery({ queryKey: ["user", id], queryFn: () => get<UserDetail>(`/users/${id}`) });
-  const roles = useQuery({
-    queryKey: ["roles"],
-    queryFn: () => get<Role[]>("/roles"),
-    enabled: can("users.assign_roles"),
-  });
+  const roles = useRoles(can("users.assign_roles"));
   const [dialog, setDialog] = useState<"roles" | "edit" | "override" | null>(null);
-  const inv = [["user", id], ["users"]];
-  const deactivate = useUserAction(
-    id,
-    "/deactivate",
-    "Kullanıcı pasife alındı; oturumları kapatıldı.",
-  );
-  const activate = useUserAction(id, "/activate", "Kullanıcı aktifleştirildi.");
-  const reset = useUserAction(id, "/password-reset", "Şifre sıfırlama bağlantısı gönderildi.");
-  const mfa = useUserAction(id, "/mfa-reset", "2FA sıfırlandı; oturumlar kapatıldı.");
-  const revoke = useUserAction(id, "/sessions/revoke", "Tüm oturumlar kapatıldı.");
+  const [ask, setAsk] = useState<keyof typeof ASK | null>(null);
+  const done = () => setAsk(null);
+  const deactivate = useUserAction(id, "/deactivate", "Hesap kapatıldı.", done);
+  const activate = useUserAction(id, "/activate", "Hesap yeniden açıldı.");
+  const reset = useUserAction(id, "/password-reset", "Şifre sıfırlama e-postası gönderiliyor.");
+  const mfa = useUserAction(id, "/mfa-reset", "Giriş koruması sıfırlandı.", done);
+  const revoke = useUserAction(id, "/sessions/revoke", "Bütün oturumlar kapatıldı.", done);
   const removeOverride = useAction((p: string) => del(`/users/${id}/overrides/${p}`), {
-    success: "Özel izin kaldırıldı.",
-    invalidate: inv,
+    success: "Kişiye özel izin kaldırıldı.",
+    invalidate: [["user", id], ["users"]],
   });
   const self = me.data?.user.id === id;
+  const asked = { deactivate, mfa, revoke };
   return (
     <RequirePermission perms={["users.view"]}>
       <QueryView query={q}>
-        {(u) => (
-          <div className="stack">
-            <PageHeader
-              title={
-                <span className="user-title">
-                  <span className={`avatar avatar-lg ${u.isActive ? "" : "is-off"}`} aria-hidden>
-                    {initials(u.fullName)}
-                  </span>
-                  <span className="row">
-                    {u.fullName} {u.isSuperAdmin ? <Badge tone="info">Super Admin</Badge> : null}{" "}
-                    {!u.isActive ? <Badge>Pasif</Badge> : null}
-                  </span>
-                </span>
-              }
-              subtitle={u.email}
-              back={{ to: "/kullanicilar", label: "Kullanıcılar" }}
-              actions={
-                self ? (
-                  <span className="muted">Kendi hesabınızı profil sayfasından yönetin.</span>
+        {(u) => {
+          const state = stateOf(u);
+          const secure = !self && !u.invitationPending && can("users.reset_credentials");
+          return (
+            <div className="us us-page">
+              <PageHeader title="Kullanıcı" back={{ to: "/kullanicilar", label: "Kullanıcılar" }} />
+              <section className={`us-hero is-${state}`}>
+                <UserAvatar u={u} large />
+                <div className="us-who">
+                  <h2>{u.fullName}</h2>
+                  <p>{u.email}</p>
+                  <p>
+                    {state === "weak" ? "Aktif" : STATE[state]}. {lastLogin(u)}.
+                  </p>
+                </div>
+                {self ? (
+                  <Link to="/profil" className="us-btn">
+                    Kendi profilinizi açın
+                  </Link>
                 ) : (
-                  <>
+                  <div className="us-hero-actions">
                     {can("users.update") ? (
-                      <Button onClick={() => setDialog("edit")}>Düzenle</Button>
+                      <button type="button" className="us-btn" onClick={() => setDialog("edit")}>
+                        <Icon name="edit" size={17} /> Düzenle
+                      </button>
                     ) : null}
                     {can("users.deactivate") ? (
                       u.isActive ? (
-                        <Button
-                          variant="danger"
-                          busy={deactivate.isPending}
-                          onClick={() =>
-                            confirm("Pasife alınsın mı?") && deactivate.mutate(undefined)
-                          }
+                        <button
+                          type="button"
+                          className="us-btn is-quiet"
+                          onClick={() => setAsk("deactivate")}
                         >
-                          Pasife al
-                        </Button>
+                          Hesabı kapat
+                        </button>
                       ) : (
-                        <Button
-                          busy={activate.isPending}
+                        <button
+                          type="button"
+                          className="us-btn"
+                          disabled={activate.isPending}
                           onClick={() => activate.mutate(undefined)}
                         >
-                          Aktifleştir
-                        </Button>
+                          Hesabı yeniden aç
+                        </button>
                       )
                     ) : null}
-                  </>
-                )
-              }
-            />
-            {u.invitationPending && u.isActive && can("users.create") ? (
-              <InviteCard user={u} />
-            ) : null}
-            <div className="grid grid-2">
-              <Card title="Hesap ve güvenlik">
-                <ul className="sec-list" aria-label="Güvenlik durumu">
-                  <SecItem
-                    ok={!u.invitationPending && u.isActive}
-                    label={
-                      u.invitationPending
-                        ? "Davet kabul edilmedi"
-                        : u.isActive
-                          ? "Hesap aktif"
-                          : "Hesap pasif"
-                    }
-                  />
-                  <SecItem
-                    ok={u.totpEnabled}
-                    label={u.totpEnabled ? "2FA kurulu" : "2FA kurulmadı"}
-                  />
-                  <SecItem
-                    ok={u.overrides.every((o) => o.effect !== "grant")}
-                    neutral
-                    label={`${u.overrides.length} özel izin`}
-                  />
-                </ul>
-                <KeyValue
-                  items={[
-                    [
-                      "Durum",
-                      u.invitationPending ? "Davet bekliyor" : u.isActive ? "Aktif" : "Pasif",
-                    ],
-                    ["2FA", u.totpEnabled ? "Kurulu" : "Kurulmadı"],
-                    ["Son giriş", formatDateTime(u.lastLoginAt)],
-                    ["Oluşturma", formatDateTime(u.createdAt)],
-                  ]}
-                />
-                {!self && !u.invitationPending && can("users.reset_credentials") ? (
-                  <div className="row sec-actions">
-                    <Button
-                      size="sm"
-                      busy={reset.isPending}
-                      onClick={() => reset.mutate(undefined)}
-                    >
-                      Şifre sıfırlama gönder
-                    </Button>
-                    <Button
-                      size="sm"
-                      busy={mfa.isPending}
-                      onClick={() => confirm("2FA sıfırlansın mı?") && mfa.mutate(undefined)}
-                    >
-                      2FA sıfırla
-                    </Button>
-                    <Button
-                      size="sm"
-                      busy={revoke.isPending}
-                      onClick={() => revoke.mutate(undefined)}
-                    >
-                      Oturumları kapat
-                    </Button>
                   </div>
-                ) : null}
-              </Card>
-              <Card
-                title="Roller"
-                actions={
-                  !self && can("users.assign_roles") ? (
-                    <Button size="sm" onClick={() => setDialog("roles")}>
-                      Rolleri değiştir
-                    </Button>
-                  ) : null
-                }
-              >
-                {u.roles.length ? (
-                  <div className="row">
-                    {u.roles.map((r) => (
-                      <Badge key={r.id} tone="info">
-                        {r.name}
-                      </Badge>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="muted">Rol yok.</p>
                 )}
-              </Card>
-            </div>
-            <Card
-              title="Özel izinler (ek izin / kısıtlama)"
-              actions={
-                !self && can("users.manage_permissions") ? (
-                  <Button size="sm" onClick={() => setDialog("override")}>
-                    Ekle
-                  </Button>
-                ) : null
-              }
-            >
-              {u.overrides.length === 0 ? (
-                <p className="muted">Yok.</p>
-              ) : (
-                <DataTable
-                  rows={u.overrides}
-                  rowKey={(o) => o.permission}
-                  columns={[
-                    {
-                      key: "p",
-                      header: "İzin",
-                      render: (o) => <span className="code">{o.permission}</span>,
-                    },
-                    {
-                      key: "e",
-                      header: "Tür",
-                      render: (o) =>
-                        o.effect === "grant" ? (
-                          <Badge tone="success">Ek izin</Badge>
-                        ) : (
-                          <Badge tone="danger">Kısıtlama</Badge>
-                        ),
-                    },
-                    { key: "r", header: "Gerekçe", render: (o) => o.reason },
-                    { key: "x", header: "Bitiş", render: (o) => formatDateTime(o.expiresAt) },
-                    {
-                      key: "a",
-                      header: "",
-                      render: (o) =>
-                        !self && can("users.manage_permissions") ? (
+              </section>
+              {u.invitationPending && u.isActive && can("users.create") ? (
+                <section className="us-box">
+                  <h2>Davet bekliyor</h2>
+                  <InviteBox user={u} />
+                </section>
+              ) : null}
+              <div className="us-cols">
+                <section className="us-box">
+                  <header>
+                    <h2>Rolleri</h2>
+                    {!self && can("users.assign_roles") ? (
+                      <Button size="sm" onClick={() => setDialog("roles")}>
+                        Rolleri değiştir
+                      </Button>
+                    ) : null}
+                  </header>
+                  {u.roles.length ? (
+                    <ul className="us-list">
+                      {u.roles.map((r) => (
+                        <li key={r.id}>
+                          <div>
+                            <b>{r.name}</b>
+                            <p>{roles.data?.find((x) => x.id === r.id)?.description}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="us-none">Rolü yok, panelde hiçbir bölümü göremez.</p>
+                  )}
+                </section>
+                <section className="us-box">
+                  <h2>Giriş güvenliği</h2>
+                  <ul className="us-list" aria-label="Güvenlik durumu">
+                    <li>
+                      <div>
+                        <b className={u.totpEnabled ? "is-ok" : "is-warn"}>
+                          {u.totpEnabled ? "Telefon koduyla korunuyor" : "Telefon kodu kurulmadı"}
+                        </b>
+                        <p>
+                          {u.totpEnabled
+                            ? "Girerken şifreden sonra telefonundaki kod da sorulur."
+                            : "Bir sonraki girişinde kurması istenir."}
+                        </p>
+                      </div>
+                      {secure && u.totpEnabled ? (
+                        <Button size="sm" onClick={() => setAsk("mfa")}>
+                          Kodu sıfırla
+                        </Button>
+                      ) : null}
+                    </li>
+                    {secure ? (
+                      <>
+                        <li>
+                          <div>
+                            <b>Şifre</b>
+                            <p>Unuttuysa yeni şifre bağlantısı e-postayla gider.</p>
+                          </div>
                           <Button
                             size="sm"
-                            variant="ghost"
+                            busy={reset.isPending}
+                            onClick={() => reset.mutate(undefined)}
+                          >
+                            Şifre sıfırlama gönder
+                          </Button>
+                        </li>
+                        <li>
+                          <div>
+                            <b>Açık oturumlar</b>
+                            <p>Kayıp veya paylaşılan cihazdan çıkarır.</p>
+                          </div>
+                          <Button size="sm" onClick={() => setAsk("revoke")}>
+                            Hepsini kapat
+                          </Button>
+                        </li>
+                      </>
+                    ) : null}
+                  </ul>
+                  <p className="us-none">Hesap {formatDateTime(u.createdAt)} tarihinde açıldı.</p>
+                </section>
+              </div>
+              <section className="us-box">
+                <header>
+                  <h2>Kişiye özel izinler</h2>
+                  {!self && can("users.manage_permissions") ? (
+                    <Button size="sm" onClick={() => setDialog("override")}>
+                      Ekle
+                    </Button>
+                  ) : null}
+                </header>
+                {u.overrides.length === 0 ? (
+                  <p className="us-none">
+                    Yok, yalnız rolündeki izinler geçerli. Rolü değiştirmeden tek bir izin eklemek
+                    veya kapatmak için kullanılır.
+                  </p>
+                ) : (
+                  <ul className="us-list">
+                    {u.overrides.map((o) => (
+                      <li key={o.permission}>
+                        <div>
+                          <b className={o.effect === "grant" ? "is-ok" : "is-warn"}>
+                            {o.effect === "grant" ? "İzin verildi" : "Kapatıldı"}:{" "}
+                            {permissionName(o.permission)}
+                          </b>
+                          <p>
+                            {o.reason}
+                            {o.expiresAt ? ` (${formatDateTime(o.expiresAt)} tarihine kadar)` : ""}
+                          </p>
+                        </div>
+                        {!self && can("users.manage_permissions") ? (
+                          <Button
+                            size="sm"
+                            busy={removeOverride.isPending}
                             onClick={() => removeOverride.mutate(o.permission)}
                           >
                             Kaldır
                           </Button>
-                        ) : null,
-                    },
-                  ]}
-                />
-              )}
-            </Card>
-            <Card title={`Etkin izinler (${u.effectivePermissions.length})`}>
-              <PermGroups perms={u.effectivePermissions} />
-            </Card>
-            {dialog === "roles" ? (
-              <RolesDialog user={u} roles={roles.data ?? []} onClose={() => setDialog(null)} />
-            ) : null}
-            {dialog === "edit" ? <EditDialog user={u} onClose={() => setDialog(null)} /> : null}
-            {dialog === "override" ? (
-              <OverrideDialog userId={u.id} onClose={() => setDialog(null)} />
-            ) : null}
-          </div>
-        )}
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <section className="us-box" aria-label="Neler yapabilir">
+                <h2>Neler yapabilir</h2>
+                {u.isSuperAdmin ? (
+                  <p className="us-none">Super Admin, panelde her şeyi yapabilir.</p>
+                ) : (
+                  <PermGroups perms={u.effectivePermissions} />
+                )}
+              </section>
+              {dialog === "roles" ? (
+                <RolesDialog user={u} roles={roles.data ?? []} onClose={() => setDialog(null)} />
+              ) : null}
+              {dialog === "edit" ? <EditDialog user={u} onClose={() => setDialog(null)} /> : null}
+              {dialog === "override" ? (
+                <OverrideDialog userId={u.id} onClose={() => setDialog(null)} />
+              ) : null}
+              {ask ? (
+                <Modal
+                  open
+                  title={ASK[ask].title}
+                  onClose={done}
+                  footer={
+                    <>
+                      <Button onClick={done}>Vazgeç</Button>
+                      <Button
+                        variant="danger"
+                        busy={asked[ask].isPending}
+                        onClick={() => asked[ask].mutate(undefined)}
+                      >
+                        {ASK[ask].label}
+                      </Button>
+                    </>
+                  }
+                >
+                  <p>
+                    <b>{u.fullName}</b>: {ASK[ask].text}
+                  </p>
+                </Modal>
+              ) : null}
+            </div>
+          );
+        }}
       </QueryView>
     </RequirePermission>
   );
 }
 
-/** Etkin izinler modül (ilk bölüm) bazında gruplanır; yalnız gösterim. */
-export function PermGroups({ perms }: { perms: string[] }) {
-  const groups = new Map<string, string[]>();
-  for (const p of perms) {
-    const m = p.split(".")[0] ?? p;
-    groups.set(m, [...(groups.get(m) ?? []), p]);
-  }
-  if (perms.length === 0) return <p className="muted">İzin yok.</p>;
-  return (
-    <div className="perm-groups">
-      {[...groups.entries()].map(([m, list]) => (
-        <section key={m} className="perm-group">
-          <h3>
-            {m} <span className="muted">{list.length}</span>
-          </h3>
-          <div className="perm-chips">
-            {list.map((p) => (
-              <span key={p} className="code">
-                {p}
-              </span>
-            ))}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function SecItem({ ok, label, neutral }: { ok: boolean; label: string; neutral?: boolean }) {
-  return (
-    <li className={`sec-item ${ok ? "is-ok" : neutral ? "is-neutral" : "is-warn"}`}>
-      <span className="sec-dot" aria-hidden>
-        <Icon name={ok ? "check" : neutral ? "dot" : "alert"} size={13} />
-      </span>
-      {label}
-    </li>
-  );
-}
-
-function useUserAction(id: string, path: string, success: string) {
+function useUserAction(id: string, path: string, success: string, onSuccess?: () => void) {
   return useAction(() => post(`/users/${id}${path}`), {
     success,
     invalidate: [["user", id], ["users"]],
+    ...(onSuccess ? { onSuccess } : {}),
   });
 }
 
@@ -336,7 +311,8 @@ function RolesDialog({
   return (
     <Modal
       open
-      title="Roller"
+      wide
+      title={`${user.fullName} için roller`}
       onClose={onClose}
       footer={
         <>
@@ -347,16 +323,7 @@ function RolesDialog({
         </>
       }
     >
-      <div className="picker-options role-picker">
-        {roles.map((r) => (
-          <Checkbox
-            key={r.id}
-            label={`${r.name}${r.description ? ` — ${r.description}` : ""}`}
-            checked={ids.includes(r.id)}
-            onChange={(on) => setIds(on ? [...ids, r.id] : ids.filter((x) => x !== r.id))}
-          />
-        ))}
-      </div>
+      <RolePicker roles={roles} value={ids} onChange={setIds} />
     </Modal>
   );
 }
@@ -399,6 +366,13 @@ function EditDialog({ user, onClose }: { user: UserDetail; onClose: () => void }
       </div>
     </Modal>
   );
+}
+
+interface PermissionDef {
+  key: string;
+  module: string;
+  description: string;
+  critical: boolean;
 }
 
 function OverrideDialog({ userId, onClose }: { userId: string; onClose: () => void }) {
@@ -446,7 +420,7 @@ function OverrideDialog({ userId, onClose }: { userId: string; onClose: () => vo
             { value: "", label: "Seçin" },
             ...(perms.data ?? []).map((p) => ({
               value: p.key,
-              label: `${p.key} — ${p.description}${p.critical ? " (kritik)" : ""}`,
+              label: `${moduleName(p.module)}: ${p.description}`,
             })),
           ]}
         />
@@ -455,12 +429,13 @@ function OverrideDialog({ userId, onClose }: { userId: string; onClose: () => vo
           value={f.effect}
           onChange={(e) => setF({ ...f, effect: e.target.value })}
           options={[
-            { value: "grant", label: "Ek izin ver" },
-            { value: "deny", label: "Kısıtla (rolden gelse bile)" },
+            { value: "grant", label: "Bu izni ver" },
+            { value: "deny", label: "Bu izni kapat, rolünde olsa bile" },
           ]}
         />
         <TextAreaField
           label="Gerekçe"
+          hint="Sonradan neden verildiği anlaşılsın diye kaydedilir."
           rows={2}
           value={f.reason}
           error={m.fieldErrors["reason"]}

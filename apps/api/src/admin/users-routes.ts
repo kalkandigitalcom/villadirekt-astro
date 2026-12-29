@@ -477,6 +477,12 @@ export function usersRoutes(): AdminRouter {
     const row = await loadTarget(db, id);
     guardAccount(c, row, "reset_credentials");
     if (!row.isActive) throw new AppError("CONFLICT", "Pasif kullanıcının şifresi sıfırlanamaz.");
+    // Posta kapalıyken "gönderildi" denmez: bağlantı kimseye ulaşmaz.
+    if (c.get("services").mailer.name === "paused")
+      throw new AppError(
+        "CONFLICT",
+        "E-posta gönderimi henüz açık değil, şifre sıfırlama bağlantısı gidemez.",
+      );
     await withActor(db, auth.userId, async (tx) => {
       await issueToken(c, tx, row, row.invitationPending ? "invite" : "password_reset");
       await audit(tx, c, {

@@ -1,6 +1,6 @@
 import type { UserInvite, UserSummary } from "@villa/contracts";
 import { useToast } from "../../components/toast.tsx";
-import { Button, Card, TextField } from "../../components/ui.tsx";
+import { Button, TextField } from "../../components/ui.tsx";
 import { post } from "../../lib/api.ts";
 import { formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/mutation.ts";
@@ -69,28 +69,24 @@ export function InviteShare({
   );
 }
 
-/** Kullanıcı sayfası: davet kabul edilene kadar görünür. Eski bağlantı saklanmaz, yenisi oluşturulur. */
-export function InviteCard({ user }: { user: UserSummary }) {
+/** Davet kabul edilene kadar. Eski bağlantı saklanmaz, yenisi oluşturulur. */
+export function InviteBox({ user }: { user: UserSummary }) {
   const m = useAction(() => post<UserInvite>(`/users/${user.id}/invite`), {
     success: "Davet bağlantısı hazır.",
   });
-  return (
-    <Card title="Davet bekliyor">
-      {m.data ? (
-        <InviteShare invite={m.data} fullName={user.fullName} email={user.email} />
-      ) : (
-        <div className="stack">
-          <p style={{ margin: 0 }}>
-            {user.fullName} henüz şifresini belirlemedi. Bir davet bağlantısı oluşturup WhatsApp ya
-            da e-postayla iletin. Yeni bağlantı, önceki daveti geçersiz kılar.
-          </p>
-          <div className="row">
-            <Button variant="primary" busy={m.isPending} onClick={() => m.mutate(undefined)}>
-              Davet bağlantısı oluştur
-            </Button>
-          </div>
-        </div>
-      )}
-    </Card>
+  return m.data ? (
+    <InviteShare invite={m.data} fullName={user.fullName} email={user.email} />
+  ) : (
+    <div className="stack">
+      <p style={{ margin: 0 }}>
+        {user.fullName} henüz şifresini belirlemedi. Bağlantı oluşturup WhatsApp ya da e-postayla
+        iletin. Yeni bağlantı, öncekini geçersiz kılar.
+      </p>
+      <div className="row">
+        <Button variant="primary" busy={m.isPending} onClick={() => m.mutate(undefined)}>
+          Davet bağlantısı oluştur
+        </Button>
+      </div>
+    </div>
   );
 }

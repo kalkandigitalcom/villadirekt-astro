@@ -1,183 +1,188 @@
-import type { Role, UserCreateResponse, UserSummary } from "@villa/contracts";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import type { UserCreateResponse, UserSummary } from "@villa/contracts";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
-import { FilterChips, SearchBox, StatusTabs } from "../components/filters.tsx";
+import { SearchBox } from "../components/filters.tsx";
+import { Icon } from "../components/icon.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Checkbox, Modal, TextField } from "../components/ui.tsx";
-import { initials } from "../features/inquiries.tsx";
-import { InviteShare } from "../features/users/invite.tsx";
-import { get, post, qs } from "../lib/api.ts";
-import { useCan } from "../lib/auth.ts";
+import { Button, Modal, TextField } from "../components/ui.tsx";
+import { InviteBox, InviteShare } from "../features/users/invite.tsx";
+import { RolePicker, useRoles } from "../features/users/role-picker.tsx";
+import { lastLogin, STATE, stateOf, UserAvatar, type UserState } from "../features/users/state.tsx";
+import { get, post } from "../lib/api.ts";
+import { useCan, useMe } from "../lib/auth.ts";
 import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import { searchKey } from "../lib/search.ts";
+import "../catalog.css";
+import "../users.css";
 
-const Search = z.object({
-  search: z.string().optional(),
-  status: z.enum(["active", "inactive", "all"]).optional(),
-});
+/** API tek seferde en çok bu kadar kullanıcı verir; ekipler bunun çok altındadır. */
+const LIMIT = 100;
 export const Route = createFileRoute("/_app/kullanicilar/")({
-  validateSearch: Search,
+  validateSearch: z.object({
+    durum: z.enum(["ok", "weak", "invited", "off"]).optional().catch(undefined),
+  }),
   component: guarded(["users.view"], UsersPage),
 });
 
-export const useRoles = (enabled = true) =>
-  useQuery({ queryKey: ["roles"], queryFn: () => get<Role[]>("/roles"), enabled });
+const FILTERS: [UserState, string][] = [
+  ["ok", "Aktif"],
+  ["weak", "Giriş koruması eksik"],
+  ["invited", "Davet bekliyor"],
+  ["off", "Kapalı"],
+];
 
 function UsersPage() {
-  const s = Route.useSearch();
+  const { durum } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const can = useCan();
+  const me = useMe();
   const [inviting, setInviting] = useState(false);
+  const [link, setLink] = useState<UserSummary | null>(null);
+  const [term, setTerm] = useState("");
   const q = useQuery({
-    queryKey: ["users", s],
-    queryFn: () => get<UserSummary[]>(`/users${qs({ ...s, limit: 100 })}`),
-    placeholderData: keepPreviousData,
+    queryKey: ["users", "all"],
+    queryFn: () => get<UserSummary[]>(`/users?status=all&limit=${LIMIT}`),
   });
+  const f = searchKey(term);
   return (
     <RequirePermission perms={["users.view"]}>
       <PageHeader
         title="Kullanıcılar"
-        subtitle="Yönetim paneline erişen ekip üyeleri, rolleri ve güvenlik durumu."
+        subtitle="Bu panele girebilen kişiler."
         actions={
           can("users.create") ? (
             <Button variant="primary" onClick={() => setInviting(true)}>
-              Kullanıcı davet et
+              <Icon name="plus" size={16} /> Kullanıcı davet et
             </Button>
           ) : null
         }
       />
-      <div className="list-toolbar" role="search">
-        <StatusTabs<"active" | "inactive" | "all">
-          label="Durum"
-          value={s.status ?? "active"}
-          onChange={(v) => void navigate({ search: { ...s, status: v ?? "active" } })}
-          options={[
-            { value: "active", label: "Aktif", tone: "ok" },
-            { value: "inactive", label: "Pasif", tone: "neutral" },
-            { value: "all", label: "Tümü" },
-          ]}
-        />
-        <div className="filters list-filters">
-          <SearchBox
-            label="Ara"
-            placeholder="Ad veya e-posta"
-            value={s.search ?? ""}
-            onCommit={(search) => void navigate({ search: { ...s, search } })}
-          />
-        </div>
-        <FilterChips
-          chips={
-            s.search
-              ? [
-                  {
-                    key: "q",
-                    label: `Arama: “${s.search}”`,
-                    onRemove: () => void navigate({ search: { ...s, search: undefined } }),
-                  },
-                ]
-              : []
-          }
-          onClearAll={() => void navigate({ search: { ...s, search: undefined } })}
-        />
-      </div>
-      <QueryView
-        query={q}
-        isEmpty={(d) => d.length === 0}
-        empty={<EmptyState title="Kullanıcı bulunamadı" />}
-      >
-        {(rows) => (
-          <div className="stack">
-            <dl className="mini-stats">
-              <div>
-                <dt>Listelenen</dt>
-                <dd>{rows.length}</dd>
+      <QueryView query={q}>
+        {(rows) => {
+          const shown = rows
+            .filter(
+              (u) =>
+                (!durum || stateOf(u) === durum) &&
+                (!f ||
+                  [u.fullName, u.email, ...u.roles.map((r) => r.name)].some((x) =>
+                    searchKey(x).includes(f),
+                  )),
+            )
+            // Kapalı hesaplar en sonda.
+            .sort((a, b) => Number(b.isActive) - Number(a.isActive));
+          return (
+            <div className="us">
+              <div className="ct-tools">
+                <SearchBox
+                  live
+                  label="Ara"
+                  placeholder="Ad, e-posta veya rol ara"
+                  value={term}
+                  onCommit={(v) => setTerm(v ?? "")}
+                />
+                {FILTERS.map(([value, label]) => {
+                  const n = rows.filter((u) => stateOf(u) === value).length;
+                  return n || durum === value ? (
+                    <button
+                      key={value}
+                      type="button"
+                      className="ct-chip"
+                      aria-pressed={durum === value}
+                      onClick={() =>
+                        void navigate({ search: durum === value ? {} : { durum: value } })
+                      }
+                    >
+                      {label} <b>{n}</b>
+                    </button>
+                  ) : null;
+                })}
               </div>
-              <div>
-                <dt>Davet bekleyen</dt>
-                <dd>{rows.filter((u) => u.invitationPending).length}</dd>
-              </div>
-              <div>
-                <dt>2FA kurulmamış</dt>
-                <dd>
-                  {rows.filter((u) => u.isActive && !u.invitationPending && !u.totpEnabled).length}
-                </dd>
-              </div>
-              <div>
-                <dt>Super Admin</dt>
-                <dd>{rows.filter((u) => u.isSuperAdmin).length}</dd>
-              </div>
-            </dl>
-            <DataTable
-              rows={rows}
-              rowKey={(u) => u.id}
-              onRowClick={(u) => void navigate({ to: "/kullanicilar/$id", params: { id: u.id } })}
-              columns={[
-                {
-                  key: "name",
-                  header: "Ad",
-                  render: (u) => (
-                    <span className="user-cell">
-                      <span className={`avatar ${u.isActive ? "" : "is-off"}`} aria-hidden>
-                        {initials(u.fullName)}
-                      </span>
-                      <span>
-                        <span className="uc-name">
-                          <strong>{u.fullName}</strong>
-                          {u.isSuperAdmin ? <Badge tone="info">Super Admin</Badge> : null}
-                        </span>
-                        <span className="user-mail">{u.email}</span>
-                      </span>
-                    </span>
-                  ),
-                },
-                {
-                  key: "roles",
-                  header: "Roller",
-                  render: (u) =>
-                    u.roles.length ? (
-                      <span className="role-chips">
-                        {u.roles.map((r) => (
-                          <span key={r.id} className="cat-pill">
-                            {r.name}
-                          </span>
-                        ))}
-                      </span>
-                    ) : (
-                      "—"
-                    ),
-                  hideOnMobile: true,
-                },
-                {
-                  key: "state",
-                  header: "Durum",
-                  render: (u) =>
-                    !u.isActive ? (
-                      <Badge>Pasif</Badge>
-                    ) : u.invitationPending ? (
-                      <Badge tone="warning">Davet bekliyor</Badge>
-                    ) : !u.totpEnabled ? (
-                      <Badge tone="warning">2FA kurulmadı</Badge>
-                    ) : (
-                      <Badge tone="success">Aktif</Badge>
-                    ),
-                },
-                {
-                  key: "last",
-                  header: "Son giriş",
-                  render: (u) => formatDateTime(u.lastLoginAt),
-                  hideOnMobile: true,
-                },
-              ]}
-            />
-          </div>
-        )}
+              {shown.length ? null : (
+                <EmptyState title="Kullanıcı bulunamadı">
+                  Aramayı veya seçimi değiştirin.
+                </EmptyState>
+              )}
+              <ul className="us-grid">
+                {shown.map((u) => (
+                  <UserCard
+                    key={u.id}
+                    u={u}
+                    self={me.data?.user.id === u.id}
+                    onInvite={can("users.create") ? () => setLink(u) : undefined}
+                  />
+                ))}
+              </ul>
+              {rows.length >= LIMIT ? (
+                <p className="us-none">İlk {LIMIT} kullanıcı gösteriliyor.</p>
+              ) : null}
+            </div>
+          );
+        }}
       </QueryView>
       {inviting ? <InviteDialog onClose={() => setInviting(false)} /> : null}
+      {link ? (
+        <Modal
+          open
+          title="Davet bağlantısı"
+          onClose={() => setLink(null)}
+          footer={<Button onClick={() => setLink(null)}>Kapat</Button>}
+        >
+          <InviteBox user={link} />
+        </Modal>
+      ) : null}
     </RequirePermission>
+  );
+}
+
+function UserCard({
+  u,
+  self,
+  onInvite,
+}: {
+  u: UserSummary;
+  self: boolean;
+  onInvite: (() => void) | undefined;
+}) {
+  const state = stateOf(u);
+  return (
+    <li className={`us-card is-${state}`}>
+      <div className="us-head">
+        <UserAvatar u={u} />
+        <div>
+          <h3>
+            <Link to="/kullanicilar/$id" params={{ id: u.id }}>
+              {u.fullName}
+            </Link>
+            {self ? <span className="us-self">Siz</span> : null}
+          </h3>
+          <p>{u.email}</p>
+        </div>
+      </div>
+      <ul className="us-tags" aria-label="Rolleri">
+        {u.isSuperAdmin ? <li className="is-all">Super Admin</li> : null}
+        {u.roles
+          .filter((r) => !(u.isSuperAdmin && r.name === "Super Admin"))
+          .map((r) => (
+            <li key={r.id}>{r.name}</li>
+          ))}
+        {!u.isSuperAdmin && u.roles.length === 0 ? <li className="is-none">Rolü yok</li> : null}
+      </ul>
+      <div className="us-foot">
+        <span className={`us-state is-${state}`}>{STATE[state]}</span>
+        <span className="us-last" title={formatDateTime(u.lastLoginAt)}>
+          {state === "invited" ? "Şifresini belirlemedi" : lastLogin(u)}
+        </span>
+      </div>
+      {state === "invited" && onInvite ? (
+        <button type="button" className="us-invite" onClick={onInvite}>
+          <Icon name="link" size={17} /> Davet bağlantısı gönder
+        </button>
+      ) : null}
+    </li>
   );
 }
 
@@ -210,6 +215,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       open
+      wide
       title="Kullanıcı davet et"
       onClose={onClose}
       footer={
@@ -222,39 +228,27 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="stack">
-        <TextField
-          label="E-posta"
-          type="email"
-          value={f.email}
-          error={m.fieldErrors["email"]}
-          onChange={(e) => setF({ ...f, email: e.target.value })}
+        <div className="us-fields">
+          <TextField
+            label="Ad soyad"
+            value={f.fullName}
+            error={m.fieldErrors["fullName"]}
+            onChange={(e) => setF({ ...f, fullName: e.target.value })}
+          />
+          <TextField
+            label="E-posta"
+            type="email"
+            hint="Panele bu adresle girer."
+            value={f.email}
+            error={m.fieldErrors["email"]}
+            onChange={(e) => setF({ ...f, email: e.target.value })}
+          />
+        </div>
+        <RolePicker
+          roles={roles.data ?? []}
+          value={f.roleIds}
+          onChange={(roleIds) => setF({ ...f, roleIds })}
         />
-        <TextField
-          label="Ad soyad"
-          value={f.fullName}
-          error={m.fieldErrors["fullName"]}
-          onChange={(e) => setF({ ...f, fullName: e.target.value })}
-        />
-        <fieldset className="picker">
-          <legend className="muted">
-            Roller (yalnız sahip olduğunuz izinleri içeren roller verilebilir)
-          </legend>
-          <div className="picker-options">
-            {(roles.data ?? []).map((r) => (
-              <Checkbox
-                key={r.id}
-                label={r.name}
-                checked={f.roleIds.includes(r.id)}
-                onChange={(on) =>
-                  setF({
-                    ...f,
-                    roleIds: on ? [...f.roleIds, r.id] : f.roleIds.filter((x) => x !== r.id),
-                  })
-                }
-              />
-            ))}
-          </div>
-        </fieldset>
       </div>
     </Modal>
   );
