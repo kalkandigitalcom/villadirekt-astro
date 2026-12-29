@@ -32,6 +32,7 @@ export function AssetPicker({
   hint,
   disabled,
   darkPreview,
+  noAlt,
 }: {
   label: string;
   purpose: string;
@@ -41,6 +42,8 @@ export function AssetPicker({
   disabled?: boolean | undefined;
   /** Beyaz/açık renkli görsel: önizleme koyu zeminde. */
   darkPreview?: boolean | undefined;
+  /** Logo ve simgede "fotoğrafta ne görünüyor" sorulmaz. */
+  noAlt?: boolean | undefined;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -123,7 +126,7 @@ export function AssetPicker({
           {state ? <span className="muted">{state}</span> : null}
         </div>
       ) : null}
-      {value && !disabled ? (
+      {value && !disabled && !noAlt ? (
         <div className="asset-alt">
           <label>
             <span>Fotoğrafta ne görünüyor?</span>

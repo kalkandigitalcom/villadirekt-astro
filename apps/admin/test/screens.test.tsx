@@ -235,17 +235,17 @@ describe("ayarlar", () => {
       ]),
     });
     renderAt("/ayarlar");
-    await screen.findByLabelText("Site adı");
-    await screen.findByDisplayValue("x".repeat(200));
+    fireEvent.change(await screen.findByLabelText("Site adı"), { target: { value: "Yeni" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     expect(
       await screen.findByText(
-        /Kaydedilemedi\. Şu alanları düzeltin:\s+• Varsayılan SEO açıklaması \(DE\): En fazla 170 karakter olabilir \(şu an 200\)/,
+        /Kaydedilemedi\. Şu alanları düzeltin:\s+• Google açıklaması \(DE\): En fazla 170 karakter olabilir \(şu an 200\)/,
       ),
     ).toBeTruthy();
-    const field = screen.getByDisplayValue("x".repeat(200));
+    // Hatalı alan başka bölümde ve başka dilde: ikisi de kendiliğinden açılır.
+    const field = await screen.findByDisplayValue("x".repeat(200));
     expect(field.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByDisplayValue("kısa").getAttribute("aria-invalid")).not.toBe("true");
+    expect(screen.queryByDisplayValue("kısa")).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(field));
   });
 
@@ -257,13 +257,11 @@ describe("ayarlar", () => {
       ...pagesList,
       "PUT /settings": { body: settings },
     });
-    renderAt("/ayarlar");
-    const privacy = (await screen.findByLabelText(
-      "KVKK aydınlatma metni sayfası",
-    )) as HTMLSelectElement;
+    renderAt("/ayarlar?tab=kurallar");
+    const privacy = (await screen.findByLabelText("Gizlilik (KVKK) sayfası")) as HTMLSelectElement;
     await waitFor(() => expect(privacy.disabled).toBe(false));
     expect(
-      screen.getAllByRole("option", { name: /Kiralama Koşulları \(taslak — yayında değil\)/ })
+      screen.getAllByRole("option", { name: /Kiralama Koşulları \(taslak, yayında değil\)/ })
         .length,
     ).toBe(2); // KVKK ve kiralama koşulları seçicileri
     fireEvent.change(privacy, { target: { value: "11111111-1111-4111-8111-111111111111" } });
@@ -288,8 +286,8 @@ describe("ayarlar", () => {
       "PUT /settings/tracking": { body: settings },
     });
     renderAt("/ayarlar?tab=analiz");
-    const gtm = (await screen.findByLabelText("GTM kapsayıcı kimliği")) as HTMLInputElement;
-    expect(screen.getByText(/izleme kodu ve çerez bandı yoktur/)).toBeTruthy();
+    const gtm = (await screen.findByLabelText("Google Tag Manager kodu")) as HTMLInputElement;
+    expect(screen.getByText(/Hiç araç girilmedi/)).toBeTruthy();
     const pixel = screen.getByLabelText(/^Meta Pixel/) as HTMLInputElement;
     fireEvent.change(pixel, { target: { value: "fbq('init', '123456789012345');" } });
     expect(pixel.value).toBe("123456789012345");
@@ -316,8 +314,10 @@ describe("ayarlar", () => {
       "GET /settings": { body: settings },
       ...locales,
     });
-    renderAt("/ayarlar");
-    expect(((await screen.findByLabelText("Site adı")) as HTMLInputElement).disabled).toBe(true);
+    renderAt("/ayarlar?tab=kurallar");
+    expect(
+      ((await screen.findByLabelText("Ön ödeme oranı (%)")) as HTMLInputElement).disabled,
+    ).toBe(true);
     expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
     expect(screen.getByText(/Sayfa seçimi için içerik görüntüleme izni gerekir/)).toBeTruthy();
   });
@@ -333,11 +333,92 @@ describe("ayarlar", () => {
       ]),
     });
     renderAt("/ayarlar");
-    fireEvent.click(await screen.findByRole("button", { name: "Kaydet" }));
+    fireEvent.change(await screen.findByLabelText("Site adı"), { target: { value: "Yeni" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     expect(await screen.findByText("En fazla 365")).toBeTruthy();
+    expect(screen.getByLabelText("En uzun konaklama (gece)")).toBeTruthy();
   });
 
-  it("manuel kur rozetini gösterir; 'TCMB'ye dön' manuel kaydı siler", async () => {
+  it("bölümler arasında gezerken yazılanlar durur; başka ayara geçerken sorulur", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me() },
+      "GET /settings": { body: settings },
+      ...locales,
+      ...pagesList,
+      "GET /settings/images": { body: {} },
+      "GET /exchange-rates": { body: { current: [], history: [] } },
+      "PUT /settings": { body: { ...settings, updatedAt: "2026-11-20T11:00:00.000Z" } },
+    });
+    renderAt("/ayarlar");
+    fireEvent.change(await screen.findByLabelText("Site adı"), { target: { value: "Yeni ad" } });
+    fireEvent.click(screen.getByRole("tab", { name: /Rezervasyon kuralları/ }));
+    fireEvent.change(await screen.findByLabelText("Ön ödeme oranı (%)"), {
+      target: { value: "40" },
+    });
+    expect(screen.getByLabelText("Örnek hesap").textContent).toContain("400 €");
+    fireEvent.click(screen.getByRole("tab", { name: /Döviz kurları/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Burada kal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+        siteName: "Yeni ad",
+        prepaymentPercent: 40,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull());
+  });
+
+  it("ana sayfa düğmesi hazır ekranlardan seçilir", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me() },
+      "GET /settings": { body: settings },
+      ...locales,
+      "GET /settings/images": { body: {} },
+      "PUT /settings": { body: settings },
+    });
+    renderAt("/ayarlar?tab=yazilar");
+    fireEvent.change(await screen.findByLabelText("1. düğme nereye gitsin?"), {
+      target: { value: "all_villas" },
+    });
+    fireEvent.change(screen.getByLabelText("1. düğmenin yazısı"), {
+      target: { value: "Villalar" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+        heroPrimaryCtaHref: "/kiralik-villalar",
+        translations: [{ heroPrimaryCtaText: "Villalar" }],
+      }),
+    );
+  });
+
+  it("banka hesabı kapatılırken diğer bilgileri de gönderilir (sıfırlanmasın)", async () => {
+    const bank = {
+      id: "b1",
+      bankName: "Deneme Bankası",
+      accountHolder: "Deneme Kişi",
+      iban: "TR000000000000000000000000",
+      currency: "EUR",
+      isActive: true,
+      paymentMethodId: "m1",
+      notes: "not",
+      sortOrder: 3,
+    };
+    const calls = mockApi({
+      "GET /me": { body: me() },
+      "GET /payments/bank-accounts": { body: { items: [bank] } },
+      "GET /payments/western-union": { body: { items: [] } },
+      "PATCH /payments/bank-accounts/b1": { body: bank },
+    });
+    renderAt("/ayarlar?tab=hesaplar");
+    fireEvent.click(await screen.findByRole("button", { name: "Deneme Bankası açık, kapat" }));
+    const { id: _id, ...rest } = bank;
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ ...rest, isActive: false }),
+    );
+  });
+
+  it("elle girilen kuru gösterir; 'Merkez Bankası’na dön' manuel kaydı siler", async () => {
     const calls = mockApi({
       "GET /me": { body: me() },
       "GET /exchange-rates": {
@@ -359,9 +440,9 @@ describe("ayarlar", () => {
       "DELETE /exchange-rates/EUR/manual": { status: 200, body: {} },
     });
     renderAt("/ayarlar?tab=kurlar");
-    expect(await screen.findByText("Manuel")).toBeTruthy();
-    expect(screen.getAllByText(/Tanımsız/).length).toBe(2); // USD, GBP
-    fireEvent.click(screen.getByRole("button", { name: "TCMB'ye dön" }));
+    expect(await screen.findByText("Elle girildi")).toBeTruthy();
+    expect(screen.getAllByText("Kur yok").length).toBe(2); // USD, GBP
+    fireEvent.click(screen.getByRole("button", { name: "Merkez Bankası’na dön" }));
     await waitFor(() =>
       expect(
         calls.some((c) => c.method === "DELETE" && c.path === "/exchange-rates/EUR/manual"),

@@ -15,7 +15,7 @@ const api = (isSuperAdmin: boolean) => ({
 it("ücretli özellikler: Super Admin açar ve WhatsApp numarasını yazar", async () => {
   const calls = mockApi(api(true));
   renderAt("/ayarlar?tab=ucretli");
-  expect(await screen.findByText("Kilitli")).toBeTruthy();
+  expect(await screen.findByText(/^Kilitli\. Villanın/)).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox", { name: /Drive linkinden/ }));
   fireEvent.change(screen.getByLabelText(/WhatsApp numarası/), {
     target: { value: "0532 123 45 67" },

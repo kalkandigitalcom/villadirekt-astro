@@ -48,12 +48,12 @@ describe("Logo ve simgeler", () => {
       },
     });
     renderAt("/ayarlar?tab=logo");
-    expect(await screen.findByText("Sitenin sekme simgesi (favicon)")).toBeTruthy();
-    expect(screen.getByText("Panel logosu – siyah (açık tema)")).toBeTruthy();
-    expect(screen.getByText("Panel logosu – beyaz (koyu tema)")).toBeTruthy();
-    expect(screen.getByText("Panel sekme simgesi")).toBeTruthy();
+    expect(await screen.findByText("Tarayıcı sekmesindeki simge")).toBeTruthy();
+    expect(screen.getByText("Panel logosu, açık tema")).toBeTruthy();
+    expect(screen.getByText("Panel logosu, koyu tema")).toBeTruthy();
+    expect(screen.getByText("Panelin sekme simgesi")).toBeTruthy();
     // Vitrin görselleri bu sekmede değil.
-    expect(screen.queryByText("Anasayfa vitrin görseli")).toBeNull();
+    expect(screen.queryByText("Ana sayfanın büyük fotoğrafı")).toBeNull();
     await waitFor(() =>
       expect(document.querySelectorAll("img.brand-logo").length).toBeGreaterThan(0),
     );

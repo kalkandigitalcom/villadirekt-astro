@@ -90,23 +90,19 @@ test("eşzamanlı ayar kaydı: ikinci yönetici 409 uyarısı alır, güncel ver
   await b.close();
 });
 
-test("manuel kur: kaydedilir, 'Manuel' görünür; TCMB kuru yokken geri dönüş kapalıdır", async ({
+test("elle girilen kur: kaydedilir ve görünür; Merkez Bankası kuru yokken geri dönüş kapalıdır", async ({
   page,
 }) => {
   await page.goto("/ayarlar?tab=kurlar");
-  // Yalnız "Etkin kurlar" kartı (kur geçmişi tablosunda da EUR satırı oluşur)
-  const current = page.locator("section", {
-    has: page.getByRole("heading", { name: /Etkin kurlar/ }),
-  });
-  const row = current.locator("tr", { hasText: "EUR" });
-  await row.getByRole("button", { name: "Manuel kur gir" }).click();
+  const row = page.getByRole("listitem", { name: "Euro" });
+  await row.getByRole("button", { name: /kuru elle gir/ }).click();
   const dlg = page.getByRole("dialog");
-  await dlg.getByLabel(/^1 EUR/).fill("41,25");
+  await dlg.getByLabel(/^1 Euro/).fill("41,25");
   await dlg.getByLabel(/^Not/).fill("Sözleşme kuru");
   await dlg.getByRole("button", { name: "Kaydet" }).click();
-  await expect(row.getByText("Manuel")).toBeVisible();
-  await expect(row.getByRole("cell", { name: /^41\.25/ }).first()).toBeVisible();
-  await expect(row.getByRole("button", { name: "TCMB'ye dön" })).toBeDisabled();
+  await expect(row.getByText("Elle girildi")).toBeVisible();
+  await expect(row.getByText("41,25")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Merkez Bankası’na dön" })).toBeDisabled();
   await page.goto("/denetim");
   await expect(page.getByText("exchange_rate.manual_set").first()).toBeVisible();
 });

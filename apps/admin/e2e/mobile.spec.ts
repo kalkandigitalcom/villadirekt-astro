@@ -34,7 +34,10 @@ test("tablolar kart düzenine geçer (başlık gizli, hücre etiketli)", async (
 
 test("ayarlar formu ve diyalog mobilde kullanılabilir", async ({ page }) => {
   await page.goto("/ayarlar?tab=kurlar");
-  await page.getByRole("button", { name: "Manuel kur gir" }).first().click();
+  await page
+    .getByRole("button", { name: /kuru elle gir/ })
+    .first()
+    .click();
   const dlg = page.getByRole("dialog");
   await expect(dlg).toBeInViewport();
   const box = await dlg.boundingBox();

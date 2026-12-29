@@ -5538,71 +5538,7 @@ a.inq-chip:hover {
   list-style: none;
 }
 
-/* Ayarlar */
-.settings-layout {
-  display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: 22px;
-  align-items: start;
-}
-.settings-nav {
-  position: sticky;
-  top: 84px;
-}
-.tabs.settings-tabs {
-  flex-direction: column;
-  border: 1px solid var(--kd-line);
-  border-radius: var(--r-md);
-  background: var(--kd-panel);
-  padding: 6px;
-  margin: 0;
-  gap: 2px;
-}
-.tabs.settings-tabs button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  white-space: normal;
-  text-align: left;
-}
-.tabs.settings-tabs button::after {
-  left: 0;
-  right: auto;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  height: auto;
-}
-.tabs.settings-tabs button.active {
-  background: var(--kd-tint-info);
-  color: var(--kd-text);
-}
-.st-label {
-  font-weight: 600;
-}
-.st-desc {
-  font-size: 0.74rem;
-  color: var(--kd-muted);
-  font-weight: 400;
-}
-.settings-main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-.locale-fieldset {
-  border: 1px solid var(--kd-line);
-  border-radius: var(--r-md);
-  padding: 14px 16px;
-  margin: 0 0 12px;
-}
-.locale-fieldset legend {
-  padding: 0 6px;
-}
+/* Kaydet çubuğu */
 .save-bar {
   position: sticky;
   bottom: 12px;
@@ -5620,32 +5556,6 @@ a.inq-chip:hover {
 .save-bar p {
   margin: 0;
   font-size: 0.8rem;
-}
-@media (max-width: 1000px) {
-  .settings-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .settings-nav {
-    position: static;
-  }
-  .tabs.settings-tabs {
-    flex-direction: row;
-    overflow-x: auto;
-  }
-  .tabs.settings-tabs button {
-    flex: none;
-  }
-  .st-desc {
-    display: none;
-  }
-  .tabs.settings-tabs button::after {
-    top: auto;
-    bottom: 2px;
-    left: 10px;
-    right: 10px;
-    width: auto;
-    height: 2px;
-  }
 }
 @media (max-width: 560px) {
   .save-bar {
@@ -8628,23 +8538,4 @@ input.g-pos {
 .picker-search {
   max-width: 340px;
   margin-bottom: 12px;
-}
-
-/* Ayarlar → Ücretli özellikler */
-.paid-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 24px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--kd-line);
-}
-.paid-row small {
-  display: block;
-  margin-top: 3px;
-  color: var(--kd-muted);
-}
-.paid-row .paid-warn {
-  color: var(--kd-danger);
 }

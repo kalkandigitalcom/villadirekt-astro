@@ -23,9 +23,11 @@ describe("ana dil Almanca", () => {
     renderAt("/ayarlar?tab=odeme");
     fireEvent.click(await screen.findByRole("button", { name: "Yeni yöntem" }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByLabelText(/Ad \(DE\)/);
+    await within(dialog).findByLabelText(/adı \(Almanca\)/);
     fireEvent.change(within(dialog).getByLabelText(/^Tür/), { target: { value: "credit_card" } });
-    fireEvent.change(within(dialog).getByLabelText(/Ad \(TR\)/), { target: { value: "Kart" } });
+    fireEvent.change(within(dialog).getByLabelText(/adı \(Türkçe\)/), {
+      target: { value: "Kart" },
+    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({

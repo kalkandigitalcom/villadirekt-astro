@@ -28,7 +28,7 @@ export const itemName = (i: Item) =>
 
 type Names = Record<string, string>;
 /** Sitenin kendi ekranları: adresi kullanıcı yazmaz, menüdeki adı da hazır gelir. */
-const READY = [
+export const READY = [
   ["home", { tr: "Ana sayfa", de: "Startseite", en: "Home" }],
   ["all_villas", { tr: "Bütün villalar", de: "Alle Villen", en: "All villas" }],
   ["short_stays", { tr: "Kısa süreli tarihler", de: "Kurzaufenthalte", en: "Short stays" }],
@@ -41,9 +41,9 @@ const READY = [
     { tr: "Rezervasyon kontrol", de: "Buchungsstatus", en: "Reservation check" },
   ],
 ] as const;
-type Ready = (typeof READY)[number][0];
+export type Ready = (typeof READY)[number][0];
 
-const readyOf = (i: Pick<Item, "sourceType" | "href">): Ready | null => {
+export const readyOf = (i: Pick<Item, "sourceType" | "href">): Ready | null => {
   if (i.sourceType === "blog") return "blog";
   if (i.sourceType !== "custom" || !i.href) return null;
   const path = localizeHref("tr", i.href);

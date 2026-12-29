@@ -354,9 +354,11 @@ describe("ayarlar ve profil", () => {
     });
     renderAt("/ayarlar");
     const nav = await screen.findByRole("navigation", { name: "Ayar bölümleri" });
-    expect(within(nav).getByRole("tab", { name: /Genel/ }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
+    expect(
+      within(nav)
+        .getByRole("tab", { name: /Site bilgileri/ })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
     expect(within(nav).queryByRole("tab", { name: /Ödeme yöntemleri/ })).toBeNull();
     expect(await screen.findByText(/Son kayıt:/)).toBeTruthy();
   });
