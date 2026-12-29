@@ -412,11 +412,14 @@ describe("sistem görevleri ve e-posta kuyruğu", () => {
       "POST /system/jobs/*/run": { status: 202, body: { started: true } },
     });
     renderAt("/sistem");
-    expect(await screen.findByText("Başarısız")).toBeTruthy();
+    expect(await screen.findByText("Hata verdi")).toBeTruthy();
+    expect(screen.getByText(/zamanında yanıt vermedi/)).toBeTruthy();
     expect(screen.getByText("TIMEOUT")).toBeTruthy();
     expect(screen.getByText("Hiç çalışmadı")).toBeTruthy();
-    expect(screen.getByText("Hatalı: 1")).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Şimdi çalıştır" })[0]!);
+    expect(screen.getByText("İlgi bekleyenler: 2 otomatik iş, 1 e-posta.")).toBeTruthy();
+    const box = within(screen.getByRole("list", { name: "Gönderilemeyen e-postalar" }));
+    expect(box.getByText("Rezervasyon talebi alındı")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "TCMB kurları: şimdi çalıştır" }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/system/jobs/tcmb/run")).toBe(
         true,
@@ -432,8 +435,34 @@ describe("sistem görevleri ve e-posta kuyruğu", () => {
     });
     renderAt("/sistem");
     await screen.findByText("Hiç çalışmadı");
-    expect(screen.queryByRole("button", { name: "Şimdi çalıştır" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /şimdi çalıştır/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Yeniden dene" })).toBeNull();
+  });
+
+  it("zamanında çalışmayan iş gecikmiş görünür; gönderim kapalıysa bekleyenler söylenir", async () => {
+    const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    const job = (name: string, h: number, summary: unknown) => ({
+      name,
+      description: name,
+      schedule: "",
+      lastRun: { status: "succeeded", started_at: at(h), finished_at: at(h), error: null, summary },
+    });
+    mockApi({
+      "GET /me": { body: me() },
+      "GET /system/jobs": {
+        body: {
+          items: [
+            job("ical-sync", 1, { sources: 3, succeeded: 2, failed: [{}] }),
+            job("cleanup", 72, {}),
+          ],
+        },
+      },
+      "GET /system/mail": { body: { paused: true, counts: { pending: 4 }, failed: [] } },
+    });
+    renderAt("/sistem");
+    expect(await screen.findByText("Gecikti")).toBeTruthy();
+    expect(screen.getByText("2 takvim alındı, 1 takvim alınamadı.")).toBeTruthy();
+    expect(screen.getByText(/4 e-posta sırada bekliyor/)).toBeTruthy();
   });
 
   it("yeniden deneme API tarafından reddedilirse (409) mesajı gösterir", async () => {

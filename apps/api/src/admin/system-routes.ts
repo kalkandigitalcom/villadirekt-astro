@@ -112,6 +112,8 @@ export function systemRoutes(): AdminRouter {
       .orderBy(desc(mailOutbox.createdAt))
       .limit(100);
     return c.json({
+      /** Gönderici henüz bağlı değil: e-postalar sırada bekler. */
+      paused: c.get("services").mailer.name === "paused",
       counts: Object.fromEntries(counts.map((x) => [x.status, x.n])),
       failed: failed.map((f) => ({
         ...f,

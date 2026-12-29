@@ -1,5 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { activity } from "../src/features/dashboard/data.ts";
 import { ALL, me, mockApi, renderAt } from "./harness.tsx";
 
 /* T8 — Yönetim ekranlarının yeni düzeni (yalnız taklit API; gerçek kullanıcı/rol/ayar değiştirilmez). */
@@ -260,25 +263,71 @@ describe("denetim", () => {
     after: { maxStayNights: 60 },
     ip: "203.0.113.1",
   };
-  it("gün gruplu liste, ham işlem kodu görünür; hızlı filtre önek gönderir; detay panelde önce/sonra", async () => {
+  it("okunur liste: kişi adı, peş peşe aynı işlem tek satır; süzgeçler API'ye gider; ayrıntı Türkçe", async () => {
+    const photo = (n: number) => ({
+      ...ev,
+      id: `f${n}`,
+      action: "villa.image.added",
+      entityType: "villas",
+      entityId: U(5),
+      entityTitle: "Deniz Villa",
+      changedFields: null,
+      before: null,
+      after: null,
+    });
     const calls = mockApi({
       "GET /me": { body: me([...ALL, "audit.view"]) },
-      "GET /audit-events": { body: [ev] },
+      "GET /audit-events": {
+        body: [
+          {
+            ...ev,
+            actorName: "Ayşe",
+            before: { maxStayNights: 45, zzz: 1 },
+            after: { maxStayNights: 60, zzz: 2 },
+          },
+          photo(1),
+          photo(2),
+          photo(3),
+        ],
+      },
+      "GET /audit-events/actors": { body: [{ id: U(1), name: "Ayşe" }] },
     });
     renderAt("/denetim");
-    expect(await screen.findByText("settings.update")).toBeTruthy();
+    expect(await screen.findByText("Ayarlar değişti")).toBeTruthy();
     expect(screen.getByRole("heading", { name: /^Bugün/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Rezervasyon" }));
+    expect(screen.queryByText("settings.update")).toBeNull();
+    expect(screen.getAllByText("Villaya fotoğraf eklendi")).toHaveLength(1);
+    expect(screen.getByText("3 kez")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Kullanıcı ve yetki" }));
     await waitFor(() =>
-      expect(calls.some((c) => c.path.includes("action=reservation."))).toBe(true),
+      expect(calls.some((c) => decodeURIComponent(c.path).includes("action=user.,authz."))).toBe(
+        true,
+      ),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /settings\.update/ }));
-    const diff = await screen.findByRole("table");
-    expect(within(diff).getByText("maxStayNights")).toBeTruthy();
-    expect(within(diff).getByText("45")).toBeTruthy();
-    expect(within(diff).getByText("60")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Önce" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Sonra" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yalnız silinenler" }));
+    await waitFor(() => expect(calls.some((c) => c.path.includes("deleted=1"))).toBe(true));
+    fireEvent.click(await screen.findByRole("button", { name: /Ayarlar değişti/ }));
+    const row = (await screen.findByText("En uzun konaklama (gece)")).closest("li") as HTMLElement;
+    expect(row.textContent).toContain("45");
+    expect(row.textContent).toContain("60");
+    // Adı bilinmeyen alan gizlenmez, sayısı söylenir; ham kayıt ayrıca durur.
+    expect(screen.getByText("Ayrıca 1 teknik alan değişti.")).toBeTruthy();
+    expect(screen.getByText("Teknik kayıt")).toBeTruthy();
+  });
+
+  it("sunucunun yazdığı her işlemin Türkçe adı var", () => {
+    const dir = join(import.meta.dirname, "../../api/src");
+    const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) =>
+      f.endsWith(".ts"),
+    );
+    const found = new Set<string>();
+    for (const f of files)
+      for (const m of readFileSync(join(dir, f), "utf8").matchAll(
+        /action:[^,;]*?((?:"[a-z_]+(?:\.[a-z_]+)+"[^",;]*)+),/g,
+      ))
+        for (const a of m[1]!.matchAll(/"([a-z_]+(?:\.[a-z_]+)+)"/g)) found.add(a[1]!);
+    expect(found.size).toBeGreaterThan(80);
+    expect([...found].filter((a) => activity({ ...ev, action: a }).label === a)).toEqual([]);
   });
 });
 

@@ -67,9 +67,9 @@ export const NAV: {
     items: [
       { to: "/kullanicilar", label: "Kullanıcılar", perms: ["users.view"] },
       { to: "/roller", label: "Roller ve izinler", perms: ["roles.view"] },
-      { to: "/denetim", label: "Denetim kaydı", perms: ["audit.view"] },
+      { to: "/denetim", label: "İşlem geçmişi", perms: ["audit.view"] },
       { to: "/ayarlar", label: "Ayarlar", perms: ["settings.view", "payments.view"] },
-      { to: "/sistem", label: "Görevler ve e-posta", perms: ["system.view"] },
+      { to: "/sistem", label: "Otomatik işler", perms: ["system.view"] },
       { to: "/entegrasyonlar", label: "Entegrasyonlar", perms: ["integrations.view"] },
     ],
   },

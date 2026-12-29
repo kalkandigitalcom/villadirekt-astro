@@ -16,14 +16,15 @@ import {
   regionTranslations,
   rolePermissions,
   roles,
+  users,
   villas,
   villaTranslations,
 } from "@villa/db/schema";
 import type { Database } from "@villa/db";
-import { and, asc, desc, eq, inArray, like, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, like, lt, or, sql, type SQL } from "drizzle-orm";
 import type { Context } from "hono";
 import type { AppEnv } from "../http/context.ts";
-import { single, withActor } from "../http/db.ts";
+import { outer, single, withActor } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, parseQuery, uuidParam } from "../http/validate.ts";
 import { access, AdminRouter } from "./router.ts";
@@ -187,12 +188,36 @@ export function permissionsRoutes(): AdminRouter {
 
 export function auditRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/audit-events");
+  /** İşlem yapmış kişiler (süzgeç için). */
+  r.on("GET", "/actors", access.permission("audit.view"), async (c) => {
+    const { db } = c.get("services");
+    return c.json(
+      await db
+        .select({ id: users.id, name: users.fullName })
+        .from(users)
+        .where(sql`EXISTS (SELECT 1 FROM audit_events a WHERE a.actor_id = ${outer(users.id)})`)
+        .orderBy(asc(users.fullName)),
+    );
+  });
   r.on("GET", "/", access.permission("audit.view"), async (c) => {
     const { db } = c.get("services");
     const q = parseQuery(c, AuditQuerySchema);
-    const filters: SQL[] = [];
-    if (q.action)
-      filters.push(like(auditEvents.action, `${q.action.replaceAll(/[\\%_]/g, (m) => `\\${m}`)}%`));
+    const filters: (SQL | undefined)[] = [];
+    const literal = (t: string) => t.replaceAll(/[\\%_]/g, (m) => `\\${m}`);
+    const prefixes = (q.action ?? "").split(",").filter(Boolean);
+    if (prefixes.length)
+      filters.push(or(...prefixes.map((p) => like(auditEvents.action, `${literal(p)}%`))));
+    if (q.deleted) filters.push(like(auditEvents.action, "%.delete%"));
+    if (q.search) {
+      const term = `%${literal(q.search)}%`;
+      filters.push(
+        or(
+          ilike(auditEvents.entityTitle, term),
+          ilike(auditEvents.actorEmail, term),
+          ilike(users.fullName, term),
+        ),
+      );
+    }
     if (q.actorId) filters.push(eq(auditEvents.actorId, q.actorId));
     if (q.entityType) filters.push(eq(auditEvents.entityType, q.entityType));
     if (q.entityId) filters.push(eq(auditEvents.entityId, q.entityId));
@@ -203,6 +228,7 @@ export function auditRoutes(): AdminRouter {
         createdAt: auditEvents.createdAt,
         actorId: auditEvents.actorId,
         actorEmail: auditEvents.actorEmail,
+        actorName: users.fullName,
         action: auditEvents.action,
         entityType: auditEvents.entityType,
         entityId: auditEvents.entityId,
@@ -213,6 +239,7 @@ export function auditRoutes(): AdminRouter {
         ip: auditEvents.ip,
       })
       .from(auditEvents)
+      .leftJoin(users, eq(users.id, auditEvents.actorId))
       .where(and(...filters))
       .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
       .limit(q.limit);
@@ -268,6 +295,21 @@ async function missingTitles(
       .orderBy(desc(sql`${regionTranslations.locale} = 'tr'`), asc(regionTranslations.locale));
     for (const x of found) if (!names.has(x.id)) names.set(x.id, x.name);
   }
+  // Yetki kayıtlarını veritabanı yazar, ad taşımaz: kişi veya rolün güncel adı.
+  const userIds = ["user_roles", "user_permission_overrides"].flatMap(idsOf);
+  if (userIds.length)
+    for (const u of await db
+      .select({ id: users.id, name: users.fullName })
+      .from(users)
+      .where(inArray(users.id, userIds)))
+      names.set(u.id, u.name);
+  const roleIds = ["roles", "role_permissions"].flatMap(idsOf);
+  if (roleIds.length)
+    for (const x of await db
+      .select({ id: roles.id, name: roles.name })
+      .from(roles)
+      .where(inArray(roles.id, roleIds)))
+      names.set(x.id, x.name);
   return names;
 }
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

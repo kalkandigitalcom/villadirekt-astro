@@ -106,7 +106,12 @@ export const RolePermissionsRequestSchema = z.object({
 });
 
 export const AuditQuerySchema = z.object({
-  action: z.string().max(100).optional(),
+  /** İşlem öneki; virgülle birden çok ("user.,authz."). */
+  action: z.string().max(200).optional(),
+  /** Yalnız silme işlemleri. */
+  deleted: z.enum(["1"]).optional(),
+  /** Kaydın adında veya işlemi yapan kişide arar. */
+  search: z.string().trim().max(100).optional(),
   actorId: z.uuid().optional(),
   entityType: z.string().max(50).optional(),
   entityId: z.string().max(100).optional(),

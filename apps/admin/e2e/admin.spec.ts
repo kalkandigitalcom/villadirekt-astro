@@ -123,9 +123,9 @@ test("finans raporu ve CSV indirme", async ({ page }) => {
 
 test("sistem görevleri ve e-posta kuyruğu ekranı", async ({ page }) => {
   await page.goto("/sistem");
-  await expect(page.getByRole("heading", { name: "Görevler ve e-posta" })).toBeVisible();
-  await expect(page.getByText("tcmb-rates").or(page.getByText(/TCMB/)).first()).toBeVisible();
-  await expect(page.getByText(/Bekleyen: \d+/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Otomatik işler" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Döviz kurları" })).toBeVisible();
+  await expect(page.getByText("Sırada bekliyor")).toBeVisible();
 });
 
 test("tohumlanmış rezervasyon listede görünür ve detayı açılır", async ({ page }) => {

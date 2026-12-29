@@ -1,33 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { Icon } from "../components/icon.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
-import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Card, Modal } from "../components/ui.tsx";
+import { QueryView } from "../components/states.tsx";
+import { Button } from "../components/ui.tsx";
+import {
+  jobError,
+  jobInfo,
+  jobResult,
+  jobState,
+  mailError,
+  mailName,
+  type JobRow,
+  type JobState,
+} from "../features/system/jobs.ts";
 import { get, post } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
-import { formatDateTime } from "../lib/format.ts";
+import { formatDateTime, waited } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
-import { Icon } from "../components/icon.tsx";
+import "../system.css";
 
 export const Route = createFileRoute("/_app/sistem")({
   component: guarded(["system.view"], SystemPage),
 });
 
-interface JobRow {
-  name: string;
-  description: string;
-  schedule: string;
-  lastRun: {
-    status: string;
-    started_at: string;
-    finished_at: string | null;
-    error: string | null;
-    summary: unknown;
-  } | null;
-}
 interface MailView {
+  /** Gönderici henüz bağlı değil: e-postalar sırada bekler. */
+  paused?: boolean;
   counts: Record<string, number>;
   failed: {
     id: string;
@@ -41,15 +40,17 @@ interface MailView {
   }[];
 }
 
-const JOB_STATUS: Record<string, { label: string; tone: "success" | "danger" | "warning" }> = {
-  succeeded: { label: "Başarılı", tone: "success" },
-  failed: { label: "Başarısız", tone: "danger" },
-  running: { label: "Çalışıyor", tone: "warning" },
+const STATE: Record<JobState, string> = {
+  ok: "Sorunsuz",
+  failed: "Hata verdi",
+  late: "Gecikti",
+  never: "Hiç çalışmadı",
+  running: "Şu an çalışıyor",
 };
+const BAD: JobState[] = ["failed", "late", "never"];
 
-/** Zamanlanmış görevler ve e-posta kuyruğu. Elle başlatma/yeniden deneme kritik izinle ve denetimle. */
+/** Otomatik işler ve e-posta sırası. Elle başlatma/yeniden deneme kritik izinle ve denetimle. */
 function SystemPage() {
-  const can = useCan();
   const jobs = useQuery({
     queryKey: ["system", "jobs"],
     queryFn: async () => (await get<{ items: JobRow[] }>("/system/jobs")).items,
@@ -60,188 +61,175 @@ function SystemPage() {
     queryFn: () => get<MailView>("/system/mail"),
     refetchInterval: 15_000,
   });
-  const [summary, setSummary] = useState<JobRow | null>(null);
-  const run = useAction((name: string) => post(`/system/jobs/${name}/run`), {
-    success: "Görev başlatıldı (arka planda).",
-    invalidate: [["system", "jobs"]],
-  });
-  const retry = useAction((id: string) => post(`/system/mail/${id}/retry`), {
-    success: "E-posta yeniden kuyruğa alındı.",
-    invalidate: [["system", "mail"]],
-  });
+  const bad = (jobs.data ?? []).filter((j) => BAD.includes(jobState(j))).length;
+  const lost = mail.data?.failed.filter((f) => f.permanent).length ?? 0;
+  const issues = [
+    bad ? `${bad} otomatik iş` : "",
+    lost ? `${lost} e-posta` : "",
+    mail.data?.paused ? "e-posta gönderimi" : "",
+  ].filter(Boolean);
   return (
     <RequirePermission perms={["system.view"]}>
       <PageHeader
-        title="Görevler ve e-posta"
-        subtitle="Görevler sunucuda zamanlanmış olarak çalışır; burada durumlarını görür ve gerekirse elle başlatırsınız."
+        title="Otomatik işler"
+        subtitle="Panel kapalıyken de kendiliğinden yapılan işler ve gönderilen e-postalar."
       />
-      <div className="stack">
-        <Card
-          title="Zamanlanmış görevler"
-          actions={
-            jobs.data ? (
-              <span className="sys-sum" aria-label="Görev özeti">
-                <span className="tone-ok">
-                  {jobs.data.filter((j) => j.lastRun?.status === "succeeded").length} sorunsuz
-                </span>
-                <span className="tone-danger">
-                  {jobs.data.filter((j) => j.lastRun?.status === "failed").length} hatalı
-                </span>
-                <span className="tone-neutral">
-                  {jobs.data.filter((j) => !j.lastRun).length} çalışmamış
-                </span>
-              </span>
-            ) : null
-          }
-        >
-          <QueryView query={jobs}>
-            {(rows) => (
-              <ul className="job-list">
-                {rows.map((j) => {
-                  const st = j.lastRun ? JOB_STATUS[j.lastRun.status] : undefined;
-                  return (
-                    <li
-                      key={j.name}
-                      className={`job-row is-${j.lastRun ? (st?.tone ?? "info") : "never"}`}
-                    >
-                      <span className="job-dot" aria-hidden />
-                      <span className="job-main">
-                        <strong>{j.description}</strong>
-                        <span className="job-meta">
-                          <span className="code">{j.name}</span>
-                          <span className="job-cron" title="Zamanlama (UTC)">
-                            <Icon name="clock" size={13} />{" "}
-                            <span className="code">{j.schedule}</span> UTC
-                          </span>
-                        </span>
-                        {j.lastRun?.error ? (
-                          <span className="job-error code">{j.lastRun.error}</span>
-                        ) : null}
-                      </span>
-                      <span className="job-last">
-                        {j.lastRun ? (
-                          <>
-                            <Badge tone={st?.tone}>{st?.label}</Badge>
-                            <span className="muted">{formatDateTime(j.lastRun.started_at)}</span>
-                          </>
-                        ) : (
-                          <Badge tone="warning">Hiç çalışmadı</Badge>
-                        )}
-                      </span>
-                      <span className="job-actions">
-                        {j.lastRun ? (
-                          <Button size="sm" variant="ghost" onClick={() => setSummary(j)}>
-                            Özet
-                          </Button>
-                        ) : null}
-                        {can("integrations.update") ? (
-                          <Button
-                            size="sm"
-                            busy={run.isPending && run.variables === j.name}
-                            onClick={() => run.mutate(j.name)}
-                          >
-                            Şimdi çalıştır
-                          </Button>
-                        ) : null}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </QueryView>
-        </Card>
-        <Card title="E-posta kuyruğu">
-          <QueryView query={mail}>
-            {(m) => (
-              <div className="stack">
-                <div className="mail-stats">
-                  {["pending", "sending", "sent", "failed"].map((s) => (
-                    <Badge
-                      key={s}
-                      tone={s === "failed" ? "danger" : s === "sent" ? "success" : "info"}
-                    >
-                      {
-                        {
-                          pending: "Bekleyen",
-                          sending: "Gönderiliyor",
-                          sent: "Gönderildi",
-                          failed: "Hatalı",
-                        }[s]
-                      }
-                      : {m.counts[s] ?? 0}
-                    </Badge>
-                  ))}
-                </div>
-                {m.failed.length === 0 ? (
-                  <EmptyState title="Hatalı e-posta yok" />
-                ) : (
-                  <DataTable
-                    rows={m.failed}
-                    rowKey={(f) => f.id}
-                    columns={[
-                      {
-                        key: "t",
-                        header: "Şablon",
-                        render: (f) => <span className="code">{f.template}</span>,
-                      },
-                      { key: "to", header: "Alıcı", render: (f) => f.toEmail },
-                      {
-                        key: "e",
-                        header: "Hata",
-                        render: (f) => <span className="code">{f.lastError ?? "—"}</span>,
-                      },
-                      {
-                        key: "a",
-                        header: "Deneme",
-                        align: "right",
-                        render: (f) => f.attempts,
-                        hideOnMobile: true,
-                      },
-                      {
-                        key: "s",
-                        header: "Durum",
-                        render: (f) =>
-                          f.permanent ? (
-                            <Badge tone="danger">Kalıcı</Badge>
-                          ) : (
-                            <Badge tone="warning">Sonraki: {formatDateTime(f.nextAttemptAt)}</Badge>
-                          ),
-                      },
-                      {
-                        key: "x",
-                        header: "",
-                        render: (f) =>
-                          f.permanent && can("integrations.update") ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              busy={retry.isPending}
-                              onClick={() => retry.mutate(f.id)}
-                            >
-                              Yeniden dene
-                            </Button>
-                          ) : null,
-                      },
-                    ]}
-                  />
-                )}
-              </div>
-            )}
-          </QueryView>
-        </Card>
+      <div className="sy">
+        {jobs.data && mail.data ? (
+          <section className={`sy-hero ${issues.length ? "is-bad" : ""}`} role="status">
+            <Icon name={issues.length ? "alert" : "check"} size={30} />
+            <div>
+              <h2>{issues.length ? "Bakılması gereken var" : "Her şey yolunda"}</h2>
+              <p>
+                {issues.length
+                  ? `İlgi bekleyenler: ${issues.join(", ")}.`
+                  : "Bütün işler zamanında çalıştı, bekleyen sorun yok."}
+              </p>
+            </div>
+          </section>
+        ) : null}
+        <QueryView query={jobs}>
+          {(rows) => (
+            <ul className="sy-jobs">
+              {[...rows]
+                .sort(
+                  (a, b) => Number(BAD.includes(jobState(b))) - Number(BAD.includes(jobState(a))),
+                )
+                .map((j) => (
+                  <JobCard key={j.name} j={j} />
+                ))}
+            </ul>
+          )}
+        </QueryView>
+        <section className="sy-mail" aria-label="E-postalar">
+          <h2>E-postalar</h2>
+          <QueryView query={mail}>{(m) => <Mail m={m} />}</QueryView>
+        </section>
       </div>
-      {summary ? (
-        <Modal
-          open
-          wide
-          title={summary.description}
-          onClose={() => setSummary(null)}
-          footer={<Button onClick={() => setSummary(null)}>Kapat</Button>}
-        >
-          <pre className="code code-block">{JSON.stringify(summary.lastRun, null, 2)}</pre>
-        </Modal>
-      ) : null}
     </RequirePermission>
+  );
+}
+
+function JobCard({ j }: { j: JobRow }) {
+  const can = useCan();
+  const run = useAction(() => post(`/system/jobs/${j.name}/run`), {
+    success: "Başlatıldı, sonucu birazdan burada görünür.",
+    invalidate: [["system", "jobs"]],
+  });
+  const info = jobInfo(j);
+  const state = jobState(j);
+  const result = jobResult(j);
+  return (
+    <li className={`sy-job is-${state}`}>
+      <div className="sy-top">
+        <span className="sy-state">{STATE[state]}</span>
+        {info.when ? (
+          <span className="sy-when">
+            <Icon name="clock" size={15} /> {info.when}
+          </span>
+        ) : null}
+      </div>
+      <h3>{info.title}</h3>
+      <p className="sy-what">{info.what}</p>
+      <div className="sy-last">
+        {j.lastRun ? (
+          <>
+            <b title={formatDateTime(j.lastRun.started_at)}>
+              Son çalışma {waited(j.lastRun.started_at)} önce
+            </b>
+            <p>
+              {state === "failed"
+                ? jobError(j.lastRun.error)
+                : state === "late"
+                  ? "Zamanında çalışmadı. Elle başlatın, yine gecikirse sunucudaki zamanlamaya bakılmalı."
+                  : result}
+            </p>
+            {state === "failed" && j.lastRun.error ? (
+              <small>
+                Hata kodu: <span className="code">{j.lastRun.error}</span>
+              </small>
+            ) : null}
+          </>
+        ) : (
+          <p>Sunucuda henüz zamanlanmamış olabilir. Şimdi bir kez çalıştırabilirsiniz.</p>
+        )}
+      </div>
+      {can("integrations.update") ? (
+        <button
+          type="button"
+          className="sy-run"
+          disabled={run.isPending || state === "running"}
+          aria-label={`${info.title}: şimdi çalıştır`}
+          onClick={() => run.mutate(undefined)}
+        >
+          Şimdi çalıştır
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
+function Mail({ m }: { m: MailView }) {
+  const can = useCan();
+  const retry = useAction((id: string) => post(`/system/mail/${id}/retry`), {
+    success: "E-posta yeniden sıraya alındı.",
+    invalidate: [["system", "mail"]],
+  });
+  const waiting = (m.counts["pending"] ?? 0) + (m.counts["sending"] ?? 0);
+  return (
+    <div className="sy-box">
+      {m.paused ? (
+        <p className="sy-paused">
+          <Icon name="alert" size={18} />
+          <span>
+            <b>E-posta gönderimi henüz açık değil.</b>{" "}
+            {waiting
+              ? `${waiting} e-posta sırada bekliyor, gönderim açılınca hepsi gider.`
+              : "Yeni e-postalar gönderim açılana kadar sırada bekler."}
+          </span>
+        </p>
+      ) : null}
+      <dl className="sy-counts">
+        <div>
+          <dt>Gönderildi</dt>
+          <dd>{m.counts["sent"] ?? 0}</dd>
+        </div>
+        <div>
+          <dt>Sırada bekliyor</dt>
+          <dd>{waiting}</dd>
+        </div>
+        <div className={m.counts["failed"] ? "is-bad" : ""}>
+          <dt>Gönderilemedi</dt>
+          <dd>{m.counts["failed"] ?? 0}</dd>
+        </div>
+      </dl>
+      {m.failed.length ? (
+        <ul className="sy-failed" aria-label="Gönderilemeyen e-postalar">
+          {m.failed.map((f) => (
+            <li key={f.id}>
+              <div>
+                <b>{mailName(f.template)}</b>
+                <span>{f.toEmail}</span>
+                <p>
+                  {mailError(f.lastError)}{" "}
+                  {f.permanent
+                    ? `${f.attempts} kez denendi, artık kendiliğinden denenmez.`
+                    : `${formatDateTime(f.nextAttemptAt)} için yeniden denenecek.`}
+                </p>
+              </div>
+              {f.permanent && can("integrations.update") ? (
+                <Button
+                  size="sm"
+                  busy={retry.isPending && retry.variables === f.id}
+                  onClick={() => retry.mutate(f.id)}
+                >
+                  Yeniden dene
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

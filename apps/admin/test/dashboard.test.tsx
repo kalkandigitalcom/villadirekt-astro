@@ -310,7 +310,7 @@ describe("panel hesapları", () => {
       label: "Başarısız giriş denemesi",
       tone: "danger",
     });
-    expect(activity(e("villa.image.added")).label).toBe("Villa görselleri güncellendi");
+    expect(activity(e("villa.image.added")).label).toBe("Villaya fotoğraf eklendi");
     expect(activity(e("yeni.bir.islem")).label).toBe("yeni.bir.islem");
   });
 

@@ -427,6 +427,21 @@ describe.skipIf(!hasInfra)("yetkilendirme ve kullanıcı yönetimi", () => {
       const res = await root.client.get("/audit-events?action=authz.&limit=5");
       expect(res.status).toBe(200);
       expect((await json<unknown[]>(res)).length).toBe(5);
+      // Yetki kayıtları kişinin/rolün adını ve işlemi yapanı taşır; birden çok önek ve arama birlikte çalışır.
+      type Ev = { action: string; actorName: string | null; entityTitle: string | null };
+      const list = async (qs: string) =>
+        json<Ev[]>(await root.client.get(`/audit-events?limit=200&${qs}`));
+      const mixed = await list("action=user.,authz.user_roles");
+      expect(new Set(mixed.map((e) => e.action.split(".")[0]))).toEqual(new Set(["user", "authz"]));
+      const granted = mixed.filter((e) => e.action === "authz.user_roles.insert");
+      expect(granted.some((e) => e.entityTitle && e.actorName)).toBe(true);
+      const gone = await list("deleted=1");
+      expect(gone.length).toBeGreaterThan(0);
+      expect(gone.every((e) => e.action.includes(".delete"))).toBe(true);
+      expect(await list("search=boyle-bir-kayit-yok")).toEqual([]);
+      const actors = await json<{ id: string }[]>(await root.client.get("/audit-events/actors"));
+      expect(actors.map((a) => a.id)).toContain(admin.userId);
+      expect((await editor.client.get("/audit-events/actors")).status).toBe(403);
       expect((await editor.client.get("/audit-events")).status).toBe(403);
     });
   });
