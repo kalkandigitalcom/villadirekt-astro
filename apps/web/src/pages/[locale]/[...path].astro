@@ -306,7 +306,7 @@ if (site && view.kind !== "unavailable") {
     {view.kind === "contact" && <ContactView site={site} />}
     {view.kind === "offer_request" && <OfferRequestView site={site} filters={(loaded.data as { filters: SearchFilters }).filters} today={today} />}
     {(view.kind === "region" || view.kind === "villa_type") && <ListingView data={loaded.data as Listing} locale={site.locale} basePath={sitePath(site.locale, view.kind, view.slug)} kind={view.kind} slug={view.slug} filters={homeFilters} today={today} />}
-    {view.kind === "shared_list" && <SharedListView data={loaded.data as SharedList} locale={site.locale} />}
+    {view.kind === "shared_list" && <SharedListView data={loaded.data as SharedList} locale={site.locale} cover={site.pageHeroBackground} />}
     {view.kind === "favorites" && <FavoritesView locale={site.locale} cover={site.pageHeroBackground} />}
     {view.kind === "shared_favorites" && <SharedFavoritesView data={loaded.data as SharedFavorites} locale={site.locale} cover={site.pageHeroBackground} />}
     {view.kind === "reservation_check" && <CheckView site={site} justCreated={url.searchParams.get("talep") === "alindi"} />}

@@ -1,4 +1,4 @@
-import { MenuItemSaveSchema, MenuOrderSchema, SharedVillaListSaveSchema } from "@villa/contracts";
+import { MenuItemSaveSchema, MenuOrderSchema } from "@villa/contracts";
 import {
   blogCategories,
   blogCategoryTranslations,
@@ -8,12 +8,10 @@ import {
   pages,
   regionTranslations,
   regions,
-  sharedVillaLists,
   villaTypeTranslations,
   villaTypes,
-  villas,
 } from "@villa/db/schema";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { audit } from "../http/audit.ts";
 import { bumpCache } from "../http/cache.ts";
@@ -21,8 +19,6 @@ import type { AdminServices, AppEnv } from "../http/context.ts";
 import { single, withActor, type Tx } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody, uuidParam } from "../http/validate.ts";
-import { sitePath } from "@villa/domain";
-import { randomToken, sha256Hex } from "../security/crypto.ts";
 import { assertTranslationLocales, localeSettings } from "./content.ts";
 import { access, AdminRouter } from "./router.ts";
 
@@ -320,110 +316,6 @@ export function menuRoutes(): AdminRouter {
     });
     await bumpCache(redis, "content");
     return c.body(null, 204);
-  });
-
-  return r;
-}
-
-/**
- * PAYLAŞIMLI VİLLA LİSTELERİ — admin'in müşteriye hazırladığı seçki (ADR 0016).
- * Token yalnız oluşturulurken bir kez döner; veritabanında SHA-256 hash'i saklanır (KRR-01 ile aynı ilke).
- * Liste yalnız yayındaki villaları gösterir; gizli/taslak villa listeye girse de sitede görünmez.
- * Yetki: görme `villas.view`; oluşturma/iptal `villas.update` veya `reservations.create` (satış ekibi).
- */
-export function sharedListsRoutes(): AdminRouter {
-  const r = new AdminRouter("/admin/v1/shared-lists");
-
-  r.on("GET", "/", access.permission("villas.view"), async (c) => {
-    const { db } = c.get("services");
-    const rows = await db
-      .select({
-        id: sharedVillaLists.id,
-        title: sharedVillaLists.title,
-        note: sharedVillaLists.note,
-        villaIds: sharedVillaLists.villaIds,
-        expiresAt: sharedVillaLists.expiresAt,
-        revokedAt: sharedVillaLists.revokedAt,
-        createdAt: sharedVillaLists.createdAt,
-      })
-      .from(sharedVillaLists)
-      .orderBy(desc(sharedVillaLists.createdAt))
-      .limit(200);
-    return c.json({ items: rows });
-  });
-
-  r.on("POST", "/", access.anyOf("villas.update", "reservations.create"), async (c) => {
-    const { db, now } = c.get("services");
-    const auth = c.get("auth");
-    const input = await parseBody(c, SharedVillaListSaveSchema);
-    if (input.expiresAt && new Date(input.expiresAt) <= now())
-      throw new AppError("VALIDATION_FAILED", "Bitiş tarihi gelecekte olmalı.", [
-        { path: "expiresAt", message: "Geçmiş tarih" },
-      ]);
-    const unique = [...new Set(input.villaIds)];
-    const found = await db
-      .select({ id: villas.id })
-      .from(villas)
-      .where(and(inArray(villas.id, unique), isNull(villas.deletedAt)));
-    if (found.length !== unique.length)
-      throw new AppError("VALIDATION_FAILED", "Listede bulunamayan veya silinmiş villa var.", [
-        { path: "villaIds", message: "Geçersiz villa" },
-      ]);
-    const token = randomToken();
-    const row = await withActor(db, auth.userId, async (tx) => {
-      const created = single(
-        await tx
-          .insert(sharedVillaLists)
-          .values({
-            tokenHash: sha256Hex(token),
-            title: input.title ?? null,
-            note: input.note ?? null,
-            villaIds: unique,
-            expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
-            createdByUserId: auth.userId,
-          })
-          .returning({ id: sharedVillaLists.id }),
-      );
-      await audit(tx, c, {
-        action: "shared_list.create",
-        actorId: auth.userId,
-        entityType: "shared_villa_lists",
-        entityId: created.id,
-        after: {
-          title: input.title ?? null,
-          villaCount: unique.length,
-          expiresAt: input.expiresAt,
-        },
-      });
-      return created;
-    });
-    // Token yalnız burada döner (veritabanında hash). Tam adres varsayılan dilde.
-    const { defaultLocale } = await localeSettings(db);
-    const path = sitePath(defaultLocale, "shared_list", token);
-    const origin = c.get("services").integrations.publicSiteOrigin;
-    return c.json({ id: row.id, token, path, url: origin ? `${origin}${path}` : null }, 201);
-  });
-
-  r.on("POST", "/:id/revoke", access.anyOf("villas.update", "reservations.create"), async (c) => {
-    const { db, now } = c.get("services");
-    const auth = c.get("auth");
-    const id = uuidParam(c, "id");
-    await withActor(db, auth.userId, async (tx) => {
-      const updated = await tx
-        .update(sharedVillaLists)
-        .set({ revokedAt: now() })
-        .where(and(eq(sharedVillaLists.id, id), isNull(sharedVillaLists.revokedAt)))
-        .returning({ id: sharedVillaLists.id });
-      if (updated.length === 0)
-        throw new AppError("NOT_FOUND", "Liste bulunamadı veya zaten iptal edilmiş.");
-      await audit(tx, c, {
-        action: "shared_list.revoke",
-        actorId: auth.userId,
-        entityType: "shared_villa_lists",
-        entityId: id,
-      });
-    });
-    return c.json({ ok: true });
   });
 
   return r;

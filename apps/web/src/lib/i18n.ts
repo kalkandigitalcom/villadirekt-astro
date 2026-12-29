@@ -210,6 +210,10 @@ const tr = {
   unavailableText: "Sayfa şu an yüklenemedi. Lütfen birkaç dakika sonra tekrar deneyin.",
   privateNotice: "Bu sayfa size özel bir bağlantıyla paylaşıldı; arama motorlarında görünmez.",
   sharedListFor: "Sizin için seçilen villalar",
+  slIntro: "Bu villaları sizin için seçtik.",
+  slStay: "Konaklama tarihleriniz",
+  slTaken: "Bu tarihlerde uygun değil",
+  slEmpty: "Bu listedeki villalar şu an gösterilemiyor. Size yeni bir liste hazırlayabiliriz.",
   validUntil: "Geçerlilik",
   checkTitle: "Rezervasyon kontrol",
   chIntro: "Rezervasyonunuzun son durumu bu sayfada.",
@@ -887,6 +891,10 @@ const en: Dict = {
   privateNotice:
     "This page was shared with you via a private link and is hidden from search engines.",
   sharedListFor: "Villas selected for you",
+  slIntro: "We picked these villas for you.",
+  slStay: "Your stay",
+  slTaken: "Not available on these dates",
+  slEmpty: "The villas in this list cannot be shown right now. We can prepare a new list for you.",
   validUntil: "Valid until",
   checkTitle: "Reservation check",
   chIntro: "The latest status of your booking is on this page.",
@@ -1571,6 +1579,11 @@ const de: Dict = {
   privateNotice:
     "Diese Seite wurde Ihnen über einen privaten Link geteilt und ist für Suchmaschinen verborgen.",
   sharedListFor: "Für Sie ausgewählte Villen",
+  slIntro: "Diese Villen haben wir für Sie ausgesucht.",
+  slStay: "Ihre Reisedaten",
+  slTaken: "In diesem Zeitraum nicht verfügbar",
+  slEmpty:
+    "Die Villen dieser Liste können derzeit nicht angezeigt werden. Gern stellen wir Ihnen eine neue Liste zusammen.",
   validUntil: "Gültig bis",
   checkTitle: "Buchungsstatus",
   chIntro: "Den aktuellen Stand Ihrer Buchung sehen Sie auf dieser Seite.",

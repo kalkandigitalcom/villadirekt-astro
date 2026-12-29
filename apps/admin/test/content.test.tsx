@@ -204,29 +204,44 @@ describe("menü", () => {
 });
 
 describe("paylaşım listeleri ve villa listesi", () => {
-  it("oluşturulan bağlantı yalnız bir kez gösterilir; seçili villa yoksa oluşturulamaz", async () => {
-    mockApi({
+  it("paylaşım: tarihle aranır, seçim sırası korunur, bağlantı tarih ve süreyle oluşur; sonra seçim boşalır", async () => {
+    const villa = (id: string, title: string, o: Record<string, unknown> = {}) => ({
+      id,
+      realTitle: title,
+      title,
+      regionName: "Kalkan",
+      maxGuests: 6,
+      bedrooms: 3,
+      bathrooms: 2,
+      isActive: true,
+      coverUrl: null,
+      nightlyMinor: 500_000,
+      stay: null,
+      ...o,
+    });
+    const calls = mockApi({
       "GET /me": { body: me() },
       "GET /shared-lists": { body: { items: [] } },
-      "GET /villas/options": {
+      "GET /shared-lists/search": {
         body: {
+          items: [villa("v1", "Deniz Villa"), villa("v2", "Taslak Villa", { isActive: false })],
+          ids: ["v1", "v2", "v3"],
+          total: 3,
+          page: 1,
+          perPage: 24,
+          flexible: [],
+          dateError: null,
+        },
+      },
+      "GET /regions": { body: [] },
+      "GET /villa-types": { body: [] },
+      "GET /features": { body: [] },
+      "GET /settings/locales": {
+        body: {
+          defaultLocale: "de",
           items: [
-            {
-              id: "v1",
-              realTitle: "Deniz Villa",
-              title: null,
-              isActive: true,
-              deletedAt: null,
-              maxGuests: 6,
-            },
-            {
-              id: "v2",
-              realTitle: "Taslak Villa",
-              title: null,
-              isActive: false,
-              deletedAt: null,
-              maxGuests: 4,
-            },
+            { code: "de", isEnabled: true, sortOrder: 0 },
+            { code: "tr", isEnabled: true, sortOrder: 1 },
           ],
         },
       },
@@ -237,21 +252,51 @@ describe("paylaşım listeleri ve villa listesi", () => {
           token: "t",
           path: "/tr/villa-listesi/t",
           url: "https://site.example/tr/villa-listesi/t",
+          expiresAt: null,
+          unnamed: 1,
         },
       },
     });
     renderAt("/paylasim-listeleri");
-    fireEvent.click(await screen.findByRole("button", { name: "Yeni liste" }));
-    const dialog = await screen.findByRole("dialog");
-    const create = within(dialog).getByRole("button", { name: /Oluştur/ }) as HTMLButtonElement;
-    expect(create.disabled).toBe(true);
-    expect(
-      await within(dialog).findByText(/Taslak Villa \(taslak — sitede görünmez\)/),
-    ).toBeTruthy();
-    fireEvent.click(within(dialog).getByLabelText("Deniz Villa"));
-    fireEvent.click(create);
+    fireEvent.click(await screen.findByRole("button", { name: "Taslak Villa" }));
+    expect(screen.getByText("Yayında değil")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Deniz Villa" }));
+    expect(screen.getByText("2 villa seçildi")).toBeTruthy();
+    const type = (label: string, v: string) => {
+      const input = screen.getByLabelText(label);
+      fireEvent.change(input, { target: { value: v } });
+      fireEvent.blur(input);
+    };
+    type("Giriş", "10.07.2030");
+    type("Çıkış", "17.07.2030");
+    await waitFor(() =>
+      expect(calls.some((c) => c.path.includes("checkIn=2030-07-10&checkOut=2030-07-17"))).toBe(
+        true,
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Tümünü seç" }));
+    expect(screen.getByText("3 villa seçildi")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Listeyi paylaş" }));
+    const dialog = await screen.findByRole("dialog", { name: "3 villayı paylaş" });
+    expect(within(dialog).getByText(/7 gece/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "3 gün" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Türkçe" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Bağlantı oluştur" }));
     const link = (await screen.findByLabelText("Paylaşım bağlantısı")) as HTMLInputElement;
     expect(link.value).toBe("https://site.example/tr/villa-listesi/t");
+    expect(screen.getByText(/1 villanın bu dilde adı girilmemiş/)).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      title: null,
+      note: null,
+      villaIds: ["v2", "v1", "v3"],
+      expiresIn: "3d",
+      checkIn: "2030-07-10",
+      checkOut: "2030-07-17",
+      guests: null,
+      locale: "tr",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Bitti" }));
+    await waitFor(() => expect(screen.queryByText("3 villa seçildi")).toBeNull());
   });
 
   it("villa listesi gerçek toplamı gösterir ve sayfalar", async () => {

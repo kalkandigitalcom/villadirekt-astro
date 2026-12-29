@@ -119,12 +119,16 @@ test("gizli villa bağlantısı: taslak villa açılır, noindex ve önbelleksiz
   ).toBe(404);
 });
 
-test("paylaşım listesi: yalnız yayındaki villalar; taslak villa listede görünmez", async ({
+test("paylaşım listesi: seçilen villalar; yayında olmayan villa yalnız listenin içinden açılır", async ({
   page,
 }) => {
   await page.goto(state().sharedListPath);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ayşe Hanım için seçtiklerimiz");
-  await expect(page.locator("article h3")).toHaveText(["E2E Deniz Villası"]);
+  await expect(page.locator("article h3")).toHaveText(["E2E Deniz Villası", "Gizli Koy Villası"]);
+  await page.getByRole("link", { name: "Gizli Koy Villası" }).click();
+  await expect(page).toHaveURL(new RegExp(`${state().sharedListPath}/[0-9a-f-]{36}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gizli Koy Villası");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
 });
 
 test("rezervasyon kontrol: bağlantıdaki token ile voucher görünür (token sunucuya URL ile gitmez); geçersiz token mesajı", async ({

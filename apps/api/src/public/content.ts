@@ -63,9 +63,10 @@ import { cachedJson } from "../http/cache.ts";
 import type { AdminServices, AppEnv } from "../http/context.ts";
 import { single } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
-import { parseQuery } from "../http/validate.ts";
+import { parseQuery, uuidParam } from "../http/validate.ts";
 import { sha256Hex } from "../security/crypto.ts";
 import {
+  searchContext,
   fromNightlyPrices,
   publicRates,
   upcomingDiscounts,
@@ -73,6 +74,7 @@ import {
   villaPricePeriods,
   type UpcomingDiscount,
 } from "./prices.ts";
+import { matchColumns, matchVillas, resolveStay } from "./search.ts";
 
 /**
  * PUBLIC OKUMA UÇLARI (Faz 8, ADR 0016) — site sunucusu (Astro SSR) iç ağdan çağırır.
@@ -254,20 +256,30 @@ export interface VillaCard {
   discount: UpcomingDiscount | null;
   /** Onaylı misafir yorumlarının ortalaması (1 ondalık) ve sayısı; yorum yoksa null. */
   rating: { average: number; count: number } | null;
+  /** Yalnız kişiye özel listede: villa sitede yayında değil, `path` listenin içinden açılır. */
+  hidden?: true;
 }
 
 export async function villaCards(
   services: Services,
   locale: string,
   where: SQL | undefined,
-  opts: { limit: number; offset?: number; order?: SQL[] },
+  opts: {
+    limit: number;
+    offset?: number;
+    order?: SQL[];
+    /** Yayında olmayan (silinmemiş) villalar da gelir; adresleri bu işlevden alınır. */
+    hiddenPath?: (id: string) => string;
+  },
 ) {
+  const { hiddenPath } = opts;
   const rows = await services.db
     .select({
       id: villas.id,
       title: villaTranslations.title,
       slug: villaTranslations.slug,
       badge: villaTranslations.badge,
+      visible: sql<boolean>`${villaVisible}`,
       maxGuests: villas.maxGuests,
       bedrooms: villas.bedrooms,
       bathrooms: villas.bathrooms,
@@ -291,7 +303,7 @@ export async function villaCards(
       villaTranslations,
       and(eq(villaTranslations.villaId, villas.id), eq(villaTranslations.locale, locale)),
     )
-    .where(and(villaVisible, where))
+    .where(and(hiddenPath ? isNull(villas.deletedAt) : villaVisible, where))
     .orderBy(...(opts.order ?? [asc(villas.sortOrder), asc(villas.id)]))
     .limit(opts.limit)
     .offset(opts.offset ?? 0);
@@ -304,7 +316,8 @@ export async function villaCards(
     id: r.id,
     title: r.title,
     slug: r.slug,
-    path: sitePath(locale, "villa", r.slug),
+    path: r.visible || !hiddenPath ? sitePath(locale, "villa", r.slug) : hiddenPath(r.id),
+    ...(r.visible ? {} : { hidden: true as const }),
     badge: r.badge,
     regionName: r.regionName,
     parentRegionName: r.parentRegionName,
@@ -1184,13 +1197,7 @@ export function registerPublicContent(app: Hono<AppEnv>) {
     return c.json(detail);
   });
 
-  /** Admin'in hazırladığı paylaşımlı villa listesi. Yalnız yayındaki villalar görünür. */
-  app.get("/shared-lists/:locale/:token", async (c) => {
-    const services = c.get("services");
-    await consume(services.redis, tokenLookupPerIp(ipOf(c)));
-    const locale = param(LOCALE, c.req.param("locale"));
-    const token = param(TOKEN, c.req.param("token"));
-    await assertLocale(services.db, locale);
+  const liveSharedList = async (services: Services, token: string) => {
     const [list] = await services.db
       .select()
       .from(sharedVillaLists)
@@ -1202,14 +1209,71 @@ export function registerPublicContent(app: Hono<AppEnv>) {
         ),
       );
     if (!list) throw notFound();
+    return { list, params: SharedListParams.catch(null).parse(list.searchParams) };
+  };
+
+  /**
+   * Admin'in müşteriye seçtiği villalar. Tarih seçildiyse kartlar o tarihlerin toplam fiyatını taşır; doluluk açıldığı
+   * anda yeniden bakılır (liste gönderildikten sonra dolan villa öyle gösterilir). Yayında olmayan villa yalnız bu
+   * listenin içinden açılır; liste bitince o da kapanır. Eski kayıtlarda (parametresiz) yalnız yayındakiler görünür.
+   */
+  app.get("/shared-lists/:locale/:token", async (c) => {
+    const services = c.get("services");
+    await consume(services.redis, tokenLookupPerIp(ipOf(c)));
+    const locale = param(LOCALE, c.req.param("locale"));
+    const token = param(TOKEN, c.req.param("token"));
+    await assertLocale(services.db, locale);
+    const { list, params } = await liveSharedList(services, token);
+    const base = sitePath(locale, "shared_list", token);
     const cards = await villaCards(services, locale, inArray(villas.id, list.villaIds), {
       limit: 200,
+      ...(params ? { hiddenPath: (id: string) => `${base}/${id}` } : {}),
     });
     // Admin'in seçtiği sıra korunur.
     const order = new Map(list.villaIds.map((id, i) => [id, i]));
     cards.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    const stay = params ? await sharedListStay(services, list.villaIds, params) : null;
     c.header("Cache-Control", "private, no-store");
-    return c.json({ title: list.title, note: list.note, expiresAt: list.expiresAt, villas: cards });
+    return c.json({
+      title: list.title,
+      note: list.note,
+      expiresAt: list.expiresAt,
+      checkIn: stay?.checkIn ?? null,
+      checkOut: stay?.checkOut ?? null,
+      guests: params?.guests ?? null,
+      villas: cards.map((v) =>
+        stay
+          ? {
+              ...v,
+              stay: stay.prices.get(v.id) ?? null,
+              availability: stay.prices.has(v.id)
+                ? "free"
+                : stay.flexible.has(v.id)
+                  ? "nearby"
+                  : "taken",
+            }
+          : v,
+      ),
+    });
+  });
+
+  /** Listedeki yayında olmayan villanın sayfası: liste geçerliyken ve villa listedeyken açılır. */
+  app.get("/shared-lists/:locale/:token/villas/:id", async (c) => {
+    const services = c.get("services");
+    await consume(services.redis, tokenLookupPerIp(ipOf(c)));
+    const locale = param(LOCALE, c.req.param("locale"));
+    const token = param(TOKEN, c.req.param("token"));
+    const id = uuidParam(c, "id");
+    await assertLocale(services.db, locale);
+    const { list, params } = await liveSharedList(services, token);
+    if (!params || !list.villaIds.includes(id)) throw notFound();
+    const [hit] = await services.db
+      .select({ id: villas.id })
+      .from(villas)
+      .where(and(eq(villas.id, id), isNull(villas.deletedAt)));
+    if (!hit) throw notFound();
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await villaPublicDetail(services, id, locale, true));
   });
 
   /** Bölge sayfası: bölge bilgisi, alt bölgeler ve (alt bölgeler dahil) villalar. */
@@ -1568,6 +1632,43 @@ async function blogList(
           ? { name: r.categoryName, path: sitePath(locale, "blog_category", r.categorySlug) }
           : null,
     })),
+  };
+}
+
+/** `shared_villa_lists.search_params`: yeni listelerde her zaman dolu; eski kayıtlarda null. */
+const SharedListParams = z
+  .object({
+    checkIn: z.string().nullable(),
+    checkOut: z.string().nullable(),
+    guests: z.number().nullable(),
+  })
+  .nullable();
+
+/** Listenin tarihlerinde her villanın fiyatı; tarih yoksa ya da geçmişse null (kartta başlangıç fiyatı). */
+async function sharedListStay(
+  services: Services,
+  villaIds: string[],
+  params: { checkIn: string | null; checkOut: string | null },
+) {
+  const ctx = await searchContext(services);
+  const { stay } = resolveStay(params, ctx);
+  if (!stay) return null;
+  const rows = await services.db
+    .select(matchColumns)
+    .from(villas)
+    .where(and(inArray(villas.id, villaIds), isNull(villas.deletedAt)));
+  const { matches, flexibleIds } = await matchVillas(
+    services.db,
+    rows,
+    { stay, guests: null, bedrooms: null, priceMin: null, priceMax: null },
+    ctx,
+    { flex: true, sort: "recommended" },
+  );
+  return {
+    checkIn: stay.start,
+    checkOut: stay.end,
+    prices: new Map(matches.map((m) => [m.id, m.stay])),
+    flexible: new Set(flexibleIds.map((f) => f.id)),
   };
 }
 

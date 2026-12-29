@@ -21,13 +21,15 @@ export type View =
   | { kind: "booking_request" }
   | { kind: "contact" }
   | { kind: "offer_request" }
-  | { kind: "private_villa"; token: string }
+  /** `villaId`: paylaşım listesinin içinden açılan yayında olmayan villa (token listenindir). */
+  | { kind: "private_villa"; token: string; villaId?: string }
   | { kind: "shared_list"; token: string }
   | { kind: "favorites" }
   | { kind: "shared_favorites"; token: string }
   | { kind: "not_found" };
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const VILLA_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TOKEN = /^[A-Za-z0-9_-]{20,200}$/;
 
 export function resolveView(locale: string, path: string | undefined): View {
@@ -70,6 +72,10 @@ export function resolveView(locale: string, path: string | undefined): View {
   if (parts.length === 1 && a === s.contact) return { kind: "contact" };
   if (parts.length === 1 && a === s.offer_request) return { kind: "offer_request" };
   if (parts.length === 1 && a === s.favorites) return { kind: "favorites" };
+  if (parts.length === 3 && a === s.shared_list)
+    return c && VILLA_ID.test(c)
+      ? token(b, (x) => ({ kind: "private_villa", token: x, villaId: c }))
+      : { kind: "not_found" };
   if (parts.length === 2) {
     if (a === s.villa) return slug(b, (x) => ({ kind: "villa", slug: x }));
     if (a === s.region) return slug(b, (x) => ({ kind: "region", slug: x }));

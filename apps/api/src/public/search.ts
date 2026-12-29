@@ -139,8 +139,8 @@ export function regionTypeWhere(regionList: { id: string }[], typeList: { id: st
 }
 
 /** Tarih ölçütü: ikisi birlikte ve public politikaya (geçmiş yok, azami gece) uygun olmalı; değilse yok sayılır. */
-function resolveStay(
-  q: PublicSearchQuery,
+export function resolveStay(
+  q: { checkIn?: string | null | undefined; checkOut?: string | null | undefined },
   ctx: { today: CalendarDate; maxStayNights: number },
 ): { stay: DateRange | null; dateError: string | null } {
   if (!q.checkIn && !q.checkOut) return { stay: null, dateError: null };
@@ -158,56 +158,44 @@ function resolveStay(
   return { stay: null, dateError: messages[parsed.error] };
 }
 
-export async function runSearch(services: Services, locale: string, q: PublicSearchQuery) {
-  const { db } = services;
-  const [regionList, typeList, ctx] = await Promise.all([
-    regionsBySlugs(services, locale, q.region),
-    typesBySlugs(services, locale, q.type),
-    searchContext(services),
-  ]);
-  const { stay, dateError } = resolveStay(q, ctx);
-  const featureIds = q.features.length
-    ? (
-        await db.select({ id: features.id }).from(features).where(inArray(features.id, q.features))
-      ).map((f) => f.id)
-    : [];
-  // Fiyat aralığı ters girildiyse yer değiştirilir (kullanıcı hatası; sonuçsuz liste yerine niyete uygun sonuç).
-  let [priceMin, priceMax] = [q.priceMin ?? null, q.priceMax ?? null];
-  if (priceMin !== null && priceMax !== null && priceMin > priceMax)
-    [priceMin, priceMax] = [priceMax, priceMin];
+/** `matchVillas` için villa sütunları. */
+export const matchColumns = {
+  ...pricingColumns,
+  sortOrder: villas.sortOrder,
+  maxGuests: villas.maxGuests,
+  bedrooms: villas.bedrooms,
+  minimumStayNights: villas.minimumStayNights,
+};
 
-  const where: SQL[] = regionTypeWhere(regionList, typeList);
-  if (featureIds.length)
-    where.push(
-      sql`(SELECT count(*) FROM ${villaFeatureLinks} f WHERE f.villa_id = ${villas.id} AND f.feature_id IN (${sql.join(
-        featureIds.map((id) => sql`${id}::uuid`),
-        sql`, `,
-      )})) = ${featureIds.length}`,
-    );
-  const hasPool = (cond: SQL) =>
-    sql`EXISTS (SELECT 1 FROM ${villaPools} p WHERE p.villa_id = ${villas.id} AND ${cond})`;
-  if (q.childPool) where.push(hasPool(sql`p.kind = 'child'`));
-  if (q.indoorPool) where.push(hasPool(sql`p.kind = 'indoor'`));
-  if (q.shelteredPool) where.push(hasPool(sql`p.sheltered`));
-  if (q.heatedPool) where.push(sql`coalesce(${villas.poolHeatingFeeMinor}, 0) > 0`);
-  if (q.guests) where.push(gte(villas.maxGuests, q.guests));
-  if (q.bedrooms) where.push(gte(villas.bedrooms, q.bedrooms));
+export interface VillaMatch {
+  id: string;
+  sortOrder: number;
+  maxGuests: number | null;
+  nightlyTry: number | null;
+  stayTotalTry: number | null;
+  stay: SearchResultItem["stay"];
+}
 
-  const rows = await db
-    .select({
-      ...pricingColumns,
-      sortOrder: villas.sortOrder,
-      maxGuests: villas.maxGuests,
-      bedrooms: villas.bedrooms,
-      minimumStayNights: villas.minimumStayNights,
-    })
-    .from(villas)
-    .innerJoin(
-      villaTranslations,
-      and(eq(villaTranslations.villaId, villas.id), eq(villaTranslations.locale, locale)),
-    )
-    .where(and(villaVisible, ...where));
+type MatchRow = Parameters<typeof villaPricingBatch>[1][number] & {
+  id: string;
+  sortOrder: number;
+  maxGuests: number | null;
+  bedrooms: number | null;
+  minimumStayNights: number | null;
+};
 
+/**
+ * Yapısal filtreden geçen villalardan tarih, konaklama kuralı ve fiyat ölçütüne uyanlar (sıralı). Site araması,
+ * paneldeki villa seçimi ve paylaşım listesi aynı kararı verir.
+ */
+export async function matchVillas(
+  db: Services["db"],
+  rows: readonly MatchRow[],
+  criteria: SearchCriteria,
+  ctx: Awaited<ReturnType<typeof searchContext>>,
+  opts: { flex: boolean; sort: PublicSearchQuery["sort"] },
+): Promise<{ matches: VillaMatch[]; flexibleIds: { id: string }[] }> {
+  const { stay } = criteria;
   const ids = rows.map((r) => r.id);
   const [pricing, blockRows] = await Promise.all([
     villaPricingBatch(db, rows),
@@ -236,29 +224,14 @@ export async function runSearch(services: Services, locale: string, q: PublicSea
     blocksOf.set(b.villaId, list);
   }
 
-  const criteria: SearchCriteria = {
-    stay,
-    guests: q.guests ?? null,
-    bedrooms: q.bedrooms ?? null,
-    priceMin: priceMin === null ? null : priceMin * 100,
-    priceMax: priceMax === null ? null : priceMax * 100,
-  };
-  type Row = {
-    id: string;
-    sortOrder: number;
-    maxGuests: number | null;
-    nightlyTry: number | null;
-    stayTotalTry: number | null;
-    stay: SearchResultItem["stay"];
-  };
-  const matches: Row[] = [];
+  const matches: VillaMatch[] = [];
   /**
    * Esnek tarih (±3 gün): ANA tarihler hiçbir yerde değişmez. Ana tarihte DOLU olup aynı gece sayısıyla 1–3 gün
    * önce/sonra başlayan bir pencerede takvimi boş olan villalar ayrı listede döner (toplam, sıralama ve
    * sayfalamaya girmez; fiyat gösterilmez). Geçmişe kayan pencere denenmez.
    */
   const flexWindows =
-    stay && q.flex
+    stay && opts.flex
       ? [-3, -2, -1, 1, 2, 3]
           .map((n) => dateRange(addDays(stay.start, n), addDays(stay.end, n)))
           .filter((w) => compareDates(w.start, ctx.today) >= 0)
@@ -305,10 +278,69 @@ export async function runSearch(services: Services, locale: string, q: PublicSea
         : null,
     });
   }
-  matches.sort((a, b) => compareSearchResults(q.sort, a, b));
+  matches.sort((a, b) => compareSearchResults(opts.sort, a, b));
   flexibleIds.sort((a, b) =>
     compareSearchResults("recommended", { ...a, nightlyTry: null }, { ...b, nightlyTry: null }),
   );
+
+  return { matches, flexibleIds };
+}
+
+export async function runSearch(services: Services, locale: string, q: PublicSearchQuery) {
+  const { db } = services;
+  const [regionList, typeList, ctx] = await Promise.all([
+    regionsBySlugs(services, locale, q.region),
+    typesBySlugs(services, locale, q.type),
+    searchContext(services),
+  ]);
+  const { stay, dateError } = resolveStay(q, ctx);
+  const featureIds = q.features.length
+    ? (
+        await db.select({ id: features.id }).from(features).where(inArray(features.id, q.features))
+      ).map((f) => f.id)
+    : [];
+  // Fiyat aralığı ters girildiyse yer değiştirilir (kullanıcı hatası; sonuçsuz liste yerine niyete uygun sonuç).
+  let [priceMin, priceMax] = [q.priceMin ?? null, q.priceMax ?? null];
+  if (priceMin !== null && priceMax !== null && priceMin > priceMax)
+    [priceMin, priceMax] = [priceMax, priceMin];
+
+  const where: SQL[] = regionTypeWhere(regionList, typeList);
+  if (featureIds.length)
+    where.push(
+      sql`(SELECT count(*) FROM ${villaFeatureLinks} f WHERE f.villa_id = ${villas.id} AND f.feature_id IN (${sql.join(
+        featureIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})) = ${featureIds.length}`,
+    );
+  const hasPool = (cond: SQL) =>
+    sql`EXISTS (SELECT 1 FROM ${villaPools} p WHERE p.villa_id = ${villas.id} AND ${cond})`;
+  if (q.childPool) where.push(hasPool(sql`p.kind = 'child'`));
+  if (q.indoorPool) where.push(hasPool(sql`p.kind = 'indoor'`));
+  if (q.shelteredPool) where.push(hasPool(sql`p.sheltered`));
+  if (q.heatedPool) where.push(sql`coalesce(${villas.poolHeatingFeeMinor}, 0) > 0`);
+  if (q.guests) where.push(gte(villas.maxGuests, q.guests));
+  if (q.bedrooms) where.push(gte(villas.bedrooms, q.bedrooms));
+
+  const rows = await db
+    .select(matchColumns)
+    .from(villas)
+    .innerJoin(
+      villaTranslations,
+      and(eq(villaTranslations.villaId, villas.id), eq(villaTranslations.locale, locale)),
+    )
+    .where(and(villaVisible, ...where));
+
+  const criteria: SearchCriteria = {
+    stay,
+    guests: q.guests ?? null,
+    bedrooms: q.bedrooms ?? null,
+    priceMin: priceMin === null ? null : priceMin * 100,
+    priceMax: priceMax === null ? null : priceMax * 100,
+  };
+  const { matches, flexibleIds } = await matchVillas(db, rows, criteria, ctx, {
+    flex: q.flex === true,
+    sort: q.sort,
+  });
 
   const total = matches.length;
   const pageSize = q.pageSize;

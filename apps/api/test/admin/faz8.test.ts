@@ -752,7 +752,7 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       expect((await pub(`/private-villas/tr/bozuk!token`)).status).toBe(404);
     });
 
-    it("paylaşım listesi: satış rolü oluşturur, Görüntüleyici oluşturamaz; yalnız yayındaki villalar, admin sırası; iptal/süre dolumu 404", async () => {
+    it("paylaşım listesi: satış rolü oluşturur, Görüntüleyici oluşturamaz; admin sırası; yayında olmayan villa yalnız listeden açılır; iptal/süre dolumu 404", async () => {
       const a = await publishVilla("Liste Villa A");
       const b = await publishVilla("Liste Villa B");
       const hidden = await createVilla(root, "Liste Taslak");
@@ -770,18 +770,35 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
         await expectStatus(await pub(`/shared-lists/tr/${created.token}`), 200),
       );
       expect(list.title).toBe("Ayşe Hanım için");
-      expect(list.villas.map((x) => x.title)).toEqual(["Liste Villa B", "Liste Villa A"]);
+      expect(list.villas.map((x) => x.title)).toEqual([
+        "Liste Villa B",
+        "Liste Taslak",
+        "Liste Villa A",
+      ]);
+      const inner = `/shared-lists/tr/${created.token}/villas/${hidden.id}`;
+      expect(list.villas[1]).toMatchObject({
+        hidden: true,
+        path: `/tr/villa-listesi/${created.token}/${hidden.id}`,
+      });
+      expect(
+        await json<{ title: string }>(await expectStatus(await pub(inner), 200)),
+      ).toMatchObject({ title: "Liste Taslak", privateLink: true });
+      const stranger = await createVilla(root, "Listede Olmayan");
+      expect((await pub(`/shared-lists/tr/${created.token}/villas/${stranger.id}`)).status).toBe(
+        404,
+      );
       const rows = await json<{ items: Record<string, unknown>[] }>(
         await root.client.get("/shared-lists"),
       );
       expect(rows.items[0]).not.toHaveProperty("tokenHash");
       await expectStatus(await rm.client.post(`/shared-lists/${created.id}/revoke`), 200);
       expect((await pub(`/shared-lists/tr/${created.token}`)).status).toBe(404);
+      expect((await pub(inner)).status).toBe(404);
 
       const expiring = await json<{ token: string }>(
         await rm.client.post("/shared-lists", {
           villaIds: [a.id],
-          expiresAt: new Date(env.services.now().getTime() + 3_600_000).toISOString(),
+          expiresIn: "6h",
         }),
       );
       expect((await pub(`/shared-lists/tr/${expiring.token}`)).status).toBe(200);
@@ -789,11 +806,11 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
         (
           await rm.client.post("/shared-lists", {
             villaIds: [a.id],
-            expiresAt: new Date(env.services.now().getTime() - 1000).toISOString(),
+            expiresIn: "99y",
           })
         ).status,
       ).toBe(400);
-      env.clock.advance(2 * 3_600_000);
+      env.clock.advance(7 * 3_600_000);
       expect((await pub(`/shared-lists/tr/${expiring.token}`)).status).toBe(404);
     });
 

@@ -1,0 +1,581 @@
+/* Paylaşım listeleri (routes/_app.paylasim-listeleri.tsx, features/share): villa bulma, seçim ve gönderilen listeler. */
+.sh-tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.sh-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--kd-muted);
+  background: none;
+  font: 600 0.95rem / 1 var(--font-body);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.25s ease;
+}
+.sh-tabs button:hover {
+  color: var(--kd-text);
+}
+.sh-tabs button[aria-selected="true"] {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.sh-tabs b {
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: var(--kd-text);
+  background: var(--kd-tint-ok);
+  font-size: 0.8rem;
+}
+.sh-tabs [aria-selected="true"] b {
+  color: inherit;
+  background: rgb(255 255 255 / 0.2);
+}
+.sh-tabs button:focus-visible,
+.sh-clear:focus-visible,
+.sh-wa:focus-visible,
+.sh-pills button:focus-visible,
+.sh-open:focus-visible,
+.mp-btn:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+
+/* Süzgeçler */
+.sh {
+  display: grid;
+  gap: 16px;
+}
+.sh-filters {
+  display: grid;
+  grid-template-columns: minmax(350px, 2fr) minmax(118px, 0.8fr) repeat(3, minmax(130px, 1fr));
+  align-items: end;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 26px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.sh-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px 190px;
+  align-items: end;
+  gap: 14px;
+}
+.sh-filters .field,
+.sh-row .field {
+  margin: 0;
+}
+.mp {
+  position: relative;
+}
+.mp-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--kd-line-strong);
+  border-radius: 10px;
+  color: var(--kd-text);
+  background: var(--kd-input);
+  font: 400 0.95rem / 1.2 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.mp-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-btn.is-set {
+  border-color: var(--kd-blue);
+  font-weight: 600;
+}
+.mp-btn .ui-icon {
+  flex: none;
+  transition: transform 0.3s var(--ease-out);
+}
+.mp-btn[aria-expanded="true"] .ui-icon {
+  transform: rotate(180deg);
+}
+.mp-pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  min-width: 250px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--kd-panel-solid);
+  box-shadow:
+    inset 0 0 0 1px var(--kd-line-strong),
+    var(--kd-shadow-pop);
+}
+.mp-list {
+  max-height: 290px;
+  margin-top: 6px;
+  overflow: auto;
+}
+.mp-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding-right: 10px;
+  border-radius: 9px;
+  color: var(--kd-text);
+  font: 400 0.94rem / 1.25 var(--font-body);
+  cursor: pointer;
+}
+.mp-list label:hover {
+  background: var(--kd-tint-info);
+}
+.mp-list input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--kd-accent-bg);
+}
+.mp-clear,
+.sh-clear {
+  border: 0;
+  color: var(--kd-blue-text);
+  background: none;
+  font: 600 0.9rem / 1 var(--font-body);
+  cursor: pointer;
+}
+.mp-clear {
+  width: 100%;
+  padding: 12px 10px 6px;
+  text-align: left;
+}
+
+/* Sonuçlar */
+.sh-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin: 8px 0 16px;
+}
+.sh-bar p {
+  margin: 0;
+  color: var(--kd-muted);
+}
+.sh-bar p b {
+  color: var(--kd-text);
+}
+.sh-bar > span {
+  display: flex;
+  gap: 8px;
+}
+.sh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 16px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.sh-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+  transition:
+    transform 0.45s var(--ease-spring),
+    box-shadow 0.25s ease;
+}
+.sh-card.is-on {
+  box-shadow:
+    0 0 0 3px var(--kd-blue),
+    0 20px 36px -26px var(--kd-blue);
+}
+.sh-photo {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--vs-sky);
+}
+.sh-photo > img,
+.sh-photo > .villa-scene {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sh-off {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(5 11 31 / 0.78);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.sh-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 14px 16px 16px;
+}
+.sh-info small,
+.sh-facts {
+  color: var(--kd-muted);
+  font-size: 0.87rem;
+}
+.sh-name {
+  padding: 0;
+  border: 0;
+  color: var(--kd-text);
+  background: none;
+  font: 700 1.08rem / 1.25 var(--font-display);
+  letter-spacing: -0.01em;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* Kartın her yeri seçer; yalnız "villayı aç" bunun üstünde kalır. */
+.sh-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+}
+.sh-name:focus-visible {
+  outline: none;
+}
+.sh-name:focus-visible::after {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: -3px;
+}
+.sh-price {
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--kd-muted);
+  font-size: 0.88rem;
+}
+.sh-price b {
+  color: var(--kd-text);
+  font: 700 1.12rem / 1.2 var(--font-display);
+}
+.sh-price s {
+  margin-right: 7px;
+}
+.sh-mark {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: #0b1b3f;
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 8px 18px -8px rgb(5 11 31 / 0.7);
+  font: 700 0.95rem / 1 var(--font-display);
+  pointer-events: none;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.is-on .sh-mark {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+  transform: scale(1.08);
+}
+.sh-open {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #0b1b3f;
+  background: rgb(255 255 255 / 0.94);
+}
+.sh-open:hover {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+@media (hover: hover) {
+  .sh-card:hover {
+    transform: translateY(-3px);
+  }
+}
+.sh-near {
+  margin-top: 34px;
+}
+.sh-near h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+.sh-near > p {
+  max-width: 70ch;
+  margin: 0 0 16px;
+}
+
+/* Seçilenler çubuğu */
+.sh-tray {
+  position: sticky;
+  z-index: 20;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  gap: 16px;
+  max-width: 100%;
+  padding: 10px 10px 10px 16px;
+  border-radius: 999px;
+  color: var(--kd-text);
+  background: var(--kd-panel-solid);
+  box-shadow:
+    inset 0 0 0 1px var(--kd-line-strong),
+    var(--kd-shadow-pop);
+}
+.sh-thumbs {
+  display: flex;
+}
+.sh-thumbs > * {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 3px var(--kd-panel-solid);
+}
+.sh-thumbs > * + * {
+  margin-left: -13px;
+}
+.sh-clear {
+  padding: 12px 4px;
+}
+
+/* Paylaşma penceresi */
+.sh-sum {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--kd-tint-info);
+}
+.sh-sum .ui-icon {
+  flex: none;
+  color: var(--kd-blue-text);
+}
+.sh-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sh-pills legend {
+  margin-bottom: 9px;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.sh-pills button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--kd-text);
+  background: var(--kd-raise);
+  box-shadow: inset 0 0 0 1px var(--kd-line-strong);
+  font: 550 0.92rem / 1 var(--font-body);
+  cursor: pointer;
+}
+.sh-pills button[aria-pressed="true"] {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+  box-shadow: none;
+}
+.sh-wa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  border-radius: 14px;
+  color: var(--kd-ok);
+  background: var(--kd-tint-ok);
+  font-weight: 650;
+  text-decoration: none;
+}
+.sh-wa:hover {
+  color: var(--kd-ok);
+  box-shadow: inset 0 0 0 2px var(--kd-ok);
+}
+
+/* Gönderilenler */
+.sl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 24px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.sl-card:not(.is-active) strong,
+.sl-card:not(.is-active) .sl-stay {
+  color: var(--kd-muted);
+}
+.sl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sl-head strong {
+  font: 700 1.16rem / 1.25 var(--font-display);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.sl-state {
+  flex: none;
+  padding: 5px 11px;
+  border-radius: 999px;
+  color: var(--kd-muted);
+  background: var(--kd-tint-neutral);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.is-active .sl-state {
+  color: var(--kd-ok);
+  background: var(--kd-tint-ok);
+}
+.sl-stay {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-weight: 600;
+}
+.sl-stay .ui-icon {
+  flex: none;
+  color: var(--kd-blue-text);
+}
+.sl-note {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--kd-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.sl-villas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sl-villas li {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--kd-raise);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+  font-size: 0.87rem;
+}
+.sl-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--kd-muted);
+  font-size: 0.86rem;
+}
+
+@media (max-width: 1240px) {
+  .sh-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sh-dates {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 760px) {
+  .sh-filters {
+    grid-template-columns: 1fr 1fr;
+    padding: 16px;
+  }
+  .sh-dates {
+    grid-column: 1 / -1;
+  }
+  .sh-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sh-row > .searchbox {
+    grid-column: 1 / -1;
+  }
+  .sh-tray {
+    gap: 10px;
+    padding-left: 10px;
+  }
+  .sh-thumbs {
+    display: none;
+  }
+  .sh-tabs {
+    display: flex;
+  }
+  .sh-tabs button {
+    flex: 1;
+    justify-content: center;
+    padding: 0 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh * {
+    transition: none !important;
+  }
+}
+
+.sh-made p {
+  margin: 0;
+}

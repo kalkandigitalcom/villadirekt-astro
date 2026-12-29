@@ -284,7 +284,12 @@ export async function loadPage(
         // Token URL fragment'ında: sunucu görmez; sayfa tarayıcıda API'ye sorar. Önbelleğe alınmaz.
         return ok(null, "private");
       case "private_villa": {
-        const v = await apiGet<Villa>(`/private-villas/${locale}/${view.token}`, { ip });
+        const v = await apiGet<Villa>(
+          view.villaId
+            ? `/shared-lists/${locale}/${view.token}/villas/${view.villaId}`
+            : `/private-villas/${locale}/${view.token}`,
+          { ip },
+        );
         return v ? ok(v, "private") : notFound(site, "private");
       }
       case "shared_list": {

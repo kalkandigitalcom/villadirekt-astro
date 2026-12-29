@@ -1385,6 +1385,7 @@ describe("paylaşım listeleri", () => {
               title: "Ahmet Bey",
               note: "Temmuz",
               villaIds: ["v1"],
+              stay: { checkIn: "2030-07-10", checkOut: "2030-07-17", guests: 4 },
               expiresAt: null,
               revokedAt: null,
               createdAt: "2026-11-01T10:00:00Z",
@@ -1402,15 +1403,16 @@ describe("paylaşım listeleri", () => {
         },
       },
     });
-    renderAt("/paylasim-listeleri");
+    renderAt("/paylasim-listeleri?sekme=gonderilen");
     expect(await screen.findByText("Ahmet Bey")).toBeTruthy();
+    expect(screen.getByText(/7 gece, 4 kişi/)).toBeTruthy();
     const tabs = screen.getByRole("tablist", { name: "Liste durumu" });
-    expect(within(tabs).getByRole("tab", { name: /^Etkin/ })).toBeTruthy();
+    expect(within(tabs).getByRole("tab", { name: /^Açık/ })).toBeTruthy();
     expect(await screen.findAllByText("Deniz Villa")).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "İptal et" })).toHaveLength(1);
     fireEvent.click(within(tabs).getByRole("tab", { name: /^İptal/ }));
     await waitFor(() => expect(screen.queryByText("Ahmet Bey")).toBeNull());
-    expect(screen.getByText("(başlıksız)")).toBeTruthy();
+    expect(screen.getByText("Başlıksız liste")).toBeTruthy();
   });
 });
 

@@ -102,32 +102,4 @@ describe("tarih seçiciden giden API değerleri değişmedi", () => {
     );
     expect(screen.getByRole("button", { name: "Filtreleri temizle" })).toBeTruthy();
   });
-
-  it("paylaşım listesi: son geçerlilik günü takvimden → expiresAt = yerel gün sonu (önceki hesapla aynı)", async () => {
-    const calls = mockApi({
-      "GET /me": { body: me() },
-      "GET /shared-lists": { body: { items: [] } },
-      "GET /villas/options": {
-        body: { items: [{ id: VILLA, realTitle: "Deniz Villa", title: null, isActive: true }] },
-      },
-      "POST /shared-lists": {
-        status: 201,
-        body: { id: "l1", token: "t", path: "/tr/villa-listesi/t", url: "https://x/t" },
-      },
-    });
-    renderAt("/paylasim-listeleri");
-    fireEvent.click(await screen.findByRole("button", { name: "Yeni liste" }));
-    fireEvent.click(await screen.findByLabelText("Deniz Villa"));
-    fireEvent.click(screen.getByRole("button", { name: /Takvimi aç — Son geçerlilik günü/ }));
-    fireEvent.click(day("2026-11-30"));
-    onayla();
-    fireEvent.click(screen.getByRole("button", { name: /Oluştur/ }));
-    await waitFor(() =>
-      expect(calls.some((c) => c.method === "POST" && c.path === "/shared-lists")).toBe(true),
-    );
-    const body = calls.find((c) => c.method === "POST" && c.path === "/shared-lists")?.body as {
-      expiresAt: string;
-    };
-    expect(body.expiresAt).toBe(new Date("2026-11-30T23:59:59").toISOString());
-  });
 });

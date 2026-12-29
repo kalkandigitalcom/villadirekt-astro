@@ -202,12 +202,48 @@ export const MenuOrderSchema = z.object({
 
 /* ───────────── Paylaşımlı villa listeleri ───────────── */
 
+/** Bağlantının ömrü (saat); listede olmayan süre kabul edilmez. `none`: iptal edilene kadar. */
+export const SHARED_LIST_HOURS = { "6h": 6, "24h": 24, "3d": 72, "7d": 168, none: null } as const;
+export const SHARED_LIST_MAX = 200;
+
+const stayDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tarih geçersiz");
+
 export const SharedVillaListSaveSchema = z.object({
   title: optionalText(160),
   note: optionalText(2000),
-  villaIds: z.array(uuid).min(1).max(200),
-  /** Boşsa süresiz (iptal edilene kadar). */
-  expiresAt: isoDateTime.nullable().default(null),
+  /** Müşterinin göreceği sırayla. */
+  villaIds: z.array(uuid).min(1).max(SHARED_LIST_MAX),
+  expiresIn: z.enum(["6h", "24h", "3d", "7d", "none"]).default("24h"),
+  /** Seçilen konaklama: müşteri kartlarda bu tarihlerin toplam fiyatını görür. */
+  checkIn: stayDay.nullable().default(null),
+  checkOut: stayDay.nullable().default(null),
+  guests: z.number().int().min(1).max(100).nullable().default(null),
+  /** Müşterinin dili; verilmezse sitenin ana dili. */
+  locale: z.string().trim().min(2).max(10).optional(),
+});
+
+const idList = z
+  .string()
+  .optional()
+  .transform((v) => (v ? v.split(",") : []))
+  .pipe(z.array(uuid).max(50));
+
+/** Panelde müşteriye villa arama: sitedeki aramayla aynı kurallar, yayında olmayan villalar da bulunur. */
+export const SharedListSearchSchema = z.object({
+  checkIn: stayDay.optional(),
+  checkOut: stayDay.optional(),
+  /** Ana tarihte dolu olup 1–3 gün önce/sonra boş olanlar ayrıca gelsin. */
+  flex: z.enum(["1"]).optional(),
+  guests: z.coerce.number().int().min(1).max(100).optional(),
+  regions: idList,
+  types: idList,
+  features: idList,
+  status: z.enum(["all", "active", "passive"]).default("all"),
+  search: z.string().trim().max(100).optional(),
+  sort: z
+    .enum(["recommended", "price_asc", "price_desc", "capacity_asc", "capacity_desc"])
+    .default("recommended"),
+  page: z.coerce.number().int().min(1).max(500).default(1),
 });
 
 /** Anasayfadaki "Villalar" bölümü: otomatik (sıra numarası) ya da elle seçim. */

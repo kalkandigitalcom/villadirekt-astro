@@ -1,18 +1,53 @@
 ---
-import type { SharedList } from "../lib/api.ts";
-import { formatDate, t } from "../lib/i18n.ts";
+import { sitePath } from "@villa/domain";
+import "../styles/shared-list.css";
+import type { Img, SharedList } from "../lib/api.ts";
+import { formatDate, localeTag, t } from "../lib/i18n.ts";
+import FavHead from "../components/FavHead.astro";
 import VillaCard from "../components/VillaCard.astro";
-interface Props { data: SharedList; locale: string; }
-const { data, locale } = Astro.props;
+/**
+ * Bizim müşteriye seçtiğimiz villalar (kişiye özel bağlantı; dizine girmez). Tarih seçildiyse kartlar o tarihlerin
+ * toplam fiyatını gösterir ve villa sayfası aynı tarihlerle açılır.
+ */
+interface Props {
+  data: SharedList;
+  locale: string;
+  cover?: Img | null | undefined;
+}
+const { data, locale, cover = null } = Astro.props;
 const L = t(locale);
+const dates = data.checkIn && data.checkOut ? { checkIn: data.checkIn, checkOut: data.checkOut } : null;
+const query = new URLSearchParams({ ...(dates ?? {}), ...(data.guests ? { guests: String(data.guests) } : {}) }).toString();
+const range = dates
+  ? new Intl.DateTimeFormat(localeTag(locale), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).formatRange(new Date(`${dates.checkIn}T00:00:00Z`), new Date(`${dates.checkOut}T00:00:00Z`))
+  : null;
 ---
 
-<div class="container">
-  <p class="notice" role="note">{L.privateNotice}</p>
-  <h1>{data.title ?? L.sharedListFor}</h1>
-  {data.note && <p class="prose">{data.note}</p>}
-  {data.expiresAt && <p class="muted">{L.validUntil}: {formatDate(data.expiresAt, locale)}</p>}
-  <section class="section">
-    {data.villas.length === 0 ? <p class="empty">{L.noVillas}</p> : <div class="grid vgrid">{data.villas.map((v) => <VillaCard villa={v} locale={locale} favorite={false} />)}</div>}
-  </section>
+<FavHead locale={locale} title={data.title ?? L.sharedListFor} intro={L.slIntro} count={data.villas.length} cover={cover} />
+
+<div class="container fv-page">
+  {(data.note || range || data.guests) && (
+    <div class="slx-note">
+      {data.note && <p class="slx-text">{data.note}</p>}
+      {(range || data.guests) && (
+        <dl class="slx-stay">
+          {range && <div><dt>{L.slStay}</dt><dd>{range}</dd></div>}
+          {data.guests && <div><dt>{L.guests}</dt><dd>{data.guests}</dd></div>}
+        </dl>
+      )}
+    </div>
+  )}
+  {data.villas.length === 0 ? (
+    <div class="fv-empty">
+      <h2>{L.slEmpty}</h2>
+      <a class="ls-all" href={sitePath(locale, "contact")}>{L.contact}</a>
+    </div>
+  ) : (
+    <div class="grid vgrid sx-grid ls-grid">
+      {data.villas.map((v, i) => (
+        <VillaCard villa={v} locale={locale} priority={i < 2} query={query} dates={dates} favorite={!v.hidden} flexible={v.availability === "nearby"} taken={v.availability === "taken"} />
+      ))}
+    </div>
+  )}
+  <p class="slx-foot" role="note">{L.privateNotice}{data.expiresAt && ` ${L.validUntil}: ${formatDate(data.expiresAt, locale)}`}</p>
 </div>

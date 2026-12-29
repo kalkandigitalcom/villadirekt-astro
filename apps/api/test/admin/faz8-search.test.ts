@@ -209,6 +209,71 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
       expect(raw).not.toContain(leak);
   });
 
+  it("paneldeki seçim araması: aynı kurallar; fiyatı girilmiş taslak bulunur, fiyatsız taslak bulunmaz; esnek ayrı", async () => {
+    type Pick = {
+      id: string;
+      realTitle: string;
+      isActive: boolean;
+      stay: { totalMinor: number } | null;
+    };
+    const find = async (qs = "") => {
+      const r = await json<{ items: Pick[]; ids: string[]; total: number; flexible: Pick[] }>(
+        await expectStatus(await root.client.get(`/shared-lists/search?${qs}`), 200),
+      );
+      expect(r.ids).toEqual(r.items.map((x) => x.id));
+      return { ...r, names: r.items.map((x) => x.realTitle) };
+    };
+    const all = await find();
+    expect(all.names.sort()).toEqual(
+      ["Deniz Villa", "Fiyatsız Villa", "Kaş Villa", "Orman Villa", "Taslak Villa"].sort(),
+    );
+    expect((await find("status=passive")).names).toEqual(["Taslak Villa"]);
+    expect((await find("search=deniz")).names).toEqual(["Deniz Villa"]);
+    expect((await find(`features=${featureId}`)).names).toEqual(["Deniz Villa"]);
+    const dates = `checkIn=${d(6, 10)}&checkOut=${d(6, 15)}`;
+    const dated = await find(`${dates}&status=active`);
+    expect(dated.names).toEqual(["Orman Villa", "Deniz Villa"]); // Kaş dolu, fiyatsız elenir
+    expect(dated.items[1]?.stay?.totalMinor).toBe(2_650_000);
+    // 18–21 Haziran: Kaş dolu, iki gün sonrası boş.
+    const near = await find(`checkIn=${d(6, 18)}&checkOut=${d(6, 21)}&flex=1&status=active`);
+    expect(near.names).not.toContain("Kaş Villa");
+    expect(near.flexible.map((x) => x.realTitle)).toEqual(["Kaş Villa"]);
+
+    // Müşteri: seçilen tarihlerin toplamı; dolu olan "taken", yakın günü boş olan "nearby".
+    const made = await json<{ path: string; token: string }>(
+      await expectStatus(
+        await root.client.post("/shared-lists", {
+          villaIds: [ids["Kaş Villa"], ids["Deniz Villa"], ids["Orman Villa"]],
+          checkIn: d(6, 18),
+          checkOut: d(6, 21),
+          guests: 4,
+          expiresIn: "3d",
+        }),
+        201,
+      ),
+    );
+    const seen = await json<{
+      checkIn: string;
+      guests: number;
+      villas: { title: string; availability: string; stay: { totalMinor: number } | null }[];
+    }>(await expectStatus(await pub(`/shared-lists/tr/${made.token}`), 200));
+    expect(seen).toMatchObject({ checkIn: d(6, 18), guests: 4 });
+    expect(seen.villas.map((v) => [v.title, v.availability, v.stay?.totalMinor])).toEqual([
+      ["Kaş Villa", "nearby", undefined],
+      ["Deniz Villa", "free", 1_650_000],
+      ["Orman Villa", "taken", undefined], // en az 5 gece
+    ]);
+    for (const bad of [
+      { checkIn: d(6, 18) },
+      { checkIn: d(6, 21), checkOut: d(6, 18) },
+      { locale: "xx" },
+    ])
+      expect(
+        (await root.client.post("/shared-lists", { villaIds: [ids["Deniz Villa"]], ...bad }))
+          .status,
+      ).toBe(400);
+  });
+
   it("bölge alt ağacı, tip, özellik, havuz, kişi ve yatak odası", async () => {
     expect(titles(await search("region=kalkan"))).toEqual(["Orman Villa", "Deniz Villa"]);
     expect(titles(await search("region=kiziltas"))).toEqual(["Deniz Villa"]);

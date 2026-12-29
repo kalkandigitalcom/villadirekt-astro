@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DateField, DateRangeField, DateTimeField } from "../src/components/date-picker.tsx";
@@ -360,22 +360,6 @@ describe("ekranlarda girişe odak ile açılma", () => {
     opensOnFocus(
       within(dlg).getByLabelText("Bitiş (isteğe bağlı)", { selector: "input" }),
       /^Bitiş \(isteğe bağlı\) — tarih seç$/,
-    );
-  });
-
-  it("paylaşım listesi son geçerlilik (modal içinde)", async () => {
-    mockApi({
-      "GET /me": { body: me() },
-      "GET /shared-lists": { body: { items: [] } },
-      "GET /villas/options": { body: { items: [] } },
-    });
-    renderAt("/paylasim-listeleri");
-    fireEvent.click(await screen.findByRole("button", { name: "Yeni liste" }));
-    const dlg = await screen.findByRole("dialog", { name: "Yeni paylaşım listesi" });
-    await waitFor(() => expect(within(dlg).getByLabelText("Son geçerlilik günü")).toBeTruthy());
-    opensOnFocus(
-      within(dlg).getByLabelText("Son geçerlilik günü"),
-      /^Son geçerlilik günü — tarih seç$/,
     );
   });
 });

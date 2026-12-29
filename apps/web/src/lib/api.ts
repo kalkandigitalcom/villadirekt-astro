@@ -165,6 +165,8 @@ export interface VillaCard {
   } | null;
   /** Onaylı misafir yorumlarının ortalaması ve sayısı; yorum yoksa null. */
   rating?: { average: number; count: number } | null;
+  /** Kişiye özel listede yayında olmayan villa. */
+  hidden?: true;
 }
 /** Villa sayfasındaki onaylı misafir yorumları (öne çıkan önce, sonra en yeni). */
 export interface VillaReviews {
@@ -444,7 +446,15 @@ export interface SharedList {
   title: string | null;
   note: string | null;
   expiresAt: string | null;
-  villas: VillaCard[];
+  /** Seçilen konaklama; tarihsiz ya da tarihi geçmiş listede null. */
+  checkIn: string | null;
+  checkOut: string | null;
+  guests: number | null;
+  /** `availability` yalnız tarihli listede: boş, ±3 gün içinde boş, uygun değil. */
+  villas: (VillaCard & {
+    stay?: SearchItem["stay"];
+    availability?: "free" | "nearby" | "taken";
+  })[];
 }
 
 /** Misafirin paylaştığı favori listesi (o anda yayında olan villalar, paylaşım sırasıyla). */
