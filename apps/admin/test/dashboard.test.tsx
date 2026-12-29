@@ -128,7 +128,7 @@ describe("panel — tüm izinler", () => {
       "1 taslak villa",
       "Kalıcı hatalı e-posta",
       "Hata veren görev",
-      "KTB incelemesi gereken",
+      "Sorunlu turizm belgesi",
     ])
       expect((await screen.findAllByText(t)).length, t).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /Yeni rezervasyon/ }).getAttribute("href")).toBe(

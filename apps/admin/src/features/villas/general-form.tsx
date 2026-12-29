@@ -74,7 +74,7 @@ export const VF_STEPS = [
   {
     id: "rezervasyon",
     label: "Rezervasyon",
-    desc: "Minimum gece, ön ödeme, komisyon ve KTB belge no.",
+    desc: "Minimum gece, ön ödeme, komisyon ve turizm belgesi numarası.",
   },
   {
     id: "ek",
@@ -852,7 +852,7 @@ export function VillaGeneralForm({
                 onChange={(e) => up({ commissionPercent: e.target.value })}
               />
               <TextField
-                label="KTB belge no"
+                label="Turizm belgesi numarası"
                 placeholder="07-1234"
                 value={v.tourismDocumentNumber ?? ""}
                 error={err("tourismDocumentNumber")}

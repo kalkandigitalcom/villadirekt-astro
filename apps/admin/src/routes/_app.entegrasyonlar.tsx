@@ -1,245 +1,284 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { z } from "zod";
+import { SearchBox, StatusTabs } from "../components/filters.tsx";
+import { Icon } from "../components/icon.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Card } from "../components/ui.tsx";
+import { useToast } from "../components/toast.tsx";
+import {
+  explain,
+  isRunning,
+  kindOf,
+  KINDS,
+  runResult,
+  type Kind,
+  type License,
+  type LicenseRun,
+} from "../features/licenses.ts";
 import { get, post } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
-import { formatDateTime } from "../lib/format.ts";
+import { formatDateTime, waited } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
-import { Icon } from "../components/icon.tsx";
+import "../catalog.css";
+import "../content.css";
+import "../licenses.css";
 
 export const Route = createFileRoute("/_app/entegrasyonlar")({
-  component: guarded(["integrations.view"], IntegrationsPage),
+  validateSearch: z.object({ durum: z.enum(KINDS).optional() }),
+  component: guarded(["integrations.view"], LicensesPage),
 });
 
-interface KtbState {
-  villaId: string;
-  realTitle: string | null;
-  documentNumber: string | null;
-  currentStatus: "UNCHECKED" | "VALID" | "NOT_FOUND" | "INVALID";
-  lastCheckedAt: string | null;
-  lastReasonCode: string | null;
-  reviewState: "ok" | "needs_review";
-  reviewReason: string | null;
-  consecutiveFailures: number;
-}
-interface KtbRun {
-  id: string;
-  trigger: string;
-  status: string;
-  totalDocuments: number;
-  processedDocuments: number;
-  validCount: number;
-  notFoundCount: number;
-  invalidCount: number;
-  checkFailedCount: number;
-  abortReason: string | null;
-  createdAt: string;
-}
-
-const LICENSE: Record<
-  KtbState["currentStatus"],
-  { label: string; tone: "success" | "danger" | "warning" | "neutral" }
-> = {
-  UNCHECKED: { label: "Kontrol edilmedi", tone: "neutral" },
-  VALID: { label: "Geçerli", tone: "success" },
-  NOT_FOUND: { label: "Bulunamadı", tone: "warning" },
-  INVALID: { label: "Geçersiz", tone: "danger" },
+const TABS: Record<Kind, { label: string; tone: string }> = {
+  sorunlu: { label: "Sorunlu", tone: "danger" },
+  eksik: { label: "Numara yok", tone: "warn" },
+  bekleyen: { label: "Bekliyor", tone: "info" },
+  gecerli: { label: "Geçerli", tone: "ok" },
 };
+const KEY = ["integrations", "ktb"];
 
-/** KTB belge kontrolü. Anahtarlar sunucu ortam değişkenlerindedir; burada yalnız durum ve işlemler var. */
-function IntegrationsPage() {
+/** Villaların turizm belgeleri: bakanlık kaydıyla karşılaştırma. Sonuç villayı kendiliğinden kapatmaz. */
+function LicensesPage() {
+  // İş sunucuda arka planda başlar: ilk kaydı gelene kadar (en çok bir dakika) beklenir.
+  const [started, setStarted] = useState<{ after: string; at: number } | null>(null);
+  const busy = (runs: LicenseRun[] | undefined) =>
+    isRunning(runs?.[0]) ||
+    (started !== null &&
+      started.after === (runs?.[0]?.id ?? "") &&
+      Date.now() - started.at < 60_000);
+  const q = useQuery({
+    queryKey: KEY,
+    queryFn: () => get<{ villas: License[]; runs: LicenseRun[] }>("/integrations/ktb"),
+    refetchInterval: (x) => (busy(x.state.data?.runs) ? 5_000 : false),
+  });
   return (
     <RequirePermission perms={["integrations.view"]}>
       <PageHeader
-        title="Entegrasyonlar"
-        subtitle="Dış servis hataları yalnız kısa kodla gösterilir."
+        title="Turizm belgeleri"
+        subtitle="Villaların belge numaraları Kültür ve Turizm Bakanlığı listesinde aranır."
       />
-      <div className="stack">
-        <KtbCard />
-      </div>
+      <QueryView
+        query={q}
+        isEmpty={(d) => d.villas.length === 0}
+        empty={<EmptyState title="Henüz villa yok" />}
+      >
+        {(d) => (
+          <Licenses
+            villas={d.villas}
+            runs={d.runs}
+            running={busy(d.runs)}
+            onStart={() => setStarted({ after: d.runs[0]?.id ?? "", at: Date.now() })}
+          />
+        )}
+      </QueryView>
     </RequirePermission>
   );
 }
 
-function IntegTitle({
-  mark,
-  name,
-  desc,
-  state,
+function Licenses({
+  villas,
+  runs,
+  running,
+  onStart,
 }: {
-  mark: string;
-  name: string;
-  desc: string;
-  state: { tone: "ok" | "danger" | "neutral"; label: string } | null;
+  villas: License[];
+  runs: LicenseRun[];
+  running: boolean;
+  onStart: () => void;
 }) {
+  const can = useCan();
+  const { durum } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [text, setText] = useState("");
+  const last = runs[0];
+  const all = useAction(() => post("/system/jobs/ktb-license-check/run"), {
+    success: "Kontrol başladı, sonuçlar geldikçe burada görünür.",
+    onSuccess: onStart,
+  });
+  const by = (k: Kind) => villas.filter((v) => kindOf(v) === k).length;
+  const count = { sorunlu: by("sorunlu"), eksik: by("eksik"), gecerli: by("gecerli") };
+  const word = text.trim().toLocaleLowerCase("tr");
+  const rows = villas
+    .filter((v) => !durum || kindOf(v) === durum)
+    .filter(
+      (v) =>
+        !word || `${v.name ?? ""} ${v.documentNumber ?? ""}`.toLocaleLowerCase("tr").includes(word),
+    )
+    .sort((a, b) => KINDS.indexOf(kindOf(a)) - KINDS.indexOf(kindOf(b)));
+  const good = !count.sorunlu && !count.eksik;
   return (
-    <span className="integ-title">
-      <span className="integ-mark" aria-hidden>
-        {mark}
-      </span>
-      <span className="integ-name">
-        <span>{name}</span>
-        <span className="integ-desc">{desc}</span>
-      </span>
-      {state ? <span className={`integ-state tone-${state.tone}`}>{state.label}</span> : null}
-    </span>
+    <div className="lc">
+      <section className={`lc-hero ${count.sorunlu ? "is-bad" : ""}`}>
+        <div className="lc-sum">
+          <h2 role="status">
+            {count.sorunlu
+              ? `${count.sorunlu} villanın belgesine bakılmalı`
+              : good
+                ? "Bütün belgeler geçerli"
+                : "Sorunlu belge yok"}
+          </h2>
+          <p>
+            {running
+              ? "Kontrol sürüyor, villa sayısına göre birkaç dakika sürebilir. Sayfayı kapatabilirsiniz."
+              : last
+                ? `Son toplu kontrol ${waited(last.createdAt)} önce. Her pazartesi sabahı kendiliğinden yapılır.`
+                : "Her pazartesi sabahı kendiliğinden kontrol edilir."}
+          </p>
+          <div className="lc-bar" role="img" aria-label={`${villas.length} villa`}>
+            {KINDS.map((k) => {
+              const n = by(k);
+              return n ? <i key={k} className={`is-${k}`} style={{ flexGrow: n }} /> : null;
+            })}
+          </div>
+        </div>
+        {can("integrations.update") ? (
+          <button
+            type="button"
+            className="lc-all"
+            disabled={all.isPending || running}
+            onClick={() => all.mutate(undefined)}
+          >
+            <Icon name="swap" size={18} />
+            {running ? "Kontrol ediliyor" : "Hepsini şimdi kontrol et"}
+          </button>
+        ) : null}
+      </section>
+      <div className="ct-tools lc-tools">
+        <StatusTabs
+          label="Belge durumu"
+          value={durum}
+          onChange={(v) => void navigate({ search: v ? { durum: v } : {} })}
+          options={[
+            { value: undefined, label: "Hepsi", count: villas.length },
+            ...KINDS.map((k) => ({ value: k, ...TABS[k], count: by(k) })),
+          ]}
+        />
+        <SearchBox
+          live
+          label="Villa veya belge numarası ara"
+          placeholder="Villa veya numara ara"
+          value={text}
+          onCommit={(v) => setText(v ?? "")}
+        />
+      </div>
+      {rows.length ? (
+        <ul className="lc-list">
+          {rows.map((v) => (
+            <Row key={v.villaId} v={v} />
+          ))}
+        </ul>
+      ) : (
+        <EmptyState title="Burada villa yok">Başka bir durum seçin ya da aramayı silin.</EmptyState>
+      )}
+      {runs.length ? <Runs runs={runs} /> : null}
+    </div>
   );
 }
 
-function KtbCard() {
+function Row({ v }: { v: License }) {
   const can = useCan();
-  const q = useQuery({
-    queryKey: ["integrations", "ktb"],
-    queryFn: () => get<{ states: KtbState[]; runs: KtbRun[] }>("/integrations/ktb"),
-  });
-  const check = useAction((villaId: string) => post(`/integrations/ktb/villas/${villaId}/check`), {
-    success: "Belge kontrol edildi.",
-    invalidate: [["integrations", "ktb"], ["dashboard"]],
-  });
+  const toast = useToast();
+  const kind = kindOf(v);
+  const { label, text } = explain(v);
+  const name = v.name ?? "Adsız villa";
+  const check = useAction(
+    () =>
+      post<{ currentStatus: License["status"]; lastResultStatus: string | null }>(
+        `/integrations/ktb/villas/${v.villaId}/check`,
+      ),
+    {
+      invalidate: [KEY, ["dashboard"]],
+      onSuccess: (r) =>
+        r.lastResultStatus === "CHECK_FAILED" || r.currentStatus === "UNCHECKED"
+          ? toast("error", `${name}: bakanlık sitesinden sonuç alınamadı, yeniden deneyin.`)
+          : r.currentStatus === "VALID"
+            ? toast("success", `${name}: belge geçerli.`)
+            : toast("error", `${name}: belge bakanlık listesinde bulunamadı.`),
+    },
+  );
+  const edit = can("villas.view");
   return (
-    <Card
-      className="integ-card"
-      title={
-        <IntegTitle
-          mark="KTB"
-          name="KTB turizm belgesi kontrolü"
-          desc="Villaların turizm belgesi geçerliliği"
-          state={
-            !q.data
-              ? null
-              : q.data.states.some((x) => x.reviewState === "needs_review")
-                ? { tone: "danger", label: "İnceleme bekleyen var" }
-                : { tone: "ok", label: "Sorun yok" }
-          }
-        />
-      }
-    >
-      <QueryView
-        query={q}
-        isEmpty={(d) => d.states.length === 0}
-        empty={
-          <EmptyState title="Belge numarası girilmiş villa yok">
-            Villa düzenleme ekranında turizm belge numarasını girin.
-          </EmptyState>
-        }
-      >
-        {(d) => (
-          <div className="stack">
-            <div className="integ-stats">
-              {(Object.keys(LICENSE) as KtbState["currentStatus"][]).map((k) => (
-                <div key={k} className={`tone-${LICENSE[k].tone}`}>
-                  <span className="integ-k">{LICENSE[k].label}</span>
-                  <span className="integ-v">
-                    {d.states.filter((x) => x.currentStatus === k).length}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <DataTable
-              rows={d.states}
-              rowKey={(s) => s.villaId}
-              columns={[
-                { key: "v", header: "Villa", render: (s) => s.realTitle ?? "—" },
-                {
-                  key: "n",
-                  header: "Belge no",
-                  render: (s) => <span className="code">{s.documentNumber ?? "—"}</span>,
-                },
-                {
-                  key: "s",
-                  header: "Durum",
-                  render: (s) => (
-                    <Badge tone={LICENSE[s.currentStatus].tone}>
-                      {LICENSE[s.currentStatus].label}
-                    </Badge>
-                  ),
-                },
-                {
-                  key: "r",
-                  header: "İnceleme",
-                  render: (s) =>
-                    s.reviewState === "needs_review" ? (
-                      <span title={s.reviewReason ?? undefined}>
-                        <Badge tone="danger">İnceleme gerekli</Badge>
-                      </span>
-                    ) : (
-                      "—"
-                    ),
-                },
-                {
-                  key: "t",
-                  header: "Son kontrol",
-                  render: (s) => (s.lastCheckedAt ? formatDateTime(s.lastCheckedAt) : "—"),
-                  hideOnMobile: true,
-                },
-                {
-                  key: "a",
-                  header: "",
-                  render: (s) =>
-                    can("integrations.update") ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        busy={check.isPending && check.variables === s.villaId}
-                        onClick={() => check.mutate(s.villaId)}
-                      >
-                        Şimdi kontrol et
-                      </Button>
-                    ) : null,
-                },
-              ]}
-            />
-            {d.runs.length > 0 ? (
-              <details>
-                <summary>Son toplu kontroller</summary>
-                <DataTable
-                  rows={d.runs}
-                  rowKey={(r) => r.id}
-                  columns={[
-                    { key: "t", header: "Zaman", render: (r) => formatDateTime(r.createdAt) },
-                    { key: "s", header: "Durum", render: (r) => r.status },
-                    {
-                      key: "p",
-                      header: "İşlenen",
-                      render: (r) => `${r.processedDocuments}/${r.totalDocuments}`,
-                    },
-                    {
-                      key: "x",
-                      header: "Sonuç",
-                      render: (r) => (
-                        <span className="ktb-result">
-                          <span title="Geçerli">
-                            <Icon name="check" size={13} label="Geçerli" /> {r.validCount}
-                          </span>
-                          <span title="Bulunamadı">
-                            <Icon name="help" size={13} label="Bulunamadı" /> {r.notFoundCount}
-                          </span>
-                          <span title="Geçersiz">
-                            <Icon name="x" size={13} label="Geçersiz" /> {r.invalidCount}
-                          </span>
-                          <span title="Kontrol edilemedi">
-                            <Icon name="alert" size={13} label="Kontrol edilemedi" />{" "}
-                            {r.checkFailedCount}
-                          </span>
-                        </span>
-                      ),
-                    },
-                    {
-                      key: "e",
-                      header: "Not",
-                      render: (r) => r.abortReason ?? "—",
-                      hideOnMobile: true,
-                    },
-                  ]}
-                />
-              </details>
-            ) : null}
-          </div>
-        )}
-      </QueryView>
-    </Card>
+    <li className={`is-${kind}`}>
+      {v.coverUrl ? (
+        <img src={v.coverUrl} alt="" loading="lazy" />
+      ) : (
+        <span className="lc-nophoto" aria-hidden>
+          <Icon name="home" size={24} />
+        </span>
+      )}
+      <div className="lc-name">
+        <h3>{name}</h3>
+        <p>
+          {v.documentNumber ? <b>{v.documentNumber}</b> : null}
+          {v.isActive ? null : <span>Sitede kapalı</span>}
+        </p>
+      </div>
+      <div className="lc-state">
+        <strong>{label}</strong>
+        <p>{text}</p>
+        {v.lastCheckedAt ? (
+          <small title={formatDateTime(v.lastCheckedAt)}>
+            {waited(v.lastCheckedAt)} önce kontrol edildi
+          </small>
+        ) : null}
+      </div>
+      <div className="fq-actions">
+        {can("integrations.update") && v.readable ? (
+          <button
+            type="button"
+            disabled={check.isPending}
+            aria-label={`${name}: şimdi kontrol et`}
+            onClick={() => check.mutate(undefined)}
+          >
+            <Icon name="swap" size={17} />
+            {check.isPending ? "Bakılıyor" : "Kontrol et"}
+          </button>
+        ) : null}
+        {edit ? (
+          <Link
+            to="/villalar/$id"
+            params={{ id: v.villaId }}
+            search={{ tab: "genel", adim: "rezervasyon" }}
+            className={kind === "eksik" ? "is-draft" : "is-edit"}
+            aria-label={`${name}: belge numarasını ${v.documentNumber ? "değiştir" : "yaz"}`}
+          >
+            <Icon name="edit" size={17} />
+            {v.documentNumber ? "Düzenle" : "Numarayı yaz"}
+          </Link>
+        ) : null}
+        {v.lookupUrl ? (
+          <a
+            href={v.lookupUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="is-site"
+            aria-label={`${name}: bakanlık sitesinde aç`}
+          >
+            <Icon name="external" size={17} />
+            Bakanlık
+          </a>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function Runs({ runs }: { runs: LicenseRun[] }) {
+  return (
+    <details className="lc-runs">
+      <summary>
+        Önceki toplu kontroller
+        <Icon name="chevron-down" size={18} />
+      </summary>
+      <ul>
+        {runs.map((r) => (
+          <li key={r.id} className={r.status === "aborted" ? "is-bad" : ""}>
+            <time dateTime={r.createdAt}>{formatDateTime(r.createdAt)}</time>
+            <span>{runResult(r)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

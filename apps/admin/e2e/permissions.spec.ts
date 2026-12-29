@@ -13,7 +13,7 @@ test("menüde yetkisiz modüller yok", async ({ page }) => {
     "Kullanıcılar",
     "Roller ve izinler",
     "Ayarlar",
-    "Entegrasyonlar",
+    "Turizm belgeleri",
   ])
     await expect(nav.getByRole("link", { name })).toHaveCount(0);
 });

@@ -5336,92 +5336,6 @@ a.inq-chip:hover {
   font-size: 1.2rem;
 }
 
-/* Entegrasyonlar */
-.integ-card .card-header {
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.integ-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.integ-mark {
-  flex: none;
-  min-width: 40px;
-  height: 40px;
-  padding: 0 8px;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  font: 700 0.86rem / 1 var(--font-display);
-  color: var(--kd-on-accent);
-  background: linear-gradient(135deg, var(--kd-accent-bg), var(--kd-accent-bg-2));
-}
-.integ-name {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.integ-desc {
-  font: 400 0.8rem / 1.3 var(--font-body);
-  color: var(--kd-muted);
-}
-.integ-state {
-  font: 600 0.74rem / 1.4 var(--font-body);
-}
-.integ-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-}
-.integ-stats > div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border-radius: var(--r-sm);
-  background: var(--kd-raise);
-  border: 1px solid var(--kd-line);
-  min-width: 0;
-}
-.integ-stats > .integ-wide {
-  grid-column: span 2;
-}
-.integ-k {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--kd-muted);
-}
-.integ-v {
-  font: 600 1.3rem / 1.2 var(--font-display);
-}
-.integ-v.sm {
-  font: 500 0.86rem / 1.4 var(--font-body);
-}
-.integ-url {
-  font-size: 0.74rem;
-}
-.integ-stats > .tone-success .integ-v {
-  color: var(--kd-ok);
-}
-.integ-stats > .tone-danger .integ-v {
-  color: var(--kd-danger);
-}
-.integ-stats > .tone-warning .integ-v {
-  color: var(--kd-warn);
-}
-.integ-actions {
-  padding-top: 4px;
-}
-@media (max-width: 760px) {
-  .integ-stats > .integ-wide {
-    grid-column: auto;
-  }
-}
-
 /* Profil */
 .profile-hero {
   display: flex;
@@ -8409,16 +8323,6 @@ input.g-pos {
 .icon-warn {
   color: var(--kd-warn);
   margin-inline-start: 4px;
-}
-.ktb-result {
-  display: inline-flex;
-  gap: 10px;
-  white-space: nowrap;
-}
-.ktb-result > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
 }
 
 /* Yazarak aranabilen seçim kutusu (components/search-select.tsx). */

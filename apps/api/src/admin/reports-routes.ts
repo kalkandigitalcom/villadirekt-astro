@@ -163,7 +163,8 @@ export function reportsRoutes(): AdminRouter {
         await db
           .select({ n: count() })
           .from(villaLicenseStates)
-          .where(eq(villaLicenseStates.reviewState, "needs_review")),
+          .innerJoin(villas, eq(villas.id, villaLicenseStates.villaId))
+          .where(and(eq(villaLicenseStates.reviewState, "needs_review"), isNull(villas.deletedAt))),
       ),
     }));
 

@@ -651,7 +651,7 @@ function Health({ d }: { d: Dashboard }) {
   }
   if (d.compliance)
     rows.push({
-      label: "KTB incelemesi gereken",
+      label: "Sorunlu turizm belgesi",
       value: String(d.compliance.licensesNeedingReview),
       tone: d.compliance.licensesNeedingReview ? "warn" : "ok",
       icon: Icons.shield,

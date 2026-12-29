@@ -123,7 +123,7 @@ const LABELS: Record<string, string> = {
   minimumStayNights: "Minimum gece",
   prepaymentRateBp: "Ön ödeme %",
   commissionRateBp: "Komisyon %",
-  tourismDocumentNumber: "KTB belge no",
+  tourismDocumentNumber: "Turizm belgesi numarası",
   cleaningFeeMinor: "Temizlik ücreti",
   cleaningWaivedFromNights: "Temizlik ücretsiz (gece)",
   depositMinor: "Hasar depozitosu",

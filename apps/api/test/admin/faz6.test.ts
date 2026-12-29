@@ -548,6 +548,27 @@ describe.skipIf(!hasInfra)("Faz 6 — işler, mail, entegrasyonlar", () => {
       reviewReason: "not_found_after_valid",
     });
     expect((await rm.client.post(`/integrations/ktb/villas/${v1}/check`)).status).toBe(403);
+    // Panel listesi: numarası olmayan villa da var; numara değişince eski sonuç gösterilmez; silinen villa yok
+    const v4 = await villa("KTB 4");
+    const v5 = await villa("KTB 5");
+    const setVilla = (id: string, v: Partial<typeof villas.$inferInsert>) =>
+      env.database.db.update(villas).set(v).where(eq(villas.id, id));
+    await setVilla(v2, { tourismDocumentNumber: "07-1111" });
+    await setVilla(v5, { isActive: false, deletedAt: new Date(env.clock.ms) });
+    const list = await json<{ villas: Record<string, unknown>[]; runs: unknown[] }>(
+      await expectStatus(await root.client.get("/integrations/ktb"), 200),
+    );
+    const of = (id: string) => list.villas.find((x) => x["villaId"] === id);
+    expect(of(v1)).toMatchObject({
+      name: "KTB 1",
+      status: "NOT_FOUND",
+      reviewReason: "not_found_after_valid",
+      lookupUrl: expect.stringContaining("belgeno=07-6195"),
+    });
+    expect(of(v2)).toMatchObject({ status: "UNCHECKED", reviewReason: null, readable: true });
+    expect(of(v3)).toMatchObject({ readable: false, lookupUrl: null, lastFailed: true });
+    expect(of(v4)).toMatchObject({ documentNumber: null, status: "UNCHECKED" });
+    expect(of(v5)).toBeUndefined();
   });
 
   /* ─────────────── Kısa boşluk, temizlik ─────────────── */

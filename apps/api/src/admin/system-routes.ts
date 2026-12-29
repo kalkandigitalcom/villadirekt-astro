@@ -1,4 +1,4 @@
-import { maskEmail } from "@villa/domain";
+import { maskEmail, normalizeKtbDocumentNumber } from "@villa/domain";
 import {
   externalCalendarSources,
   jobRuns,
@@ -7,11 +7,12 @@ import {
   villaLicenseStates,
   villas,
 } from "@villa/db/schema";
-import { count, desc, eq, sql } from "drizzle-orm";
+import { count, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "../http/audit.ts";
 import { AppError } from "../http/errors.ts";
 import { parseQuery, uuidParam } from "../http/validate.ts";
+import { ktbUrl } from "../integrations/ktb.ts";
 import { syncIcalSource } from "../jobs/ical-sync.ts";
 import { runLicenseChecks } from "../jobs/ktb.ts";
 import { findJob, JOBS } from "../jobs/registry.ts";
@@ -27,17 +28,6 @@ import { villaOr404 } from "./villas-routes.ts";
  * - Elle başlatılan iş zamanlanmış işle aynı kilidi kullanır (aynı anda iki kopya çalışmaz) ve denetlenir.
  * - Dış servis hataları yalnız kısa kodla döner (anahtar, URL sorgusu, gövde sızmaz).
  */
-/** Dış servis hatasının kısa kodu (anahtar, adres veya yanıt gövdesi sızmaz). */
-function errorCode(err: unknown): string {
-  if (err && typeof err === "object" && "code" in err && typeof err.code === "string")
-    return err.code.slice(0, 64);
-  if (err instanceof Error && /^[a-z_]{1,64}$/.test(err.message)) return err.message;
-  return "error";
-}
-
-const integrationError = (service: string, err: unknown) =>
-  new AppError("CONFLICT", `${service} işlemi başarısız (${errorCode(err)}).`);
-
 export function systemRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/system");
 
@@ -159,29 +149,58 @@ export function systemRoutes(): AdminRouter {
 export function integrationRoutes(): AdminRouter {
   const r = new AdminRouter("/admin/v1/integrations");
 
+  /**
+   * Turizm belgeleri: belge numarası olmayanlar dahil bütün villalar. Numara son kontrolden sonra değiştiyse
+   * eski numaranın sonucu gösterilmez ("kontrol edilmedi" sayılır).
+   */
   r.on("GET", "/ktb", access.permission("integrations.view"), async (c) => {
-    const { db } = c.get("services");
-    const states = await db
+    const { db, storage } = c.get("services");
+    const rows = await db
       .select({
-        villaId: villaLicenseStates.villaId,
+        villaId: villas.id,
         realTitle: villas.realTitle,
+        title: sql<
+          string | null
+        >`(SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" ORDER BY (t.locale = 'tr') DESC, t.locale LIMIT 1)`,
+        isActive: villas.isActive,
         documentNumber: villas.tourismDocumentNumber,
+        coverVariants: sql<
+          { width: number; key: string }[] | null
+        >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = "villas"."id" AND i.is_cover)`,
         state: villaLicenseStates,
       })
-      .from(villaLicenseStates)
-      .innerJoin(villas, eq(villas.id, villaLicenseStates.villaId))
-      .orderBy(desc(sql`${villaLicenseStates.reviewState} = 'needs_review'`), villas.realTitle);
+      .from(villas)
+      .leftJoin(villaLicenseStates, eq(villas.id, villaLicenseStates.villaId))
+      .where(isNull(villas.deletedAt))
+      .orderBy(sql`lower(coalesce(${villas.realTitle}, ''))`, villas.id);
     const runs = await db
       .select()
       .from(villaLicenseCheckRuns)
+      .where(eq(villaLicenseCheckRuns.trigger, "full"))
       .orderBy(desc(villaLicenseCheckRuns.createdAt))
       .limit(10);
     return c.json({
-      states: states.map((s) => ({
-        ...s.state,
-        realTitle: s.realTitle,
-        documentNumber: s.documentNumber,
-      })),
+      villas: rows.map(({ coverVariants, state, realTitle, title, documentNumber, ...v }) => {
+        const doc = normalizeKtbDocumentNumber(documentNumber);
+        const value = doc.ok ? doc.value : null;
+        const fresh = state && state.documentNumberNormalized === value ? state : null;
+        const thumb = coverVariants?.find((x) => x.width <= 400) ?? coverVariants?.at(-1);
+        return {
+          ...v,
+          name: realTitle ?? title,
+          documentNumber: documentNumber?.trim() || null,
+          /** Numara bakanlığın yazım biçimine uyuyor mu (ör. 07-1234). */
+          readable: doc.ok,
+          lookupUrl: value ? ktbUrl(value) : null,
+          coverUrl: thumb ? storage.publicUrl(thumb.key) : null,
+          status: fresh?.currentStatus ?? "UNCHECKED",
+          reviewReason: fresh?.reviewReason ?? null,
+          statusChangedAt: fresh?.statusChangedAt ?? null,
+          lastCheckedAt: fresh?.lastCheckedAt ?? null,
+          /** Son deneme sonuç vermedi (bakanlık sitesi yanıt vermedi vb.); durum eski kontrole aittir. */
+          lastFailed: fresh?.lastResultStatus === "CHECK_FAILED",
+        };
+      }),
       runs,
     });
   });
@@ -196,8 +215,11 @@ export function integrationRoutes(): AdminRouter {
         startedByUserId: c.get("auth").userId,
         delayMs: 0,
       });
-    } catch (err) {
-      throw integrationError("KTB kontrolü", err);
+    } catch {
+      throw new AppError(
+        "CONFLICT",
+        "Bakanlığın sitesi şu an sorguya izin vermiyor. Biraz sonra yeniden deneyin.",
+      );
     }
     const [state] = await services.db
       .select()
@@ -210,7 +232,7 @@ export function integrationRoutes(): AdminRouter {
       entityId: villaId,
       after: { status: state?.currentStatus ?? "UNCHECKED" },
     });
-    return c.json(state ?? { villaId, currentStatus: "UNCHECKED" });
+    return c.json(state ?? { villaId, currentStatus: "UNCHECKED", lastResultStatus: null });
   });
 
   return r;

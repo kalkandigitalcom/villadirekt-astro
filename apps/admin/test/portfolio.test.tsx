@@ -435,7 +435,7 @@ describe("villa detayı", () => {
     for (const g of ["Ev kuralları", "Fiyata dahil"])
       expect(within(form).queryByRole("group", { name: g })).toBeNull();
     // Diğer adımların alanları bu adımda yok.
-    expect(within(form).queryByLabelText("KTB belge no")).toBeNull();
+    expect(within(form).queryByLabelText("Turizm belgesi numarası")).toBeNull();
     expect(within(form).queryByLabelText("Minimum gece")).toBeNull();
     // Açıklama görsel editörde: araç çubuğu ve metin kutusu var; içerik editör komutuyla yazılır.
     const desc = await within(form).findByRole("textbox", { name: "Açıklama" });
@@ -833,7 +833,7 @@ describe("villa detayı", () => {
     expect(await within(form).findByLabelText("Google'da çıkmasın")).toBeTruthy();
     expect(within(form).queryByLabelText("Sıra")).toBeNull(); // sıra villa kartından değişir
     expect(within(form).queryByLabelText("Enlem")).toBeNull();
-    expect(within(form).queryByLabelText("KTB belge no")).toBeNull();
+    expect(within(form).queryByLabelText("Turizm belgesi numarası")).toBeNull();
   });
 
   it("1. adımda tek YouTube videosu: konumun altında; kaydedince tek bağlantı gider; 5. adımda video yok", async () => {
@@ -1008,7 +1008,7 @@ describe("villa detayı", () => {
     expect(within(form).queryByRole("group", { name: "4. Yatak odası" })).toBeNull();
   });
 
-  it("Rezervasyon adımı: minimum gece, ön ödeme, komisyon, KTB belge no; ek ücret alanları yok", async () => {
+  it("Rezervasyon adımı: minimum gece, ön ödeme, komisyon, turizm belgesi numarası; ek ücret alanları yok", async () => {
     const calls = mockApi({
       ...base(),
       [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
@@ -1018,7 +1018,7 @@ describe("villa detayı", () => {
     expect(await within(form).findByLabelText("Minimum gece")).toBeTruthy();
     expect(within(form).getByLabelText("Ön ödeme % (boş = site ayarı)")).toBeTruthy();
     expect(within(form).getByLabelText("Komisyon %")).toBeTruthy();
-    fireEvent.change(within(form).getByLabelText("KTB belge no"), { target: { value: "07-9999" } });
+    fireEvent.change(within(form).getByLabelText("Turizm belgesi numarası"), { target: { value: "07-9999" } });
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({

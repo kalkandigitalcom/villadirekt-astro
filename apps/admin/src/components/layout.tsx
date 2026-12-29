@@ -70,7 +70,7 @@ export const NAV: {
       { to: "/denetim", label: "İşlem geçmişi", perms: ["audit.view"] },
       { to: "/ayarlar", label: "Ayarlar", perms: ["settings.view", "payments.view"] },
       { to: "/sistem", label: "Otomatik işler", perms: ["system.view"] },
-      { to: "/entegrasyonlar", label: "Entegrasyonlar", perms: ["integrations.view"] },
+      { to: "/entegrasyonlar", label: "Turizm belgeleri", perms: ["integrations.view"] },
     ],
   },
 ];

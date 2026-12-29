@@ -22,7 +22,7 @@ const MODULE: Record<string, string> = {
   users: "Kullanıcılar",
   roles: "Roller",
   settings: "Ayarlar",
-  integrations: "Entegrasyonlar",
+  integrations: "Turizm belgeleri",
   audit: "İşlem geçmişi",
   system: "Sistem",
 };
