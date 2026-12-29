@@ -2,22 +2,24 @@ import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { sitePath } from "@villa/domain";
 import { z } from "zod";
-import { FilterChips, MoreFilters, SearchBox, StatusTabs } from "../components/filters.tsx";
+import { SearchBox, StatusTabs } from "../components/filters.tsx";
+import { Icon } from "../components/icon.tsx";
 import { guarded, PageHeader } from "../components/layout.tsx";
-import { NavIcon } from "../components/nav-icons.tsx";
-import { LocaleChips } from "../features/content/locale-chips.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge, Pagination, SelectField } from "../components/ui.tsx";
+import { Pagination } from "../components/ui.tsx";
+import type { PageUse } from "../features/content/editor.tsx";
+import { useEnabledLocales } from "../features/content/locale-editor.tsx";
+import { formLocale } from "../features/inquiries.tsx";
 import { get, qs } from "../lib/api.ts";
-import { useCan } from "../lib/auth.ts";
-import { formatDateTime } from "../lib/format.ts";
+import { useCan, useMe } from "../lib/auth.ts";
+import { formatDate, formatDateTime, waited } from "../lib/format.ts";
+import "../villas.css";
+import "../content.css";
 
 const LIMIT = 25;
 const Search = z.object({
   search: z.string().optional(),
   status: z.enum(["all", "active", "draft"]).optional(),
-  sort: z.enum(["updated_desc", "title_asc"]).optional(),
   offset: z.coerce.number().int().min(0).optional(),
 });
 export const Route = createFileRoute("/_app/icerik/sayfalar/")({
@@ -28,11 +30,14 @@ export const Route = createFileRoute("/_app/icerik/sayfalar/")({
 interface Row {
   id: string;
   title: string | null;
+  titleTr?: string | null;
+  /** Sitenin ana dilindeki adres. */
   slug: string | null;
   isActive: boolean;
   noindex: boolean;
   updatedAt: string;
   locales: string[];
+  uses?: PageUse[];
 }
 
 const TABS = [
@@ -40,6 +45,14 @@ const TABS = [
   { value: "active", label: "Yayında", tone: "ok" },
   { value: "draft", label: "Taslak", tone: "neutral" },
 ] as const;
+
+const USE: Record<PageUse, string> = {
+  menu: "Menüde",
+  privacy: "Rezervasyon formunda",
+  terms: "Rezervasyon formunda",
+  cookies: "Çerez bandında",
+};
+const MONTH = 30 * 86_400_000;
 
 function PagesPage() {
   const s = Route.useSearch();
@@ -65,7 +78,7 @@ function PagesPage() {
     <>
       <PageHeader
         title="Sayfalar"
-        subtitle="Hakkımızda, koşullar gibi sabit sayfalar."
+        subtitle="Hakkımızda, kiralama koşulları gibi yazı sayfaları."
         actions={
           can("content.create") ? (
             <Link
@@ -73,109 +86,42 @@ function PagesPage() {
               to="/icerik/sayfalar/$id"
               params={{ id: "yeni" }}
             >
-              Yeni sayfa
+              <Icon name="plus" size={16} /> Yeni sayfa
             </Link>
           ) : null
         }
       />
-      <div className="list-toolbar" role="search">
+      <div className="pg-tools" role="search">
         <StatusTabs<"all" | "active" | "draft">
           label="Durum"
           value={s.status ?? "all"}
           onChange={(v) => set({ status: v ?? "all" })}
           options={TABS.map((t, i) => ({ ...t, count: counts[i]?.data?.total }))}
         />
-        <div className="filters list-filters">
-          <SearchBox
-            label="Ara"
-            placeholder="Başlık veya adres"
-            value={s.search ?? ""}
-            onCommit={(search) => set({ search })}
-          />
-          <MoreFilters active={s.sort && s.sort !== "updated_desc" ? 1 : 0}>
-            <SelectField
-              label="Sıralama"
-              value={s.sort ?? "updated_desc"}
-              onChange={(e) => set({ sort: e.target.value as "title_asc" })}
-              options={[
-                { value: "updated_desc", label: "Son değişen" },
-                { value: "title_asc", label: "Başlık (A–Z)" },
-              ]}
-            />
-          </MoreFilters>
-        </div>
-        <FilterChips
-          chips={
-            s.search
-              ? [
-                  {
-                    key: "q",
-                    label: `Arama: “${s.search}”`,
-                    onRemove: () => set({ search: undefined }),
-                  },
-                ]
-              : []
-          }
-          onClearAll={() => set({ search: undefined })}
+        <SearchBox
+          live
+          label="Ara"
+          placeholder="Sayfa adı veya adresi ara"
+          value={s.search ?? ""}
+          onCommit={(search) => set({ search })}
         />
       </div>
       <QueryView
         query={q}
         isEmpty={(d) => d.items.length === 0}
-        empty={<EmptyState title="Sayfa bulunamadı" />}
+        empty={
+          <EmptyState title="Sayfa bulunamadı">
+            {s.search ? "Başka bir kelimeyle arayın." : undefined}
+          </EmptyState>
+        }
       >
         {(d) => (
           <div className={q.isPlaceholderData ? "is-refreshing" : undefined}>
-            <p className="muted list-count">{d.total} sayfa</p>
-            <DataTable
-              rows={d.items}
-              rowKey={(r) => r.id}
-              onRowClick={(r) =>
-                void navigate({ to: "/icerik/sayfalar/$id", params: { id: r.id } })
-              }
-              columns={[
-                {
-                  key: "t",
-                  header: "Başlık",
-                  render: (r) => (
-                    <span className="ct-title">
-                      <span className="ct-icon" aria-hidden>
-                        <NavIcon name="/icerik/sayfalar" size={16} />
-                      </span>
-                      <span>
-                        <Link to="/icerik/sayfalar/$id" params={{ id: r.id }}>
-                          {r.title ?? "(başlıksız)"}
-                        </Link>
-                        <span className="ct-sub">
-                          {r.slug ? sitePath("tr", "page", r.slug) : "Adres yok"}
-                        </span>
-                      </span>
-                    </span>
-                  ),
-                },
-                {
-                  key: "l",
-                  header: "Diller",
-                  render: (r) => <LocaleChips locales={r.locales} />,
-                },
-                {
-                  key: "s",
-                  header: "Durum",
-                  render: (r) => (
-                    <span>
-                      {r.isActive ? <Badge tone="success">Yayında</Badge> : <Badge>Taslak</Badge>}{" "}
-                      {r.noindex ? <Badge tone="warning">noindex</Badge> : null}
-                    </span>
-                  ),
-                },
-                {
-                  key: "u",
-                  header: "Son değişiklik",
-                  render: (r) => formatDateTime(r.updatedAt),
-                  hideOnMobile: true,
-                },
-              ]}
-            />
+            <ul className="pg-grid">
+              {d.items.map((r) => (
+                <PageCard key={r.id} r={r} />
+              ))}
+            </ul>
             <Pagination
               offset={params.offset}
               limit={LIMIT}
@@ -186,5 +132,68 @@ function PagesPage() {
         )}
       </QueryView>
     </>
+  );
+}
+
+function PageCard({ r }: { r: Row }) {
+  const can = useCan();
+  const me = useMe();
+  const { locales, defaultLocale } = useEnabledLocales();
+  const path = r.slug ? sitePath(defaultLocale, "page", r.slug) : null;
+  const site = r.isActive && path ? me.data?.siteUrl?.replace(/\/$/, "") : undefined;
+  const missing = locales.filter((l) => !r.locales.includes(l));
+  const uses = [...new Set((r.uses ?? []).map((u) => USE[u]))];
+  const old = Date.now() - Date.parse(r.updatedAt) > MONTH;
+  return (
+    <li className={`pg-card ${r.isActive ? "is-live" : ""}`}>
+      <div className="pg-top">
+        <span className="pg-state">{r.isActive ? "Yayında" : "Taslak"}</span>
+        <span className="pg-when" title={formatDateTime(r.updatedAt)}>
+          {old
+            ? `${formatDate(r.updatedAt.slice(0, 10))} tarihinde değişti`
+            : `${waited(r.updatedAt)} önce değişti`}
+        </span>
+      </div>
+      <h3>
+        <Link to="/icerik/sayfalar/$id" params={{ id: r.id }}>
+          {r.titleTr ?? r.title ?? "(başlıksız)"}
+        </Link>
+      </h3>
+      <p className="pg-path">{path ?? "Adres yok"}</p>
+      {uses.length || r.noindex ? (
+        <ul className="pg-uses" aria-label="Nerede kullanılıyor">
+          {uses.map((u) => (
+            <li key={u}>{u}</li>
+          ))}
+          {r.noindex ? <li className="is-off">Google’da çıkmıyor</li> : null}
+        </ul>
+      ) : null}
+      <div className="pg-foot">
+        <ul className="pg-langs" aria-label="Diller">
+          {locales
+            .filter((l) => r.locales.includes(l))
+            .map((l) => (
+              <li key={l}>
+                <Icon name="check" size={14} /> {formLocale(l)}
+              </li>
+            ))}
+          {missing.map((l) => (
+            <li key={l} className="is-missing">
+              {formLocale(l)} yok
+            </li>
+          ))}
+        </ul>
+        <div className="vl-actions vl-quick pg-quick">
+          <Link to="/icerik/sayfalar/$id" params={{ id: r.id }} className="is-edit">
+            <Icon name="edit" /> {can("content.update") ? "Düzenle" : "Aç"}
+          </Link>
+          {site ? (
+            <a href={site + path} target="_blank" rel="noopener" className="is-cal">
+              <Icon name="external" /> Sitede gör
+            </a>
+          ) : null}
+        </div>
+      </div>
+    </li>
   );
 }

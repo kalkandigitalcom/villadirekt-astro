@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Icon } from "../../components/icon.tsx";
 import { PageHeader } from "../../components/layout.tsx";
 import { QueryView } from "../../components/states.tsx";
-import { Badge, Button, Card, Checkbox } from "../../components/ui.tsx";
+import { Badge, Button, Checkbox, Modal } from "../../components/ui.tsx";
 import { ApiError, del, get, post, put } from "../../lib/api.ts";
-import { useCan } from "../../lib/auth.ts";
+import { useCan, useMe } from "../../lib/auth.ts";
 import { formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/mutation.ts";
+import { formLocale } from "../inquiries.tsx";
 import { AssetPicker, type AssetView } from "./asset-picker.tsx";
 import {
   LocaleEditor,
@@ -16,12 +18,17 @@ import {
   useEnabledLocales,
   type LocaleField,
   type LocaleValues,
+  type LocaleView,
 } from "./locale-editor.tsx";
 
 /**
  * Sayfa ve blog yazısı için ortak düzenleyici: yayın (yalnız content.publish), noindex, kapak görseli, çok
  * dilli içerik, iyimser kilit (409 → güncel hâli yükle), silme. Kural ve doğrulama API'de; burada yalnız form.
  */
+export type PageUse = "menu" | "privacy" | "terms" | "cookies";
+const NEEDED =
+  "Rezervasyon formu bu sayfaya bağlantı veriyor. Kapatır veya silerseniz sitede rezervasyon talebi alınmaz.";
+
 export interface EditorDetail {
   id: string;
   isActive: boolean;
@@ -29,11 +36,16 @@ export interface EditorDetail {
   coverAssetId: string | null;
   cover: AssetView | null;
   updatedAt: string;
+  /** Sayfanın özel görevi (rezervasyon formu metni, çerez sayfası, menü). */
+  uses?: PageUse[];
   translations: Record<string, unknown>[];
 }
 
 export interface EditorConfig<D extends EditorDetail, X> {
   title: string;
+  /** Belirtme hâli: "sayfayı", "yazıyı". */
+  one: string;
+  listLabel: string;
   listPath: "/icerik/sayfalar" | "/icerik/blog";
   detailPath: "/icerik/sayfalar/$id" | "/icerik/blog/$id";
   endpoint: string;
@@ -65,9 +77,21 @@ export function ContentEditor<D extends EditorDetail, X>({
     queryKey: [config.queryKey, id],
     queryFn: () => get<D>(`${config.endpoint}/${id}`),
     enabled: !isNew,
+    // Bağlantı gidip gelince yazılanların üstüne sunucudaki sürüm kurulmasın.
+    refetchOnReconnect: false,
   });
+  const [view, setView] = useState<LocaleView>({});
   if (isNew)
-    return <EditorForm<D, X> key="new" detail={null} config={config} onReload={() => undefined} />;
+    return (
+      <EditorForm<D, X>
+        key="new"
+        detail={null}
+        config={config}
+        view={view}
+        onView={setView}
+        onReload={() => undefined}
+      />
+    );
   return (
     <QueryView query={q}>
       {(d) => (
@@ -75,6 +99,8 @@ export function ContentEditor<D extends EditorDetail, X>({
           key={d.updatedAt}
           detail={d}
           config={config}
+          view={view}
+          onView={setView}
           onReload={() => void q.refetch()}
         />
       )}
@@ -85,10 +111,14 @@ export function ContentEditor<D extends EditorDetail, X>({
 function EditorForm<D extends EditorDetail, X>({
   detail,
   config,
+  view,
+  onView,
   onReload,
 }: {
   detail: D | null;
   config: EditorConfig<D, X>;
+  view: LocaleView;
+  onView: (v: LocaleView) => void;
   onReload: () => void;
 }) {
   const can = useCan();
@@ -106,6 +136,19 @@ function EditorForm<D extends EditorDetail, X>({
   const [order, setOrder] = useState<string[]>([]);
   const canEdit = detail ? can("content.update") : can("content.create");
   const canPublish = can("content.publish");
+  const me = useMe();
+  const isLive = detail?.isActive;
+  const [asking, setAsking] = useState(false);
+  const state = JSON.stringify([isActive, noindex, cover?.id ?? null, values, extra]);
+  const start = useRef(state);
+  const dirty = state !== start.current;
+  /** Kayıt veya silme bitti: açılan ekrana geçişte "kaydedilmedi" sorulmaz. */
+  const done = useRef(false);
+  const leave = useBlocker({
+    shouldBlockFn: () => canEdit && dirty && !done.current,
+    enableBeforeUnload: () => canEdit && dirty && !done.current,
+    withResolver: true,
+  });
 
   const save = useAction(
     () => {
@@ -127,6 +170,7 @@ function EditorForm<D extends EditorDetail, X>({
       success: "Kaydedildi.",
       invalidate: [[config.queryKey]],
       onSuccess: (r) => {
+        done.current = true;
         qc.setQueryData([config.queryKey, r.id], r);
         if (!detail) void navigate({ to: config.detailPath, params: { id: r.id } });
       },
@@ -135,7 +179,10 @@ function EditorForm<D extends EditorDetail, X>({
   const remove = useAction(() => del(`${config.endpoint}/${detail?.id ?? ""}`), {
     success: "Silindi.",
     invalidate: [[config.queryKey]],
-    onSuccess: () => void navigate({ to: config.listPath }),
+    onSuccess: () => {
+      done.current = true;
+      void navigate({ to: config.listPath });
+    },
   });
   const conflict =
     save.error instanceof ApiError &&
@@ -146,55 +193,43 @@ function EditorForm<D extends EditorDetail, X>({
     e.preventDefault();
     if (!blocked) save.mutate(undefined);
   };
-  const slugs = (detail?.translations ?? []).map((t) => ({
-    locale: String(t["locale"]),
-    slug: String(t["slug"] ?? ""),
-  }));
+  const slugs = (detail?.translations ?? [])
+    .map((t) => ({ locale: String(t["locale"]), slug: String(t["slug"] ?? "") }))
+    .filter((t) => t.slug && locales.includes(t.locale));
+  const name = String(
+    ["tr", ...locales]
+      .map((l) => detail?.translations.find((t) => t["locale"] === l))
+      .map((t) => t?.["title"])
+      .find(Boolean) ?? "",
+  );
+  const site = isLive ? me.data?.siteUrl?.replace(/\/$/, "") : undefined;
+  const needed = detail?.uses?.some((u) => u === "privacy" || u === "terms") ?? false;
+  const lockedDelete = Boolean(isLive && !canPublish);
 
   return (
-    <form className="stack" onSubmit={submit} noValidate>
+    <form className="stack ce" onSubmit={submit} noValidate>
       <PageHeader
-        title={detail ? config.title : `Yeni ${config.title.toLowerCase()}`}
+        title={detail ? name || "(başlıksız)" : `Yeni ${config.title.toLowerCase()}`}
         subtitle={
           detail ? (
             <span>
-              {detail.isActive ? <Badge tone="success">Yayında</Badge> : <Badge>Taslak</Badge>} Son
+              {isLive ? <Badge tone="success">Yayında</Badge> : <Badge>Taslak</Badge>} Son
               değişiklik: {formatDateTime(detail.updatedAt)}
             </span>
           ) : undefined
         }
-        back={{ to: config.listPath, label: "Liste" }}
+        back={{ to: config.listPath, label: config.listLabel }}
         actions={
-          <>
-            {detail && can("content.delete") ? (
-              <Button
-                variant="danger"
-                busy={remove.isPending}
-                disabled={detail.isActive && !canPublish}
-                title={
-                  detail.isActive && !canPublish
-                    ? "Yayındaki kaydı silmek için yayın yetkisi gerekir"
-                    : undefined
-                }
-                onClick={() =>
-                  confirm("Kalıcı olarak silinsin mi? Eski adresler de kaldırılır.") &&
-                  remove.mutate(undefined)
-                }
-              >
-                Sil
-              </Button>
-            ) : null}
-            {canEdit ? (
-              <Button
-                type="submit"
-                variant="primary"
-                busy={save.isPending}
-                disabled={!localesReady || !!blocked}
-              >
-                Kaydet
-              </Button>
-            ) : null}
-          </>
+          canEdit ? (
+            <Button
+              type="submit"
+              variant="primary"
+              busy={save.isPending}
+              disabled={!localesReady || !!blocked}
+            >
+              Kaydet
+            </Button>
+          ) : null
         }
       />
       {blocked ? (
@@ -210,127 +245,175 @@ function EditorForm<D extends EditorDetail, X>({
         </div>
       ) : null}
       <div className="ce-layout">
-        <Card
-          title="İçerik"
-          className="ce-main"
-          actions={
-            <span className="ce-locales" aria-label="Çeviri durumu">
-              {locales.map((l) => (
-                <span
-                  key={l}
-                  className={`locale-chip ${values[l]?.[config.fields[0]?.key ?? "title"]?.trim() ? "is-done" : ""}`}
-                  title={
-                    values[l]?.[config.fields[0]?.key ?? "title"]?.trim()
-                      ? "Çeviri var"
-                      : "Çeviri yok"
-                  }
-                >
-                  {l.toUpperCase()}
-                </span>
-              ))}
-            </span>
-          }
-        >
-          <div>
-            <LocaleEditor
-              fields={config.fields}
-              value={values}
-              onChange={setValues}
-              errors={save.fieldErrors}
-              order={order}
-              disabled={!canEdit}
-              previewPath={config.publicPath}
-            />
-          </div>
-        </Card>
+        <section className="ce-paper">
+          <LocaleEditor
+            fields={config.fields}
+            value={values}
+            onChange={setValues}
+            errors={save.fieldErrors}
+            order={order}
+            disabled={!canEdit}
+            previewPath={config.publicPath}
+            view={view}
+            onView={onView}
+          />
+        </section>
         <aside className="ce-side" aria-label="Yayın ve ayarlar">
-          <Card title="Yayın">
-            <div className="stack">
-              <div className={`ce-state ${isActive ? "is-live" : ""}`}>
-                <span className="ce-dot" aria-hidden />
-                <span>
-                  <strong>{isActive ? "Yayında" : "Taslak"}</strong>
-                  <span className="muted">
-                    {isActive
-                      ? noindex
-                        ? "Sitede görünür; arama motorlarına kapalı."
-                        : "Sitede ve arama motorlarında görünür."
-                      : "Sitede görünmez."}
-                    {detail && isActive !== detail.isActive ? " Kaydedince uygulanır." : ""}
-                  </span>
-                </span>
-              </div>
-              <Checkbox
-                label="Yayında"
-                checked={isActive}
-                disabled={!canPublish || !canEdit}
-                onChange={setActive}
-              />
-              {!canPublish ? (
-                <p className="muted">
-                  Yayına alma/kaldırma yetkiniz yok; kayıt taslak olarak saklanır.
-                </p>
-              ) : null}
-              <Checkbox
-                label="Arama motorlarına kapalı (noindex)"
-                checked={noindex}
-                disabled={!canEdit}
-                onChange={setNoindex}
-              />
-              {save.fieldErrors["isActive"] ? (
-                <p className="field-msg">{save.fieldErrors["isActive"]}</p>
-              ) : null}
-              {config.publicPath && slugs.length > 0 ? (
-                <ul className="ce-paths" aria-label="Sitedeki adresler">
-                  {slugs.map((s) => (
+          <section className={`ce-box ce-live ${isActive ? "is-live" : ""}`}>
+            <Checkbox
+              label="Yayında"
+              checked={isActive}
+              disabled={!canPublish || !canEdit}
+              onChange={setActive}
+            />
+            <p>
+              {isActive
+                ? noindex
+                  ? "Sitede açık, Google’da çıkmaz."
+                  : "Sitede açık, Google’da çıkabilir."
+                : "Taslak, sitede görünmez."}
+              {isActive !== Boolean(isLive) ? " Kaydedince uygulanır." : ""}
+            </p>
+            {needed && isLive && !isActive ? (
+              <p className="alert alert-warning" role="alert">
+                {NEEDED}
+              </p>
+            ) : null}
+            {!canPublish ? (
+              <p>Yayına alma/kaldırma yetkiniz yok; kayıt taslak olarak saklanır.</p>
+            ) : null}
+            {save.fieldErrors["isActive"] ? (
+              <p className="field-msg">{save.fieldErrors["isActive"]}</p>
+            ) : null}
+            <Checkbox
+              label="Google’da çıkmasın"
+              checked={noindex}
+              disabled={!canEdit}
+              onChange={setNoindex}
+            />
+          </section>
+          {config.publicPath && slugs.length > 0 ? (
+            <section className="ce-box">
+              <h2>{site ? "Sitede aç" : "Sitedeki adresi"}</h2>
+              <ul className="ce-paths" aria-label="Sitedeki adresler">
+                {slugs.map((s) => {
+                  const path = config.publicPath?.(s.locale, s.slug) ?? "";
+                  const inner = (
+                    <>
+                      <b>{formLocale(s.locale)}</b>
+                      <span>{path}</span>
+                    </>
+                  );
+                  return (
                     <li key={s.locale}>
-                      <span className="locale-chip">{s.locale.toUpperCase()}</span>
-                      <span className="code">{config.publicPath?.(s.locale, s.slug)}</span>
+                      {site ? (
+                        <a href={site + path} target="_blank" rel="noopener">
+                          {inner}
+                          <Icon name="external" size={16} />
+                        </a>
+                      ) : (
+                        <span>{inner}</span>
+                      )}
                     </li>
-                  ))}
-                </ul>
-              ) : null}
-              {canEdit ? (
-                <Button
-                  type="submit"
-                  variant="primary"
-                  className="btn-cta ce-save"
-                  busy={save.isPending}
-                  disabled={!localesReady || !!blocked}
-                  aria-label="Kaydet (yan panel)"
-                >
-                  Kaydet
-                </Button>
-              ) : null}
-            </div>
-          </Card>
-          <Card title="Görsel">
-            <div>
-              <AssetPicker
-                label="Kapak görseli"
-                purpose={config.coverPurpose}
-                value={cover}
-                disabled={!canEdit}
-                onChange={setCover}
-                hint="En az 600 px; WebP boyutları otomatik üretilir."
-              />
-              {save.fieldErrors["coverAssetId"] ? (
-                <p className="field-msg">{save.fieldErrors["coverAssetId"]}</p>
-              ) : null}
-            </div>
-          </Card>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+          <section className="ce-box">
+            <AssetPicker
+              label="Kapak görseli"
+              purpose={config.coverPurpose}
+              value={cover}
+              disabled={!canEdit}
+              onChange={setCover}
+              hint="Sayfanın üstünde görünür. Yatay ve geniş bir fotoğraf seçin."
+            />
+            {save.fieldErrors["coverAssetId"] ? (
+              <p className="field-msg">{save.fieldErrors["coverAssetId"]}</p>
+            ) : null}
+          </section>
           {config.renderExtra ? (
-            <Card title="Ayrıntılar">
+            <section className="ce-box">
+              <h2>Ayrıntılar</h2>
               <div className="stack">
                 {config.renderExtra(extra, (p) => setExtra((x) => ({ ...x, ...p })), {
                   disabled: !canEdit,
                   errors: save.fieldErrors,
                 })}
               </div>
-            </Card>
+            </section>
+          ) : null}
+          {detail && can("content.delete") ? (
+            <button
+              type="button"
+              className="ce-del"
+              disabled={lockedDelete}
+              title={lockedDelete ? "Yayındaki kaydı silmek için yayın yetkisi gerekir" : undefined}
+              onClick={() => setAsking(true)}
+            >
+              <Icon name="trash" size={16} /> Bu {config.one} sil
+            </button>
           ) : null}
         </aside>
       </div>
+      {canEdit && dirty ? (
+        <div className="save-bar ce-bar" role="status">
+          <p>Kaydedilmemiş değişiklikler var.</p>
+          <Button
+            type="submit"
+            variant="primary"
+            busy={save.isPending}
+            disabled={!localesReady || !!blocked}
+          >
+            Değişiklikleri kaydet
+          </Button>
+        </div>
+      ) : null}
+      {asking ? (
+        <Modal
+          open
+          title={`Bu ${config.one} silinsin mi?`}
+          onClose={() => setAsking(false)}
+          footer={
+            <>
+              <Button onClick={() => setAsking(false)}>Vazgeç</Button>
+              <Button
+                variant="danger"
+                busy={remove.isPending}
+                onClick={() => remove.mutate(undefined)}
+              >
+                Kalıcı olarak sil
+              </Button>
+            </>
+          }
+        >
+          <div className="stack">
+            {needed ? <p className="alert alert-warning">{NEEDED}</p> : null}
+            <p>
+              “{name}” bütün dilleriyle silinir ve geri alınamaz. Yalnızca siteden kaldırmak
+              isterseniz yayından kaldırmanız yeterli.
+            </p>
+          </div>
+        </Modal>
+      ) : null}
+      {leave.status === "blocked" ? (
+        <Modal
+          open
+          title="Kaydedilmemiş değişiklikler var"
+          onClose={() => leave.reset()}
+          footer={
+            <>
+              <Button onClick={() => leave.reset()}>Burada kal</Button>
+              <Button variant="danger" onClick={() => leave.proceed()}>
+                Kaydetmeden çık
+              </Button>
+            </>
+          }
+        >
+          <p>Şimdi çıkarsanız yazdıklarınız kaybolur.</p>
+        </Modal>
+      ) : null}
     </form>
   );
 }

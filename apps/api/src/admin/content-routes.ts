@@ -10,8 +10,10 @@ import {
   blogCategoryTranslations,
   blogPostTranslations,
   blogPosts,
+  menuItems,
   pageTranslations,
   pages,
+  siteSettings,
   urlRedirects,
 } from "@villa/db/schema";
 import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
@@ -133,6 +135,37 @@ function validatePageSlug(slug: string, path: string) {
     ]);
 }
 
+/** Sayfanın sitede özel görevi: menüde mi, rezervasyon formunun metinlerinden biri mi, çerez sayfası mı. */
+async function pageUses(db: Services["db"], ids: string[]) {
+  const uses = new Map<string, ("menu" | "privacy" | "terms" | "cookies")[]>(
+    ids.map((id) => [id, []]),
+  );
+  if (ids.length === 0) return uses;
+  const [s] = await db
+    .select({
+      privacy: siteSettings.privacyPageId,
+      terms: siteSettings.termsPageId,
+      cookies: siteSettings.cookiePageId,
+    })
+    .from(siteSettings);
+  const inMenu = await db
+    .selectDistinct({ id: menuItems.sourceId })
+    .from(menuItems)
+    .where(
+      and(
+        eq(menuItems.sourceType, "page"),
+        eq(menuItems.isActive, true),
+        inArray(menuItems.sourceId, ids),
+      ),
+    );
+  for (const m of inMenu) if (m.id) uses.get(m.id)?.push("menu");
+  for (const k of ["privacy", "terms", "cookies"] as const) {
+    const id = s?.[k];
+    if (id) uses.get(id)?.push(k);
+  }
+  return uses;
+}
+
 async function pageDetail(services: Services, id: string) {
   const [page] = await services.db.select().from(pages).where(eq(pages.id, id));
   if (!page) throw new AppError("NOT_FOUND", "Sayfa bulunamadı.");
@@ -142,10 +175,12 @@ async function pageDetail(services: Services, id: string) {
     .where(eq(pageTranslations.pageId, id))
     .orderBy(asc(pageTranslations.locale));
   const assets = await assetViews(services, [page.coverAssetId]);
+  const uses = await pageUses(services.db, [id]);
   return {
     id: page.id,
     isActive: page.isActive,
     noindex: page.noindex,
+    uses: uses.get(id) ?? [],
     coverAssetId: page.coverAssetId,
     cover: page.coverAssetId ? (assets.get(page.coverAssetId) ?? null) : null,
     createdAt: page.createdAt,
@@ -190,6 +225,10 @@ export function pagesRoutes(): AdminRouter {
         noindex: pages.noindex,
         updatedAt: pages.updatedAt,
         title,
+        /** Panel Türkçedir: site başka dildeyse sayfa Türkçe adıyla tanınır. */
+        titleTr: sql<
+          string | null
+        >`(SELECT t.title FROM page_translations t WHERE t.page_id = ${pages.id} AND t.locale = 'tr')`,
         slug: sql<
           string | null
         >`(SELECT t.slug FROM page_translations t WHERE t.page_id = ${pages.id} AND t.locale = ${defaultLocale})`,
@@ -203,7 +242,14 @@ export function pagesRoutes(): AdminRouter {
       .limit(q.limit)
       .offset(q.offset);
     const [total] = await db.select({ n: count() }).from(pages).where(where);
-    return c.json({ items: rows, total: total?.n ?? 0 });
+    const uses = await pageUses(
+      db,
+      rows.map((x) => x.id),
+    );
+    return c.json({
+      items: rows.map((x) => ({ ...x, uses: uses.get(x.id) ?? [] })),
+      total: total?.n ?? 0,
+    });
   });
 
   r.on("GET", "/:id", access.permission("content.view"), async (c) =>

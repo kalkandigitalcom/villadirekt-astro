@@ -4,20 +4,12 @@ import { Icon } from "../../components/icon.tsx";
 import { Button, Modal } from "../../components/ui.tsx";
 import { del, patch } from "../../lib/api.ts";
 import { useCan } from "../../lib/auth.ts";
-import { formatDateTime, formatMoneyShort, todayIso } from "../../lib/format.ts";
+import { formatDateTime, formatMoneyShort, todayIso, waited } from "../../lib/format.ts";
 import { useAction } from "../../lib/mutation.ts";
 import { isMasked, telHref, waNumber } from "../../lib/phone.ts";
 import { formLocale, initials, OFFER_STATUS, privacyAck, type Offer } from "../inquiries.tsx";
 
 const HOUR = 3_600_000;
-/** "5 dakika", "3 saat", "2 gün" */
-export function waited(from: string, now = Date.now()): string {
-  const ms = Math.max(0, now - Date.parse(from));
-  if (ms < HOUR) return `${Math.max(1, Math.round(ms / 60_000))} dakika`;
-  if (ms < 24 * HOUR) return `${Math.floor(ms / HOUR)} saat`;
-  return `${Math.floor(ms / (24 * HOUR))} gün`;
-}
-
 /** "5 dakikadır", "3 saattir", "2 gündür" */
 export const waitingSince = (from: string, now?: number) =>
   waited(from, now)

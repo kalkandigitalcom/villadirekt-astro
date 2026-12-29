@@ -307,12 +307,18 @@ export function RichEditor({
   onChange,
   error,
   hint,
+  disabled,
+  full,
 }: {
   label: string;
   value: string;
   onChange: (html: string) => void;
   error?: string | null | undefined;
   hint?: string | undefined;
+  /** Yalnız okunur: araç çubuğu yok, metin değiştirilemez. */
+  disabled?: boolean | undefined;
+  /** Eski sayfa ve yazılarda bulunabilen biçimler (küçük başlık, ayraç, kod) düzenlerken kaybolmasın. */
+  full?: boolean | undefined;
 }) {
   const labelId = useId();
   const errId = useId();
@@ -321,10 +327,8 @@ export function RichEditor({
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        heading: { levels: [2, 3] },
-        code: false,
-        codeBlock: false,
-        horizontalRule: false,
+        heading: { levels: full ? [2, 3, 4] : [2, 3] },
+        ...(full ? {} : { code: false, codeBlock: false, horizontalRule: false }),
         link: {
           openOnClick: false,
           autolink: true,
@@ -335,6 +339,7 @@ export function RichEditor({
       TableKit.configure({ table: { resizable: false } }),
     ],
     content: toEditorHtml(value),
+    editable: !disabled,
     editorProps: {
       attributes: {
         class: "re-content prose",
@@ -364,7 +369,7 @@ export function RichEditor({
         {label}
       </span>
       <div className={`re${error ? " has-error" : ""}`}>
-        {editor ? <Toolbar editor={editor} label={label} /> : null}
+        {editor && !disabled ? <Toolbar editor={editor} label={label} /> : null}
         <EditorContent editor={editor} />
       </div>
       {hint ? <span className="field-hint">{hint}</span> : null}

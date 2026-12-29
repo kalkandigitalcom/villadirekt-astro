@@ -256,6 +256,24 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       );
       expect(redirect).toEqual({ path: "/tr/kosullar", statusCode: 301 });
 
+      // Menüdeki sayfa listede ve ayrıntıda işaretlenir.
+      type Used = { id: string; uses: string[] };
+      const used = async () =>
+        (await json<{ items: Used[] }>(await root.client.get("/pages?limit=100"))).items.find(
+          (x) => x.id === page.id,
+        )?.uses;
+      expect(await used()).toEqual([]);
+      await expectStatus(
+        await root.client.post("/menu", {
+          sourceType: "page",
+          sourceId: page.id,
+          translations: [{ locale: "tr", name: "Koşullar" }],
+        }),
+        201,
+      );
+      expect(await used()).toEqual(["menu"]);
+      expect((await json<Used>(await root.client.get(`/pages/${page.id}`))).uses).toEqual(["menu"]);
+
       await expectStatus(await root.client.delete(`/pages/${page.id}`), 204);
       expect((await pub("/pages/tr/kosullar")).status).toBe(404);
       expect((await pub("/redirects/tr/page/kiralama-kosullari")).status).toBe(404);

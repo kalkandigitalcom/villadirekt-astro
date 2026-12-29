@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { Tabs, TextAreaField, TextField } from "../../components/ui.tsx";
+import { RichEditor } from "../../components/rich-editor-lazy.tsx";
+import { Button, TextAreaField, TextField } from "../../components/ui.tsx";
+import { useMe } from "../../lib/auth.ts";
+import { formLocale } from "../inquiries.tsx";
 import { useLocales } from "../villas/hooks.ts";
-import { RichTextField } from "./rich-text.tsx";
 import { Icon } from "../../components/icon.tsx";
+import "../../content.css";
 
 /**
  * Çok dilli içerik düzenleyici: her açık dil bir sekme. Varsayılan dil zorunlu; diğer dillerde zorunlu alan
@@ -16,6 +19,10 @@ export interface LocaleField {
   required?: boolean;
   hint?: string;
   maxLength?: number;
+}
+export interface LocaleView {
+  locale?: string;
+  google?: boolean;
 }
 export type LocaleValues = Record<string, Record<string, string>>;
 
@@ -83,6 +90,8 @@ export function LocaleEditor({
   order,
   disabled,
   previewPath,
+  view,
+  onView,
 }: {
   fields: LocaleField[];
   value: LocaleValues;
@@ -93,10 +102,15 @@ export function LocaleEditor({
   disabled?: boolean | undefined;
   /** Arama sonucu önizlemesinde gösterilecek site yolu (dil, slug). */
   previewPath?: ((locale: string, slug: string) => string) | undefined;
+  /** Açık dil ve açık bölüm: kayıttan sonra form yeniden kurulunca aynı yerde kalmak için dışarıda tutulur. */
+  view?: LocaleView | undefined;
+  onView?: ((v: LocaleView) => void) | undefined;
 }) {
   const { locales, defaultLocale } = useEnabledLocales();
-  const [tab, setTab] = useState(defaultLocale);
-  const current = locales.includes(tab) ? tab : defaultLocale;
+  const [own, setOwn] = useState<LocaleView>({});
+  const at = view ?? own;
+  const go = (p: LocaleView) => (onView ?? setOwn)({ ...at, ...p });
+  const current = at.locale && locales.includes(at.locale) ? at.locale : defaultLocale;
   const errFor = (l: string, key: string) => {
     const i = order.indexOf(l);
     return i >= 0 ? errors[`translations.${i}.${key}`] : undefined;
@@ -105,11 +119,16 @@ export function LocaleEditor({
   const set = (key: string, v: string) =>
     onChange({ ...value, [current]: { ...(value[current] ?? {}), [key]: v } });
   const v = value[current] ?? {};
-  const seo = fields.filter((f) => f.key.startsWith("seo"));
-  const main = fields.filter((f) => !f.key.startsWith("seo"));
+  // Google metni olan kayıtlarda adres de o bölümdedir: ikisi de başlıktan kendiliğinden oluşur.
+  const hasSeo = fields.some((f) => f.key.startsWith("seo"));
+  const isGoogle = (f: LocaleField) => f.key.startsWith("seo") || (hasSeo && f.key === "slug");
+  const seo = fields.filter(isGoogle);
+  const main = fields.filter((f) => !isGoogle(f));
+  const open = at.google || seo.some((f) => errFor(current, f.key));
   const renderField = (f: LocaleField) =>
     f.kind === "rich" ? (
-      <RichTextField
+      <RichEditor
+        full
         key={`${current}-${f.key}`}
         label={f.label}
         value={v[f.key] ?? ""}
@@ -118,7 +137,7 @@ export function LocaleEditor({
         onChange={(x) => set(f.key, x)}
       />
     ) : (
-      <div key={`${current}-${f.key}`} className="counted">
+      <div key={`${current}-${f.key}`} className={`counted ${f === fields[0] ? "is-lead" : ""}`}>
         {f.kind === "textarea" ? (
           <TextAreaField
             label={f.label}
@@ -155,23 +174,29 @@ export function LocaleEditor({
   return (
     <div className="stack">
       {locales.length > 1 ? (
-        <div className="locale-tabs">
-          <Tabs<string>
-            value={current}
-            onChange={setTab}
-            tabs={locales.map((l) => ({
-              value: l,
-              label: (
-                <>
-                  {`${l.toUpperCase()}${l === defaultLocale ? " *" : ""}`}
-                  {hasError(l) ? (
-                    <Icon name="alert" size={14} className="icon-warn" label="hata var" />
-                  ) : null}
-                  {value[l]?.[fields[0]?.key ?? "title"]?.trim() ? "" : " (boş)"}
-                </>
-              ),
-            }))}
-          />
+        <div className="lt" role="tablist" aria-label="Dil">
+          {locales.map((l) => {
+            const filled = Boolean(value[l]?.[fields[0]?.key ?? "title"]?.trim());
+            return (
+              <button
+                key={l}
+                type="button"
+                role="tab"
+                aria-selected={l === current}
+                className={filled ? "is-filled" : ""}
+                onClick={() => go({ locale: l })}
+              >
+                <b>{l.toUpperCase()}</b> {formLocale(l)}
+                {hasError(l) ? (
+                  <Icon name="alert" size={15} className="icon-warn" label="hata var" />
+                ) : filled ? (
+                  <Icon name="check" size={15} label="yazıldı" />
+                ) : (
+                  <small>boş</small>
+                )}
+              </button>
+            );
+          })}
         </div>
       ) : null}
       {errors["translations"] ? (
@@ -181,15 +206,22 @@ export function LocaleEditor({
       ) : null}
       {main.map(renderField)}
       {seo.length ? (
-        <fieldset className="seo-box">
-          <legend>Arama motoru (SEO)</legend>
+        <section className="gs" aria-label="Google’da görünüm">
+          <div className="gs-head">
+            <h3>Google’da böyle görünür</h3>
+            {disabled ? null : (
+              <Button size="sm" aria-expanded={open} onClick={() => go({ google: !open })}>
+                {open ? "Kapat" : "Adresi ve metni değiştir"}
+              </Button>
+            )}
+          </div>
           <SeoPreview
-            title={v["seoTitle"]?.trim() || v["title"]?.trim() || ""}
+            title={v["seoTitle"]?.trim() || v[fields[0]?.key ?? "title"]?.trim() || ""}
             description={v["seoDescription"]?.trim() || v["excerpt"]?.trim() || ""}
             path={previewPath && v["slug"]?.trim() ? previewPath(current, v["slug"].trim()) : null}
           />
-          {seo.map(renderField)}
-        </fieldset>
+          {open ? seo.map(renderField) : null}
+        </section>
       ) : null}
     </div>
   );
@@ -208,12 +240,14 @@ function SeoPreview({
   description: string;
   path: string | null;
 }) {
+  const me = useMe();
+  const host = me.data?.siteUrl?.replace(/^https?:\/\//, "").replace(/\/$/, "") ?? "";
   return (
     <div className="seo-preview" aria-label="Arama sonucu önizlemesi">
-      <span className="seo-url">{path ?? "Adres kaydedince oluşur"}</span>
+      <span className="seo-url">{path ? host + path : "Adres kaydedince oluşur"}</span>
       <span className="seo-title">{title || "Başlık girilmedi"}</span>
       <span className="seo-desc">
-        {description || "Açıklama girilmedi; arama motoru sayfadan seçer."}
+        {description || "Açıklama yazılmadı, Google sayfadan kendi seçer."}
       </span>
     </div>
   );

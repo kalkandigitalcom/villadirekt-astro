@@ -66,6 +66,8 @@ function CategorySelect({
 
 const config: EditorConfig<PostDetail, Extra> = {
   title: "Yazı",
+  one: "yazıyı",
+  listLabel: "Blog yazıları",
   listPath: "/icerik/blog",
   detailPath: "/icerik/blog/$id",
   endpoint: "/blog/posts",
@@ -75,15 +77,15 @@ const config: EditorConfig<PostDetail, Extra> = {
     { key: "title", label: "Başlık", kind: "text", required: true, maxLength: 200 },
     {
       key: "slug",
-      label: "Adres (slug)",
+      label: "Adres",
       kind: "text",
-      hint: "Boşsa başlıktan üretilir. Değişirse eski adres yeni adrese yönlenir.",
+      hint: "Boş bırakırsanız başlıktan oluşur. Değiştirirseniz eski adres yenisine yönlenir.",
       maxLength: 160,
     },
     { key: "excerpt", label: "Özet", kind: "textarea", maxLength: 600 },
     { key: "body", label: "İçerik", kind: "rich" },
-    { key: "seoTitle", label: "SEO başlığı", kind: "text", maxLength: 160 },
-    { key: "seoDescription", label: "SEO açıklaması", kind: "textarea", maxLength: 320 },
+    { key: "seoTitle", label: "Google başlığı", kind: "text", maxLength: 160 },
+    { key: "seoDescription", label: "Google açıklaması", kind: "textarea", maxLength: 320 },
   ],
   initialExtra: (d) => ({
     categoryId: d?.categoryId ?? "",
@@ -126,12 +128,12 @@ const config: EditorConfig<PostDetail, Extra> = {
         onIncomplete={(b) => set({ publishedAtIncomplete: b })}
       />
       <AssetPicker
-        label="Paylaşım görseli (Open Graph)"
+        label="Paylaşım görseli"
         purpose="og_image"
         value={x.ogImage}
         disabled={disabled}
         onChange={(a) => set({ ogImage: a })}
-        hint="Önerilen 1200×630; boşsa kapak kullanılır."
+        hint="WhatsApp ve sosyal medyada paylaşılınca görünür. Boş bırakırsanız kapak kullanılır."
       />
     </>
   ),

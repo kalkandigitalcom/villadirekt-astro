@@ -21,7 +21,8 @@ const locales = {
 describe("içerik listeleri", () => {
   it("sayfalar: durum sekmeleri sayılarla, adres ve dil çipleri", async () => {
     const calls = mockApi({
-      "GET /me": { body: me() },
+      "GET /me": { body: { ...me(), siteUrl: "https://site.example" } },
+      ...locales,
       "GET /pages": {
         body: {
           items: [
@@ -32,7 +33,8 @@ describe("içerik listeleri", () => {
               isActive: true,
               noindex: true,
               updatedAt: "2026-11-20T10:00:00Z",
-              locales: ["tr", "en"],
+              locales: ["tr"],
+              uses: ["menu", "privacy", "terms"],
             },
           ],
           total: 1,
@@ -45,9 +47,17 @@ describe("içerik listeleri", () => {
     for (const t of ["Tümü", "Yayında", "Taslak"])
       expect(within(tabs).getByRole("tab", { name: new RegExp(`^${t}`) })).toBeTruthy();
     expect(screen.getByText("/tr/hakkimizda", { exact: false })).toBeTruthy();
-    expect(screen.getByLabelText("Diller: TR, EN")).toBeTruthy();
-    expect(screen.getByText("noindex")).toBeTruthy();
-    expect(screen.getByText("1 sayfa")).toBeTruthy();
+    // Eksik çeviri ve sayfanın görevi kartta görünür.
+    expect(await screen.findByText("İngilizce yok")).toBeTruthy();
+    const uses = within(screen.getByRole("list", { name: "Nerede kullanılıyor" }));
+    expect(uses.getAllByRole("listitem").map((x) => x.textContent)).toEqual([
+      "Menüde",
+      "Rezervasyon formunda",
+      "Google’da çıkmıyor",
+    ]);
+    expect(screen.getByRole("link", { name: "Sitede gör" }).getAttribute("href")).toBe(
+      "https://site.example/tr/hakkimizda",
+    );
     await waitFor(() =>
       expect(
         calls.filter((c) => c.path.startsWith("/pages?") && c.path.includes("limit=1")),
@@ -133,15 +143,17 @@ describe("içerik listeleri", () => {
 });
 
 describe("içerik düzenleyici", () => {
-  it("yan panelde yayın durumu, SEO önizlemesi ve karakter sayacı; yan Kaydet aynı formu gönderir", async () => {
-    mockApi({
+  it("yan panelde yayın durumu, Google önizlemesi, çıkış uyarısı; alttaki kaydet aynı formu gönderir", async () => {
+    const calls = mockApi({
       "GET /me": { body: me() },
       ...locales,
+      "PUT /pages/*": { body: {} },
       "GET /pages/p1": {
         body: {
           id: "p1",
           isActive: true,
           noindex: false,
+          uses: ["privacy"],
           coverAssetId: null,
           cover: null,
           updatedAt: "2026-11-20T10:00:00.000Z",
@@ -164,14 +176,28 @@ describe("içerik düzenleyici", () => {
     expect(within(preview).getByText("Koşullar")).toBeTruthy();
     expect(within(preview).getByText("Kısa özet")).toBeTruthy();
     expect(within(preview).getByText("/tr/kosullar", { exact: false })).toBeTruthy();
-    expect(screen.getByText("Sitede ve arama motorlarında görünür.")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText("Arama motorlarına kapalı (noindex)"));
-    expect(screen.getByText("Sitede görünür; arama motorlarına kapalı.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("SEO başlığı"), { target: { value: "x".repeat(65) } });
+    expect(screen.getByText("Sitede açık, Google’da çıkabilir.")).toBeTruthy();
+    expect(screen.queryByText("Kaydedilmemiş değişiklikler var.")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Google’da çıkmasın"));
+    expect(screen.getByText("Sitede açık, Google’da çıkmaz.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Adresi ve metni değiştir" }));
+    fireEvent.change(screen.getByLabelText("Google başlığı"), {
+      target: { value: "x".repeat(65) },
+    });
     expect(screen.getByText("65/60").className).toContain("is-over");
-    const side = screen.getByRole("button", { name: "Kaydet (yan panel)" }) as HTMLButtonElement;
-    expect(side.getAttribute("type")).toBe("submit");
-    expect(screen.getByRole("button", { name: "Kaydet" })).toBeTruthy();
+    // Rezervasyon formunun metni kapatılırken sonucu söylenir.
+    fireEvent.click(screen.getByLabelText("Yayında"));
+    expect(screen.getByRole("alert").textContent).toContain("rezervasyon talebi alınmaz");
+    // Kaydetmeden çıkarken sorulur.
+    fireEvent.click(screen.getAllByRole("link", { name: "Sayfalar" })[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Burada kal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Değişiklikleri kaydet" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+        isActive: false,
+        noindex: true,
+      }),
+    );
   });
 });
 

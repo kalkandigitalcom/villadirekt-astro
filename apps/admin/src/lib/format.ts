@@ -79,3 +79,11 @@ export const todayIso = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
 export const addDaysIso = (iso: string, days: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** "5 dakika", "3 saat", "2 gün" */
+export function waited(from: string, now = Date.now()): string {
+  const ms = Math.max(0, now - Date.parse(from));
+  if (ms < 3_600_000) return `${Math.max(1, Math.round(ms / 60_000))} dakika`;
+  if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)} saat`;
+  return `${Math.floor(ms / 86_400_000)} gün`;
+}

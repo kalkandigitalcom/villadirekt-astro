@@ -12,7 +12,7 @@ async function save(page: Page, expected = 200) {
   const res = page.waitForResponse(
     (r) => /\/admin\/v1\/pages/.test(r.url()) && ["POST", "PUT"].includes(r.request().method()),
   );
-  await page.getByRole("button", { name: "Kaydet" }).click();
+  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
   expect((await res).status()).toBe(expected);
 }
 
@@ -27,9 +27,10 @@ test.describe("Süper Admin", () => {
     await page.getByRole("link", { name: "Yeni sayfa" }).click();
     await page.getByLabel(/^Başlık/).fill("E2E Gizlilik Politikası");
     await page
-      .getByLabel("İçerik", { exact: true })
-      .fill("<p>Kişisel veriler <strong>korunur</strong>.</p><script>alert(1)</script>");
-    await page.getByLabel(/^SEO açıklaması/).fill("Gizlilik politikamız");
+      .getByRole("textbox", { name: "İçerik" })
+      .fill("Kişisel veriler korunur. <script>alert(1)</script>");
+    await page.getByRole("button", { name: "Adresi ve metni değiştir" }).click();
+    await page.getByLabel(/^Google açıklaması/).fill("Gizlilik politikamız");
     await save(page, 201);
     await expect(page).toHaveURL(/\/icerik\/sayfalar\/[0-9a-f-]{36}$/);
     await expect(page.getByText("Taslak", { exact: true })).toBeVisible();
@@ -45,14 +46,14 @@ test.describe("Süper Admin", () => {
     const site = await page.context().newPage();
     await site.goto(`${SITE}/tr/e2e-gizlilik-politikasi`);
     await expect(site.getByRole("heading", { level: 1 })).toHaveText("E2E Gizlilik Politikası");
-    await expect(site.locator("main strong")).toHaveText("korunur");
-    await expect(site.locator("main script")).toHaveCount(0); // HTML sunucuda temizlendi
+    await expect(site.locator("main")).toContainText("Kişisel veriler korunur.");
+    await expect(site.locator("main script")).toHaveCount(0); // yazılan etiket metin olarak kalır
     await expect(site.locator('meta[name="description"]')).toHaveAttribute(
       "content",
       "Gizlilik politikamız",
     );
 
-    await page.getByLabel(/^Adres \(slug\)/).fill("gizlilik");
+    await page.getByLabel(/^Adres/).fill("gizlilik");
     await save(page);
     const old = await request.get(`${SITE}/tr/e2e-gizlilik-politikasi`, { maxRedirects: 0 });
     expect(old.status()).toBe(301);
@@ -65,8 +66,8 @@ test.describe("Süper Admin", () => {
     await expect(site.getByRole("heading", { level: 1 })).not.toHaveText("E2E Gizlilik Politikası");
     expect((await request.get(`${SITE}/tr/gizlilik`, { maxRedirects: 0 })).status()).toBe(404);
 
-    page.once("dialog", (d) => void d.accept());
-    await page.getByRole("button", { name: "Sil" }).click();
+    await page.getByRole("button", { name: "Bu sayfayı sil" }).click();
+    await page.getByRole("button", { name: "Kalıcı olarak sil" }).click();
     await expect(page).toHaveURL(/\/icerik\/sayfalar$/);
     await expect(page.getByText("E2E Gizlilik Politikası")).toHaveCount(0);
   });
@@ -74,7 +75,8 @@ test.describe("Süper Admin", () => {
   test("ayrılmış slug alan hatası olarak gösterilir", async ({ page }) => {
     await page.goto("/icerik/sayfalar/yeni");
     await page.getByLabel(/^Başlık/).fill("Blog Sayfası");
-    await page.getByLabel(/^Adres \(slug\)/).fill("blog");
+    await page.getByRole("button", { name: "Adresi ve metni değiştir" }).click();
+    await page.getByLabel(/^Adres/).fill("blog");
     await save(page, 400);
     await expect(page.getByText(/kullanılamaz/).first()).toBeVisible();
     await expect(page).toHaveURL(/\/icerik\/sayfalar\/yeni$/);

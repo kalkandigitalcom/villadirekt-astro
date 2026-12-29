@@ -26,14 +26,14 @@ const FIELDS: LocaleField[] = [
   { key: "name", label: "Ad", kind: "text", required: true, maxLength: 120 },
   {
     key: "slug",
-    label: "Adres (slug)",
+    label: "Adres",
     kind: "text",
     hint: "Boşsa addan üretilir.",
     maxLength: 160,
   },
   { key: "description", label: "Açıklama", kind: "textarea", maxLength: 2000 },
-  { key: "seoTitle", label: "SEO başlığı", kind: "text", maxLength: 160 },
-  { key: "seoDescription", label: "SEO açıklaması", kind: "textarea", maxLength: 320 },
+  { key: "seoTitle", label: "Google başlığı", kind: "text", maxLength: 160 },
+  { key: "seoDescription", label: "Google açıklaması", kind: "textarea", maxLength: 320 },
 ];
 
 function CategoriesPage() {
@@ -44,6 +44,7 @@ function CategoriesPage() {
     success: "Kategori silindi; yazıları kategorisiz kaldı.",
     invalidate: [["blog-categories"], ["posts"]],
   });
+  const { defaultLocale } = useEnabledLocales();
   return (
     <>
       <PageHeader
@@ -90,7 +91,7 @@ function CategoriesPage() {
                     {r.isActive ? <Badge tone="success">Yayında</Badge> : <Badge>Pasif</Badge>}
                   </div>
                   <span className="code bcat-path">
-                    {r.slug ? sitePath("tr", "blog_category", r.slug) : "Adres yok"}
+                    {r.slug ? sitePath(defaultLocale, "blog_category", r.slug) : "Adres yok"}
                   </span>
                   <div className="bcat-count">
                     <b>{r.postCount}</b> yazı

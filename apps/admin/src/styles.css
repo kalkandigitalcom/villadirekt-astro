@@ -3379,26 +3379,6 @@ input[type="color"] {
 .asset-thumb.on-dark {
   background: #0b1430;
 }
-.rte-tools {
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.rte-input {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  min-height: 240px;
-}
-.rte-preview {
-  width: 100%;
-  min-height: 280px;
-  border: 1px solid var(--kd-line);
-  border-radius: var(--r-sm);
-  /* Önizleme public sitenin (açık) görünümünü yansıtır. */
-  background: #fff;
-}
-.locale-tabs {
-  margin-bottom: 8px;
-}
 .menu-tree {
   list-style: none;
   padding: 0;
@@ -5312,64 +5292,6 @@ a.inq-chip:hover {
   display: grid;
   gap: 16px;
 }
-.ce-locales {
-  display: inline-flex;
-  gap: 4px;
-}
-.ce-state {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 12px 14px;
-  border-radius: var(--r-sm);
-  background: var(--kd-raise);
-  border: 1px solid var(--kd-line);
-}
-.ce-state > span:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 0.84rem;
-}
-.ce-dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin-top: 5px;
-  border-radius: 50%;
-  background: var(--kd-faint);
-}
-.ce-state.is-live {
-  background: var(--kd-tint-ok);
-  border-color: transparent;
-}
-.ce-state.is-live .ce-dot {
-  background: var(--kd-ok);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--kd-ok) 25%, transparent);
-}
-.ce-paths {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-  font-size: 0.8rem;
-}
-.ce-paths li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.ce-paths .code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ce-save {
-  width: 100%;
-  justify-content: center;
-}
 .counted {
   position: relative;
 }
@@ -5382,21 +5304,6 @@ a.inq-chip:hover {
 }
 .char-count.is-over {
   color: var(--kd-warn);
-}
-.seo-box {
-  margin: 8px 0 0;
-  padding: 16px;
-  border: 1px solid var(--kd-line);
-  border-radius: var(--r-md);
-  display: grid;
-  gap: 14px;
-}
-.seo-box legend {
-  padding: 0 6px;
-  font: 600 0.78rem / 1 var(--font-display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--kd-muted);
 }
 .seo-preview {
   display: flex;
@@ -5436,7 +5343,6 @@ a.inq-chip:hover {
   }
   .ce-side {
     position: static;
-    grid-row: 1;
   }
 }
 

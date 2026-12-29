@@ -3,6 +3,7 @@ import { Button } from "../../components/ui.tsx";
 import { putToStorage } from "../../lib/upload.ts";
 import { useToast } from "../../components/toast.tsx";
 import { errorMessage, patch, post } from "../../lib/api.ts";
+import "../../content.css";
 
 /**
  * Site/içerik görseli seçici (ADR 0016). Akış: imzalı yükleme bağlantısı → dosya doğrudan depoya →
@@ -78,7 +79,7 @@ export function AssetPicker({
     if (!value) return;
     try {
       onChange(await patch<AssetView>(`/assets/${value.id}`, { alt: alt.trim() || null }));
-      toast("success", "Alternatif metin kaydedildi.");
+      toast("success", "Fotoğraf açıklaması kaydedildi.");
     } catch (err) {
       toast("error", errorMessage(err));
     }
@@ -94,7 +95,7 @@ export function AssetPicker({
             alt={value.alt ?? ""}
             className={`asset-thumb ${darkPreview ? "on-dark" : ""}`}
           />
-          <span className="muted">
+          <span className="muted asset-size">
             {value.width}×{value.height}
           </span>
         </div>
@@ -123,17 +124,21 @@ export function AssetPicker({
         </div>
       ) : null}
       {value && !disabled ? (
-        <div className="row">
-          <input
-            placeholder="Alternatif metin (erişilebilirlik)"
-            value={alt}
-            maxLength={250}
-            onChange={(e) => setAlt(e.target.value)}
-            aria-label={`${label} alternatif metin`}
-          />
-          <Button size="sm" variant="ghost" onClick={() => void saveAlt()}>
-            Kaydet
-          </Button>
+        <div className="asset-alt">
+          <label>
+            <span>Fotoğrafta ne görünüyor?</span>
+            <input
+              placeholder="Örneğin: havuzlu villa ve deniz"
+              value={alt}
+              maxLength={250}
+              onChange={(e) => setAlt(e.target.value)}
+            />
+          </label>
+          {alt.trim() !== (value.alt ?? "") ? (
+            <Button size="sm" onClick={() => void saveAlt()}>
+              Açıklamayı kaydet
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {hint ? <span className="field-hint">{hint}</span> : null}
