@@ -4202,20 +4202,6 @@ input[type="color"] {
 }
 
 /* ── Teklif talepleri ve mesajlar (T5.5) ── */
-.inq {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.inq-page {
-  max-width: 820px;
-  border-radius: 18px;
-}
-.inq-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
 .inq-avatar {
   display: inline-grid;
   place-items: center;
@@ -4231,88 +4217,10 @@ input[type="color"] {
     color-mix(in srgb, var(--kd-teal) 60%, var(--kd-accent-bg-2))
   );
 }
-.inq-avatar.sm {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  font-size: 0.74rem;
-}
-.inq-who h2 {
-  font-size: 1.2rem;
-  margin-bottom: 6px;
-  overflow-wrap: anywhere;
-}
-.inq-time {
-  font-size: 0.8rem;
-}
-.inq-contact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.inq-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 12px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--kd-line-strong);
-  background: var(--kd-raise);
-  color: var(--kd-text);
-  font-size: 0.86rem;
-  font-weight: 500;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-a.inq-chip:hover {
-  border-color: var(--kd-blue);
-  color: var(--kd-text);
-}
-.inq-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 14px;
-  background: var(--kd-raise);
-  border: 1px solid var(--kd-line);
-}
-.inq-block .pv-title {
-  margin-bottom: 8px;
-}
-.inq-message {
-  margin: 0;
-  padding: 16px;
-  border-radius: 14px;
-  border: 1px solid var(--kd-line);
-  background: var(--kd-raise);
-  white-space: pre-wrap;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
 .cell-strong {
   font-weight: 600;
   text-decoration: none;
 }
-.msg-from {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-.msg-from a {
-  text-decoration: none;
-  color: var(--kd-text);
-  font-weight: 500;
-}
-.msg-from.is-unread a {
-  font-weight: 700;
-}
-.msg-from.is-unread .inq-avatar {
-  box-shadow: 0 0 0 2px var(--kd-warn);
-}
-.msg-snippet {
-  color: var(--kd-muted);
-}
-
 /* ── Villa listesi (T6.1) ── */
 .list-count {
   margin: 0 0 10px;

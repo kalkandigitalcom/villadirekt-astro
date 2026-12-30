@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { waitingSince } from "../src/features/offers/offer-card.tsx";
+import { replyLinks } from "../src/features/messages/message-view.tsx";
 import { ALL, me, mockApi, renderAt } from "./harness.tsx";
 
 /* T5.5 — Teklif talepleri ve mesajlar: sekme sayıları, sağ önizleme, korunan işlemler (taklit API). */
@@ -149,6 +150,7 @@ describe("iletişim mesajları", () => {
       "GET /inquiries/messages": { body: { items: [msg], total: 1 } },
       "GET /inquiries/messages/*": { body: msg },
       "PATCH /inquiries/messages/*": { body: { ...msg, isRead: true } },
+      "DELETE /inquiries/messages/*": { body: { ok: true } },
     });
     renderAt("/mesajlar");
     const tabs = await screen.findByRole("tablist", { name: "Klasör" });
@@ -168,14 +170,34 @@ describe("iletişim mesajları", () => {
         ].sort(),
       ),
     );
-    const link = await screen.findByRole("link", { name: "Ali Veli" });
-    expect(link.closest(".msg-from")?.className).toContain("is-unread");
-    fireEvent.click(screen.getByRole("cell", { name: /havuz ısıtma/ }));
-    const dlg = await screen.findByRole("dialog", { name: "Mesaj" });
-    expect(await within(dlg).findByText("Merhaba, havuz ısıtma var mı?")).toBeTruthy();
-    expect(within(dlg).getByText("a***@example.com").tagName).toBe("SPAN");
+    const link = await screen.findByRole("link", { name: /Ali Veli/ });
+    expect(link.className).toContain("is-unread");
+    fireEvent.click(link);
+    const pane = within(screen.getByRole("region", { name: "Açık mesaj" }));
+    expect(await pane.findByText("Merhaba, havuz ısıtma var mı?")).toBeTruthy();
+    expect(pane.getByText("a***@example.com").tagName).toBe("DD");
+    expect(pane.queryByRole("link")).toBeNull();
     // Açılan okunmamış mesaj (önceden olduğu gibi) bir kez okundu işaretlenir.
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1));
-    expect(within(dlg).getByRole("button", { name: "Arşivle" })).toBeTruthy();
+    // Silme onay ister; silinince mesaj kapanır.
+    fireEvent.click(pane.getByRole("button", { name: "Ali Veli: mesajı sil" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Mesajı sil" }));
+    expect(await screen.findByText("Okumak için listeden bir mesaj seçin.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+  });
+
+  it("yanıt misafirin dilinde başlar; ülke kodsuz numaraya WhatsApp verilmez", () => {
+    const to = replyLinks({
+      fullName: "Deneme Kişi",
+      phone: "+49 170 0000000",
+      email: "d@example.com",
+      locale: "de",
+    });
+    expect(to.whatsapp).toContain("https://wa.me/491700000000?text=Guten%20Tag%20Deneme");
+    expect(to.mail).toContain("subject=Ihre%20Nachricht");
+    expect(
+      replyLinks({ fullName: "A", phone: "0170 000", email: null, locale: null }),
+    ).toMatchObject({ whatsapp: null, mail: null, call: "tel:0170000" });
   });
 });

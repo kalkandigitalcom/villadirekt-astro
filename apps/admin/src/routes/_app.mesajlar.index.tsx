@@ -1,16 +1,15 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { z } from "zod";
-import { Drawer } from "../components/drawer.tsx";
 import { StatusTabs } from "../components/filters.tsx";
+import { Icon } from "../components/icon.tsx";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Pagination } from "../components/ui.tsx";
-import { initials, MessageDetail, type Message } from "../features/inquiries.tsx";
+import { Pagination } from "../components/ui.tsx";
+import { formLocale, initials, type Message } from "../features/inquiries.tsx";
+import { MessageView } from "../features/messages/message-view.tsx";
 import { get, qs } from "../lib/api.ts";
-import { formatDateTime } from "../lib/format.ts";
+import { formatDateTime, waited } from "../lib/format.ts";
 
 const LIMIT = 50;
 type View = "gelen" | "okunmamis" | "arsiv";
@@ -19,6 +18,11 @@ const VIEWS: { value: View; label: string }[] = [
   { value: "okunmamis", label: "Okunmamış" },
   { value: "arsiv", label: "Arşiv" },
 ];
+const EMPTY: Record<View, string> = {
+  gelen: "Sitedeki iletişim formundan yazılanlar burada görünür.",
+  okunmamis: "Bütün mesajları okudunuz.",
+  arsiv: "Arşivlediğiniz mesajlar burada durur.",
+};
 const filterOf = (v: View) => ({
   archived: v === "arsiv" ? "true" : "false",
   unread: v === "okunmamis" ? "true" : undefined,
@@ -28,15 +32,17 @@ export const Route = createFileRoute("/_app/mesajlar/")({
   validateSearch: z.object({
     view: z.enum(["gelen", "okunmamis", "arsiv"]).optional(),
     offset: z.coerce.number().int().min(0).optional(),
+    /** Sağda açık olan mesaj. */
+    m: z.uuid().optional(),
   }),
   component: guarded(["inquiries.view"], MessagesPage),
 });
 
+/** Solda liste, sağda açık mesaj; dar ekranda mesaj listenin yerine açılır. */
 function MessagesPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const view: View = search.view ?? "gelen";
-  const [preview, setPreview] = useState<Message | null>(null);
   const params = { ...filterOf(view), limit: LIMIT, offset: search.offset ?? 0 };
   const q = useQuery({
     queryKey: ["inquiries", "messages", params],
@@ -50,127 +56,87 @@ function MessagesPage() {
       staleTime: 30_000,
     })),
   });
+  const close = () => void navigate({ search: { ...search, m: undefined } });
   return (
     <RequirePermission perms={["inquiries.view"]}>
-      <PageHeader
-        title="İletişim mesajları"
-        subtitle="Sitedeki iletişim formundan gelen mesajlar."
-      />
-      <div className="list-toolbar">
-        <StatusTabs<View>
-          label="Klasör"
-          value={view}
-          onChange={(v) => void navigate({ search: { view: v ?? "gelen" } })}
-          options={VIEWS.map((v, i) => ({
-            value: v.value,
-            label: v.label,
-            count: counts[i]?.data?.total,
-            ...(v.value === "okunmamis" ? { tone: "warn" } : {}),
-          }))}
-        />
-      </div>
-      <QueryView
-        query={q}
-        isEmpty={(d) => d.items.length === 0}
-        empty={
-          <EmptyState title="Mesaj yok">
-            {view === "arsiv"
-              ? "Arşivlenen mesajlar burada görünür."
-              : "Sitedeki iletişim formu doldurulduğunda mesajlar burada listelenir."}
-          </EmptyState>
-        }
-      >
-        {(d) => (
-          <>
-            <DataTable
-              rows={d.items}
-              rowKey={(m) => m.id}
-              caption="Mesajlar. Satıra tıklayınca sağda önizleme açılır."
-              onRowClick={(m) => setPreview(m)}
-              columns={[
-                {
-                  key: "n",
-                  header: "Gönderen",
-                  render: (m) => (
-                    <span className={`msg-from ${m.isRead ? "" : "is-unread"}`}>
-                      <span className="inq-avatar sm" aria-hidden>
-                        {initials(m.fullName)}
-                      </span>
+      <PageHeader title="Mesajlar" subtitle="Sitedeki iletişim formundan yazanlar." />
+      <div className={`ms ${search.m ? "is-open" : ""}`}>
+        <div className="ms-side">
+          <StatusTabs<View>
+            label="Klasör"
+            value={view}
+            onChange={(v) => void navigate({ search: v && v !== "gelen" ? { view: v } : {} })}
+            options={VIEWS.map((v, i) => ({
+              value: v.value,
+              label: v.label,
+              count: counts[i]?.data?.total,
+              ...(v.value === "okunmamis" ? { tone: "warn" } : {}),
+            }))}
+          />
+          <QueryView
+            query={q}
+            isEmpty={(d) => d.items.length === 0}
+            empty={<EmptyState title="Mesaj yok">{EMPTY[view]}</EmptyState>}
+          >
+            {(d) => (
+              <>
+                <ul className="ms-list">
+                  {d.items.map((m) => (
+                    <li key={m.id}>
                       <Link
-                        to="/mesajlar/$id"
-                        params={{ id: m.id }}
-                        onClick={(e) => e.stopPropagation()}
+                        to="/mesajlar"
+                        search={{ ...search, m: m.id }}
+                        className={m.isRead ? "" : "is-unread"}
+                        aria-current={search.m === m.id ? "true" : undefined}
                       >
-                        {m.fullName}
+                        <span className="inq-avatar" aria-hidden>
+                          {initials(m.fullName)}
+                        </span>
+                        <span className="ms-row">
+                          <b>{m.fullName}</b>
+                          <time dateTime={m.createdAt} title={formatDateTime(m.createdAt)}>
+                            {waited(m.createdAt)}
+                          </time>
+                          <span className="ms-cut">{m.message}</span>
+                          {m.isRead && (!m.locale || m.locale === "tr") ? null : (
+                            <span className="ms-tags">
+                              {m.isRead ? null : <i className="is-new">Yeni</i>}
+                              {m.locale && m.locale !== "tr" ? <i>{formLocale(m.locale)}</i> : null}
+                            </span>
+                          )}
+                        </span>
                       </Link>
-                    </span>
-                  ),
-                },
-                {
-                  key: "m",
-                  header: "Mesaj",
-                  render: (m) => (
-                    <span className="msg-snippet">
-                      {m.message.length > 90 ? `${m.message.slice(0, 90)}…` : m.message}
-                    </span>
-                  ),
-                },
-                {
-                  key: "r",
-                  header: "Durum",
-                  render: (m) =>
-                    m.isRead ? (
-                      <span className="muted">Okundu</span>
-                    ) : (
-                      <Badge tone="warning">Yeni</Badge>
-                    ),
-                },
-                {
-                  key: "l",
-                  header: "Dil",
-                  render: (x) => (x.locale ? x.locale.toUpperCase() : "—"),
-                  hideOnMobile: true,
-                },
-                {
-                  key: "c",
-                  header: "Gönderim",
-                  render: (m) => formatDateTime(m.createdAt),
-                  hideOnMobile: true,
-                },
-              ]}
-            />
-            <Pagination
-              offset={params.offset}
-              limit={LIMIT}
-              total={d.total}
-              onChange={(offset) => void navigate({ search: { ...search, offset } })}
-            />
-          </>
-        )}
-      </QueryView>
-      <Drawer
-        open={!!preview}
-        onClose={() => setPreview(null)}
-        title="Mesaj"
-        footer={
-          preview ? (
+                    </li>
+                  ))}
+                </ul>
+                <Pagination
+                  offset={params.offset}
+                  limit={LIMIT}
+                  total={d.total}
+                  onChange={(offset) =>
+                    void navigate({ search: { ...search, m: undefined, offset } })
+                  }
+                />
+              </>
+            )}
+          </QueryView>
+        </div>
+        <section className="ms-pane" aria-label="Açık mesaj">
+          {search.m ? (
             <>
-              <Button variant="ghost" onClick={() => setPreview(null)}>
-                Kapat
-              </Button>
-              <Link
-                to="/mesajlar/$id"
-                params={{ id: preview.id }}
-                className="btn btn-primary btn-md"
-              >
-                Tam sayfada aç
-              </Link>
+              <button type="button" className="ms-back" onClick={close}>
+                <Icon name="arrow-left" size={18} /> Mesajlara dön
+              </button>
+              <MessageView key={search.m} id={search.m} onGone={close} />
             </>
-          ) : null
-        }
-      >
-        {preview ? <MessageDetail id={preview.id} /> : null}
-      </Drawer>
+          ) : (
+            <div className="ms-none">
+              <Icon name="mail" size={40} />
+              <p>Okumak için listeden bir mesaj seçin.</p>
+            </div>
+          )}
+        </section>
+      </div>
     </RequirePermission>
   );
 }

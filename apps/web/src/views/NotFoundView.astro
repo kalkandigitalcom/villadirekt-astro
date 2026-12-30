@@ -1,11 +1,39 @@
 ---
+import "../styles/not-found.css";
+import { sitePath } from "@villa/domain";
+import { apiGet, type Home, type Site } from "../lib/api.ts";
 import { t } from "../lib/i18n.ts";
-interface Props { locale: string; }
-const L = t(Astro.props.locale);
+import VillaCard from "../components/VillaCard.astro";
+/** Sayfa bulunamadı: ortadaki sıfır yerine denize batan güneş; altında tüm villalara dönüş ve birkaç villa. */
+interface Props { site: Site }
+const { site } = Astro.props;
+const locale = site.locale;
+const L = t(locale);
+const digits = site.contact.phone?.replace(/\D/g, "") ?? "";
+// Ek bölüm: villalar alınamazsa sayfa onsuz açılır.
+const home = await apiGet<Home>(`/home/${locale}`).catch(() => null);
+const villas = home?.villas.slice(0, 3) ?? [];
+const wave = "M0 24q90-24 180 0t180 0 180 0 180 0 180 0 180 0 180 0 180 0 180 0 180 0 180 0 180 0 180 0 180 0 180 0 180 0V120H0z";
 ---
 
-<div class="container section">
-  <h1>{L.notFoundTitle}</h1>
-  <p>{L.notFoundText}</p>
-  <p><a class="btn" href={`/${Astro.props.locale}/`}>{L.backHome}</a></p>
-</div>
+<section class="nf">
+  <div class="container nf-words">
+    <h1>{L.notFoundTitle}</h1>
+    <p>{L.notFoundText}</p>
+    <div class="nf-links">
+      <a class="nf-main" href={sitePath(locale, "all_villas")}>{L.sxShowAll}</a>
+      <a href={sitePath(locale, "home")}>{L.backHome}</a>
+      {digits.length >= 8 && <a href={`https://wa.me/${digits}`} rel="noopener" target="_blank">{L.contactWhatsapp}</a>}
+    </div>
+  </div>
+  <div class="nf-scene" aria-hidden="true">
+    <div class="nf-num"><span>4</span><i></i><span>4</span></div>
+    {[0, 1, 2].map(() => <svg viewBox="0 0 2880 120" preserveAspectRatio="none"><path d={wave} /></svg>)}
+  </div>
+</section>
+{villas.length > 0 && (
+  <section class="container nf-villas">
+    <h2>{L.notFoundVillas}</h2>
+    <div class="grid vgrid sx-grid ls-grid">{villas.map((v) => <VillaCard villa={v} locale={locale} />)}</div>
+  </section>
+)}

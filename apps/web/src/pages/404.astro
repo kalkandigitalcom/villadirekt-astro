@@ -1,20 +1,12 @@
 ---
+import PlainPage from "../components/PlainPage.astro";
 /** Hiçbir rotaya uymayan adres (ör. /x/y/z dışı). Ayrıntılı 404 [locale]/[...path] içinde verilir. */
 Astro.response.status = 404;
 ---
 
-<!doctype html>
-<html lang="tr">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <title>Sayfa bulunamadı / Page not found</title>
-  </head>
-  <body>
-    <main>
-      <h1>Sayfa bulunamadı</h1>
-      <p><a href="/">Anasayfa</a></p>
-    </main>
-  </body>
-</html>
+<PlainPage title="Seite nicht gefunden / Page not found">
+  <h1>Seite nicht gefunden</h1>
+  <p lang="en">Page not found.</p>
+  <p lang="tr">Sayfa bulunamadı.</p>
+  <a href="/">Startseite / Home / Anasayfa</a>
+</PlainPage>

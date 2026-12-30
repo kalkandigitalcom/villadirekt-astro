@@ -1,0 +1,158 @@
+/* Sayfa bulunamadı (views/NotFoundView): batan güneşli 404. */
+.nf {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(var(--deep), var(--brand) 62%, #3590cb);
+  color: #fff;
+  text-align: center;
+}
+.nf-words {
+  position: relative;
+  z-index: 2;
+  padding-top: clamp(48px, 7vw, 88px);
+}
+.nf h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.nf-words > p {
+  max-width: 46ch;
+  margin: 16px auto 0;
+  font-size: 1.12rem;
+}
+.nf-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+.nf-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 0 28px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.65);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.nf-links a:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+.nf-links .nf-main,
+.nf-links .nf-main:hover {
+  box-shadow: none;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.nf-links .nf-main:hover {
+  background: var(--accent-strong);
+}
+.nf-links a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.nf-scene {
+  --n: clamp(150px, 31vw, 400px);
+  position: relative;
+  height: calc(var(--n) * 1.12);
+  margin-top: 24px;
+}
+.nf-num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--n) * 0.07);
+  font-size: var(--n);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.nf-num span {
+  position: relative;
+  z-index: 1;
+}
+.nf-num i {
+  width: calc(var(--n) * 0.7);
+  height: calc(var(--n) * 0.7);
+  border-radius: 50%;
+  margin-top: calc(var(--n) * 0.14);
+  background: var(--accent);
+  box-shadow:
+    0 0 0 calc(var(--n) * 0.05) rgb(247 213 19 / 0.24),
+    0 0 0 calc(var(--n) * 0.12) rgb(247 213 19 / 0.12);
+}
+.nf-scene svg {
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 2880px;
+  height: 27%;
+  fill: #2a7db2;
+}
+.nf-scene svg:nth-of-type(2) {
+  height: 18%;
+  margin-left: -120px;
+  fill: #8cc4e6;
+}
+.nf-scene svg:nth-of-type(3) {
+  height: 8%;
+  margin-left: -60px;
+  fill: var(--bg);
+}
+@media (min-width: 2500px) {
+  .nf-scene svg {
+    width: 200vw;
+  }
+}
+.nf-villas {
+  padding-top: 40px;
+  padding-bottom: 88px;
+}
+.nf-villas h2 {
+  margin: 0 0 24px;
+  color: var(--deep);
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+@media (max-width: 600px) {
+  .nf-links a {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nf-num i {
+    animation: nf-set 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .nf-scene svg {
+    animation: nf-wave 9s linear infinite;
+  }
+  .nf-scene svg:nth-of-type(2) {
+    animation-duration: 13s;
+    animation-direction: reverse;
+  }
+  .nf-scene svg:nth-of-type(3) {
+    animation-duration: 18s;
+  }
+  @keyframes nf-set {
+    from {
+      transform: translateY(-45%);
+    }
+  }
+  @keyframes nf-wave {
+    to {
+      transform: translateX(-360px);
+    }
+  }
+}

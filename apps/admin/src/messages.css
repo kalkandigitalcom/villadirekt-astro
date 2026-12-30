@@ -1,0 +1,191 @@
+/* Mesajlar (ms-*, routes/_app.mesajlar.*, features/messages): solda liste, sağda açık mesaj. */
+.ms {
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.ms-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.ms-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ms-list a {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 22px;
+  color: var(--kd-text);
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+.ms-list a:hover {
+  background: var(--kd-tint-info);
+}
+.ms-list a[aria-current] {
+  background: var(--kd-tint-info);
+  box-shadow: inset 0 0 0 2px var(--kd-blue);
+}
+.ms-list a:focus-visible,
+.ms-back:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.ms-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  align-items: baseline;
+}
+.ms-row b {
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-unread .ms-row b {
+  font-weight: 750;
+}
+.ms-row time {
+  color: var(--kd-muted);
+  font-size: 0.84rem;
+}
+.ms-cut {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--kd-muted);
+  font-size: 0.93rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.is-unread .ms-cut {
+  color: var(--kd-text);
+}
+.ms-tags {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+  margin-top: 5px;
+}
+.ms-tags i {
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--kd-muted);
+  background: var(--kd-tint-neutral);
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 600;
+}
+.ms-tags .is-new {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.ms-pane {
+  position: sticky;
+  top: 84px;
+  min-width: 0;
+  padding: 28px;
+  border-radius: 28px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.ms-page {
+  position: static;
+  max-width: 820px;
+}
+.ms-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.ms-view .of-head h2 {
+  font-size: 1.5rem;
+}
+.ms-text {
+  max-width: 70ch;
+  margin: 0;
+  padding: 20px 22px;
+  border-radius: 6px 24px 24px;
+  background: var(--kd-tint-info);
+  font-size: 1.06rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.vl-actions.ms-reply {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.vl-actions.ms-reply a {
+  flex: 1 1 auto;
+  min-height: 50px;
+  padding-inline: 16px;
+  font-size: 0.98rem;
+  white-space: nowrap;
+}
+.ms-view .fq-actions {
+  flex-wrap: wrap;
+}
+.ms-none {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  min-height: 380px;
+  color: var(--kd-muted);
+  text-align: center;
+}
+.ms-none svg {
+  color: var(--kd-blue-text);
+}
+.ms-none p {
+  margin: 0;
+}
+.ms-back {
+  display: none;
+}
+@media (max-width: 1080px) {
+  .ms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ms:not(.is-open) .ms-pane,
+  .ms.is-open .ms-side {
+    display: none;
+  }
+  .ms-pane {
+    position: static;
+  }
+  .ms-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-bottom: 18px;
+    padding: 0 16px 0 12px;
+    border: 0;
+    border-radius: 14px;
+    color: var(--kd-blue-text);
+    background: var(--kd-tint-info);
+    font: 600 0.95rem / 1 var(--font-body);
+    cursor: pointer;
+  }
+}
+@media (max-width: 600px) {
+  .ms-pane {
+    padding: 18px;
+    border-radius: 24px;
+  }
+}

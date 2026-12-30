@@ -625,7 +625,7 @@ describe("talepler ve mesajlar", () => {
     expect(await screen.findByText("Kayıt yok (eski form)")).toBeTruthy();
   });
 
-  it("Faz 8.5: talep kartı yabancı dili söyler; mesaj listesinde Dil sütunu (eski kayıtta —)", async () => {
+  it("Faz 8.5: talep kartı yabancı dili söyler; mesaj listesinde de yazar", async () => {
     const offerRow = (id: string, fullName: string, locale: string | null) => ({
       id,
       fullName,
@@ -648,17 +648,6 @@ describe("talepler ve mesajlar", () => {
       status: "pending",
       createdAt: "2026-11-21T14:00:00Z",
     });
-    const langCells = () => {
-      const table = screen.getByRole("table");
-      const headers = within(table).getAllByRole("columnheader");
-      const idx = headers.findIndex((h) => h.textContent === "Dil");
-      expect(idx, "Dil sütunu").toBeGreaterThan(-1);
-      expect(headers[idx]!.className).toContain("hide-mobile");
-      return within(table)
-        .getAllByRole("row")
-        .slice(1)
-        .map((r) => within(r).getAllByRole("cell")[idx]!.textContent);
-    };
     mockApi({
       "GET /me": { body: me() },
       "GET /inquiries/offers": {
@@ -699,7 +688,8 @@ describe("talepler ve mesajlar", () => {
     });
     renderAt("/mesajlar");
     expect(await screen.findByText("New Message")).toBeTruthy();
-    expect(langCells()).toEqual(["—", "EN"]);
+    // Türkçe olmayan mesajda dil yazar, eski kayıtta (dil bilinmiyor) yazmaz.
+    expect(screen.getAllByText("İngilizce")).toHaveLength(1);
   });
 
   it("silinmiş talebin bağlantısı açılınca 'bulunamadı' gösterir", async () => {
