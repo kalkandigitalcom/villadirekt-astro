@@ -1,6 +1,11 @@
+import type { DistanceSuggestion } from "@villa/contracts";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Button, SelectField, TextField } from "../../components/ui.tsx";
+import { Icon } from "../../components/icon.tsx";
+import { Button, Checkbox, Modal, SelectField, TextField } from "../../components/ui.tsx";
+import { post } from "../../lib/api.ts";
 import { useCan } from "../../lib/auth.ts";
+import { useAction } from "../../lib/mutation.ts";
 import { nameOf, useCatalog } from "./hooks.ts";
 
 /** Mesafe satırı (formdaki hali): katalogdaki yer, sayı (metin) ve birim. */
@@ -26,10 +31,18 @@ export function DistancesEditor({
   rows,
   onChange,
   err,
+  villaId,
+  at,
+  moved,
 }: {
   rows: DistanceRow[];
   onChange: (rows: DistanceRow[]) => void;
   err: (key: string) => string | undefined;
+  villaId: string;
+  /** Formdaki iğne (kaydedilmemiş olabilir). */
+  at: { lat: number; lng: number } | null;
+  /** İğne son kayıttan beri taşındı. */
+  moved: boolean;
 }) {
   const can = useCan();
   const q = useCatalog("distance-places", can("catalog.view"));
@@ -45,6 +58,16 @@ export function DistancesEditor({
   if (q.isError) return <p className="muted">Mesafe yerleri alınamadı.</p>;
   return (
     <div className="stack">
+      {places.length > 0 && can("villas.update") ? (
+        <Calculate
+          villaId={villaId}
+          at={at}
+          moved={moved && rows.length > 0}
+          rows={rows}
+          nameOfPlace={(id) => options.find((o) => o.value === id)?.label ?? ""}
+          onChange={onChange}
+        />
+      ) : null}
       {places.length === 0 ? (
         <p className="muted">
           Henüz mesafe yeri yok.{" "}
@@ -107,6 +130,151 @@ export function DistancesEditor({
           Mesafe ekle
         </Button>
       </div>
+    </div>
+  );
+}
+
+const shown = (value: string | number, unit: string) =>
+  `${String(value).replace(".", ",")} ${unit}`;
+
+/** İğneden mesafe hesabı: sonuç önce listede gösterilir, yalnız işaretlenenler forma yazılır. */
+function Calculate({
+  villaId,
+  at,
+  moved,
+  rows,
+  nameOfPlace,
+  onChange,
+}: {
+  villaId: string;
+  at: { lat: number; lng: number } | null;
+  moved: boolean;
+  rows: DistanceRow[];
+  nameOfPlace: (id: string) => string;
+  onChange: (rows: DistanceRow[]) => void;
+}) {
+  const [result, setResult] = useState<DistanceSuggestion | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const old = (id: string) => rows.find((r) => r.placeId === id && r.value.trim());
+  const m = useAction(
+    () =>
+      post<DistanceSuggestion>(`/villas/${villaId}/suggest-distances`, {
+        latitude: at?.lat,
+        longitude: at?.lng,
+      }),
+    {
+      onSuccess: (r) => {
+        setResult(r);
+        // Elle yazılmış mesafenin üzerine habersiz yazılmaz: yalnız boş olanlar işaretli gelir.
+        setPicked(new Set(r.items.filter((x) => !old(x.placeId)).map((x) => x.placeId)));
+      },
+    },
+  );
+  const apply = () => {
+    const fresh = new Map(
+      (result?.items ?? [])
+        .filter((x) => picked.has(x.placeId))
+        .map((x) => [
+          x.placeId,
+          { placeId: x.placeId, value: String(x.value).replace(".", ","), unit: x.unit },
+        ]),
+    );
+    const kept = rows
+      .filter((r) => r.placeId || r.value.trim())
+      .map((r) => {
+        const next = fresh.get(r.placeId);
+        fresh.delete(r.placeId);
+        return next ?? r;
+      });
+    onChange([...kept, ...fresh.values()]);
+    setResult(null);
+  };
+  const names = (reason: DistanceSuggestion["missing"][number]["reason"]) =>
+    (result?.missing ?? [])
+      .filter((x) => x.reason === reason)
+      .map((x) => nameOfPlace(x.placeId))
+      .join(", ");
+  return (
+    <div className="dist-calc">
+      <div>
+        <strong>{moved ? "Villanın yeri değişti" : "Mesafeleri haritadan hesapla"}</strong>
+        <p>
+          {!at
+            ? "Önce Temel bilgiler bölümünde villanın yerini haritada işaretleyin."
+            : moved
+              ? "Aşağıdaki mesafeler eski yere göre olabilir, yeniden hesaplayın."
+              : "Villanın iğnesine göre yoldan ölçülür. Önce size gösterilir, sonra eklenir."}
+        </p>
+      </div>
+      <Button
+        variant="primary"
+        busy={m.isPending}
+        disabled={!at}
+        onClick={() => m.mutate(undefined)}
+      >
+        <Icon name="pin" size={18} /> Mesafeleri hesapla
+      </Button>
+      {result ? (
+        <Modal
+          open
+          title="Bulunan mesafeler"
+          onClose={() => setResult(null)}
+          footer={
+            <>
+              <Button onClick={() => setResult(null)}>Vazgeç</Button>
+              <Button variant="primary" disabled={picked.size === 0} onClick={apply}>
+                İşaretlileri yaz
+              </Button>
+            </>
+          }
+        >
+          <div className="dist-found">
+            {result.items.length ? (
+              <p>Bildiğinizle karşılaştırın, yanlış olanın işaretini kaldırın.</p>
+            ) : (
+              <p>Bu konum için mesafe bulunamadı.</p>
+            )}
+            <ul>
+              {result.items.map((x) => {
+                const now = old(x.placeId);
+                return (
+                  <li key={x.placeId}>
+                    <Checkbox
+                      label={nameOfPlace(x.placeId)}
+                      checked={picked.has(x.placeId)}
+                      onChange={(on) => {
+                        const next = new Set(picked);
+                        if (on) next.add(x.placeId);
+                        else next.delete(x.placeId);
+                        setPicked(next);
+                      }}
+                    />
+                    <b>{shown(x.value, x.unit)}</b>
+                    {x.found || now ? (
+                      <small>
+                        {[x.found, now ? `şu an yazan: ${shown(now.value, now.unit)}` : null]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </small>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            {names("not_found") ? <p>Yakında bulunamadı: {names("not_found")}.</p> : null}
+            {names("unavailable") ? (
+              <p>Harita yanıt vermedi, sonra yeniden deneyin: {names("unavailable")}.</p>
+            ) : null}
+            {names("unknown") ? <p>Bunları elle yazın: {names("unknown")}.</p> : null}
+            <p className="muted">
+              Harita verisi{" "}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                © OpenStreetMap
+              </a>
+            </p>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }

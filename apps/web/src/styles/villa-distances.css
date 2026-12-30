@@ -99,8 +99,16 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.vdist-road + .vdist-go {
-  margin-top: 28px;
+.vdist-osm {
+  margin: 14px 0 0;
+  font-size: 0.8rem;
+  text-align: right;
+}
+.vdist-osm a {
+  color: #5a7186;
+}
+.vdist-osm + .vdist-go {
+  margin-top: 14px;
 }
 .vdist-go a {
   display: flex;

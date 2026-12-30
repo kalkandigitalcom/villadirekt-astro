@@ -480,6 +480,40 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
       expect((await write(viewer)).status).toBe(403);
     });
 
+    it("mesafe önerisi: izin ister, kaydetmez; servis kapalıyken anlaşılır hata", async () => {
+      const v = await createVilla(root, "Mesafe Villa", region);
+      const at = { latitude: 36.3, longitude: 29.4 };
+      const ask = (u: LoggedIn, body: object = at) =>
+        u.client.post(`/villas/${v.id}/suggest-distances`, body);
+      expect((await ask(viewer)).status).toBe(403);
+      expect((await ask(root, { latitude: 136, longitude: 1 })).status).toBe(400);
+      const place = await json<{ id: string }>(
+        await expectStatus(
+          await root.client.post("/distance-places", {
+            translations: [{ locale: "tr", name: "Havaalanı (Dalaman)" }],
+          }),
+          201,
+        ),
+      );
+      expect((await ask(root)).status).toBe(409);
+      env.routes["https://routing.openstreetmap.de/"] = (_, url) => ({
+        body: JSON.stringify({
+          code: "Ok",
+          distances: [url.pathname.split(";").map((_x, i) => i * 111_000)],
+        }),
+      });
+      await new Promise((done) => setTimeout(done, 2100)); // iki saniyede bir hesap
+      const r = await json<{ items: unknown[] }>(await expectStatus(await ask(root), 200));
+      expect(r.items).toContainEqual({
+        placeId: place.id,
+        value: 111,
+        unit: "km",
+        found: "Dalaman Havalimanı",
+      });
+      const after = await json<{ distances: unknown[] }>(await root.client.get(`/villas/${v.id}`));
+      expect(after.distances).toEqual([]);
+    });
+
     describe("Drive'dan fotoğraf aktarma", () => {
       const DRIVE = "https://www.googleapis.com/drive/v3/files";
       const FOLDER = "application/vnd.google-apps.folder";

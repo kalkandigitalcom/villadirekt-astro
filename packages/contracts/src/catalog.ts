@@ -447,3 +447,14 @@ export const VillaPositionSchema = z.object({
   mode: z.enum(["swap", "insert"]),
 });
 export type VillaPositionInput = z.infer<typeof VillaPositionSchema>;
+
+/** Villanın iğnesinden yer mesafeleri: panelin o anki (kaydedilmemiş olabilir) konumu gönderilir, hiçbir şey kaydedilmez. */
+export const DistanceSuggestSchema = z.strictObject({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+export interface DistanceSuggestion {
+  items: { placeId: string; value: number; unit: "km" | "m"; found: string | null }[];
+  /** unknown: yerin ne olduğu adından anlaşılmadı; not_found: çevrede yok; unavailable: harita yanıt vermedi. */
+  missing: { placeId: string; reason: "unknown" | "not_found" | "unavailable" }[];
+}

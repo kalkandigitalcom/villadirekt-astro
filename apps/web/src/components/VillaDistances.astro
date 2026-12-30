@@ -50,6 +50,9 @@ const at = data.location ? `${data.location.lat},${data.location.lng}` : null;
         ))}
       </ol>
     )}
+    {places.length > 0 && (
+      <p class="vdist-osm"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></p>
+    )}
     {at && (
       <div class="vdist-go">
         <a class="is-route" href={`https://www.google.com/maps/dir/?api=1&destination=${at}`} target="_blank" rel="noopener noreferrer">

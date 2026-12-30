@@ -898,6 +898,51 @@ describe("villa detayı", () => {
     expect(within(form).queryByRole("group", { name: "2. Mesafe" })).toBeNull();
   });
 
+  it("Mesafeleri hesapla: elle yazılanı korur, yalnız işaretlenenleri forma yazar", async () => {
+    const calls = mockApi({
+      ...base({
+        latitude: "36.3000000",
+        longitude: "29.4000000",
+        distances: [{ placeId: "p1", value: 9, unit: "km" }],
+      }),
+      [`POST /villas/${ID}/suggest-distances`]: {
+        body: {
+          items: [
+            { placeId: "p1", value: 12, unit: "km", found: "Deneme Plajı" },
+            { placeId: "p2", value: 650, unit: "m", found: null },
+          ],
+          missing: [],
+        },
+      },
+    });
+    renderAt(`/villalar/${ID}?adim=ek`);
+    fireEvent.click(await screen.findByRole("button", { name: "Mesafeleri hesapla" }));
+    const box = (await screen.findByLabelText("Plaj")) as HTMLInputElement;
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      latitude: 36.3,
+      longitude: 29.4,
+    });
+    expect(box.checked).toBe(false);
+    expect(screen.getByText("Deneme Plajı, şu an yazan: 9 km")).toBeTruthy();
+    expect((screen.getByLabelText("Market") as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "İşaretlileri yaz" }));
+    const value = (n: number) =>
+      (
+        within(screen.getByRole("group", { name: `${n}. Mesafe` })).getByLabelText(
+          "Mesafe",
+        ) as HTMLInputElement
+      ).value;
+    expect([value(1), value(2)]).toEqual(["9", "650"]);
+  });
+
+  it("konumu olmayan villada hesaplama kapalıdır ve ne yapılacağı yazar", async () => {
+    mockApi(base({ latitude: null, longitude: null }));
+    renderAt(`/villalar/${ID}?adim=ek`);
+    const b = await screen.findByRole("button", { name: "Mesafeleri hesapla" });
+    expect((b as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/villanın yerini haritada işaretleyin/)).toBeTruthy();
+  });
+
   it("2. adım Odalar ve havuz: yatak odası ve banyo kartları (tip, adet) ve havuzlar; kaydette gider", async () => {
     const calls = mockApi({
       ...base({
@@ -1018,7 +1063,9 @@ describe("villa detayı", () => {
     expect(await within(form).findByLabelText("Minimum gece")).toBeTruthy();
     expect(within(form).getByLabelText("Ön ödeme % (boş = site ayarı)")).toBeTruthy();
     expect(within(form).getByLabelText("Komisyon %")).toBeTruthy();
-    fireEvent.change(within(form).getByLabelText("Turizm belgesi numarası"), { target: { value: "07-9999" } });
+    fireEvent.change(within(form).getByLabelText("Turizm belgesi numarası"), {
+      target: { value: "07-9999" },
+    });
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({

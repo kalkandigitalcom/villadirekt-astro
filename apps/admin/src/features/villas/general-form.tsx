@@ -938,6 +938,12 @@ export function VillaGeneralForm({
           <section className="rfw-sec">
             <DistancesEditor
               rows={v.distances}
+              villaId={villa.id}
+              at={pointOf(v.latitude, v.longitude)}
+              moved={
+                Number(v.latitude) !== Number(villa.latitude) ||
+                Number(v.longitude) !== Number(villa.longitude)
+              }
               err={err}
               onChange={(rows) => up({ distances: rows })}
             />
