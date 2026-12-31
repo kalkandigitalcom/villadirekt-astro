@@ -39,7 +39,7 @@ describe("rezervasyon detayı", () => {
     expect(screen.getByText("15")).toBeTruthy(); // çıkış günü
     expect(screen.getAllByText("Villa Mavi").length).toBeGreaterThan(0);
     // Ödeme: toplam / alınan / kalan + yapılacak–yapılmış tablosu (yalnız bilgi)
-    const odeme = screen.getByRole("heading", { name: /^Ödeme/ }).closest("section")!;
+    const odeme = screen.getByRole("heading", { name: "Ödeme" }).closest("section")!;
     expect(within(odeme).getByText("Kalan")).toBeTruthy();
     expect(
       within(odeme)
@@ -63,7 +63,7 @@ describe("rezervasyon detayı", () => {
     expect(within(fiyat).getByText("Toplam")).toBeTruthy();
     // Misafir: ad, iletişim bağlantıları, oluşturma bilgisi
     expect(screen.getByText("Ayşe Yılmaz")).toBeTruthy();
-    expect(screen.getByText(/oluşturuldu ·/)).toBeTruthy();
+    expect(screen.getByText(/^Misafir siteden gönderdi/)).toBeTruthy();
     // Bilgi sayfası: tahsilat kartı ve giriş alanı yok
     expect(screen.queryByRole("heading", { name: "Tahsilat" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: /^Yapılmış/ })).toBeNull();
@@ -79,7 +79,7 @@ describe("rezervasyon detayı", () => {
     });
     renderAt(`/rezervasyonlar/${ID}`);
     const bar = await screen.findByLabelText("Rezervasyon işlemleri");
-    for (const n of ["Onayla", "Reddet", "İptal et", "Düzenle", "Voucher"])
+    for (const n of ["Onayla", "Reddet", "İptal et", "Düzenle", "Rezervasyon belgesi"])
       expect(within(bar).getByRole(n === "Düzenle" ? "link" : "button", { name: n })).toBeTruthy();
     fireEvent.click(within(bar).getByRole("button", { name: "İptal et" }));
     const dlg = await screen.findByRole("dialog", { name: "İptal et" });
@@ -98,7 +98,7 @@ describe("rezervasyon detayı", () => {
     );
   });
 
-  it("izin yoksa işlem düğmeleri görünmez (yalnız voucher)", async () => {
+  it("izin yoksa işlem düğmeleri görünmez (yalnız belge)", async () => {
     mockApi({
       "GET /me": { body: me(["reservations.view"]) },
       [`GET /reservations/${ID}`]: { body: detail() },
@@ -108,8 +108,8 @@ describe("rezervasyon detayı", () => {
     expect(
       within(bar)
         .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Voucher"]);
+        .map((b) => b.textContent?.trim()),
+    ).toEqual(["Rezervasyon belgesi"]);
     expect(within(bar).queryByRole("link", { name: "Düzenle" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Kayıt ekle" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Süreyi uzat" })).toBeNull();
@@ -131,7 +131,7 @@ describe("rezervasyon detayı", () => {
     expect(
       (within(bar).getByRole("button", { name: "Onayla" }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    expect(screen.getByText(/önce Düzenle'den yapılmış ön ödemeyi/)).toBeTruthy();
+    expect(screen.getByText(/Ödeme gelince tutarını yazın/)).toBeTruthy();
     cleanup();
     const calls = mockApi({
       "GET /me": { body: me(FULL) },
@@ -385,5 +385,55 @@ describe("rezervasyon detayı", () => {
     });
     renderAt(`/rezervasyonlar/${ID}`);
     expect(await screen.findByText("İptal gerekçesi: Misafir vazgeçti")).toBeTruthy();
+  });
+
+  it("misafire WhatsApp ve arama; gelen ödeme bağlantısı doğrudan ödeme adımını açar", async () => {
+    mockApi({
+      "GET /me": { body: me(FULL) },
+      [`GET /reservations/${ID}`]: {
+        body: detail({ paidTryMinor: 0, prepaymentPaidTryMinor: 0 }),
+      },
+    });
+    renderAt(`/rezervasyonlar/${ID}`);
+    const nav = await screen.findByRole("navigation", { name: "Misafirle iletişim" });
+    expect(within(nav).getByRole("link", { name: "WhatsApp" }).getAttribute("href")).toBe(
+      "https://wa.me/905321112233",
+    );
+    expect(screen.getByText("+90 532 111 22 33")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Gelen ödemeyi yaz" }));
+    expect(await screen.findByRole("heading", { name: "Ödeme ve tahsilat" })).toBeTruthy();
+  });
+
+  it("rezervasyon belgesi misafirin dilindedir", async () => {
+    mockApi({
+      "GET /me": { body: me(FULL) },
+      [`GET /reservations/${ID}`]: { body: detail() },
+      [`GET /reservations/${ID}/voucher`]: {
+        body: {
+          code: "REZ-1001",
+          status: "pending",
+          locale: "de",
+          villaTitle: "Villa Blau",
+          checkIn: "2026-12-10",
+          checkOut: "2026-12-15",
+          nights: 5,
+          guestName: "Ayşe Yılmaz",
+          guests: 4,
+          showPayment: true,
+          totalMinor: 5_000_000,
+          paidMinor: 1_000_000,
+          balanceMinor: 4_000_000,
+          depositMinor: null,
+        },
+      },
+    });
+    renderAt(`/rezervasyonlar/${ID}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Rezervasyon belgesi" }));
+    const dlg = await screen.findByRole("dialog", { name: "Rezervasyon belgesi" });
+    expect(await within(dlg).findByText("Buchungsübersicht")).toBeTruthy();
+    expect(within(dlg).getByText("Bestätigung ausstehend")).toBeTruthy();
+    expect(within(dlg).getByText("10. Dezember 2026")).toBeTruthy();
+    expect(within(dlg).getByText("5 Nächte")).toBeTruthy();
+    expect(within(dlg).queryByText(/Kaution/)).toBeNull();
   });
 });

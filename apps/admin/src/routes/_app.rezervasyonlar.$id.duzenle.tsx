@@ -9,11 +9,15 @@ import { ApiError, get, put } from "../lib/api.ts";
 import { useAction } from "../lib/mutation.ts";
 
 export const Route = createFileRoute("/_app/rezervasyonlar/$id/duzenle")({
+  /** ?adim=fiyat: detaydaki "Gelen ödemeyi yaz" doğrudan ödeme bölümünü açar. */
+  validateSearch: (s: Record<string, unknown>): { adim?: "fiyat" } =>
+    s["adim"] === "fiyat" ? { adim: "fiyat" } : {},
   component: guarded(["reservations.update"], EditReservationPage),
 });
 
 function EditReservationPage() {
   const { id } = Route.useParams();
+  const { adim } = Route.useSearch();
   const navigate = useNavigate();
   const q = useQuery({
     queryKey: ["reservation", id],
@@ -58,6 +62,7 @@ function EditReservationPage() {
             <ReservationForm
               key={r.revision}
               initial={r}
+              startStep={adim ?? "bilgi"}
               submitLabel="Kaydet"
               busy={save.isPending}
               fieldErrors={save.fieldErrors}

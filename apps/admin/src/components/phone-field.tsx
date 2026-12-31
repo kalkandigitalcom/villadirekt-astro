@@ -46,13 +46,13 @@ const spaced = (code: string, digits: string) =>
     : digits.replace(/^(\d{3})(\d{3,})$/, "$1 $2");
 
 /** Tam numarayı ülke ve numaraya ayırır. Kodu olmayan eski kayıtta ülke boş kalır, numaraya dokunulmaz. */
-export function splitPhone(value: string): { code: string; national: string } | null {
+export function splitPhone(value: string): { code: string; dial: string; national: string } | null {
   const v = value.trim();
   if (!/^(\+|00)/.test(v)) return null;
   const digits = v.replace(/^00/, "").replace(/\D/g, "");
   const hit = BY_LENGTH.find((d) => digits.startsWith(d.dial));
   return hit && !v.includes("*")
-    ? { code: hit.code, national: spaced(hit.code, digits.slice(hit.dial.length)) }
+    ? { code: hit.code, dial: hit.dial, national: spaced(hit.code, digits.slice(hit.dial.length)) }
     : null;
 }
 

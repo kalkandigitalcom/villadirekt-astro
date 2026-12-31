@@ -95,8 +95,14 @@ async function rowOr404(db: Services["db"] | Tx, id: string, options: { lock?: b
   return row;
 }
 
+/** Geniş alanlar için kapak: 1200 px'e en yakın büyük boy, yoksa eldekinin en büyüğü. */
+function widePhoto(variants: { width: number; key: string }[] | null) {
+  const sorted = [...(variants ?? [])].sort((a, b) => a.width - b.width);
+  return sorted.find((v) => v.width >= 1200) ?? sorted.at(-1);
+}
+
 async function detail(c: Context<AppEnv>, id: string) {
-  const { db, cipher } = c.get("services");
+  const { db, cipher, storage } = c.get("services");
   const row = await rowOr404(db, id);
   const [villa] = await db
     .select({
@@ -105,9 +111,14 @@ async function detail(c: Context<AppEnv>, id: string) {
       realTitle: sql<
         string | null
       >`coalesce(${villas.realTitle}, (SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" ORDER BY (t.locale = 'tr') DESC, t.locale LIMIT 1))`,
+      bedrooms: villas.bedrooms,
+      coverVariants: sql<
+        { width: number; key: string }[] | null
+      >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = "villas"."id" AND i.is_cover)`,
     })
     .from(villas)
     .where(eq(villas.id, row.villaId));
+  const cover = widePhoto(villa?.coverVariants ?? null);
   const history = await db
     .select()
     .from(reservationStatusHistory)
@@ -126,7 +137,9 @@ async function detail(c: Context<AppEnv>, id: string) {
   });
   return {
     ...presentReservation(row as ReservationRow, canSeePii(c), cipher),
-    villa: villa ?? null,
+    villa: villa ? { id: villa.id, realTitle: villa.realTitle } : null,
+    villaPhotoUrl: cover ? storage.publicUrl(cover.key) : null,
+    villaBedrooms: villa?.bedrooms ?? null,
     statusHistory: history,
     /** Otomatik ön ödeme (o anki oranla, kayıtlı tutarlardan) — "Otomatik ön ödemeyi doldur" için. */
     autoPrepaymentTryMinor: split.autoPrepaymentTryMinor,

@@ -5,16 +5,24 @@ import { dayMonth } from "../components/filters.tsx";
 import { ReceiptLine } from "../components/receipt.tsx";
 import { RequirePermission, guarded } from "../components/layout.tsx";
 import { QueryView } from "../components/states.tsx";
-import { Badge, Button, KeyValue, Modal, TextAreaField, TextField } from "../components/ui.tsx";
+import { splitPhone } from "../components/phone-field.tsx";
+import { Button, Modal, TextAreaField, TextField } from "../components/ui.tsx";
 import { useToast } from "../components/toast.tsx";
 import type { ReservationDetail } from "../features/reservations/types.ts";
 import { del, errorMessage, get, post, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
-import { formatDate, formatDateTime, formatMoney, RESERVATION_STATUS } from "../lib/format.ts";
+import { formatDateTime, formatMoney, RESERVATION_STATUS, todayIso } from "../lib/format.ts";
+import { isMasked, telHref, waNumber } from "../lib/phone.ts";
+import { formLocale } from "../features/inquiries.tsx";
+import { DocumentDialog } from "../features/reservations/document.tsx";
+import { stayMoment } from "../features/reservations/reservation-list.tsx";
+import { VillaScene } from "../features/villas/villa-scene.tsx";
 import { useAction } from "../lib/mutation.ts";
 import { CurrencyLock } from "../features/reservations/currency-lock.tsx";
 import { Icon } from "../components/icon.tsx";
 import "../reservations.css";
+import "../content.css";
+import "../reservation-detail.css";
 
 export const Route = createFileRoute("/_app/rezervasyonlar/$id/")({
   component: guarded(["reservations.view"], ReservationPage),
@@ -24,12 +32,11 @@ type Dialog =
   | { kind: "status"; to: "rejected" | "cancelled" | "pending" }
   | { kind: "link" }
   | { kind: "share"; url: string }
-  | { kind: "voucher" }
+  | { kind: "document" }
   | { kind: "delete" }
   | null;
 
-const CONFIRM_GUARD =
-  "Ödeme alınmadan rezervasyon onaylanamaz. Önce Düzenle'den 'Yapılmış ön ödeme' ya da 'Yapılmış kapıda ödeme' alanını doldurun.";
+const CONFIRM_GUARD = "Önce gelen ödemeyi yazın, sonra onaylayabilirsiniz.";
 const LINK_STATUS: Record<string, string> = {
   pending: "Hazır",
   sent: "Gönderildi",
@@ -80,66 +87,12 @@ function ReservationPage() {
       <QueryView query={q}>
         {(r) => {
           const st = RESERVATION_STATUS[r.status];
-          const actions: ReactNode[] = [];
           const closed = r.status === "rejected" || r.status === "cancelled";
-          if (r.status === "pending" && can("reservations.confirm_payment"))
-            actions.push(
-              <Button
-                key="c"
-                variant="primary"
-                busy={confirm.isPending}
-                disabled={r.paidTryMinor <= 0}
-                title={r.paidTryMinor <= 0 ? CONFIRM_GUARD : undefined}
-                onClick={() => confirm.mutate(undefined)}
-              >
-                Onayla
-              </Button>,
-            );
-          if (r.status === "pending" && can("reservations.cancel"))
-            actions.push(
-              <Button key="r" onClick={() => setDialog({ kind: "status", to: "rejected" })}>
-                Reddet
-              </Button>,
-            );
-          if ((r.status === "pending" || r.status === "confirmed") && can("reservations.cancel"))
-            actions.push(
-              <Button
-                key="x"
-                variant="danger"
-                onClick={() => setDialog({ kind: "status", to: "cancelled" })}
-              >
-                İptal et
-              </Button>,
-            );
-          if ((r.status === "rejected" || r.status === "cancelled") && can("reservations.update"))
-            actions.push(
-              <Button key="o" onClick={() => setDialog({ kind: "status", to: "pending" })}>
-                Yeniden aç
-              </Button>,
-            );
-          // Kalıcı silme: yalnız iptal edilmiş / reddedilmiş kayıt (aktif kayıt önce iptal edilir).
-          if (closed && can("reservations.cancel"))
-            actions.push(
-              <Button key="d" variant="danger" onClick={() => setDialog({ kind: "delete" })}>
-                Sil
-              </Button>,
-            );
-          if (can("reservations.update") && !r.piiMasked)
-            actions.push(
-              <Link
-                key="e"
-                to="/rezervasyonlar/$id/duzenle"
-                params={{ id }}
-                className="btn btn-secondary btn-md"
-              >
-                Düzenle
-              </Link>,
-            );
-          actions.push(
-            <Button key="v" onClick={() => setDialog({ kind: "voucher" })}>
-              Voucher
-            </Button>,
-          );
+          const open = !closed;
+          const canCancel = can("reservations.cancel");
+          const canEdit = can("reservations.update") && !r.piiMasked;
+          const canConfirm = r.status === "pending" && can("reservations.confirm_payment");
+          const villa = r.villa?.realTitle ?? "Villa";
           const closedReason = closed
             ? ([...r.statusHistory].reverse().find((h) => h.toStatus === r.status)?.reason ?? null)
             : null;
@@ -148,269 +101,330 @@ function ReservationPage() {
               ? Math.min(100, Math.round((r.paidTryMinor / r.totalTryMinor) * 100))
               : 0;
           return (
-            <div className="rd">
-              <section className="rd-hero">
-                <div className="rd-hero-main">
-                  <Link to="/rezervasyonlar" className="back-link">
+            <div className="rx">
+              <section className="rx-hero rd-hero">
+                <div className="rx-photo" aria-hidden>
+                  {r.villaPhotoUrl ? (
+                    <img src={r.villaPhotoUrl} alt="" />
+                  ) : (
+                    <VillaScene id={r.villaId} bedrooms={r.villaBedrooms ?? null} />
+                  )}
+                </div>
+                <div className="rx-top">
+                  <Link to="/rezervasyonlar" className="rx-glass">
                     <Icon name="chevron-left" size={15} /> Rezervasyonlar
                   </Link>
-                  <div className="rd-title-row">
-                    <h1>{r.code}</h1>
-                    <Badge tone={st?.tone}>{st?.label}</Badge>
-                    <span className={`src-chip src-${r.source}`}>
-                      {r.source === "public" ? "Site" : "Panel"}
-                    </span>
-                  </div>
-                  <p className="subtitle">
-                    {r.villa?.realTitle ?? "Villa"} · {formatDate(r.checkIn)} –{" "}
-                    {formatDate(r.checkOut)} · {r.nights} gece
-                  </p>
+                  {can("villas.view") ? (
+                    <Link to="/villalar/$id" params={{ id: r.villaId }} className="rx-glass">
+                      Villaya git
+                    </Link>
+                  ) : null}
                 </div>
-                <div className="rd-actions" aria-label="Rezervasyon işlemleri">
-                  {actions}
+                <div className="rx-title">
+                  <p>
+                    <span className={`rx-state is-${r.status}`}>{st?.label}</span>
+                    {open ? <span>{stayMoment(r, todayIso())}</span> : null}
+                  </p>
+                  <h1>{r.code}</h1>
+                  <p className="rx-villa">{villa}</p>
                 </div>
               </section>
 
-              <dl className="rd-stay">
-                <div className="rd-stay-item">
+              <dl className="rx-stay">
+                <div>
                   <dt>Giriş</dt>
                   <dd>
                     <StayDay iso={r.checkIn} />
                   </dd>
                 </div>
-                <div className="rd-stay-arrow" aria-hidden>
+                <div className="rx-nights" aria-hidden>
                   <span>{r.nights} gece</span>
                 </div>
-                <div className="rd-stay-item">
+                <div>
                   <dt>Çıkış</dt>
                   <dd>
                     <StayDay iso={r.checkOut} />
                   </dd>
                 </div>
-                <div className="rd-stay-item">
-                  <dt>Villa</dt>
-                  <dd className="rd-stay-text">{r.villa?.realTitle ?? "—"}</dd>
-                </div>
-                <div className="rd-stay-item">
+                <div className="rx-people">
                   <dt>Kişi</dt>
-                  <dd className="rd-stay-text">{peopleLabel(r)}</dd>
+                  <dd>{peopleLabel(r)}</dd>
                 </div>
               </dl>
 
+              <div
+                className="fq-actions rx-actions"
+                role="group"
+                aria-label="Rezervasyon işlemleri"
+              >
+                {canConfirm ? (
+                  <button
+                    type="button"
+                    className="is-live"
+                    disabled={r.paidTryMinor <= 0 || confirm.isPending}
+                    title={r.paidTryMinor <= 0 ? CONFIRM_GUARD : undefined}
+                    onClick={() => confirm.mutate(undefined)}
+                  >
+                    <Icon name="check" size={18} /> Onayla
+                  </button>
+                ) : null}
+                {canEdit ? (
+                  <Link to="/rezervasyonlar/$id/duzenle" params={{ id }} className="is-edit">
+                    <Icon name="edit" size={18} /> Düzenle
+                  </Link>
+                ) : null}
+                <button type="button" onClick={() => setDialog({ kind: "document" })}>
+                  <Icon name="page" size={18} /> Rezervasyon belgesi
+                </button>
+                {closed && can("reservations.update") ? (
+                  <button
+                    type="button"
+                    className="is-live"
+                    onClick={() => setDialog({ kind: "status", to: "pending" })}
+                  >
+                    <Icon name="swap" size={18} /> Yeniden aç
+                  </button>
+                ) : null}
+                {r.status === "pending" && canCancel ? (
+                  <button
+                    type="button"
+                    className="is-del"
+                    onClick={() => setDialog({ kind: "status", to: "rejected" })}
+                  >
+                    <Icon name="hide" size={18} /> Reddet
+                  </button>
+                ) : null}
+                {open && canCancel ? (
+                  <button
+                    type="button"
+                    className="is-del"
+                    onClick={() => setDialog({ kind: "status", to: "cancelled" })}
+                  >
+                    <Icon name="x" size={18} /> İptal et
+                  </button>
+                ) : null}
+                {/* Kalıcı silme: yalnız iptal edilmiş / reddedilmiş kayıt (aktif kayıt önce iptal edilir). */}
+                {closed && canCancel ? (
+                  <button
+                    type="button"
+                    className="is-del"
+                    onClick={() => setDialog({ kind: "delete" })}
+                  >
+                    <Icon name="trash" size={18} /> Sil
+                  </button>
+                ) : null}
+              </div>
+
               {closed && closedReason ? (
-                <p className="muted rd-guard" role="note">
+                <p className="rx-next is-closed" role="note">
                   {r.status === "cancelled" ? "İptal" : "Red"} gerekçesi: {closedReason}
                 </p>
               ) : null}
-              {r.status === "pending" &&
-              r.paidTryMinor <= 0 &&
-              can("reservations.confirm_payment") ? (
-                <p className="muted rd-guard" role="note">
-                  Onaylamak için önce Düzenle'den yapılmış ön ödemeyi ya da yapılmış kapıda ödemeyi
-                  girin.
-                </p>
+              {canConfirm && r.paidTryMinor <= 0 ? (
+                <div className="rx-next" role="note">
+                  <div>
+                    <strong>Ödeme bekleniyor</strong>
+                    <p>Ödeme gelince tutarını yazın, sonra rezervasyonu onaylayın.</p>
+                  </div>
+                  {canEdit ? (
+                    <Link
+                      to="/rezervasyonlar/$id/duzenle"
+                      params={{ id }}
+                      search={{ adim: "fiyat" }}
+                      className="btn btn-primary btn-md"
+                    >
+                      Gelen ödemeyi yaz
+                    </Link>
+                  ) : null}
+                </div>
               ) : null}
 
-              <div className="rd-grid">
-                <div className="rd-main">
+              <div className="rx-grid">
+                <div className="rx-main">
                   {closed ? null : (
-                    <section className="card rd-money" aria-labelledby="rd-odeme">
-                      <div className="card-body">
-                        <h2 id="rd-odeme" className="rd-h">
-                          Ödeme
-                          <span className="rd-h-note">
-                            {r.paymentPreference === "full_payment" ? "Tamamı" : "Ön ödeme"} tercih
-                            edildi
-                          </span>
-                        </h2>
-                        <div className="rd-kpis">
-                          <div>
-                            <span>Toplam</span>
-                            <strong>{formatMoney(r.totalTryMinor)}</strong>
-                          </div>
-                          <div>
-                            <span>Alınan</span>
-                            <strong className="is-paid">{formatMoney(r.paidTryMinor)}</strong>
-                          </div>
-                          <div>
-                            <span>Kalan</span>
-                            <strong className={r.payment.balanceMinor > 0 ? "is-due" : ""}>
-                              {formatMoney(r.payment.balanceMinor)}
-                            </strong>
-                          </div>
-                        </div>
-                        <div
-                          className="rd-progress"
-                          role="progressbar"
-                          aria-label="Tahsil edilen oran"
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-valuenow={paidPct}
-                        >
-                          <span style={{ width: `${paidPct}%` }} />
-                        </div>
-                        <table className="rd-paytable">
-                          <thead>
-                            <tr>
-                              <th scope="col">
-                                <span className="sr-only">Ödeme</span>
-                              </th>
-                              <th scope="col">Yapılacak</th>
-                              <th scope="col">Yapılmış</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr>
-                              <th scope="row">Ön ödeme</th>
-                              <td>{formatMoney(r.prepaymentTryMinor)}</td>
-                              <td>{formatMoney(r.prepaymentPaidTryMinor)}</td>
-                            </tr>
-                            <tr>
-                              <th scope="row">Kapıda ödeme</th>
-                              <td>{formatMoney(r.remainingTryMinor)}</td>
-                              <td>{formatMoney(r.onArrivalPaidTryMinor)}</td>
-                            </tr>
-                          </tbody>
-                        </table>
+                    <section className="rx-box" aria-labelledby="rd-odeme">
+                      <header>
+                        <h2 id="rd-odeme">Ödeme</h2>
+                        <p>
+                          {r.paymentPreference === "full_payment"
+                            ? "Misafir tamamını önceden ödeyecek"
+                            : "Misafir ön ödeme yapacak"}
+                        </p>
+                      </header>
+                      <div className="rx-kpis">
+                        <p>
+                          <span>Toplam</span>
+                          <strong>{formatMoney(r.totalTryMinor)}</strong>
+                        </p>
+                        <p className="is-paid">
+                          <span>Alınan</span>
+                          <strong>{formatMoney(r.paidTryMinor)}</strong>
+                        </p>
+                        <p className={r.payment.balanceMinor > 0 ? "is-due" : ""}>
+                          <span>Kalan</span>
+                          <strong>{formatMoney(r.payment.balanceMinor)}</strong>
+                        </p>
                       </div>
+                      <div
+                        className="rx-progress"
+                        role="progressbar"
+                        aria-label="Tahsil edilen oran"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={paidPct}
+                      >
+                        <span style={{ width: `${paidPct}%` }} />
+                      </div>
+                      <table className="rx-pay">
+                        <thead>
+                          <tr>
+                            <th scope="col">
+                              <span className="sr-only">Ödeme</span>
+                            </th>
+                            <th scope="col">Yapılacak</th>
+                            <th scope="col">Yapılmış</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <PayRow
+                            label="Ön ödeme"
+                            due={r.prepaymentTryMinor}
+                            paid={r.prepaymentPaidTryMinor}
+                          />
+                          <PayRow
+                            label="Kapıda ödeme"
+                            due={r.remainingTryMinor}
+                            paid={r.onArrivalPaidTryMinor}
+                          />
+                        </tbody>
+                      </table>
                     </section>
                   )}
 
-                  <section className="card rd-money" aria-labelledby="rd-fiyat">
-                    <div className="card-body">
-                      <h2 id="rd-fiyat" className="rd-h">
-                        Fiyat
-                      </h2>
-                      <CurrencyLock v={r} />
-                      <dl className="receipt">
-                        {/* Konaklama indirimsiz yazılır, dönem indirimi altında düşülür: satırlar toplanınca
+                  <section className="rx-box" aria-labelledby="rd-fiyat">
+                    <h2 id="rd-fiyat">Fiyat</h2>
+                    <CurrencyLock v={r} />
+                    <dl className="receipt">
+                      {/* Konaklama indirimsiz yazılır, dönem indirimi altında düşülür: satırlar toplanınca
                             toplamı verir (konaklama + temizlik + havuz − özel indirim − dönem indirimi). */}
+                      <ReceiptLine
+                        label={`Konaklama Ücreti (${r.nights} gece)`}
+                        value={formatMoney(
+                          r.accommodationTryMinor + (r.discountAmountTryMinor ?? 0),
+                        )}
+                      />
+                      {r.cleaningTryMinor > 0 ? (
                         <ReceiptLine
-                          label={`Konaklama Ücreti (${r.nights} gece)`}
-                          value={formatMoney(
-                            r.accommodationTryMinor + (r.discountAmountTryMinor ?? 0),
-                          )}
+                          label="Temizlik Ücreti"
+                          value={formatMoney(r.cleaningTryMinor)}
                         />
-                        {r.cleaningTryMinor > 0 ? (
-                          <ReceiptLine
-                            label="Temizlik Ücreti"
-                            value={formatMoney(r.cleaningTryMinor)}
-                          />
-                        ) : null}
-                        {r.poolHeatingRequested && r.poolHeatingTryMinor > 0 ? (
-                          <ReceiptLine
-                            label="Havuz Isıtma Ücreti"
-                            value={formatMoney(r.poolHeatingTryMinor)}
-                          />
-                        ) : null}
-                        {r.ownerDiscountTryMinor > 0 ? (
-                          <ReceiptLine
-                            label="Özel indirim (emlak sahibi)"
-                            value={`−${formatMoney(r.ownerDiscountTryMinor)}`}
-                          />
-                        ) : null}
-                        {r.companyDiscountTryMinor > 0 ? (
-                          <ReceiptLine
-                            label="Özel indirim (firma)"
-                            value={`−${formatMoney(r.companyDiscountTryMinor)}`}
-                          />
-                        ) : null}
-                        {(r.discountAmountTryMinor ?? 0) > 0 ? (
-                          <ReceiptLine
-                            label="Dönem indirimi"
-                            value={`−${formatMoney(r.discountAmountTryMinor ?? 0)}`}
-                          />
-                        ) : null}
-                        <ReceiptLine label="Toplam" value={formatMoney(r.totalTryMinor)} strong />
-                      </dl>
-                      <p className="rd-foot">
-                        {r.depositTryMinor ? (
-                          <span>
-                            Hasar depozitosu <b>{formatMoney(r.depositTryMinor)}</b> (toplama dahil
-                            değil)
-                          </span>
-                        ) : null}
+                      ) : null}
+                      {r.poolHeatingRequested && r.poolHeatingTryMinor > 0 ? (
+                        <ReceiptLine
+                          label="Havuz Isıtma Ücreti"
+                          value={formatMoney(r.poolHeatingTryMinor)}
+                        />
+                      ) : null}
+                      {r.ownerDiscountTryMinor > 0 ? (
+                        <ReceiptLine
+                          label="Özel indirim (emlak sahibi)"
+                          value={`−${formatMoney(r.ownerDiscountTryMinor)}`}
+                        />
+                      ) : null}
+                      {r.companyDiscountTryMinor > 0 ? (
+                        <ReceiptLine
+                          label="Özel indirim (firma)"
+                          value={`−${formatMoney(r.companyDiscountTryMinor)}`}
+                        />
+                      ) : null}
+                      {(r.discountAmountTryMinor ?? 0) > 0 ? (
+                        <ReceiptLine
+                          label="Dönem indirimi"
+                          value={`−${formatMoney(r.discountAmountTryMinor ?? 0)}`}
+                        />
+                      ) : null}
+                      <ReceiptLine label="Toplam" value={formatMoney(r.totalTryMinor)} strong />
+                    </dl>
+                    <p className="rx-foot">
+                      {r.depositTryMinor ? (
                         <span>
-                          Komisyon <b>{formatMoney(r.commissionTryMinor)}</b>
+                          Hasar depozitosu <b>{formatMoney(r.depositTryMinor)}</b> (toplama dahil
+                          değil)
                         </span>
-                      </p>
-                    </div>
+                      ) : null}
+                      <span>
+                        Komisyon <b>{formatMoney(r.commissionTryMinor)}</b>
+                      </span>
+                    </p>
                   </section>
                 </div>
 
-                <aside className="rd-side">
+                <aside className="rx-side">
                   <GuestCard r={r} />
 
                   {can("reservations.update") &&
                   (r.status === "pending" || r.status === "confirmed") ? (
-                    <section className="card rd-send" aria-labelledby="rd-gonder">
-                      <div className="card-body">
-                        <h2 id="rd-gonder" className="rd-h">
-                          Misafire gönder
-                        </h2>
-                        {r.status === "pending" ? (
-                          <div className="rd-send-row">
-                            <div>
-                              <p className="rd-send-title">Ödeme talebi</p>
-                              <p className="rd-send-desc">
-                                Ödeme yöntemine göre ödeme linki, banka veya PayPal bilgileri
-                                e-postayla gider.
-                                {r.paymentLinkUrl
-                                  ? ` Link: ${LINK_STATUS[r.paymentLinkStatus ?? ""] ?? "—"}.`
-                                  : ""}
-                              </p>
-                            </div>
-                            <div className="rd-send-btns">
-                              <Button
-                                size="sm"
-                                variant="primary"
-                                busy={payRequest.isPending}
-                                disabled={!r.email || r.payment.state === "paid"}
-                                onClick={() => payRequest.mutate(undefined)}
+                    <section className="rx-box" aria-labelledby="rd-gonder">
+                      <h2 id="rd-gonder">Misafire gönder</h2>
+                      {r.status === "pending" ? (
+                        <div className="rx-send">
+                          <h3>Ödeme talebi</h3>
+                          <p>
+                            {r.email
+                              ? "Misafire nasıl ödeyeceğini anlatan e-posta gider."
+                              : "Misafirin e-postası yok, önce Düzenle’den ekleyin."}
+                            {r.paymentLinkUrl
+                              ? ` Ödeme linki: ${LINK_STATUS[r.paymentLinkStatus ?? ""] ?? "var"}.`
+                              : ""}
+                          </p>
+                          <div className="fq-actions">
+                            <button
+                              type="button"
+                              className="is-draft"
+                              disabled={
+                                !r.email || r.payment.state === "paid" || payRequest.isPending
+                              }
+                              onClick={() => payRequest.mutate(undefined)}
+                            >
+                              <Icon name="mail" size={17} /> Ödeme talebi gönder
+                            </button>
+                            <button type="button" onClick={() => setDialog({ kind: "link" })}>
+                              <Icon name="link" size={17} />
+                              {r.paymentLinkUrl ? "Linki değiştir" : "Link ekle"}
+                            </button>
+                            {r.paymentLinkStatus === "sent" || r.paymentLinkStatus === "pending" ? (
+                              <button
+                                type="button"
+                                className="is-del"
+                                disabled={expireLink.isPending}
+                                onClick={() => expireLink.mutate(undefined)}
                               >
-                                Ödeme talebi gönder
-                              </Button>
-                              <Button size="sm" onClick={() => setDialog({ kind: "link" })}>
-                                {r.paymentLinkUrl ? "Linki değiştir" : "Link ekle"}
-                              </Button>
-                              {r.paymentLinkStatus === "sent" ||
-                              r.paymentLinkStatus === "pending" ? (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  busy={expireLink.isPending}
-                                  onClick={() => expireLink.mutate(undefined)}
-                                >
-                                  Linki geçersiz kıl
-                                </Button>
-                              ) : null}
-                            </div>
+                                Linki geçersiz kıl
+                              </button>
+                            ) : null}
                           </div>
-                        ) : null}
-                        <div className="rd-send-row">
-                          <div>
-                            <p className="rd-send-title">Paylaşım bağlantısı</p>
-                            <p className="rd-send-desc">
-                              Misafir rezervasyonunu ve voucher'ını bu bağlantıdan görür.
-                            </p>
-                          </div>
-                          <div className="rd-send-btns">
-                            <Button
-                              size="sm"
-                              busy={share.isPending}
-                              onClick={() => share.mutate(undefined)}
-                            >
-                              Yeni bağlantı
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              busy={revokeShare.isPending}
-                              onClick={() => revokeShare.mutate(undefined)}
-                            >
-                              Tümünü iptal et
-                            </Button>
-                          </div>
+                        </div>
+                      ) : null}
+                      <div className="rx-send">
+                        <h3>Paylaşım bağlantısı</h3>
+                        <p>Misafir rezervasyonunu ve belgesini bu bağlantıdan görür.</p>
+                        <div className="fq-actions">
+                          <button
+                            type="button"
+                            className="is-draft"
+                            disabled={share.isPending}
+                            onClick={() => share.mutate(undefined)}
+                          >
+                            <Icon name="link" size={17} /> Yeni bağlantı
+                          </button>
+                          <button
+                            type="button"
+                            className="is-del"
+                            disabled={revokeShare.isPending}
+                            onClick={() => revokeShare.mutate(undefined)}
+                          >
+                            Eskileri kapat
+                          </button>
                         </div>
                       </div>
                     </section>
@@ -429,8 +443,10 @@ function ReservationPage() {
                   invalidate={invalidate}
                 />
               ) : null}
-              {dialog?.kind === "share" ? <ShareDialog url={dialog.url} onClose={close} /> : null}
-              {dialog?.kind === "voucher" ? <VoucherDialog id={id} onClose={close} /> : null}
+              {dialog?.kind === "share" ? (
+                <ShareDialog url={dialog.url} phone={r.phone} onClose={close} />
+              ) : null}
+              {dialog?.kind === "document" ? <DocumentDialog id={id} onClose={close} /> : null}
               {dialog?.kind === "delete" ? (
                 <DeleteDialog id={id} code={r.code} onClose={close} />
               ) : null}
@@ -471,76 +487,113 @@ function GuestCard({ r }: { r: ReservationDetail }) {
       toast("error", errorMessage(err));
     }
   };
-  const place = [r.country, r.city].filter(Boolean).join(" / ");
+  const place = [r.city, r.country].filter(Boolean).join(", ");
+  const wa = r.phone && !isMasked(r.phone) ? waNumber(r.phone) : "";
+  const phone = r.phone ? readable(r.phone) : "";
   const rows: [string, ReactNode][] = [];
-  if (place) rows.push(["Ülke / şehir", place]);
+  if (r.locale) rows.push(["Dili", formLocale(r.locale)]);
+  if (place) rows.push(["Yaşadığı yer", place]);
   if (r.address) rows.push(["Adres", r.address]);
   if (r.identityNumber)
     rows.push([
       "Kimlik / pasaport",
       identity ?? (
-        <span className="row" key="id">
+        <span className="rx-id" key="id">
           {r.identityNumber}
           {can("guests.view_pii") ? (
-            <Button size="sm" variant="ghost" onClick={() => void reveal()}>
-              Göster (kayda geçer)
-            </Button>
+            <button
+              type="button"
+              title="Kimin baktığı işlem geçmişine yazılır."
+              onClick={() => void reveal()}
+            >
+              Göster
+            </button>
           ) : null}
         </span>
       ),
     ]);
+  if (r.guestNames?.length) rows.push(["Kalacaklar", r.guestNames.join(", ")]);
   return (
-    <section className="card rd-guest" aria-labelledby="rd-misafir">
-      <div className="card-body">
-        <h2 id="rd-misafir" className="rd-h">
-          Misafir
-        </h2>
-        {r.piiMasked ? (
-          <p className="muted rd-empty-line">Kişisel veriler maskelendi (yetki gerekli).</p>
-        ) : null}
-        <p className="rd-guest-name">{r.guestName}</p>
-        <div className="rd-contact">
-          {r.phone ? (
-            <a href={`tel:${r.phone.replace(/\s/g, "")}`} aria-label={`Telefon: ${r.phone}`}>
-              {r.phone}
+    <section className="rx-box rx-guest" aria-labelledby="rd-misafir">
+      <h2 id="rd-misafir">Misafir</h2>
+      {r.piiMasked ? (
+        <p className="muted">Kişisel bilgileri görme yetkiniz yok, bir kısmı gizlendi.</p>
+      ) : null}
+      <div className="rx-who">
+        <span aria-hidden>{r.guestName.trim().slice(0, 1).toLocaleUpperCase("tr")}</span>
+        <div>
+          <strong>{r.guestName}</strong>
+          {phone ? <p>{phone}</p> : null}
+          <p>{r.email ?? "E-posta yok"}</p>
+        </div>
+      </div>
+      {(r.phone && !isMasked(r.phone)) || (r.email && !isMasked(r.email)) ? (
+        <nav className="fq-actions" aria-label="Misafirle iletişim">
+          {r.phone && !isMasked(r.phone) ? (
+            <a href={telHref(r.phone)} aria-label={`Ara: ${phone}`}>
+              <Icon name="phone" size={17} /> Ara
             </a>
           ) : null}
-          {r.email ? (
-            <a href={`mailto:${r.email}`} aria-label={`E-posta: ${r.email}`}>
-              {r.email}
+          {wa ? (
+            <a
+              href={`https://wa.me/${wa}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="is-live"
+            >
+              <Icon name="chat" size={17} /> WhatsApp
             </a>
-          ) : (
-            <span className="muted">E-posta yok</span>
-          )}
+          ) : null}
+          {r.email && !isMasked(r.email) ? (
+            <a href={`mailto:${r.email}`} className="is-edit" aria-label={`E-posta: ${r.email}`}>
+              <Icon name="mail" size={17} /> E-posta
+            </a>
+          ) : null}
+        </nav>
+      ) : null}
+      {rows.length ? (
+        <dl>
+          {rows.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {r.note ? (
+        <div className="rx-note">
+          <span>Misafir notu</span>
+          <p>{r.note}</p>
         </div>
-        {rows.length ? (
-          <dl className="rd-facts">
-            {rows.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-        {r.note ? (
-          <div className="rd-note">
-            <span>Misafir notu</span>
-            <p>{r.note}</p>
-          </div>
-        ) : null}
-        {r.internalNote ? (
-          <div className="rd-note is-internal">
-            <span>Bizim not</span>
-            <p>{r.internalNote}</p>
-          </div>
-        ) : null}
-        <p className="rd-meta">
-          {r.source === "public" ? "Siteden" : "Panelden"} oluşturuldu ·{" "}
-          {formatDateTime(r.createdAt)}
-        </p>
-      </div>
+      ) : null}
+      {r.internalNote ? (
+        <div className="rx-note is-internal">
+          <span>Bizim not</span>
+          <p>{r.internalNote}</p>
+        </div>
+      ) : null}
+      <p className="rx-meta">
+        {r.source === "public" ? "Misafir siteden gönderdi" : "Panelden eklendi"},{" "}
+        {formatDateTime(r.createdAt)}
+      </p>
     </section>
+  );
+}
+
+/** Okunur telefon: "+90 555 123 45 67"; ayrılamayan ya da maskeli değer olduğu gibi. */
+const readable = (phone: string) => {
+  const p = isMasked(phone) ? null : splitPhone(phone);
+  return p ? `+${p.dial} ${p.national}` : phone;
+};
+
+function PayRow({ label, due, paid }: { label: string; due: number; paid: number }) {
+  return (
+    <tr className={due > 0 && paid >= due ? "is-done" : ""}>
+      <th scope="row">{label}</th>
+      <td>{formatMoney(due)}</td>
+      <td>{formatMoney(paid)}</td>
+    </tr>
   );
 }
 
@@ -736,86 +789,45 @@ function LinkDialog({
   );
 }
 
-function ShareDialog({ url, onClose }: { url: string; onClose: () => void }) {
+function ShareDialog({ url, phone, onClose }: { url: string; phone: string; onClose: () => void }) {
   const toast = useToast();
+  const wa = phone && !isMasked(phone) ? waNumber(phone) : "";
   return (
     <Modal
       open
-      title="Paylaşım bağlantısı"
+      title="Paylaşım bağlantısı hazır"
       onClose={onClose}
       footer={<Button onClick={onClose}>Kapat</Button>}
     >
-      <div className="stack">
-        <div className="alert alert-warning">
-          Bu bağlantı yalnız şimdi gösterilir. Misafire iletin; kaybolursa yenisini oluşturun.
-        </div>
+      <div className="rx-share">
+        <p>
+          Bu bağlantıyı şimdi gönderin. Pencere kapanınca bir daha gösterilmez, yenisi oluşturulur.
+        </p>
         <span className="code" data-testid="share-url">
           {url}
         </span>
-        <Button
-          onClick={() =>
-            void navigator.clipboard?.writeText(url).then(() => toast("success", "Kopyalandı."))
-          }
-        >
-          Kopyala
-        </Button>
+        <div className="fq-actions">
+          <button
+            type="button"
+            className="is-draft"
+            onClick={() =>
+              void navigator.clipboard?.writeText(url).then(() => toast("success", "Kopyalandı."))
+            }
+          >
+            <Icon name="copy" size={17} /> Kopyala
+          </button>
+          {wa ? (
+            <a
+              href={`https://wa.me/${wa}?text=${encodeURIComponent(url)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="is-live"
+            >
+              <Icon name="chat" size={17} /> WhatsApp’tan gönder
+            </a>
+          ) : null}
+        </div>
       </div>
-    </Modal>
-  );
-}
-
-function VoucherDialog({ id, onClose }: { id: string; onClose: () => void }) {
-  const q = useQuery({
-    queryKey: ["voucher", id],
-    queryFn: () =>
-      get<
-        Record<string, unknown> & {
-          code: string;
-          villaTitle: string;
-          checkIn: string;
-          checkOut: string;
-          nights: number;
-          guestName: string;
-          guests: number | null;
-          totalMinor: number;
-          paidMinor: number;
-          balanceMinor: number;
-          depositMinor: number | null;
-        }
-      >(`/reservations/${id}/voucher`),
-  });
-  return (
-    <Modal
-      open
-      wide
-      title="Voucher"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={() => window.print()}>Yazdır</Button>
-          <Button onClick={onClose}>Kapat</Button>
-        </>
-      }
-    >
-      <QueryView query={q}>
-        {(v) => (
-          <KeyValue
-            items={[
-              ["Kod", v.code],
-              ["Villa", v.villaTitle],
-              ["Misafir", v.guestName],
-              ["Kişi", v.guests ?? "—"],
-              ["Giriş", formatDate(v.checkIn)],
-              ["Çıkış", formatDate(v.checkOut)],
-              ["Gece", v.nights],
-              ["Toplam", formatMoney(v.totalMinor)],
-              ["Alınan", formatMoney(v.paidMinor)],
-              ["Kalan", formatMoney(v.balanceMinor)],
-              ["Depozito", formatMoney(v.depositMinor)],
-            ]}
-          />
-        )}
-      </QueryView>
     </Modal>
   );
 }

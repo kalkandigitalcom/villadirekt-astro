@@ -106,12 +106,15 @@ const stepOfField = (key: string): StepId =>
  */
 export function ReservationForm({
   initial,
+  startStep = "bilgi",
   onSubmit,
   submitLabel,
   busy,
   fieldErrors,
 }: {
   initial?: Reservation;
+  /** İlk açılan adım. */
+  startStep?: StepId;
   onSubmit: (body: ReservationBody) => void;
   submitLabel: string;
   busy: boolean;
@@ -165,8 +168,8 @@ export function ReservationForm({
   const [localError, setLocalError] = useState<string | null>(null);
   /** İstemci hatasının ait olduğu adım (özel indirim hataları İndirim adımında). */
   const [localErrorStep, setLocalErrorStep] = useState<StepId>("fiyat");
-  const [step, setStep] = useState<StepId>("bilgi");
-  const [visited, setVisited] = useState<Set<StepId>>(() => new Set(["bilgi"]));
+  const [step, setStep] = useState<StepId>(startStep);
+  const [visited, setVisited] = useState<Set<StepId>>(() => new Set([startStep]));
   const up = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
   const ready = Boolean(f.villaId && f.checkIn && f.checkOut && f.checkOut > f.checkIn);
   // Doluluk: [giriş, çıkış) — dolu geceler, çıkış günü (aynı gün giriş yapılabilir); düzenlemede kendi kaydı hariç.
