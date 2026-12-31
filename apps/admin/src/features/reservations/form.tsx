@@ -13,6 +13,7 @@ import {
 } from "../../components/ui.tsx";
 import { ApiError, errorMessage, post } from "../../lib/api.ts";
 import { useCan } from "../../lib/auth.ts";
+import { PhoneField } from "../../components/phone-field.tsx";
 import { CityField } from "./city-field.tsx";
 import { VillaSearch } from "./villa-search.tsx";
 import { paymentSplit, specialDiscountIssues, specialDiscountLimits } from "@villa/domain";
@@ -653,13 +654,12 @@ export function ReservationForm({
                   onChange={(e) => up({ guestName: e.target.value })}
                   required
                 />
-                <TextField
+                <PhoneField
                   label="Telefon"
-                  type="tel"
-                  placeholder="+90…"
+                  home="DE"
                   value={f.phone}
                   error={err("phone")}
-                  onChange={(e) => up({ phone: e.target.value })}
+                  onChange={(phone) => up({ phone })}
                   required
                 />
                 <TextField

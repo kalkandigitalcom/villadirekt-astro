@@ -1,3 +1,4 @@
+import { PhoneField } from "../components/phone-field.tsx";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { SearchBox } from "../components/filters.tsx";
@@ -376,13 +377,12 @@ function OwnerDialog({ owner, onClose }: { owner: OwnerRow | null; onClose: () =
             error={m.fieldErrors["lastName"]}
             onChange={(e) => setF({ ...f, lastName: e.target.value })}
           />
-          <TextField
+          <PhoneField
             label="Telefon"
-            type="tel"
-            hint="WhatsApp için ülke koduyla yazın: +90 555…"
+            home="TR"
             value={f.phone}
             error={m.fieldErrors["phone"]}
-            onChange={(e) => setF({ ...f, phone: e.target.value })}
+            onChange={(phone) => setF({ ...f, phone })}
           />
           <TextField
             label="E-posta"

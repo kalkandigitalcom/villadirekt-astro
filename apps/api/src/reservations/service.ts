@@ -413,7 +413,7 @@ export function guestFields(
 ) {
   const issues: { path: string; message: string }[] = [];
   const phone = normalizePhone(input.phone);
-  if (!phone) issues.push({ path: "phone", message: "Telefon uluslararası biçimde olmalı (+90…)" });
+  if (!phone) issues.push({ path: "phone", message: "Telefon numarası eksik ya da hatalı" });
   const phone2 = input.phone2 ? normalizePhone(input.phone2) : null;
   if (input.phone2 && !phone2) issues.push({ path: "phone2", message: "Telefon geçersiz" });
   if (input.identityNumber && !isValidIdentityOrPassport(input.identityNumber))
