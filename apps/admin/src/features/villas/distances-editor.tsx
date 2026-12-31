@@ -262,9 +262,6 @@ function Calculate({
               })}
             </ul>
             {names("not_found") ? <p>Yakında bulunamadı: {names("not_found")}.</p> : null}
-            {names("unavailable") ? (
-              <p>Harita yanıt vermedi, sonra yeniden deneyin: {names("unavailable")}.</p>
-            ) : null}
             {names("unknown") ? <p>Bunları elle yazın: {names("unknown")}.</p> : null}
             <p className="muted">
               Harita verisi{" "}

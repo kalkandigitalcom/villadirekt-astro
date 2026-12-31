@@ -455,6 +455,6 @@ export const DistanceSuggestSchema = z.strictObject({
 });
 export interface DistanceSuggestion {
   items: { placeId: string; value: number; unit: "km" | "m"; found: string | null }[];
-  /** unknown: yerin ne olduğu adından anlaşılmadı; not_found: çevrede yok; unavailable: harita yanıt vermedi. */
-  missing: { placeId: string; reason: "unknown" | "not_found" | "unavailable" }[];
+  /** unknown: yerin ne olduğu adından anlaşılmadı; not_found: çevrede yok. */
+  missing: { placeId: string; reason: "unknown" | "not_found" }[];
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   airMeters,
-  OVERPASS_URL,
+  allPlaces,
   planFor,
   roundDistance,
   ROUTING_URL,
@@ -62,60 +62,46 @@ describe("mesafe önerisi", () => {
     expect(roundDistance(111_099)).toEqual({ value: 111, unit: "km" });
   });
 
-  it("en yakını yoldan seçer; yola bağlanamayanı ve bulunmayanı söyler", async () => {
-    const http = fakeHttp({
-      [OVERPASS_URL]: () => ({
-        body: JSON.stringify({
-          elements: [
-            { lat: 36.301, lon: 29.4, tags: { shop: "supermarket", name: "Yola uzak" } },
-            { lat: 36.303, lon: 29.4, tags: { shop: "supermarket", name: "Yakın Market" } },
-            { center: { lat: 36.32, lon: 29.4 }, tags: { natural: "beach", name: "Deneme Plajı" } },
-          ],
-        }),
-      }),
-      [ROUTING_URL]: routing([36.301]),
-    });
-    const r = await suggestDistances(http, VILLA, [
-      { id: "a", title: "Market" },
-      { id: "b", title: "Plaj" },
-      { id: "c", title: "Eczane" },
-      { id: "d", title: "Kaputaş" },
-      { id: "e", title: "Havaalanı (Dalaman)" },
-    ]);
-    expect(r.items[0]).toEqual({ placeId: "a", value: 650, unit: "m", found: "Yakın Market" });
-    expect(r.items[1]).toMatchObject({ placeId: "b", value: 4.4, unit: "km" });
-    expect(r.items[2]).toMatchObject({ placeId: "e", found: "Dalaman Havalimanı" });
-    expect(r.missing).toEqual([
-      { placeId: "c", reason: "not_found" },
-      { placeId: "d", reason: "unknown" },
-    ]);
-    expect(http.calls).toHaveLength(2);
+  it("hazır yer listesi okunur ve bölgeyi kapsar", () => {
+    const all = allPlaces();
+    expect(all.length).toBeGreaterThan(10_000);
+    expect(
+      all.every((x) => x.type && x.lat > 35.9 && x.lat < 37.5 && x.lng > 27.8 && x.lng < 31.4),
+    ).toBe(true);
+    expect(all.some((x) => x.name === "Patara Plajı" && x.type === "beach")).toBe(true);
   });
 
-  it("yer araması çalışmazsa havalimanı yine hesaplanır; yol servisi yoksa hata verir", async () => {
+  it("en yakını yoldan seçer; yola bağlanamayanı ve bilinmeyeni söyler", async () => {
     const places = [
       { id: "a", title: "Market" },
-      { id: "e", title: "Havaalanı" },
+      { id: "b", title: "Plaj" },
+      { id: "c", title: "Şehir merkezi" },
+      { id: "d", title: "Kaputaş" },
+      { id: "e", title: "Havaalanı (Dalaman)" },
     ];
-    const ok = await suggestDistances(
-      fakeHttp({ [OVERPASS_URL]: () => ({ status: 504 }), [ROUTING_URL]: routing() }),
-      VILLA,
-      places,
-    );
-    expect(ok.items.map((x) => x.placeId)).toEqual(["e"]);
-    expect(ok.missing).toEqual([{ placeId: "a", reason: "unavailable" }]);
-    // Yarım kalan arama "en yakın" diye gösterilmez.
-    const half = await suggestDistances(
-      fakeHttp({
-        [OVERPASS_URL]: () => ({
-          body: JSON.stringify({ remark: "runtime error: Query timed out", elements: [] }),
-        }),
-        [ROUTING_URL]: routing(),
-      }),
-      VILLA,
-      places,
-    );
-    expect(half.missing[0]?.reason).toBe("unavailable");
+    const nearest = allPlaces()
+      .filter((x) => ["supermarket", "convenience"].includes(x.type))
+      .sort((a, b) => airMeters(VILLA, a) - airMeters(VILLA, b));
+    const http = fakeHttp({ [ROUTING_URL]: routing([nearest[0]!.lat]) });
+    const r = await suggestDistances(http, VILLA, places);
+    const second = nearest.find((x) => x.lat !== nearest[0]!.lat)!;
+    expect(r.items.map((x) => x.placeId)).toEqual(["a", "b", "c", "e"]);
+    expect(r.items[0]).toEqual({
+      placeId: "a",
+      ...roundDistance(airMeters(VILLA, second) * 2),
+      found: second.name,
+    });
+    expect(r.items[2]?.found).toBe("Kalkan merkez");
+    expect(r.items[3]?.found).toBe("Dalaman Havalimanı");
+    expect(r.missing).toEqual([{ placeId: "d", reason: "unknown" }]);
+    // Dışarıya tek istek: yol tablosu.
+    expect(http.calls).toHaveLength(1);
+  });
+
+  it("bölge dışında uydurmaz; yol servisi yoksa hata verir", async () => {
+    const places = [{ id: "a", title: "Market" }];
+    const far = await suggestDistances(fakeHttp({}), { lat: 41, lng: 29 }, places);
+    expect(far).toEqual({ items: [], missing: [{ placeId: "a", reason: "not_found" }] });
     await expect(suggestDistances(fakeHttp({}), VILLA, places)).rejects.toThrow();
   });
 });

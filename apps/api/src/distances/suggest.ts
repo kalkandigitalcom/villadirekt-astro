@@ -1,18 +1,18 @@
 import type { DistanceSuggestion } from "@villa/contracts";
 import type { HttpClient } from "../integrations/http.ts";
+import { PLACES_DATA } from "./places-data.ts";
 
 /**
  * MESAFE ÖNERİSİ: villanın iğnesinden katalogdaki yerlere YOLDAN mesafe. Hiçbir şey kaydetmez.
  *
  * 1) Yer adı ("Market", "Havaalanı (Dalaman)") bir türe çevrilir; tanınmayan ad atlanır.
- * 2) Türün adayları: sabit noktalar (havalimanı, yakın çevrenin merkezleri) ya da çevredeki en yakın kayıtlar
- *    (Overpass). Kuş uçuşu en yakın birkaç aday alınır.
+ * 2) Türün adayları: sabit noktalar (havalimanı, yakın çevrenin merkezleri) ya da hazır yer listesindeki
+ *    (places-data.ts) en yakın kayıtlar. Kuş uçuşu en yakın birkaç aday alınır.
  * 3) Yol mesafesi tek tablo sorgusuyla hesaplanır (OSRM); her yer için yoldan en yakın aday kazanır.
  *
- * Veri © OpenStreetMap katkıda bulunanlar (ODbL). Servisler ücretsizdir ve yalnız panelden, düğmeye basınca
- * çağrılır; dışarıya yalnız koordinat gider.
+ * Veri © OpenStreetMap katkıda bulunanlar (ODbL). Yol servisi ücretsizdir ve yalnız panelden, düğmeye
+ * basınca çağrılır; dışarıya yalnız koordinat gider.
  */
-export const OVERPASS_URL = "https://overpass.private.coffee/api/interpreter";
 export const ROUTING_URL = "https://routing.openstreetmap.de/routed-car/table/v1/driving/";
 
 export interface Point {
@@ -22,11 +22,6 @@ export interface Point {
 interface Spot extends Point {
   name: string | null;
 }
-type Tags = Record<string, string>;
-interface Found extends Spot {
-  tags: Tags;
-}
-
 const AIRPORTS: (Spot & { key: string })[] = [
   { key: "dalaman", name: "Dalaman Havalimanı", lat: 36.7131, lng: 28.7925 },
   { key: "antalya", name: "Antalya Havalimanı", lat: 36.8987, lng: 30.8005 },
@@ -41,39 +36,32 @@ const CENTRES: Spot[] = [
 
 interface Kind {
   words: string[];
-  /** Overpass süzgeçleri. */
-  query: string[];
-  match: (t: Tags) => boolean;
+  types: string[];
   /** Aramada bakılan en uzak nokta (metre, kuş uçuşu). */
   radius: number;
 }
-const is =
-  (key: string, ...values: string[]) =>
-  (t: Tags) =>
-    values.includes(t[key] ?? "");
-const kind = (words: string[], key: string, values: string[], radius: number): Kind => ({
+const kind = (words: string[], types: string[], radius: number): Kind => ({
   words,
-  query: [`nwr["${key}"~"^(${values.join("|")})$"]`],
-  match: is(key, ...values),
+  types,
   radius,
 });
 /** Sıra önemli: ilk uyan kazanır ("halk plajı" → plaj, "otobüs durağı" terminalden ayrı). */
 const KINDS: Kind[] = [
-  kind(["plaj", "sahil", "deniz", "kumsal", "beach"], "natural", ["beach"], 25_000),
-  kind(["bakkal"], "shop", ["convenience", "supermarket"], 10_000),
-  kind(["market"], "shop", ["supermarket", "convenience"], 10_000),
-  kind(["firin", "pastane"], "shop", ["bakery"], 10_000),
-  kind(["restoran", "restaurant", "lokanta"], "amenity", ["restaurant"], 10_000),
-  kind(["kafe", "cafe"], "amenity", ["cafe"], 10_000),
-  kind(["otogar", "terminal"], "amenity", ["bus_station"], 30_000),
-  kind(["durak", "duragi", "toplu tasima"], "highway", ["bus_stop"], 10_000),
-  kind(["hastane"], "amenity", ["hospital"], 30_000),
-  kind(["saglik ocagi", "aile sagligi"], "amenity", ["clinic", "doctors"], 20_000),
-  kind(["eczane"], "amenity", ["pharmacy"], 20_000),
-  kind(["benzin", "akaryakit"], "amenity", ["fuel"], 20_000),
-  kind(["taksi"], "amenity", ["taxi"], 15_000),
-  kind(["marina"], "leisure", ["marina"], 30_000),
-  kind(["pazar"], "amenity", ["marketplace"], 20_000),
+  kind(["plaj", "sahil", "deniz", "kumsal", "beach"], ["beach"], 25_000),
+  kind(["bakkal"], ["convenience", "supermarket"], 10_000),
+  kind(["market"], ["supermarket", "convenience"], 10_000),
+  kind(["firin", "pastane"], ["bakery"], 10_000),
+  kind(["restoran", "restaurant", "lokanta"], ["restaurant"], 10_000),
+  kind(["kafe", "cafe"], ["cafe"], 10_000),
+  kind(["otogar", "terminal"], ["bus_station"], 30_000),
+  kind(["durak", "duragi", "toplu tasima"], ["bus_stop"], 10_000),
+  kind(["hastane"], ["hospital"], 30_000),
+  kind(["saglik ocagi", "aile sagligi"], ["clinic", "doctors"], 20_000),
+  kind(["eczane"], ["pharmacy"], 20_000),
+  kind(["benzin", "akaryakit"], ["fuel"], 20_000),
+  kind(["taksi"], ["taxi"], 15_000),
+  kind(["marina"], ["marina"], 30_000),
+  kind(["pazar"], ["marketplace"], 20_000),
 ];
 
 /** "Şehir Merkezi" → "sehir merkezi" */
@@ -85,6 +73,15 @@ const plain = (s: string) =>
     .replace(/ı/g, "i")
     .replace(/\s+/g, " ")
     .trim();
+
+/** Tatil merkezleri ve haritadaki diğer ilçeler. */
+function centres(): Spot[] {
+  const own = new Set(CENTRES.map((x) => x.name));
+  const towns = allPlaces()
+    .filter((x) => (x.type === "town" || x.type === "city") && x.name)
+    .map((x) => ({ ...x, name: `${x.name} merkez` }));
+  return [...CENTRES, ...towns.filter((x) => !own.has(x.name))];
+}
 
 export type Plan =
   { type: "fixed"; spots: Spot[]; within: number } | { type: "nearby"; kind: Kind };
@@ -102,8 +99,8 @@ export function planFor(title: string): Plan | null {
   if (centre || t === "carsi") {
     const which = centre?.[1] ?? "";
     if (["", "sehir", "ilce"].includes(which))
-      return { type: "fixed", spots: CENTRES, within: 40_000 };
-    const named = CENTRES.filter((x) => plain(x.name ?? "").startsWith(which));
+      return { type: "fixed", spots: centres(), within: 40_000 };
+    const named = centres().filter((x) => plain(x.name ?? "").startsWith(which));
     return named.length ? { type: "fixed", spots: named, within: 100_000 } : null;
   }
   const words = t.replace(/\(.*?\)/g, "");
@@ -131,39 +128,15 @@ export function roundDistance(meters: number): { value: number; unit: "km" | "m"
 
 const coord = (n: number) => n.toFixed(6);
 
-async function nearby(http: HttpClient, at: Point, kinds: Kind[]): Promise<Found[]> {
-  const body = `[out:json][timeout:25];(${kinds
-    .flatMap((k) =>
-      k.query.map((q) => `${q}(around:${k.radius},${coord(at.lat)},${coord(at.lng)});`),
-    )
-    .join("")});out tags center 1500;`;
-  const res = await http(OVERPASS_URL, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-    body: new URLSearchParams({ data: body }).toString(),
-    timeoutMs: 28_000,
+type Place = Spot & { type: string };
+let places: Place[] | undefined;
+/** Hazır yer listesi; ilk kullanımda ayrıştırılır. */
+export function allPlaces(): Place[] {
+  places ??= PLACES_DATA.split("\n").map((line) => {
+    const [type = "", lat, lng, name] = line.split("\t");
+    return { type, lat: Number(lat), lng: Number(lng), name: name || null };
   });
-  if (res.status !== 200) throw new Error(`overpass_${res.status}`);
-  const json = JSON.parse(res.text()) as {
-    remark?: string;
-    elements?: {
-      lat?: number;
-      lon?: number;
-      center?: { lat: number; lon: number };
-      tags?: Tags;
-    }[];
-  };
-  // Süre dolunca yarım liste döner: en yakın diye uzaktaki gösterilmesin.
-  if (!Array.isArray(json.elements) || /error|timed out/i.test(json.remark ?? ""))
-    throw new Error("overpass_incomplete");
-  return json.elements.flatMap((e) => {
-    const lat = e.lat ?? e.center?.lat;
-    const lng = e.lon ?? e.center?.lon;
-    const tags = e.tags ?? {};
-    return lat === undefined || lng === undefined
-      ? []
-      : [{ lat, lng, tags, name: tags["name:tr"] ?? tags["name"] ?? null }];
-  });
+  return places;
 }
 
 /** Villadan noktalara yol (metre). Yola bağlanamayan nokta null. */
@@ -191,7 +164,8 @@ async function roadMeters(http: HttpClient, at: Point, to: Point[]): Promise<(nu
   });
 }
 
-const PER_PLACE = 6;
+/** Yol için sorulan aday sayısı. Uzun plaj birçok nokta olduğundan plajda daha fazla. */
+const PER_PLACE = 8;
 
 export async function suggestDistances(
   http: HttpClient,
@@ -199,28 +173,19 @@ export async function suggestDistances(
   places: { id: string; title: string }[],
 ): Promise<DistanceSuggestion> {
   const plans = places.map((p) => ({ ...p, plan: planFor(p.title) }));
-  const kinds = [
-    ...new Set(plans.flatMap((p) => (p.plan?.type === "nearby" ? [p.plan.kind] : []))),
-  ];
-  let around: Found[] = [];
-  let nearbyFailed = false;
-  if (kinds.length)
-    try {
-      around = await nearby(http, at, kinds);
-    } catch {
-      // Havalimanı ve merkez yine hesaplanır; panel eksik kalanları söyler.
-      nearbyFailed = true;
-    }
   const candidates = plans.flatMap((p) => {
     const { plan } = p;
     if (!plan) return [];
     const spots: Spot[] =
-      plan.type === "fixed" ? plan.spots : around.filter((e) => plan.kind.match(e.tags));
+      plan.type === "fixed"
+        ? plan.spots
+        : allPlaces().filter((x) => plan.kind.types.includes(x.type));
+    const within = plan.type === "fixed" ? plan.within : plan.kind.radius;
     return spots
       .map((s) => ({ id: p.id, spot: s, air: airMeters(at, s) }))
-      .filter((x) => plan.type !== "fixed" || x.air <= plan.within)
+      .filter((x) => x.air <= within)
       .sort((a, b) => a.air - b.air)
-      .slice(0, PER_PLACE);
+      .slice(0, plan.type === "nearby" && plan.kind.types.includes("beach") ? 20 : PER_PLACE);
   });
   // Aynı nokta (ör. "Deniz" ve "Plaj") bir kez sorulur.
   const key = (s: Point) => `${coord(s.lat)},${coord(s.lng)}`;
@@ -241,11 +206,7 @@ export async function suggestDistances(
     else
       missing.push({
         placeId: p.id,
-        reason: !p.plan
-          ? "unknown"
-          : nearbyFailed && p.plan.type === "nearby"
-            ? "unavailable"
-            : "not_found",
+        reason: p.plan ? "not_found" : "unknown",
       });
   }
   return { items, missing };
