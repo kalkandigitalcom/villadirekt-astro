@@ -164,6 +164,23 @@ describe("takvim ekranı", () => {
     );
   });
 
+  it("Bugün, ay şeridi ve oklar ayı değiştirir; adresteki bozuk ay sayfayı düşürmez", async () => {
+    mockApi(routes());
+    const router = renderAt(`/takvim?villaId=${VILLA}&month=2027-03`);
+    const month = () => (router.state.location.search as { month?: string }).month;
+    fireEvent.click(await screen.findByRole("button", { name: "Sonraki ay" }));
+    await waitFor(() => expect(month()).toBe("2027-04"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Aralık 2027/ }));
+    await waitFor(() => expect(month()).toBe("2027-12"));
+    fireEvent.click(await screen.findByRole("button", { name: "Bugün" }));
+    await waitFor(() => expect(month()).toBeUndefined());
+    expect(await screen.findByRole("grid")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Bugün" })).toBeNull();
+    cleanup();
+    renderAt(`/takvim?villaId=${VILLA}&month=bozuk`);
+    expect(await screen.findByRole("grid")).toBeTruthy();
+  });
+
   it("boş günlere basınca geceler forma yazılır; dolu gece araya girerse seçim baştan başlar", async () => {
     const calls = mockApi({ ...routes(), [`POST /villas/${VILLA}/blocks`]: { body: {} } });
     renderAt(`/takvim?villaId=${VILLA}&month=2027-03`);

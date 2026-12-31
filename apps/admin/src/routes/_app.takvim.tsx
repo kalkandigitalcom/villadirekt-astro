@@ -43,8 +43,9 @@ export const Route = createFileRoute("/_app/takvim")({
     villaId: z.string().optional(),
     month: z
       .string()
-      .regex(/^\d{4}-\d{2}$/)
-      .optional(),
+      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+      .optional()
+      .catch(undefined), // bozuk adres sayfayı düşürmez: bu ay açılır
   }),
   component: guarded(["availability.view"], CalendarPage),
 });
@@ -187,7 +188,11 @@ function CalendarPage() {
                   <h2>{monthName}</h2>
                   <div className="tv-nav" role="group" aria-label="Ay seçimi">
                     {month !== today.slice(0, 7) ? (
-                      <button type="button" className="is-text" onClick={() => goMonth("")}>
+                      <button
+                        type="button"
+                        className="is-text"
+                        onClick={() => goMonth(today.slice(0, 7))}
+                      >
                         Bugün
                       </button>
                     ) : null}
