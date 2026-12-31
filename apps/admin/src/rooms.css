@@ -239,14 +239,14 @@
   height: 50px;
 }
 /* Kutunun başlığı soruyu zaten soruyor; alan adı yalnız okuyucuya söylenir. */
-.rs .field > label {
+:is(.rs, .cap) .field > label {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.vd .rs .field input {
+.vd :is(.rs, .cap) .field input {
   min-height: 50px;
   border-radius: 15px;
   font: 700 1.2rem / 1 var(--font-display);
@@ -380,6 +380,91 @@
     #fff;
   box-shadow: none;
 }
+/* Temel bilgiler: kapasite, arama satırı, harita, video */
+.cap {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.cap > div {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--kd-raise);
+}
+.cap h4 {
+  margin: 0;
+  font: 650 1rem / 1.25 var(--font-body);
+}
+.cap .rm-count.is-wide {
+  gap: 7px;
+}
+.cap .rm-count.is-wide button {
+  width: 42px;
+}
+.cap p {
+  margin: 0;
+  color: var(--kd-muted);
+  font-size: 0.92rem;
+}
+.cap p button {
+  padding: 0;
+  border: 0;
+  color: var(--kd-blue-text);
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.vd .picker-all {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  font-size: 0.93rem;
+}
+.vd .picker-search {
+  flex: 1 1 220px;
+  margin: 0;
+}
+.vd .loc-map {
+  border: 0;
+  border-radius: 22px;
+}
+.vd .loc-map:is(.is-full, :fullscreen) {
+  border-radius: 0;
+}
+.vid {
+  position: relative;
+  display: block;
+  width: min(100%, 360px);
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 20px;
+  aspect-ratio: 16 / 9;
+  background: #0b1b3f;
+}
+.vid img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vid span {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  color: #fff;
+  background: rgb(11 27 63 / 0.88);
+  font-weight: 600;
+}
+
 /* Mesafeler */
 .vd .dist-calc {
   flex-wrap: nowrap;
@@ -530,6 +615,18 @@
     min-height: 44px;
     padding: 0 6px;
     font-size: 0.86rem;
+  }
+}
+@media (max-width: 1240px) {
+  .cap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cap > div {
+    grid-template-columns: minmax(0, 1fr) 190px;
+    align-items: center;
+  }
+  .cap p {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 900px) {

@@ -845,7 +845,7 @@ describe("villa detayı", () => {
     });
     renderAt(`/villalar/${ID}`);
     const form = await screen.findByRole("form", { name: "Villa bilgileri" });
-    const box = within(form).getByLabelText("Konum (Enlem, Boylam)", {
+    const box = within(form).getByLabelText("Google Haritalar'dan kopyaladığınız konum", {
       selector: "input",
     }) as HTMLInputElement;
     expect(box.value).toBe("36.264600, 29.413400");
@@ -874,6 +874,33 @@ describe("villa detayı", () => {
     expect(within(form).queryByLabelText("Turizm belgesi numarası")).toBeNull();
   });
 
+  it("kapasite: − / + ile değişir; odalar bölümüyle tutmazsa uyarır ve tek tıkla düzeltir", async () => {
+    const calls = mockApi({
+      ...base({
+        maxGuests: 6,
+        bedrooms: 3,
+        bathrooms: 1,
+        bedroomLayout: [{ double: 1, single: 0, count: 4 }],
+        bathroomLayout: [{ bath: "ensuite", count: 1 }],
+      }),
+      [`PUT /villas/${ID}`]: async () => ({ body: detail() }),
+    });
+    renderAt(`/villalar/${ID}`);
+    const form = await screen.findByRole("form", { name: "Villa bilgileri" });
+    fireEvent.click(within(form).getByRole("button", { name: "Bir kişi artır" }));
+    expect(within(form).getByText(/bölümünde 4 oda var/)).toBeTruthy();
+    expect(within(form).queryByText(/bölümünde 1 banyo var/)).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "4 yap" }));
+    expect(within(form).queryByText(/bölümünde 4 oda var/)).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
+      maxGuests: 7,
+      bedrooms: 4,
+      bathrooms: 1,
+    });
+  });
+
   it("1. adımda tek YouTube videosu: konumun altında; kaydedince tek bağlantı gider; 5. adımda video yok", async () => {
     const calls = mockApi({
       ...base({ videos: ["dQw4w9WgXcQ", "9bZkp7q19f0"] }),
@@ -885,7 +912,9 @@ describe("villa detayı", () => {
     expect(video.value).toBe("dQw4w9WgXcQ");
     expect(within(form).getByText(/2 video kayıtlı/)).toBeTruthy();
     // Konum bölümünden sonra gelir.
-    const konum = within(form).getByLabelText("Konum (Enlem, Boylam)", { selector: "input" });
+    const konum = within(form).getByLabelText("Google Haritalar'dan kopyaladığınız konum", {
+      selector: "input",
+    });
     expect(konum.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(video, { target: { value: " https://youtu.be/9bZkp7q19f0 " } });
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));

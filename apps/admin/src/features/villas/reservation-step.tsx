@@ -6,6 +6,7 @@ import { TextField } from "../../components/ui.tsx";
 import { get } from "../../lib/api.ts";
 import { useCan } from "../../lib/auth.ts";
 import "../../rooms.css";
+import { Counter } from "./counter.tsx";
 
 /** Yazılan yüzde ("12,5" / "12.5") → sayı; boş null, 0–100 dışı ya da sayı değilse undefined. */
 export function percentOf(text: string): number | null | undefined {
@@ -80,36 +81,14 @@ export function ReservationStep({
   return (
     <div className="rs-grid">
       <Part icon="calendar" title="En az kaç gece?" text="Misafirin kalabileceği en kısa süre.">
-        <div className="rm-count is-wide">
-          <button
-            type="button"
-            aria-label="Bir gece azalt"
-            disabled={!nights}
-            onClick={() =>
-              onChange({ minimumStayNights: nights && nights > 1 ? nights - 1 : null })
-            }
-          >
-            <i aria-hidden />
-          </button>
-          <TextField
-            label="Minimum gece"
-            type="number"
-            min={1}
-            placeholder="Sınır yok"
-            value={nights ?? ""}
-            error={err("minimumStayNights")}
-            onChange={(e) =>
-              onChange({ minimumStayNights: e.target.value === "" ? null : Number(e.target.value) })
-            }
-          />
-          <button
-            type="button"
-            aria-label="Bir gece artır"
-            onClick={() => onChange({ minimumStayNights: (nights ?? 0) + 1 })}
-          >
-            <Icon name="plus" size={19} />
-          </button>
-        </div>
+        <Counter
+          label="Minimum gece"
+          unit="gece"
+          value={nights}
+          placeholder="Sınır yok"
+          error={err("minimumStayNights")}
+          onChange={(n) => onChange({ minimumStayNights: n })}
+        />
         {nights && nights > 1 ? (
           <p className="rs-ex is-note">
             Daha kısa süre, yalnız iki rezervasyon arasındaki boşluğu tam doldurursa kabul edilir.

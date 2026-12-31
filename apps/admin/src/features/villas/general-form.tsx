@@ -20,7 +20,7 @@ import { formLocale } from "../inquiries.tsx";
 import { Icon } from "../../components/icon.tsx";
 import { SeoPreview } from "../content/locale-editor.tsx";
 import { Switch } from "../settings/shared.tsx";
-import { sitePath } from "@villa/domain";
+import { parseYoutubeVideoId, sitePath } from "@villa/domain";
 import { TimeField } from "../../components/time-field.tsx";
 import type { ApiIssue } from "../../lib/api.ts";
 import { useCan, useMe } from "../../lib/auth.ts";
@@ -37,6 +37,7 @@ import {
 } from "./hooks.ts";
 import { PoolsEditor } from "./pools-editor.tsx";
 import { percentOf, percentText, ReservationStep, TurnoverNote } from "./reservation-step.tsx";
+import { Counter } from "./counter.tsx";
 import { TextWriter, type VillaTextFacts } from "./text-writer.tsx";
 import type { VillaDetail } from "./types.ts";
 import { DistancesEditor, parseDistanceValue, type DistanceRow } from "./distances-editor.tsx";
@@ -61,7 +62,7 @@ export const VF_STEPS = [
   {
     id: "temel",
     label: "Temel bilgiler",
-    desc: "Gerçek isim, başlık, bölge, mülk sahibi, kapasite, açıklama, villa tipleri ve özellikler.",
+    desc: "Villanın adı, yeri, kaç kişilik olduğu ve özellikleri.",
   },
   {
     id: "icerik",
@@ -350,6 +351,10 @@ export function VillaGeneralForm({
   const err = (k: string) => fieldErrors[k];
   const intOrNull = (s: string | number | null) => (s === "" || s === null ? null : Number(s));
   const defaultLocale = locales.data?.defaultLocale ?? "tr";
+  // Kapasitedeki sayılar Odalar & Havuz bölümüyle tutmuyorsa uyarılır.
+  const roomCount = v.bedroomRows.length;
+  const bathCount = v.bathroomRows.reduce((n, b) => n + (Number(b.count) || 0), 0);
+  const videoId = parseYoutubeVideoId(v.videoUrl);
   const titleError = err(`translations.${defaultLocale}.title`) ?? err("translations");
   const descError = err(`translations.${defaultLocale}.description`);
   const idx = Math.max(
@@ -515,21 +520,19 @@ export function VillaGeneralForm({
         {step === "temel" ? (
           <>
             <section className="rfw-sec" aria-labelledby="vf-kimlik">
-              <h3 id="vf-kimlik">Kimlik</h3>
-              <p className="rfw-sec-desc">
-                Gerçek isim yalnız panelde görünür (isteğe bağlı). Başlık sitede görünen addır.
-              </p>
+              <h3 id="vf-kimlik">Ad ve sahibi</h3>
+              <p className="rfw-sec-desc">Misafir yalnız başlığı ve bölgeyi görür.</p>
               <div className="rfw-grid rfw-grid-2">
                 <TextField
                   label="Villanın gerçek ismi"
-                  hint="İsteğe bağlı; müşteriye gösterilmez."
+                  hint="Yalnız siz görürsünüz, boş kalabilir."
                   value={v.realTitle ?? ""}
                   error={err("realTitle")}
                   onChange={(e) => up({ realTitle: e.target.value })}
                 />
                 <TextField
                   label="Başlık"
-                  hint="Sitede görünen ad. İçerik ve SEO adımındaki başlıkla aynı alan."
+                  hint="Sitede görünen ad."
                   required
                   value={tr(defaultLocale)?.title ?? ""}
                   error={titleError}
@@ -568,46 +571,63 @@ export function VillaGeneralForm({
             </section>
             <section className="rfw-sec" aria-labelledby="vf-kapasite">
               <h3 id="vf-kapasite">Kapasite</h3>
-              <p className="rfw-sec-desc">Kişi, yatak odası ve banyo sayısı.</p>
-              <div className="rfw-grid rfw-grid-3">
-                <TextField
-                  label="Kapasite (kişi)"
-                  type="number"
-                  min={1}
-                  value={v.maxGuests ?? ""}
-                  error={err("maxGuests")}
-                  onChange={(e) =>
-                    up({ maxGuests: e.target.value === "" ? null : Number(e.target.value) })
-                  }
-                />
-                <TextField
-                  label="Yatak odası"
-                  type="number"
-                  min={0}
-                  value={v.bedrooms ?? ""}
-                  error={err("bedrooms")}
-                  onChange={(e) =>
-                    up({ bedrooms: e.target.value === "" ? null : Number(e.target.value) })
-                  }
-                />
-                <TextField
-                  label="Banyo"
-                  type="number"
-                  min={0}
-                  value={v.bathrooms ?? ""}
-                  error={err("bathrooms")}
-                  onChange={(e) =>
-                    up({ bathrooms: e.target.value === "" ? null : Number(e.target.value) })
-                  }
-                />
+              <p className="rfw-sec-desc">Misafir aramada bu sayılara göre villa bulur.</p>
+              <div className="cap">
+                <div>
+                  <h4>Kaç kişi kalabilir?</h4>
+                  <Counter
+                    label="Kapasite (kişi)"
+                    unit="kişi"
+                    value={v.maxGuests}
+                    error={err("maxGuests")}
+                    onChange={(n) => up({ maxGuests: n })}
+                  />
+                </div>
+                <div>
+                  <h4>Yatak odası</h4>
+                  <Counter
+                    label="Yatak odası"
+                    unit="yatak odası"
+                    min={0}
+                    value={v.bedrooms}
+                    error={err("bedrooms")}
+                    onChange={(n) => up({ bedrooms: n })}
+                  />
+                  {roomCount && roomCount !== v.bedrooms ? (
+                    <p>
+                      Odalar &amp; Havuz bölümünde {roomCount} oda var.{" "}
+                      <button type="button" onClick={() => up({ bedrooms: roomCount })}>
+                        {roomCount} yap
+                      </button>
+                    </p>
+                  ) : null}
+                </div>
+                <div>
+                  <h4>Banyo</h4>
+                  <Counter
+                    label="Banyo"
+                    unit="banyo"
+                    min={0}
+                    value={v.bathrooms}
+                    error={err("bathrooms")}
+                    onChange={(n) => up({ bathrooms: n })}
+                  />
+                  {bathCount && bathCount !== v.bathrooms ? (
+                    <p>
+                      Odalar &amp; Havuz bölümünde {bathCount} banyo var.{" "}
+                      <button type="button" onClick={() => up({ bathrooms: bathCount })}>
+                        {bathCount} yap
+                      </button>
+                    </p>
+                  ) : null}
+                </div>
               </div>
             </section>
             <section className="rfw-sec" aria-labelledby="vf-aciklama">
               <h3 id="vf-aciklama">Açıklama</h3>
               <p className="rfw-sec-desc">
-                Sitede villa sayfasında görünen tanıtım metni
-                {defaultLocale ? ` (${defaultLocale.toUpperCase()})` : ""}. Diğer dillerin
-                açıklaması İçerik adımında.
+                {formLocale(defaultLocale)} tanıtım yazısı. Diğer diller SEO &amp; Bağlantı
+                bölümünde.
               </p>
               <TextWriter
                 facts={writerFacts}
@@ -625,7 +645,7 @@ export function VillaGeneralForm({
             <section className="rfw-sec" aria-labelledby="vf-tip">
               <h3 id="vf-tip">Villa tipleri</h3>
               <p className="rfw-sec-desc">
-                Villanın sitede listelendiği tipler (birden fazla seçilebilir).
+                Villa sitede bu başlıklar altında listelenir. Birden fazla seçebilirsiniz.
               </p>
               <CatalogPicker
                 path="villa-types"
@@ -636,7 +656,7 @@ export function VillaGeneralForm({
             </section>
             <section className="rfw-sec" aria-labelledby="vf-ozellik">
               <h3 id="vf-ozellik">Özellikler</h3>
-              <p className="rfw-sec-desc">Villa sayfasında listelenen olanaklar.</p>
+              <p className="rfw-sec-desc">Villada olanları seçin, villa sayfasında gösterilir.</p>
               <CatalogPicker
                 path="features"
                 label="Özellikler"
@@ -647,8 +667,8 @@ export function VillaGeneralForm({
             <section className="rfw-sec" aria-labelledby="vf-konum">
               <h3 id="vf-konum">Konum</h3>
               <p className="rfw-sec-desc">
-                İğneyi sürükleyin ya da haritaya tıklayın. Google Haritalar&apos;dan kopyaladığınız
-                &quot;enlem, boylam&quot; değerini kutuya da yapıştırabilirsiniz.
+                Haritada villanın yerine tıklayın ya da iğneyi sürükleyin. Mesafeler buna göre
+                hesaplanır.
               </p>
               <LocationField
                 latitude={v.latitude}
@@ -659,7 +679,9 @@ export function VillaGeneralForm({
             </section>
             <section className="rfw-sec" aria-labelledby="vf-video">
               <h3 id="vf-video">Video</h3>
-              <p className="rfw-sec-desc">Villa sayfasında gösterilen YouTube videosu.</p>
+              <p className="rfw-sec-desc">
+                YouTube'daki tanıtım videosunun bağlantısı. Yoksa boş bırakın.
+              </p>
               <TextField
                 label="YouTube video bağlantısı"
                 placeholder="https://www.youtube.com/watch?v=…"
@@ -672,6 +694,19 @@ export function VillaGeneralForm({
                 }
                 onChange={(e) => up({ videoUrl: e.target.value })}
               />
+              {videoId ? (
+                <a
+                  className="vid"
+                  href={`https://www.youtube.com/watch?v=${videoId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <img src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`} alt="" />
+                  <span>
+                    Videoyu aç <Icon name="external" size={16} />
+                  </span>
+                </a>
+              ) : null}
             </section>
           </>
         ) : step === "odalar" ? (
@@ -956,12 +991,12 @@ function LocationField({
   return (
     <div className="stack">
       <TextField
-        label="Konum (Enlem, Boylam)"
+        label="Google Haritalar'dan kopyaladığınız konum"
         placeholder="36.267460, 29.400911"
         inputMode="decimal"
         value={text}
         error={bad ? "Enlem ve boylamı virgülle yazın (ör. 36.267460, 29.400911)." : error}
-        hint="Boş bırakılabilir."
+        hint="Google Haritalar'da yere sağ tıklayıp en üstteki sayılara basın, buraya yapıştırın."
         onChange={(e) => {
           setText(e.target.value);
           setBad(false);
@@ -1081,20 +1116,20 @@ function CatalogPicker({
         <span className="muted">Kayıt yok.</span>
       ) : (
         <>
-          {items.length > SEARCH_FROM ? (
-            <input
-              type="search"
-              className="picker-search"
-              aria-label={`${label} içinde ara`}
-              placeholder="Yazarak arayın"
-              value={term}
-              onChange={(e) => (e.stopPropagation(), setTerm(e.target.value))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.preventDefault(); // formu kaydetmesin
-              }}
-            />
-          ) : null}
           <div className="picker-all">
+            {items.length > SEARCH_FROM ? (
+              <input
+                type="search"
+                className="picker-search"
+                aria-label={`${label} içinde ara`}
+                placeholder="Yazarak arayın"
+                value={term}
+                onChange={(e) => (e.stopPropagation(), setTerm(e.target.value))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.preventDefault(); // formu kaydetmesin
+                }}
+              />
+            ) : null}
             <Button
               size="sm"
               disabled={visible.length === 0}
