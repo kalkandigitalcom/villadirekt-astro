@@ -168,7 +168,7 @@ describe("rezervasyon formu — adımlı düzen", () => {
       paymentPreference: "prepayment",
       paymentMethodId: null,
       prepaymentAmount: null,
-      locale: "tr",
+      locale: "de",
       overrideStayRules: false,
       specialDiscount: { owner: "0.00", company: "0.00" },
     });

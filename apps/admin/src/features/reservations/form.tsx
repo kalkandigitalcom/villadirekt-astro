@@ -151,7 +151,7 @@ export function ReservationForm({
     prePaid: initial ? amountText(initial.prepaymentPaidTryMinor) : "",
     arrPaid: initial ? amountText(initial.onArrivalPaidTryMinor) : "",
     status: (initial?.status === "confirmed" ? "confirmed" : "pending") as "pending" | "confirmed",
-    locale: initial?.locale ?? "tr",
+    locale: initial?.locale ?? (initial ? "tr" : "de"),
     overrideStayRules: false,
     /** Rezervasyona özel indirim: türü (kim karşılar) ve tutarlar (İndirim adımı). */
     discKind: discKindOf(initial),
