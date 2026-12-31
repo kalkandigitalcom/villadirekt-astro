@@ -1,0 +1,380 @@
+/* Finans ve komisyon (.fn-*) */
+.fn,
+.fn-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.fn :is(h2, h3, p, dl, dd, ul, ol) {
+  margin: 0;
+  padding: 0;
+}
+.fn :is(ul, ol) {
+  list-style: none;
+}
+.fn h2 {
+  font: 700 1.3rem / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.fn-range {
+  justify-self: start;
+}
+.fn-range button {
+  min-height: 42px;
+  padding: 0 18px;
+}
+.fn-main,
+.fn-villas {
+  --fn-com: var(--kd-accent-bg);
+  --fn-sale: color-mix(in srgb, var(--kd-blue) 55%, var(--kd-panel-solid));
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  padding: 26px;
+  border-radius: 30px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.fn-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 56px;
+}
+.fn-totals > div {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+.fn-totals dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--kd-muted);
+  font-weight: 600;
+}
+.fn-totals i {
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  background: var(--fn-sale);
+}
+.fn-totals .is-commission i {
+  background: var(--fn-com);
+}
+.fn-totals dd {
+  font: 700 clamp(1.7rem, 1.2rem + 2vw, 2.7rem) / 1.05 var(--font-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.fn-totals p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kd-muted);
+}
+.fn-totals .is-up svg {
+  color: var(--kd-ok);
+}
+.fn-totals .is-down svg {
+  color: var(--kd-danger);
+}
+.fn-none {
+  max-width: 60ch;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: var(--kd-raise);
+}
+
+:root[data-theme="light"] :is(.fn-main, .fn-villas) {
+  --fn-sale: color-mix(in srgb, var(--kd-blue) 38%, var(--kd-panel-solid));
+}
+
+/* Grafik */
+.fn-chart {
+  padding: 12px 0 28px 76px;
+}
+.fn-plot {
+  position: relative;
+  height: 230px;
+}
+.fn-grid span {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--kd-line);
+}
+.fn-grid em {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 12px);
+  color: var(--kd-muted);
+  font: 500 0.82rem / 1 var(--font-body);
+  white-space: nowrap;
+  translate: 0 -50%;
+}
+.fn-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.fn-bars li {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  border-radius: 9px;
+  outline: none;
+}
+.fn-bars .is-on {
+  background: color-mix(in srgb, var(--kd-text) 6%, transparent);
+}
+.fn-bars li:focus-visible {
+  box-shadow: 0 0 0 2px var(--kd-focus);
+}
+.fn-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 64%;
+  max-width: 34px;
+  overflow: hidden;
+  border-radius: 5px 5px 0 0;
+  background: var(--fn-sale);
+  transform-origin: bottom;
+  animation: fn-rise 0.7s var(--ease-out) both;
+}
+.fn-bar b {
+  width: 100%;
+  border-top: 2px solid var(--kd-panel-solid);
+  background: var(--fn-com);
+}
+@keyframes fn-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+.fn-bars small {
+  position: absolute;
+  top: calc(100% + 10px);
+  color: var(--kd-muted);
+  font: 500 0.82rem / 1 var(--font-body);
+  white-space: nowrap;
+}
+.fn-tip {
+  position: absolute;
+  z-index: 3;
+  top: -10px;
+  display: grid;
+  gap: 5px;
+  min-width: 190px;
+  padding: 13px 16px;
+  border-radius: 17px;
+  background: var(--kd-panel-solid);
+  box-shadow:
+    inset 0 0 0 1px var(--kd-line-strong),
+    var(--kd-shadow-pop);
+  pointer-events: none;
+}
+.fn-tip span {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--kd-muted);
+}
+.fn-tip b {
+  color: var(--kd-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Onaylı ve bekleyen */
+.fn-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.fn-counts > * {
+  --c: var(--kd-ok);
+
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 26px;
+  color: var(--kd-text);
+  background: color-mix(in srgb, var(--c) 13%, var(--kd-panel-solid));
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+.fn-counts > .is-pending {
+  --c: var(--kd-orange);
+}
+.fn-counts > a:hover {
+  background: color-mix(in srgb, var(--c) 22%, var(--kd-panel-solid));
+}
+.fn-counts > * > :nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.fn-counts strong {
+  font: 700 1.15rem / 1.25 var(--font-display);
+}
+.fn-counts small {
+  color: color-mix(in srgb, var(--kd-text) 78%, transparent);
+  font-size: 0.93rem;
+}
+.fn-counts svg {
+  flex: none;
+}
+.fn-ico {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 17px;
+  color: color-mix(in srgb, var(--c) 60%, var(--kd-text));
+  background: color-mix(in srgb, var(--c) 24%, transparent);
+}
+
+/* Villalar */
+.fn-villas ol {
+  display: grid;
+}
+.fn-villas li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 14px 0;
+}
+.fn-villas li + li {
+  border-top: 1px solid var(--kd-line);
+}
+.fn-villas :is(img, .fn-noimg) {
+  width: 92px;
+  height: 66px;
+  border-radius: 18px;
+  object-fit: cover;
+}
+.fn-noimg {
+  display: grid;
+  place-items: center;
+  color: var(--kd-muted);
+  background: var(--kd-raise);
+}
+.fn-v {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.fn-v h3 {
+  font: 700 1.08rem / 1.25 var(--font-display);
+}
+.fn-v h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.fn-v h3 a:hover {
+  color: var(--kd-blue-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fn-v p {
+  color: var(--kd-muted);
+}
+.fn-v i {
+  display: block;
+  max-width: 420px;
+  height: 7px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--kd-raise);
+}
+.fn-v i b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fn-com);
+}
+.fn-villas dl {
+  display: flex;
+  gap: 30px;
+  text-align: right;
+}
+.fn-villas dl > div {
+  min-width: 118px;
+}
+.fn-villas dt {
+  color: var(--kd-muted);
+  font-size: 0.9rem;
+}
+.fn-villas dd {
+  margin-top: 3px;
+  font: 700 1.08rem / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.fn-more {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 15px;
+  color: color-mix(in srgb, var(--kd-blue-text) 60%, var(--kd-text));
+  background: color-mix(in srgb, var(--kd-blue-text) 16%, transparent);
+  font: 600 0.92rem / 1 var(--font-body);
+  cursor: pointer;
+}
+:is(.fn-counts, .fn-v h3) a:focus-visible,
+.fn-more:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  .fn-range {
+    justify-self: stretch;
+  }
+  .fn-range button {
+    flex: 1;
+    padding: 0 6px;
+  }
+  .fn-main,
+  .fn-villas {
+    padding: 20px 16px;
+    border-radius: 24px;
+  }
+  .fn-counts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fn-chart {
+    padding-left: 60px;
+  }
+  .fn-plot {
+    height: 190px;
+  }
+  .fn-bars .is-alt {
+    display: none;
+  }
+  .fn-villas li {
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 10px 14px;
+  }
+  .fn-villas :is(img, .fn-noimg) {
+    width: 74px;
+    height: 58px;
+  }
+  .fn-villas dl {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    text-align: left;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fn-bar {
+    animation: none;
+  }
+}

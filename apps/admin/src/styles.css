@@ -1056,27 +1056,6 @@ a.kpi:focus-visible {
 }
 
 /* Finans şeridi */
-.fin-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0 0 16px;
-}
-.fin-strip > div {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--kd-raise);
-  border: 1px solid var(--kd-line);
-}
-.fin-strip dt {
-  font-size: 0.74rem;
-  color: var(--kd-muted);
-}
-.fin-strip dd {
-  margin: 4px 0 0;
-  font: 650 1rem / 1.2 var(--font-display);
-  font-variant-numeric: tabular-nums;
-}
 
 /* Grafik */
 .chart-bar {
@@ -1740,9 +1719,6 @@ a.kpi:focus-visible {
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
-  }
-  .fin-strip {
-    grid-template-columns: minmax(0, 1fr);
   }
   .dash-panel-head {
     padding: 16px 16px 0;
@@ -4325,133 +4301,9 @@ input[type="color"] {
 }
 
 /* Finans */
-.fin-filter {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px 18px;
-}
-.fin-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.fin-presets button {
-  padding: 6px 14px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--kd-line);
-  background: var(--kd-raise);
-  color: var(--kd-muted);
-  font: 600 0.8rem / 1.2 var(--font-body);
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s,
-    border-color 0.15s;
-}
-.fin-presets button:hover {
-  color: var(--kd-text);
-  border-color: var(--kd-line-strong);
-}
-.fin-presets button[aria-pressed="true"] {
-  background: var(--kd-tint-info);
-  color: var(--kd-blue-text);
-  border-color: var(--kd-blue);
-}
-.fin-presets button:focus-visible {
-  outline: 2px solid var(--kd-focus);
-  outline-offset: 2px;
-}
-.fin-form {
-  display: grid;
-  grid-template-columns: minmax(0, 380px) minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: end;
-}
-.fin-apply {
-  margin: 0;
-}
-.fin-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 16px;
-  align-items: stretch;
-}
-.fin-chart {
-  display: grid;
-  gap: 10px;
-}
-.fin-chart .chart-canvas svg {
-  overflow: visible;
-}
-.fin-xlabel {
-  font: 500 11px var(--font-body);
-  fill: var(--kd-faint);
-}
 .chart-hit {
   fill: transparent;
   cursor: pointer;
-}
-.fin-chart g.is-active .chart-hit {
-  fill: var(--kd-raise);
-}
-.fin-ring {
-  display: grid;
-  place-items: center;
-  margin-bottom: 14px;
-}
-.fin-ring .ring-center strong {
-  font: 600 1.4rem / 1 var(--font-display);
-}
-.fin-ring .ring-center span {
-  font-size: 0.74rem;
-  color: var(--kd-muted);
-}
-.fin-list {
-  margin: 0;
-  display: grid;
-  gap: 4px;
-}
-.fin-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: var(--r-sm);
-  font-size: 0.86rem;
-}
-.fin-row dt {
-  color: var(--kd-muted);
-}
-.fin-row dd {
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.fin-row.is-warn {
-  background: var(--kd-tint-warn);
-}
-.fin-row.is-warn dd {
-  color: var(--kd-warn);
-}
-.fin-row.is-danger {
-  background: var(--kd-tint-danger);
-}
-.fin-row.is-danger dd {
-  color: var(--kd-danger);
-}
-@media (max-width: 1100px) {
-  .fin-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 760px) {
-  .fin-form {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.fin-filter {
-  margin-bottom: 18px;
 }
 .fin .kpi-value {
   font-size: clamp(1.35rem, 2.1vw, 1.9rem);
@@ -6185,11 +6037,6 @@ input[type="color"] {
   .rfw-actions-btns .btn {
     flex: 1;
   }
-}
-
-.fin-range {
-  margin: 0;
-  font-size: 0.86rem;
 }
 
 /* Dövizli rezervasyon: rezervasyon anındaki döviz tutarı ve sabitlenen kur — tek satırlık sade şerit */

@@ -1,5 +1,12 @@
 import { FinanceReportQuerySchema } from "@villa/contracts";
-import { financeKpis, financeRangeStart, FINANCE_STATUSES, maskName } from "@villa/domain";
+import {
+  financeByVilla,
+  financeKpis,
+  financeRangeStart,
+  financeTimeline,
+  FINANCE_STATUSES,
+  maskName,
+} from "@villa/domain";
 import {
   contactMessages,
   jobRuns,
@@ -9,7 +16,7 @@ import {
   villaLicenseStates,
   villas,
 } from "@villa/db/schema";
-import { and, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import type { AppEnv } from "../http/context.ts";
 import { parseQuery } from "../http/validate.ts";
@@ -29,27 +36,79 @@ const has = (
   p: Parameters<AppEnv["Variables"]["auth"]["authz"]["permissions"]["has"]>[0],
 ) => c.get("auth").authz.permissions.has(p);
 
-/**
- * Finans göstergeleri (eski sistemle aynı): bekleyen + onaylı rezervasyonlar, oluşturulma tarihine göre aralık.
- * Satış ve komisyon yalnız onaylılardan (domain `financeKpis`).
- */
-async function financeSnapshot(c: Context<AppEnv>, range: "7d" | "30d" | "1y" | "all") {
-  const { db, now } = c.get("services");
-  const since = financeRangeStart(range, now());
-  const rows = await db
-    .select({
+type Range = "7d" | "30d" | "1y" | "all";
+
+/** Aralığın bekleyen + onaylı rezervasyonları (oluşturulma tarihine göre). */
+async function financeRows(c: Context<AppEnv>, since: Date | null, before?: Date) {
+  return c
+    .get("services")
+    .db.select({
       status: reservations.status,
       totalMinor: reservations.totalTryMinor,
       commissionMinor: reservations.commissionTryMinor,
+      villaId: reservations.villaId,
+      createdAt: reservations.createdAt,
     })
     .from(reservations)
     .where(
       and(
         inArray(reservations.status, [...FINANCE_STATUSES]),
         since ? gte(reservations.createdAt, since) : undefined,
+        before ? lt(reservations.createdAt, before) : undefined,
       ),
     );
+}
+
+/**
+ * Finans göstergeleri (eski sistemle aynı): bekleyen + onaylı rezervasyonlar, oluşturulma tarihine göre aralık.
+ * Satış ve komisyon yalnız onaylılardan (domain `financeKpis`).
+ */
+async function financeSnapshot(c: Context<AppEnv>, range: Range) {
+  const rows = await financeRows(c, financeRangeStart(range, c.get("services").now()));
   return { range, ...financeKpis(rows) };
+}
+
+/** Finans sayfası: göstergeler + bekleyenlerin tutarı, bir önceki eşit dönem, zaman ve villa kırılımı. */
+async function financeReport(c: Context<AppEnv>, range: Range) {
+  const { db, now } = c.get("services");
+  const at = now();
+  const since = financeRangeStart(range, at);
+  const rows = await financeRows(c, since);
+  const previous = since
+    ? financeKpis(await financeRows(c, financeRangeStart(range, since), since))
+    : null;
+  const byVilla = financeByVilla(rows);
+  const titles = byVilla.length
+    ? await db
+        .select({
+          id: villas.id,
+          title: sql<
+            string | null
+          >`coalesce(${villas.realTitle}, (SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" ORDER BY (t.locale = 'tr') DESC, t.locale LIMIT 1))`,
+        })
+        .from(villas)
+        .where(
+          inArray(
+            villas.id,
+            byVilla.map((v) => v.villaId),
+          ),
+        )
+    : [];
+  const titleOf = new Map(titles.map((t) => [t.id, t.title]));
+  return {
+    range,
+    ...financeKpis(rows),
+    pendingSalesMinor: rows
+      .filter((r) => r.status === "pending")
+      .reduce((n, r) => n + r.totalMinor, 0),
+    previous: previous && {
+      totalSalesMinor: previous.totalSalesMinor,
+      totalCommissionMinor: previous.totalCommissionMinor,
+      confirmedCount: previous.confirmedCount,
+    },
+    timeline: financeTimeline(rows, range, at),
+    villas: byVilla.map((v) => ({ ...v, title: titleOf.get(v.villaId) ?? null })),
+  };
 }
 
 export function reportsRoutes(): AdminRouter {
@@ -208,7 +267,7 @@ export function reportsRoutes(): AdminRouter {
 
   r.on("GET", "/finance", access.permission("finance.view"), async (c) => {
     const q = parseQuery(c, FinanceReportQuerySchema);
-    return c.json(await financeSnapshot(c, q.range));
+    return c.json(await financeReport(c, q.range));
   });
 
   return r;

@@ -326,6 +326,10 @@ describe.skipIf(!hasInfra)("Faz 7 API — kur kaynağı, ayarlar, ödeme, panel,
         totalCommissionMinor: number;
         confirmedCount: number;
         pendingCount: number;
+        pendingSalesMinor: number;
+        previous: { confirmedCount: number } | null;
+        timeline: { key: string; salesMinor: number }[];
+        villas: { title: string | null; salesMinor: number }[];
       };
       // aynı ortamda önceki testlerin kayıtları da sayılır: farka bakılır
       const base = await json<Kpi>(
@@ -348,14 +352,20 @@ describe.skipIf(!hasInfra)("Faz 7 API — kur kaynağı, ayarlar, ödeme, panel,
       const all = await json<Kpi>(
         await expectStatus(await finance.client.get("/reports/finance?range=all"), 200),
       );
-      expect(all).toEqual({
+      expect(all).toMatchObject({
         range: "all",
         totalSalesMinor: base.totalSalesMinor + a.totalTryMinor + b.totalTryMinor,
         totalCommissionMinor:
           base.totalCommissionMinor + a.commissionTryMinor + b.commissionTryMinor,
         confirmedCount: base.confirmedCount + 2,
         pendingCount: base.pendingCount + 1,
+        previous: null, // tüm zamanların öncesi yok
       });
+      // kırılımların toplamı göstergeyle aynı
+      for (const list of [all.timeline, all.villas])
+        expect(list.reduce((n, x) => n + x.salesMinor, 0)).toBe(all.totalSalesMinor);
+      expect(all.villas[0]?.title).toBeTruthy();
+      expect(all.pendingSalesMinor).toBeGreaterThan(base.pendingSalesMinor);
       // varsayılan aralık 30 gün; aralık oluşturulma tarihine göre: 10 gün önce oluşturulan kayıtlar 7 günlüğe girmez
       expect(
         (await json<Kpi>(await expectStatus(await finance.client.get("/reports/finance"), 200)))
@@ -373,6 +383,8 @@ describe.skipIf(!hasInfra)("Faz 7 API — kur kaynağı, ayarlar, ödeme, panel,
       );
       expect(week.totalSalesMinor).toBe(week0.totalSalesMinor - a.totalTryMinor - b.totalTryMinor);
       expect(week.confirmedCount).toBe(week0.confirmedCount - 2);
+      // 10 gün önceki iki kayıt bir önceki 7 güne düşer
+      expect(week.previous?.confirmedCount).toBe((week0.previous?.confirmedCount ?? 0) + 2);
       expect(JSON.stringify(all)).not.toContain("Ali Veli");
       expect((await rm.client.get("/reports/finance")).status).toBe(403);
       expect((await finance.client.get("/reports/finance?range=2y")).status).toBe(400);

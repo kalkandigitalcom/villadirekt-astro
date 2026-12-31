@@ -66,6 +66,21 @@ describe("finans", () => {
     totalCommissionMinor: 150_000,
     confirmedCount: 1,
     pendingCount: 2,
+    pendingSalesMinor: 700_000,
+    previous: { totalSalesMinor: 800_000, totalCommissionMinor: 0, confirmedCount: 1 },
+    timeline: [
+      { key: "2026-11-20", count: 1, salesMinor: 1_000_000, commissionMinor: 150_000 },
+      { key: "2026-11-21", count: 0, salesMinor: 0, commissionMinor: 0 },
+    ],
+    villas: [
+      {
+        villaId: "11111111-1111-4111-8111-111111111111",
+        title: "Villa Mavi",
+        count: 1,
+        salesMinor: 1_000_000,
+        commissionMinor: 150_000,
+      },
+    ],
   };
   it("yüklenirken yükleniyor durumu gösterir", async () => {
     mockApi({ "GET /me": { body: me() }, "GET /reports/finance": never });
@@ -74,17 +89,21 @@ describe("finans", () => {
     expect(screen.getAllByText("Yükleniyor…").length).toBeGreaterThan(0);
   });
 
-  it("4 gösterge (onaylı satış, komisyon, onaylı ve bekleyen adet); varsayılan aralık 30 gün", async () => {
+  it("komisyon, satış, önceki döneme göre fark, adetler, grafik ve villa kazancı; varsayılan 30 gün", async () => {
     const calls = mockApi({ "GET /me": { body: me() }, "GET /reports/finance": { body: kpis } });
     renderAt("/finans");
-    for (const t of [
-      "Onaylı satış",
-      "Onaylı komisyon",
-      "Onaylı rezervasyon",
-      "Bekleyen rezervasyon",
-    ])
+    for (const t of ["Komisyonunuz", "Toplam satış", "1 onaylı rezervasyon"])
       expect(await screen.findByText(t)).toBeTruthy();
-    expect(screen.getByText("Son 30 gün")).toBeTruthy();
+    expect(screen.getByText("önceki 30 güne göre %25 fazla")).toBeTruthy(); // komisyonda önceki 0: fark yazılmaz
+    expect(screen.getByText("Hepsi onaylanırsa ₺7.000 satış")).toBeTruthy();
+    const bar = screen.getByRole("listitem", { name: /^20 Kasım: satış ₺10\.000,00/ });
+    fireEvent.focus(bar);
+    expect(document.querySelector(".fn-tip")!.textContent).toContain("Komisyon ₺1.500");
+    const list = screen.getByRole("region", { name: "Villalara göre kazanç" });
+    expect(within(list).getByRole("link", { name: "Villa Mavi" }).getAttribute("href")).toMatch(
+      /rezervasyonlar\?.*status=confirmed/,
+    );
+    expect(screen.getByRole("heading", { name: "Son 30 gün" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "30 gün" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
@@ -95,6 +114,24 @@ describe("finans", () => {
     for (const t of ["Mülk sahibi payı", "Tahsil edilen", "İptalde kalan", "Fazla ödeme"])
       expect(screen.queryByText(new RegExp(t))).toBeNull();
     expect(screen.queryByRole("button", { name: "CSV indir" })).toBeNull();
+  });
+
+  it("kayıt yokken boş dönem açıklanır; bozuk aralık 30 güne düşer", async () => {
+    const empty = {
+      totalSalesMinor: 0,
+      totalCommissionMinor: 0,
+      confirmedCount: 0,
+      pendingCount: 0,
+    };
+    const calls = mockApi({
+      "GET /me": { body: me() },
+      "GET /reports/finance": {
+        body: { ...kpis, ...empty, pendingSalesMinor: 0, previous: null, timeline: [], villas: [] },
+      },
+    });
+    renderAt("/finans?range=bozuk");
+    expect(await screen.findByText(/Bu dönemde onaylanan rezervasyon yok/)).toBeTruthy();
+    expect(calls.some((c) => c.path === "/reports/finance?range=30d")).toBe(true);
   });
 
   it("sunucu hatasında mesaj ve tekrar dene gösterir; tekrar denemede veriyi yükler", async () => {
@@ -108,14 +145,14 @@ describe("finans", () => {
     expect(await screen.findByText("Rapor alınamadı")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Tekrar dene" }));
-    expect((await screen.findAllByText(/10\.000,00/)).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/1\.500,00/).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/10\.000/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1\.500/).length).toBeGreaterThan(0);
   });
 
   it("aralık düğmeleri (7 gün / 30 gün / 1 yıl / Tümü) API'ye gönderilir", async () => {
     const calls = mockApi({ "GET /me": { body: me() }, "GET /reports/finance": { body: kpis } });
     renderAt("/finans");
-    await screen.findByText("Onaylı satış");
+    await screen.findByText("Toplam satış");
     for (const [label, range] of [
       ["7 gün", "7d"],
       ["1 yıl", "1y"],
