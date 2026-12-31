@@ -23,6 +23,9 @@ import { useOccupancyOverlay } from "./occupancy-calendar.tsx";
 import { COUNTRIES, countryCode, TR_PROVINCES, TURKEY } from "./places.ts";
 import type { Reservation } from "./types.ts";
 import { Icon } from "../../components/icon.tsx";
+import { Counter } from "../villas/counter.tsx";
+import "../../settings.css";
+import "../../reservation-form.css";
 
 interface Snapshot {
   accommodationTryMinor: number;
@@ -71,19 +74,19 @@ const STEPS: [StepMeta, ...StepMeta[]] = [
     id: "bilgi",
     label: "Bilgi",
     title: "Rezervasyon bilgileri",
-    desc: "Konaklama ve misafir bilgilerini girin.",
+    desc: "Hangi villa, hangi tarihler ve kim kalacak?",
   },
   {
     id: "fiyat",
     label: "Fiyatlandırma",
     title: "Fiyatlandırma",
-    desc: "Tutarlar, havuz ısıtma, ödeme tercihi ve alınan tutar.",
+    desc: "Misafir ne kadar ödeyecek, şimdiye kadar ne ödedi?",
   },
   {
     id: "indirim",
     label: "İndirim",
     title: "İndirim",
-    desc: "Villa fiyat dönemi indirimi ve bu rezervasyona özel indirim.",
+    desc: "Bu rezervasyona indirim yapmak isterseniz.",
   },
 ];
 /** Sunucu alan hatası → ait olduğu adım (hata gelince o adıma geçilir, adımda işaret görünür). */
@@ -359,7 +362,7 @@ export function ReservationForm({
   const go = (id: StepId) => {
     setStep(id);
     setVisited((v) => new Set(v).add(id));
-    document.querySelector(".rfw-main")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    document.querySelector(".rfw")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   };
   const idx = STEPS.findIndex((s) => s.id === step);
   const last = idx === STEPS.length - 1;
@@ -385,13 +388,14 @@ export function ReservationForm({
       !confirmBlocked,
     indirim: visited.has("indirim") && discOk && discIssues.length === 0,
   };
-  const doneCount = STEPS.filter((s) => done[s.id] && !errorSteps.has(s.id)).length;
-
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    // Son adım dışında Enter/İleri bir sonraki adıma geçer; kayıt yalnız son adımdaki düğmeyle.
+    // Son adım dışında Enter/İleri bir sonraki adıma geçer; düzenlemede Kaydet her adımda durur.
     const next = STEPS[idx + 1];
     if (next) return go(next.id);
+    save();
+  };
+  const save = () => {
     setLocalError(null);
     const fail = (m: string, at: StepId = "fiyat") => {
       go(at);
@@ -457,6 +461,8 @@ export function ReservationForm({
   };
 
   const err = (k: string) => fieldErrors[k];
+  const maxGuests = (villas.data ?? []).find((v) => v.id === f.villaId)?.maxGuests ?? null;
+  const people = Number(f.adults || 0) + Number(f.children || 0);
   const availability = !ready
     ? null
     : quote.isPending
@@ -471,10 +477,10 @@ export function ReservationForm({
 
   /* Fiyatlandırma adımı: durum satırı (tutar alanlarının üstünde). Tutarlar ve uyarılar priceBlock ile aynı kaynaktan. */
   const priceStatus = !ready ? (
-    <p className="muted rfw-status">Villa ve tarihleri seçin; tutarlar sunucuda hesaplanır.</p>
+    <p className="muted rfw-status">Önce villa ve tarihleri seçin, tutarlar kendiliğinden gelir.</p>
   ) : useStored ? (
     <p className="muted rfw-status">
-      Kayıtlı tutarlar ve kur korunur; tarih, villa veya havuz ısıtma değişirse yeniden hesaplanır.
+      Kayıtlı tutarlar ve kur korunur. Tarih, villa ya da havuz ısıtma değişirse yeniden hesaplanır.
     </p>
   ) : quote.isPending ? (
     <p className="muted rfw-status" role="status">
@@ -513,30 +519,8 @@ export function ReservationForm({
   const extrasFee = extrasLabel ? `${extrasLabel} Ücreti` : "";
 
   return (
-    <form onSubmit={submit} className="rfw" noValidate aria-label={meta.title}>
+    <form onSubmit={submit} className="rfw rz" noValidate aria-label={meta.title}>
       <nav className="rfw-nav" aria-label="Form adımları">
-        <div className="rfw-nav-head">
-          <h2>Form adımları</h2>
-          <p>Bölümler arasında geçiş yapabilirsiniz.</p>
-        </div>
-        <div className="rfw-progress">
-          <div className="rfw-progress-row">
-            <span>Tamamlanan</span>
-            <span>
-              {doneCount}/{STEPS.length}
-            </span>
-          </div>
-          <div
-            className="rfw-bar"
-            role="progressbar"
-            aria-label="Tamamlanan adımlar"
-            aria-valuemin={0}
-            aria-valuemax={STEPS.length}
-            aria-valuenow={doneCount}
-          >
-            <span style={{ width: `${(doneCount / STEPS.length) * 100}%` }} />
-          </div>
-        </div>
         <ol className="rfw-steps">
           {STEPS.map((s, i) => {
             const isDone = done[s.id] && !errorSteps.has(s.id);
@@ -549,12 +533,9 @@ export function ReservationForm({
                   onClick={() => go(s.id)}
                 >
                   <span className="rfw-step-icon" aria-hidden>
-                    {isDone && s.id !== step ? <StepIcon id="done" /> : <StepIcon id={s.id} />}
+                    {isDone && s.id !== step ? <Icon name="check" size={18} /> : i + 1}
                   </span>
-                  <span className="rfw-step-label">
-                    <span className="rfw-step-n">{i + 1}. </span>
-                    {s.label}
-                  </span>
+                  <span className="rfw-step-label">{s.label}</span>
                   <span className="sr-only">
                     {errorSteps.has(s.id) ? " — hata var" : isDone ? " — tamamlandı" : ""}
                   </span>
@@ -592,8 +573,7 @@ export function ReservationForm({
           <>
             <section className="rfw-sec" aria-labelledby="rfw-konaklama">
               <h3 id="rfw-konaklama">Konaklama</h3>
-              <p className="rfw-sec-desc">Villa, tarih ve misafir sayısını belirleyin.</p>
-              <div className="rfw-grid rfw-konak">
+              <div className="rz-stay">
                 <VillaSearch
                   compact
                   required
@@ -604,27 +584,7 @@ export function ReservationForm({
                   error={err("villaId")}
                   onSelect={(id) => up({ villaId: id })}
                 />
-                <TextField
-                  label="Yetişkin"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={f.adults}
-                  error={err("guests")}
-                  onChange={(e) => up({ adults: e.target.value })}
-                  required
-                />
-                <TextField
-                  label="Çocuk"
-                  type="number"
-                  min={0}
-                  max={99}
-                  value={f.children}
-                  error={err("children")}
-                  onChange={(e) => up({ children: e.target.value })}
-                />
                 <DateRangeField
-                  className="rfw-span-2"
                   fromLabel="Giriş"
                   toLabel="Çıkış"
                   from={f.checkIn}
@@ -639,11 +599,44 @@ export function ReservationForm({
                   overlay={occupancy}
                 />
               </div>
+              <div className="cap rz-people">
+                <div>
+                  <h4>Yetişkin</h4>
+                  <Counter
+                    label="Yetişkin"
+                    unit="yetişkin"
+                    required
+                    max={100}
+                    value={f.adults === "" ? null : Number(f.adults)}
+                    error={err("guests")}
+                    onChange={(n) => up({ adults: n === null ? "" : String(n) })}
+                  />
+                </div>
+                <div>
+                  <h4>Çocuk</h4>
+                  <Counter
+                    label="Çocuk"
+                    unit="çocuk"
+                    min={0}
+                    max={99}
+                    required
+                    value={f.children === "" ? null : Number(f.children)}
+                    error={err("children")}
+                    onChange={(n) => up({ children: n === null ? "" : String(n) })}
+                  />
+                </div>
+              </div>
+              {maxGuests && people > maxGuests ? (
+                <p className="rfw-avail is-warning" role="status">
+                  <Icon name="alert" size={18} /> Bu villa {maxGuests} kişilik, siz {people} kişi
+                  yazdınız.
+                </p>
+              ) : null}
               {availability &&
               (availability.tone === "danger" || availability.tone === "warning") ? (
                 <p className={`rfw-avail is-${availability.tone}`} role="status">
                   {availability.tone === "warning"
-                    ? "Seçilen tarihler bir konaklama kuralına uymuyor; ayrıntı Fiyatlandırma adımında."
+                    ? "Bu tarihler villanın konaklama kuralına uymuyor. Ayrıntısı Fiyatlandırma adımında."
                     : availability.text}
                 </p>
               ) : null}
@@ -651,7 +644,7 @@ export function ReservationForm({
 
             <section className="rfw-sec" aria-labelledby="rfw-misafir">
               <h3 id="rfw-misafir">Misafir bilgileri</h3>
-              <p className="rfw-sec-desc">Rezervasyon sahibinin iletişim ve kimlik bilgileri.</p>
+              <p className="rfw-sec-desc">Rezervasyonu yapan kişi.</p>
               <div className="rfw-grid rfw-grid-2">
                 <TextField
                   label="Ad soyad"
@@ -659,23 +652,6 @@ export function ReservationForm({
                   error={err("guestName")}
                   onChange={(e) => up({ guestName: e.target.value })}
                   required
-                />
-                <TextField
-                  label="TC kimlik / pasaport"
-                  value={f.identityNumber}
-                  error={err("identityNumber")}
-                  placeholder={initial?.identityNumber ? "•••••• (kayıtlı)" : undefined}
-                  hint={initial?.identityNumber ? "Değiştirmek için yeni numara yazın." : undefined}
-                  onChange={(e) => up({ identityNumber: e.target.value })}
-                />
-              </div>
-              <div className="rfw-grid rfw-grid-2 rfw-gap-top">
-                <TextField
-                  label="E-posta"
-                  type="email"
-                  value={f.email}
-                  error={err("email")}
-                  onChange={(e) => up({ email: e.target.value })}
                 />
                 <TextField
                   label="Telefon"
@@ -686,8 +662,38 @@ export function ReservationForm({
                   onChange={(e) => up({ phone: e.target.value })}
                   required
                 />
+                <TextField
+                  label="E-posta"
+                  type="email"
+                  value={f.email}
+                  error={err("email")}
+                  onChange={(e) => up({ email: e.target.value })}
+                />
+                <Choice
+                  label="İletişim dili"
+                  value={f.locale}
+                  onChange={(locale) => up({ locale })}
+                  options={[
+                    { value: "de", label: "Almanca" },
+                    { value: "tr", label: "Türkçe" },
+                    { value: "en", label: "İngilizce" },
+                  ]}
+                />
               </div>
-              <div className="rfw-grid rfw-grid-3 rfw-gap-top">
+            </section>
+
+            <section className="rfw-sec" aria-labelledby="rfw-kimlik">
+              <h3 id="rfw-kimlik">Kimlik ve adres</h3>
+              <p className="rfw-sec-desc">Şimdi boş bırakıp sonra da doldurabilirsiniz.</p>
+              <div className="rfw-grid rfw-grid-2">
+                <TextField
+                  label="TC kimlik / pasaport"
+                  value={f.identityNumber}
+                  error={err("identityNumber")}
+                  placeholder={initial?.identityNumber ? "•••••• (kayıtlı)" : undefined}
+                  hint={initial?.identityNumber ? "Değiştirmek için yeni numara yazın." : undefined}
+                  onChange={(e) => up({ identityNumber: e.target.value })}
+                />
                 <SelectField
                   label="Ülke"
                   value={f.country}
@@ -744,36 +750,30 @@ export function ReservationForm({
                   error={err("address")}
                   onChange={(e) => up({ address: e.target.value })}
                 />
+                <div className="rfw-span-2">
+                  <TextAreaField
+                    label="Misafir listesi"
+                    rows={3}
+                    placeholder="Her satıra bir isim"
+                    hint="Villada kalacak herkes, her satıra bir isim."
+                    value={f.guestNames}
+                    error={
+                      err("guestNames") ??
+                      Object.entries(fieldErrors).find(([k]) => k.startsWith("guestNames."))?.[1]
+                    }
+                    onChange={(e) => up({ guestNames: e.target.value })}
+                  />
+                </div>
               </div>
-              <div className="rfw-grid rfw-grid-2 rfw-gap-top">
-                <TextAreaField
-                  label="Misafir listesi"
-                  rows={3}
-                  placeholder="Her satıra bir isim"
-                  hint="Konaklayacak kişiler; her satıra bir isim (isteğe bağlı)."
-                  value={f.guestNames}
-                  error={
-                    err("guestNames") ??
-                    Object.entries(fieldErrors).find(([k]) => k.startsWith("guestNames."))?.[1]
-                  }
-                  onChange={(e) => up({ guestNames: e.target.value })}
-                />
-                <SelectField
-                  label="İletişim dili"
-                  value={f.locale}
-                  onChange={(e) => up({ locale: e.target.value })}
-                  options={[
-                    { value: "tr", label: "Türkçe" },
-                    { value: "en", label: "English" },
-                    { value: "de", label: "Deutsch" },
-                  ]}
-                />
-              </div>
-              <div className="rfw-grid rfw-grid-2 rfw-gap-top">
+            </section>
+
+            <section className="rfw-sec" aria-labelledby="rfw-notlar">
+              <h3 id="rfw-notlar">Notlar</h3>
+              <div className="rfw-grid rfw-grid-2 rz-notes">
                 <TextAreaField
                   label="Not"
                   rows={3}
-                  hint="Misafirle ilgili not (misafirin talep notu da burada)."
+                  hint="Misafirin isteği ya da misafire dair not."
                   value={f.note}
                   error={err("note")}
                   onChange={(e) => up({ note: e.target.value })}
@@ -782,7 +782,7 @@ export function ReservationForm({
                   label="Bizim not"
                   rows={3}
                   maxLength={2000}
-                  hint="Yalnız yönetim panelinde görünür; misafire ve e-postalara gitmez."
+                  hint="Yalnız panelde görünür, misafire gitmez."
                   value={f.internalNote}
                   error={err("internalNote")}
                   onChange={(e) => up({ internalNote: e.target.value })}
@@ -797,29 +797,13 @@ export function ReservationForm({
             {rulesSection}
             <section className="rfw-sec" aria-labelledby="rfw-tutar">
               <h3 id="rfw-tutar">Tutar özeti</h3>
-              <p className="rfw-sec-desc">
-                Toplam tutar; sunucu kurallarıyla hesaplanır. İndirimler İndirim adımında.
-              </p>
               {priceStatus}
-              <div className="rfw-grid rfw-grid-2">
-                <MoneyField
-                  label={extrasFee ? `Toplam Tutar (${extrasFee} Dahil)` : "Toplam Tutar"}
-                  minor={finalTotal}
-                  hint={
-                    ownerD + companyD > 0
-                      ? `Özel indirim (${amountText(ownerD + companyD)} TL) düşülmüş.`
-                      : undefined
-                  }
-                  strong
-                />
-              </div>
               {shown ? <CurrencyLock v={shown} /> : null}
-              <h4 className="rfw-sub">Tutar dökümü</h4>
-              <div className="rfw-grid rfw-dokum">
+              <div className="rz-bill">
                 <MoneyField
                   label={extrasFee ? `Konaklama Tutarı (${extrasFee} Hariç)` : "Konaklama Tutarı"}
                   minor={shown?.accommodationTryMinor}
-                  hint="Dönem indirimi düşülmüş konaklama; ön ödeme bu tutardan hesaplanır."
+                  hint={shown?.discountAmountTryMinor ? "Dönem indirimi düşüldü." : undefined}
                 />
                 {/* Temizlik ve havuz ısıtma yalnız tutarları varsa; kur yukarıdaki döviz şeridinde. */}
                 {shown && shown.cleaningTryMinor > 0 ? (
@@ -830,9 +814,19 @@ export function ReservationForm({
                     <MoneyField label="Havuz Isıtma Ücreti" minor={shown.poolHeatingTryMinor} />
                   ) : null)}
                 <MoneyField
+                  label={extrasFee ? `Toplam Tutar (${extrasFee} Dahil)` : "Toplam Tutar"}
+                  minor={finalTotal}
+                  hint={
+                    ownerD + companyD > 0
+                      ? `Özel indirim (${amountText(ownerD + companyD)} TL) düşülmüş.`
+                      : undefined
+                  }
+                  strong
+                />
+                <MoneyField
                   label="Hasar depozitosu"
                   minor={shown?.depositTryMinor}
-                  hint="Bilgi amaçlı; toplama dahil değil. Hasar olmadığı takdirde iade edilir."
+                  hint="Toplama dahil değil. Hasar olmadığı takdirde iade edilir."
                 />
               </div>
             </section>
@@ -846,18 +840,12 @@ export function ReservationForm({
             ) : (
               <section className="rfw-sec" aria-labelledby="rfw-odeme">
                 <h3 id="rfw-odeme">Ödeme ve tahsilat</h3>
-                <p className="rfw-sec-desc">
-                  Yapılacak ödemeler otomatik hesaplanır; gerekirse değiştirebilirsiniz.
-                  {initial ? " Misafirden alınan tutarları “Yapılmış” alanlarına girin." : ""}
-                </p>
                 <div className="rfw-grid rfw-grid-2">
-                  <SelectField
+                  <Choice
                     label="Ödeme tercihi"
                     value={f.paymentPreference}
                     error={err("paymentPreference")}
-                    onChange={(e) =>
-                      up({ paymentPreference: e.target.value as "prepayment" | "full_payment" })
-                    }
+                    onChange={(paymentPreference) => up({ paymentPreference })}
                     options={[
                       { value: "prepayment", label: "Ön ödeme" },
                       { value: "full_payment", label: "Tamamı" },
@@ -876,134 +864,145 @@ export function ReservationForm({
                     ]}
                   />
                 </div>
-                <div className="rfw-grid rfw-grid-2 rfw-gap-top">
-                  {status0 === "confirmed" ? (
-                    <MoneyField
-                      label="Yapılacak ön ödeme"
-                      minor={initial?.prepaymentTryMinor}
-                      hint="Onaylı kayıtta sabittir."
-                    />
-                  ) : f.paymentPreference === "full_payment" ? (
-                    <MoneyField
-                      label="Yapılacak ön ödeme"
-                      minor={pay?.prepaymentTryMinor}
-                      hint="Tamamı seçildi: toplam tutar."
-                    />
-                  ) : (
-                    <div className="rfw-prepay">
-                      <MoneyInput
+                <div className="rz-pay">
+                  <div>
+                    <h4>Ön ödeme</h4>
+                    {status0 === "confirmed" ? (
+                      <MoneyField
                         label="Yapılacak ön ödeme"
-                        value={manualActive ? f.prepayAmount : amountText(pay?.prepaymentTryMinor)}
-                        placeholder="—"
-                        error={err("prepaymentAmount") ?? prepayError}
-                        hint={
-                          manualActive
-                            ? "Elle girildi."
-                            : rateBp !== null
-                              ? `Otomatik: konaklama × %${(rateBp / 100).toLocaleString("tr-TR")} (oran).`
-                              : undefined
-                        }
-                        onChange={(v) => up({ prepayLocked: true, prepayAmount: v })}
+                        minor={initial?.prepaymentTryMinor}
+                        hint="Onaylı kayıtta sabittir."
                       />
-                      {manualActive ? (
-                        <button
-                          type="button"
-                          className="rfw-fill"
-                          onClick={() => up({ prepayLocked: false, prepayAmount: "" })}
-                        >
-                          Otomatik ön ödemeyi doldur
-                        </button>
-                      ) : null}
-                    </div>
-                  )}
-                  {initial ? (
-                    <div className="rfw-prepay">
-                      <MoneyInput
-                        label="Yapılmış ön ödeme"
-                        value={f.prePaid}
-                        placeholder="0,00"
-                        disabled={!canConfirm}
-                        error={err("prepaymentPaid") ?? prePaidError}
-                        hint={canConfirm ? undefined : "Değiştirme yetkiniz yok."}
-                        onChange={(v) => up({ prePaid: v })}
+                    ) : f.paymentPreference === "full_payment" ? (
+                      <MoneyField
+                        label="Yapılacak ön ödeme"
+                        minor={pay?.prepaymentTryMinor}
+                        hint="Tamamı seçildi: toplam tutar."
                       />
-                      {canConfirm && split ? (
-                        <button
-                          type="button"
-                          className="rfw-fill"
-                          onClick={() => up({ prePaid: amountText(pay?.prepaymentTryMinor) })}
-                        >
-                          {f.paymentPreference === "full_payment"
-                            ? "Tamamını doldur"
-                            : "Yapılacak ön ödemeyi doldur"}
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <MoneyField
-                      label="Yapılacak kapıda ödeme"
-                      minor={pay?.remainingTryMinor}
-                      hint="Toplam − yapılacak ön ödeme (otomatik)."
-                    />
-                  )}
+                    ) : (
+                      <div className="rfw-prepay">
+                        <MoneyInput
+                          label="Yapılacak ön ödeme"
+                          value={
+                            manualActive ? f.prepayAmount : amountText(pay?.prepaymentTryMinor)
+                          }
+                          placeholder="—"
+                          error={err("prepaymentAmount") ?? prepayError}
+                          hint={
+                            manualActive
+                              ? "Elle girildi."
+                              : rateBp !== null
+                                ? `Konaklamanın %${(rateBp / 100).toLocaleString("tr-TR")} kadarı, otomatik.`
+                                : undefined
+                          }
+                          onChange={(v) => up({ prepayLocked: true, prepayAmount: v })}
+                        />
+                        {manualActive ? (
+                          <button
+                            type="button"
+                            className="rfw-fill"
+                            onClick={() => up({ prepayLocked: false, prepayAmount: "" })}
+                          >
+                            Otomatik ön ödemeyi doldur
+                          </button>
+                        ) : null}
+                      </div>
+                    )}
+                    {initial ? (
+                      <div className="rfw-prepay">
+                        <MoneyInput
+                          label="Yapılmış ön ödeme"
+                          value={f.prePaid}
+                          placeholder="0,00"
+                          disabled={!canConfirm}
+                          error={err("prepaymentPaid") ?? prePaidError}
+                          hint={canConfirm ? undefined : "Değiştirme yetkiniz yok."}
+                          onChange={(v) => up({ prePaid: v })}
+                        />
+                        {canConfirm && split ? (
+                          <button
+                            type="button"
+                            className="rfw-fill"
+                            onClick={() => up({ prePaid: amountText(pay?.prepaymentTryMinor) })}
+                          >
+                            {f.paymentPreference === "full_payment"
+                              ? "Tamamını doldur"
+                              : "Yapılacak ön ödemeyi doldur"}
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <h4>Kapıda ödeme</h4>
+                    <MoneyField label="Yapılacak kapıda ödeme" minor={pay?.remainingTryMinor} />
+                    {initial ? (
+                      <div className="rfw-prepay">
+                        <MoneyInput
+                          label="Yapılmış kapıda ödeme"
+                          value={f.arrPaid}
+                          placeholder="0,00"
+                          disabled={!canConfirm}
+                          error={err("onArrivalPaid") ?? arrPaidError}
+                          hint={canConfirm ? undefined : "Değiştirme yetkiniz yok."}
+                          onChange={(v) => up({ arrPaid: v })}
+                        />
+                        {canConfirm &&
+                        base &&
+                        prePaidMinor !== null &&
+                        finalTotal !== null &&
+                        finalTotal - prePaidMinor > 0 &&
+                        arrPaidMinor !== finalTotal - prePaidMinor ? (
+                          <button
+                            type="button"
+                            className="rfw-fill"
+                            onClick={() => up({ arrPaid: amountText(finalTotal - prePaidMinor) })}
+                          >
+                            Kalanı doldur
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-                {initial ? (
-                  <div className="rfw-grid rfw-grid-2 rfw-gap-top">
-                    <MoneyField
-                      label="Yapılacak kapıda ödeme"
-                      minor={pay?.remainingTryMinor}
-                      hint="Toplam − yapılacak ön ödeme (otomatik)."
-                    />
-                    <div className="rfw-prepay">
-                      <MoneyInput
-                        label="Yapılmış kapıda ödeme"
-                        value={f.arrPaid}
-                        placeholder="0,00"
-                        disabled={!canConfirm}
-                        error={err("onArrivalPaid") ?? arrPaidError}
-                        hint={canConfirm ? undefined : "Değiştirme yetkiniz yok."}
-                        onChange={(v) => up({ arrPaid: v })}
-                      />
-                      {canConfirm &&
-                      base &&
-                      prePaidMinor !== null &&
-                      finalTotal !== null &&
-                      finalTotal - prePaidMinor > 0 &&
-                      arrPaidMinor !== finalTotal - prePaidMinor ? (
-                        <button
-                          type="button"
-                          className="rfw-fill"
-                          onClick={() => up({ arrPaid: amountText(finalTotal - prePaidMinor) })}
-                        >
-                          Kalanı doldur
-                        </button>
-                      ) : null}
-                    </div>
+                {initial && paidMinor !== null && finalTotal ? (
+                  <div className="rz-paid">
+                    <span aria-hidden>
+                      <i style={{ width: `${Math.min(100, (paidMinor / finalTotal) * 100)}%` }} />
+                    </span>
+                    <p>
+                      Alınan <b>{formatMoney(paidMinor)}</b>
+                    </p>
+                    <p>
+                      {paidMinor >= finalTotal ? (
+                        "Tamamı ödendi"
+                      ) : (
+                        <>
+                          Kalan <b>{formatMoney(finalTotal - paidMinor)}</b>
+                        </>
+                      )}
+                    </p>
                   </div>
                 ) : null}
                 {initial ? (
-                  <div className="rfw-grid rfw-grid-2 rfw-gap-top rfw-paysum">
-                    {status0 === "pending" ? (
-                      <SelectField
-                        label="Durum"
-                        value={f.status}
-                        disabled={!canConfirm}
-                        error={err("status") ?? (confirmBlocked ? CONFIRM_GUARD : undefined)}
-                        hint={
-                          canConfirm
-                            ? "Onaylandı seçilip kaydedilince misafire onay e-postası gider."
-                            : "Onaylama yetkiniz yok."
-                        }
-                        onChange={(e) => up({ status: e.target.value as "pending" | "confirmed" })}
-                        options={[
-                          { value: "pending", label: "Bekliyor" },
-                          { value: "confirmed", label: "Onaylandı" },
-                        ]}
-                      />
-                    ) : (
-                      <TextField label="Durum" className="rfw-ro" readOnly value="Onaylandı" />
-                    )}
-                  </div>
+                  <Choice
+                    label="Durum"
+                    value={status0 === "pending" ? f.status : "confirmed"}
+                    disabled={!canConfirm || status0 !== "pending"}
+                    error={err("status") ?? (confirmBlocked ? CONFIRM_GUARD : undefined)}
+                    hint={
+                      status0 !== "pending"
+                        ? undefined
+                        : canConfirm
+                          ? "Onaylayıp kaydedince misafire onay e-postası gider."
+                          : "Onaylama yetkiniz yok."
+                    }
+                    onChange={(status) => up({ status })}
+                    options={[
+                      { value: "pending", label: "Bekliyor" },
+                      { value: "confirmed", label: "Onaylandı" },
+                    ]}
+                  />
                 ) : null}
               </section>
             )}
@@ -1015,12 +1014,12 @@ export function ReservationForm({
             <section className="rfw-sec" aria-labelledby="rfw-donem">
               <h3 id="rfw-donem">Villa fiyat dönemi indirimi</h3>
               <p className="rfw-sec-desc">
-                Villanın fiyat dönemlerinde tanımlıdır ve otomatik uygulanır; buradan değiştirilmez.
+                Villanın Fiyatlar bölümünde yazılı indirimdir, kendiliğinden uygulanır.
               </p>
               {!ready ? (
                 <p className="muted">Villa ve tarihleri seçince burada görünür.</p>
               ) : (
-                <div className="rfw-grid rfw-grid-2">
+                <div className="rz-bill">
                   <MoneyField
                     label="Dönem indirimi"
                     minor={base ? (base.discountAmountTryMinor ?? 0) : null}
@@ -1047,8 +1046,7 @@ export function ReservationForm({
             <section className="rfw-sec" aria-labelledby="rfw-ozel-indirim">
               <h3 id="rfw-ozel-indirim">Rezervasyona özel indirim</h3>
               <p className="rfw-sec-desc">
-                Yalnız bu rezervasyona verilen indirim. İndirimi kimin karşıladığını seçin: emlak
-                sahibi indirimi kapıda ödemeden, firma indirimi ön ödemeden düşer.
+                Emlak sahibinin indirimi kapıda ödemeden, firmanın indirimi ön ödemeden düşer.
               </p>
               {closed ? (
                 <p className="muted">
@@ -1056,21 +1054,17 @@ export function ReservationForm({
                 </p>
               ) : (
                 <>
-                  <div className="rfw-grid rfw-grid-2">
-                    <SelectField
-                      label="Özel indirim türü"
+                  <div>
+                    <Choice
+                      label="İndirimi kim karşılıyor?"
                       value={f.discKind}
-                      onChange={(e) => up({ discKind: e.target.value as DiscKind })}
+                      onChange={(discKind) => up({ discKind })}
                       options={[
                         { value: "none", label: "İndirim yok" },
                         { value: "owner", label: "Emlak sahibi" },
                         { value: "company", label: "Firma" },
-                        { value: "both", label: "Emlak sahibi ve firma" },
+                        { value: "both", label: "İkisi birlikte" },
                       ]}
-                    />
-                    <MoneyField
-                      label="Toplam özel indirim (emlak sahibi + firma)"
-                      minor={discOk ? ownerD + companyD : null}
                     />
                   </div>
                   {ownerOn || companyOn ? (
@@ -1119,11 +1113,14 @@ export function ReservationForm({
                       ) : null}
                     </div>
                   ) : null}
-                  <h4 className="rfw-sub">İndirim sonrası</h4>
-                  <div className="rfw-grid rfw-grid-3">
-                    <MoneyField label="Toplam tutar" minor={finalTotal} strong />
+                  <h4 className="rz-after">İndirim sonrası</h4>
+                  <div className="rz-bill">
+                    {ownerD + companyD > 0 ? (
+                      <MoneyField label="Toplam özel indirim" minor={ownerD + companyD} />
+                    ) : null}
                     <MoneyField label="Yapılacak ön ödeme" minor={pay?.prepaymentTryMinor} />
                     <MoneyField label="Yapılacak kapıda ödeme" minor={pay?.remainingTryMinor} />
+                    <MoneyField label="Toplam tutar" minor={finalTotal} strong />
                   </div>
                 </>
               )}
@@ -1133,51 +1130,30 @@ export function ReservationForm({
 
         <div className="rfw-actions">
           <span className={`rfw-dirty ${dirty ? "is-dirty" : ""}`} role="status">
-            {dirty ? (
-              <>
-                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
-                  <circle
-                    cx="10"
-                    cy="10"
-                    r="7.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                  />
-                  <path
-                    d="M10 6v4.5M10 13.4v.1"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                Kaydedilmemiş değişiklik
-              </>
-            ) : (
-              "Değişiklik yok"
-            )}
+            {dirty ? <>Kaydedilmemiş değişiklik</> : "Değişiklik yok"}
           </span>
           <div className="rfw-actions-btns">
             <Button disabled={idx === 0} onClick={() => go(STEPS[idx - 1]?.id ?? "bilgi")}>
               Geri
             </Button>
-            {last ? (
+            {last ? null : (
+              <Button type="submit" variant={initial ? "secondary" : "primary"}>
+                İleri
+              </Button>
+            )}
+            {last || initial ? (
               <Button
-                type="submit"
                 variant="primary"
                 busy={busy}
                 disabled={
                   Boolean(initial?.piiMasked) ||
                   !can(initial ? "reservations.update" : "reservations.create")
                 }
+                onClick={save}
               >
                 {submitLabel}
               </Button>
-            ) : (
-              <Button type="submit" variant="primary">
-                İleri
-              </Button>
-            )}
+            ) : null}
           </div>
         </div>
       </div>
@@ -1203,45 +1179,52 @@ export function ReservationForm({
   );
 }
 
-function StepIcon({ id }: { id: StepId | "done" }) {
-  const p = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.7,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
+/** Birkaç seçenekten biri, düğme düğme (açılır liste yerine). */
+function Choice<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  error,
+  hint,
+  disabled,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+  error?: string | undefined;
+  hint?: string | undefined;
+  disabled?: boolean;
+}) {
+  const id = useId();
   return (
-    <svg viewBox="0 0 20 20" width="18" height="18">
-      {id === "done" ? (
-        <>
-          <circle cx="10" cy="10" r="7.5" {...p} />
-          <path d="m6.8 10.2 2.2 2.2 4.2-4.6" {...p} />
-        </>
-      ) : id === "bilgi" ? (
-        <>
-          <rect x="3.5" y="4.5" width="13" height="12" rx="2" {...p} />
-          <path d="M3.5 8.5h13M7 3v3M13 3v3" {...p} />
-        </>
-      ) : id === "fiyat" ? (
-        <>
-          <circle cx="10" cy="10" r="7.5" {...p} />
-          <path
-            d="M12.3 7.4c-.4-.8-1.3-1.2-2.3-1.2-1.3 0-2.3.7-2.3 1.8 0 2.4 4.7 1.3 4.7 3.9 0 1.1-1.1 1.9-2.4 1.9-1.1 0-2.1-.5-2.5-1.3M10 4.8v1.4M10 13.8v1.4"
-            {...p}
-          />
-        </>
-      ) : id === "indirim" ? (
-        <>
-          <circle cx="10" cy="10" r="7.5" {...p} />
-          <path d="m7.2 12.8 5.6-5.6" {...p} />
-          <circle cx="7.6" cy="7.6" r=".9" {...p} />
-          <circle cx="12.4" cy="12.4" r=".9" {...p} />
-        </>
-      ) : (
-        <path d="M10 3.2 11.6 8.4 16.8 10 11.6 11.6 10 16.8 8.4 11.6 3.2 10 8.4 8.4Z" {...p} />
-      )}
-    </svg>
+    <div className="field rz-choice">
+      <span className="field-label" id={id}>
+        {label}
+      </span>
+      <div className="st-seg" role="group" aria-labelledby={id}>
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            data-value={o.value}
+            aria-pressed={o.value === value}
+            disabled={disabled}
+            onClick={() => onChange(o.value)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {error ? (
+        <p className="field-msg" role="alert">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="field-hint">{hint}</p>
+      ) : null}
+    </div>
   );
 }
 

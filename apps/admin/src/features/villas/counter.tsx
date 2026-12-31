@@ -8,6 +8,8 @@ export function Counter({
   unit,
   value,
   min = 1,
+  max,
+  required = false,
   placeholder,
   error,
   onChange,
@@ -17,6 +19,9 @@ export function Counter({
   unit: string;
   value: number | null;
   min?: number;
+  max?: number;
+  /** Boş kalamaz: en küçük değerde − kapanır. */
+  required?: boolean;
   placeholder?: string;
   error?: string | undefined;
   onChange: (n: number | null) => void;
@@ -26,7 +31,7 @@ export function Counter({
       <button
         type="button"
         aria-label={`Bir ${unit} azalt`}
-        disabled={value === null}
+        disabled={value === null || (required && value <= min)}
         onClick={() => onChange(value !== null && value > min ? value - 1 : null)}
       >
         <i aria-hidden />
@@ -35,7 +40,9 @@ export function Counter({
         label={label}
         type="number"
         min={min}
-        placeholder={placeholder}
+        {...(max === undefined ? {} : { max })}
+        required={required}
+        {...(placeholder ? { placeholder } : {})}
         value={value ?? ""}
         error={error}
         onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
@@ -43,6 +50,7 @@ export function Counter({
       <button
         type="button"
         aria-label={`Bir ${unit} artır`}
+        disabled={max !== undefined && value !== null && value >= max}
         onClick={() => onChange(value === null ? min : value + 1)}
       >
         <Icon name="plus" size={19} />

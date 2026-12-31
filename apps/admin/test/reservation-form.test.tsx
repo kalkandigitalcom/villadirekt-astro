@@ -53,6 +53,14 @@ const step = (name: RegExp) =>
     within(screen.getByRole("navigation", { name: "Form adımları" })).getByRole("button", { name }),
   );
 
+/** Düğmeli seçim: seçili olanın yazısı / birini seçme. */
+const chosen = (group: string) =>
+  screen.getByRole("group", { name: group }).querySelector('[aria-pressed="true"]')?.textContent;
+const choose = (group: string, option: string) =>
+  fireEvent.click(
+    within(screen.getByRole("group", { name: group })).getByRole("button", { name: option }),
+  );
+
 describe("rezervasyon formu — adımlı düzen", () => {
   it("üç adım; özet şeridi yok; adımlar arası veri korunur; gönderilen gövde değişmedi (+ misafir listesi)", async () => {
     const calls = mockApi(
@@ -72,7 +80,7 @@ describe("rezervasyon formu — adımlı düzen", () => {
       expect.stringContaining("Fiyatlandırma"),
       expect.stringContaining("İndirim"),
     ]);
-    expect(within(nav).getByText("0/3")).toBeTruthy();
+    expect(nav.querySelectorAll(".is-done").length).toBe(0);
     expect(screen.queryByRole("region", { name: "Rezervasyon özeti" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Rezervasyon bilgileri" })).toBeTruthy();
     expect(screen.getByText("Değişiklik yok")).toBeTruthy();
@@ -102,11 +110,11 @@ describe("rezervasyon formu — adımlı düzen", () => {
     fireEvent.change(screen.getByLabelText(/^Misafir listesi/), {
       target: { value: "Ayşe Yılmaz\n\n  Can Yılmaz " },
     });
-    expect(within(nav).getByText("1/3")).toBeTruthy();
+    expect(nav.querySelectorAll(".is-done").length).toBe(1);
     // İleri → Fiyatlandırma: fiyat dökümü ve ödeme alanları
     fireEvent.click(screen.getByRole("button", { name: "İleri" }));
     expect(screen.getByRole("heading", { name: "Fiyatlandırma" })).toBeTruthy();
-    expect(screen.getByLabelText(/^Ödeme tercihi/)).toBeTruthy();
+    expect(chosen("Ödeme tercihi")).toBe("Ön ödeme");
     const val = (l: RegExp) => (screen.getByLabelText(l) as HTMLInputElement).value;
     await waitFor(() => expect(val(/^Toplam Tutar(?!.*Hariç)/)).toBe("20.000,00"));
     expect(val(/^Yapılacak ön ödeme/)).toBe("6.000,00");
@@ -131,7 +139,7 @@ describe("rezervasyon formu — adımlı düzen", () => {
     // İndirim (son adım; kayıt burada): dönem indirimi + rezervasyona özel indirim
     step(/İndirim/);
     expect(screen.getByRole("heading", { name: "Rezervasyona özel indirim" })).toBeTruthy();
-    expect((screen.getByLabelText(/^Özel indirim türü/) as HTMLSelectElement).value).toBe("none");
+    expect(chosen("İndirimi kim karşılıyor?")).toBe("İndirim yok");
     // Kayıt yalnız son adımda (Fiyatlandırma)
     expect(screen.queryByRole("button", { name: "İleri" })).toBeNull();
     step(/İndirim/);
@@ -421,7 +429,7 @@ describe("rezervasyon formu — adımlı düzen", () => {
     step(/Fiyatlandırma/);
     expect(val(/^Yapılacak ön ödeme/)).toBe("5.400,00");
     expect(val(/^Yapılacak kapıda ödeme/)).toBe("14.100,50");
-    expect(screen.getByText("Otomatik: konaklama × %30 (oran).")).toBeTruthy();
+    expect(screen.getByText("Konaklamanın %30 kadarı, otomatik.")).toBeTruthy();
     // Eski iki alan ve tavsiye alanları yok
     expect(screen.queryByLabelText(/^Yapılmış/)).toBeNull();
     expect(screen.queryByLabelText(/^Tavsiye Edilen/)).toBeNull();
@@ -450,19 +458,15 @@ describe("rezervasyon formu — adımlı düzen", () => {
       target: { value: "6.250,50" },
     });
     // Tamamı: şimdi ödenecek = toplam (salt okunur), girişte 0
-    fireEvent.change(screen.getByLabelText(/^Ödeme tercihi/), {
-      target: { value: "full_payment" },
-    });
+    choose("Ödeme tercihi", "Tamamı");
     expect(val(/^Yapılacak ön ödeme/)).toBe("19.500,50");
     expect((screen.getByLabelText(/^Yapılacak ön ödeme/) as HTMLInputElement).readOnly).toBe(true);
     expect(val(/^Yapılacak kapıda ödeme/)).toBe("0,00");
     // Adımlar arası geçişte tercih ve elle tutar korunur
     step(/Bilgi/);
     step(/Fiyatlandırma/);
-    expect((screen.getByLabelText(/^Ödeme tercihi/) as HTMLSelectElement).value).toBe(
-      "full_payment",
-    );
-    fireEvent.change(screen.getByLabelText(/^Ödeme tercihi/), { target: { value: "prepayment" } });
+    expect(chosen("Ödeme tercihi")).toBe("Tamamı");
+    choose("Ödeme tercihi", "Ön ödeme");
     expect(val(/^Yapılacak ön ödeme/)).toBe("6.250,50");
     step(/Fiyatlandırma/);
     step(/İndirim/);
@@ -556,7 +560,7 @@ describe("rezervasyon formu — adımlı düzen", () => {
     fireEvent.change(screen.getByLabelText(/^Ad soyad/), { target: { value: "Ayşe Yılmaz" } });
     fireEvent.change(screen.getByLabelText(/^Telefon/), { target: { value: "+905339998877" } });
     // Bilgi adımında tek satırlık uyarı, ayrıntı ve kutucuk Fiyatlandırma'da
-    expect(await screen.findByText(/bir konaklama kuralına uymuyor/)).toBeTruthy();
+    expect(await screen.findByText(/villanın konaklama kuralına uymuyor/)).toBeTruthy();
     step(/Fiyatlandırma/);
     const sec = (await screen.findByRole("heading", { name: "Konaklama kuralları" })).closest(
       "section",
@@ -663,7 +667,7 @@ describe("rezervasyon formu — adımlı düzen", () => {
     step(/İndirim/);
     const val = (l: RegExp) => (screen.getByLabelText(l) as HTMLInputElement).value;
     expect(screen.queryByLabelText(/^Emlak sahibi indirimi/)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/^Özel indirim türü/), { target: { value: "both" } });
+    choose("İndirimi kim karşılıyor?", "İkisi birlikte");
     fireEvent.change(screen.getByLabelText(/^Emlak sahibi indirimi/), {
       target: { value: "1.000" },
     });
@@ -725,7 +729,7 @@ describe("rezervasyon formu — adımlı düzen", () => {
     await screen.findByLabelText(/^Ad soyad/);
     step(/İndirim/);
     const val = (l: RegExp) => (screen.getByLabelText(l) as HTMLInputElement).value;
-    expect((screen.getByLabelText(/^Özel indirim türü/) as HTMLSelectElement).value).toBe("both");
+    expect(chosen("İndirimi kim karşılıyor?")).toBe("İkisi birlikte");
     expect(val(/^Emlak sahibi indirimi/)).toBe("2.000,00");
     expect(val(/^Firma indirimi/)).toBe("1.000,00");
     expect(val(/^Toplam tutar$/)).toBe("47.000,00");
@@ -792,7 +796,7 @@ describe("rezervasyon formu — adımlı düzen", () => {
     expect(val(/^Yapılmış kapıda ödeme/)).toBe("0,00");
     expect(screen.queryByLabelText(/^Ödeme defteri/)).toBeNull();
     // Onay: alınan tutar 0 iken engellenir
-    fireEvent.change(screen.getByLabelText(/^Durum/), { target: { value: "confirmed" } });
+    choose("Durum", "Onaylandı");
     expect(
       screen.getAllByText(
         "Ödeme alınmadan rezervasyon onaylanamaz. Önce 'Yapılmış ön ödeme' ya da 'Yapılmış kapıda ödeme' alanını doldurun.",
@@ -834,7 +838,13 @@ describe("rezervasyon formu — adımlı düzen", () => {
     expect((screen.getByLabelText(/^Yapılmış kapıda ödeme/) as HTMLInputElement).disabled).toBe(
       true,
     );
-    expect((screen.getByLabelText(/^Durum/) as HTMLSelectElement).disabled).toBe(true);
+    expect(
+      (
+        within(screen.getByRole("group", { name: "Durum" })).getByRole("button", {
+          name: "Onaylandı",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
     expect(screen.queryByRole("button", { name: "Kalanı doldur" })).toBeNull();
   });
 
@@ -860,7 +870,7 @@ describe("rezervasyon formu — adımlı düzen", () => {
     await screen.findByLabelText(/^Ad soyad/);
     step(/Fiyatlandırma/);
     expect((screen.getByLabelText(/^Yapılacak ön ödeme/) as HTMLInputElement).readOnly).toBe(true);
-    expect((screen.getByLabelText(/^Durum/) as HTMLInputElement).value).toBe("Onaylandı");
+    expect(chosen("Durum")).toBe("Onaylandı");
     step(/İndirim/);
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
@@ -878,6 +888,27 @@ describe("rezervasyon formu — adımlı düzen", () => {
     step(/Fiyatlandırma/);
     expect(screen.getByText(/ödeme bilgileri gösterilmez/)).toBeTruthy();
     expect(screen.queryByLabelText(/^Alınan tutar/)).toBeNull();
-    expect(screen.queryByLabelText(/^Ödeme tercihi/)).toBeNull();
+    expect(screen.queryByRole("group", { name: "Ödeme tercihi" })).toBeNull();
+  });
+
+  it("düzenlemede her adımdan kaydedilir; villa kapasitesi aşılınca uyarır ama engellemez", async () => {
+    const ID = "11111111-1111-4111-8111-111111111111";
+    const calls = mockApi(
+      base({
+        [`GET /reservations/${ID}`]: {
+          body: { ...reservation({ guests: 6 }), villa: null, statusHistory: [] },
+        },
+        [`PUT /reservations/${ID}`]: { body: reservation() },
+      }),
+    );
+    renderAt(`/rezervasyonlar/${ID}/duzenle`);
+    await screen.findByLabelText(/^Ad soyad/);
+    await villasLoaded();
+    expect(screen.queryByText(/Bu villa 6 kişilik/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Bir çocuk artır" }));
+    expect(screen.getByText(/Bu villa 6 kişilik, siz 7 kişi/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ guests: 7, children: 1 });
   });
 });
