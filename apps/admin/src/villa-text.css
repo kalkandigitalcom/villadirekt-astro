@@ -114,3 +114,58 @@
 .twd-side .checkbox {
   display: flex;
 }
+
+/* Her dilin kutusu kendi renginde: uzun formda hangi dilde olunduğu bir bakışta belli olur. */
+.lang-box {
+  --lang: var(--kd-blue);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--lang) 11%, var(--kd-panel-solid));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lang) 32%, transparent);
+}
+.lang-box[data-lang="de"] {
+  --lang: var(--kd-orange);
+}
+.lang-box[data-lang="tr"] {
+  --lang: var(--kd-teal);
+}
+.lang-box[data-lang="en"] {
+  --lang: var(--kd-violet);
+}
+.lang-box > legend {
+  display: flex;
+  float: left;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  color: var(--kd-muted);
+  font-size: 0.92rem;
+}
+.lang-box > legend strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--kd-text);
+  font: 700 1.35rem / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.lang-box > legend strong::before {
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+  background: var(--lang);
+  content: "";
+}
+@media (max-width: 760px) {
+  .lang-box {
+    padding: 18px 14px;
+    border-radius: 20px;
+  }
+}

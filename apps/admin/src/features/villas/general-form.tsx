@@ -16,6 +16,7 @@ import {
   TextAreaField,
   TextField,
 } from "../../components/ui.tsx";
+import { formLocale } from "../inquiries.tsx";
 import { TimeField } from "../../components/time-field.tsx";
 import type { ApiIssue } from "../../lib/api.ts";
 import { useCan, useMe } from "../../lib/auth.ts";
@@ -874,13 +875,10 @@ export function VillaGeneralForm({
                 onSeo={putSeo}
               />
               {enabledLocales.map((locale) => (
-                <fieldset
-                  key={locale}
-                  style={{ border: "1px solid var(--border)", borderRadius: 6, padding: 12 }}
-                >
+                <fieldset key={locale} className="lang-box" data-lang={locale}>
                   <legend>
-                    <strong>{locale.toUpperCase()}</strong>
-                    {locale === locales.data?.defaultLocale ? " (varsayılan, zorunlu)" : ""}
+                    <strong>{formLocale(locale)}</strong>
+                    {locale === locales.data?.defaultLocale ? <span>Ana dil, zorunlu</span> : null}
                   </legend>
                   <div className="grid grid-2">
                     <TextField
@@ -916,7 +914,7 @@ export function VillaGeneralForm({
                     </p>
                   ) : (
                     <RichEditor
-                      label={`Açıklama (${locale.toUpperCase()})`}
+                      label={`${formLocale(locale)} açıklama`}
                       value={tr(locale)?.description ?? ""}
                       error={err(`translations.${locale}.description`)}
                       onChange={(html) => setTr(locale, { description: html })}
