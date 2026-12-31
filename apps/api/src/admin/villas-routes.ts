@@ -581,10 +581,10 @@ export function villasRoutes(): AdminRouter {
         deletedAt: villas.deletedAt,
         title: sql<
           string | null
-        >`(SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" AND t.locale = ${defaultLocale})`,
+        >`(SELECT t.title FROM villa_translations t WHERE t.villa_id = "villas"."id" ORDER BY (t.locale = 'tr') DESC, (t.locale = ${defaultLocale}) DESC LIMIT 1)`,
         regionName: sql<
           string | null
-        >`(SELECT t.name FROM region_translations t WHERE t.region_id = "villas"."region_id" AND t.locale = ${defaultLocale})`,
+        >`(SELECT t.name FROM region_translations t WHERE t.region_id = "villas"."region_id" ORDER BY (t.locale = 'tr') DESC, (t.locale = ${defaultLocale}) DESC LIMIT 1)`,
         imageCount: sql<number>`(SELECT count(*)::int FROM villa_images i WHERE i.villa_id = "villas"."id")`,
         reservationCount: sql<number>`(SELECT count(*)::int FROM reservations r WHERE r.villa_id = "villas"."id")`,
         deletedBy: sql<
@@ -599,7 +599,9 @@ export function villasRoutes(): AdminRouter {
       .orderBy(desc(villas.deletedAt), asc(villas.id));
     return c.json({
       items: rows.map(({ coverVariants, ...row }) => {
-        const thumb = coverVariants?.find((v) => v.width <= 400) ?? coverVariants?.at(-1);
+        const thumb =
+          coverVariants?.filter((v) => v.width <= 800).sort((a, b) => b.width - a.width)[0] ??
+          coverVariants?.at(-1);
         return {
           ...row,
           coverUrl: thumb ? storage.publicUrl(thumb.key) : null,

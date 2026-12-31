@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ALL, me, mockApi, renderAt } from "./harness.tsx";
 
 const FULL = [...ALL, "villas.view", "villas.delete"];
@@ -20,8 +20,6 @@ const row = (n: number, extra: Record<string, unknown> = {}) => ({
 });
 
 describe("Villa çöp kutusu", () => {
-  afterEach(() => vi.restoreAllMocks());
-
   it("geri yükle ve onaylı kalıcı silme istek gönderir; rezervasyonlu villada kalıcı silme kapalı", async () => {
     const calls = mockApi({
       "GET /me": { body: me(FULL) },
@@ -33,21 +31,27 @@ describe("Villa çöp kutusu", () => {
     });
     renderAt("/villalar/cop-kutusu");
     const card = (await screen.findByText("Silinen Villa 1")).closest("li")!;
-    expect(within(card).getByText(/Kök Yönetici tarafından silindi/)).toBeTruthy();
-    fireEvent.click(within(card).getByRole("button", { name: "Geri yükle" }));
+    expect(within(card).getByText(/önce Kök Yönetici sildi$/)).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: /geri al$/ }));
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/restore"))).toBe(true));
 
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
-    fireEvent.click(within(card).getByRole("button", { name: "Kalıcı sil" }));
+    fireEvent.click(within(card).getByRole("button", { name: /kalıcı sil$/ }));
+    const ask = await screen.findByRole("dialog", { name: "Silinen Villa 1 kalıcı silinsin mi?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Vazgeç" }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    fireEvent.click(within(card).getByRole("button", { name: "Kalıcı sil" }));
-    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+    fireEvent.click(within(card).getByRole("button", { name: /kalıcı sil$/ }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Kalıcı sil" }),
+    );
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual([
+        `/villas/${row(1).id}/permanent`,
+      ]),
+    );
 
     const locked = screen.getByText("Silinen Villa 2").closest("li")!;
     expect(within(locked).getByText(/kalıcı silinemez/)).toBeTruthy();
-    expect(
-      (within(locked).getByRole("button", { name: "Kalıcı sil" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(within(locked).queryByRole("button", { name: /kalıcı sil$/ })).toBeNull();
   });
 
   it("yalnız görme izni: düğme yok; boş kutu mesajı", async () => {
@@ -57,7 +61,7 @@ describe("Villa çöp kutusu", () => {
     });
     renderAt("/villalar/cop-kutusu");
     expect(await screen.findByText("Silinen Villa 3")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Geri yükle" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /geri al$/ })).toBeNull();
     cleanup();
     mockApi({ "GET /me": { body: me(FULL) }, "GET /villas/trash": { body: { items: [] } } });
     renderAt("/villalar/cop-kutusu");

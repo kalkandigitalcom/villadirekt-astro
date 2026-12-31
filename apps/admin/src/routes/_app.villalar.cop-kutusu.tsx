@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { Badge, Button } from "../components/ui.tsx";
+import { ConfirmDialog } from "../components/confirm.tsx";
 import { del, get, post } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
-import { formatDateTime } from "../lib/format.ts";
+import { formatDateTime, waited } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
 import { Icon } from "../components/icon.tsx";
+import "../content.css";
+import "../trash.css";
 
 /**
- * Villa çöp kutusu. Silinen villa sitede görünmez ama kayıtları durur: "Geri yükle" taslak olarak geri getirir
+ * Villa çöp kutusu. Silinen villa sitede görünmez ama kayıtları durur: "Geri al" taslak olarak geri getirir
  * (yeniden yayına almak ayrı karardır). "Kalıcı sil" villayı görselleri, fiyatları ve takvimiyle birlikte siler;
  * geri alınamaz. Rezervasyon kaydı olan villa kalıcı silinemez (muhasebe ve misafir geçmişi korunur).
  */
@@ -31,93 +34,102 @@ interface TrashRow {
   coverUrl: string | null;
 }
 
+const nameOf = (r: TrashRow) => r.realTitle ?? r.title ?? "Adsız villa";
+
 function TrashPage() {
   const can = useCan();
   const q = useQuery({
     queryKey: ["villas", "trash"],
     queryFn: () => get<{ items: TrashRow[] }>("/villas/trash"),
   });
+  const [purging, setPurging] = useState<TrashRow | null>(null);
   const inv = { invalidate: [["villas"]] };
-  const restore = useAction((id: string) => post(`/villas/${id}/restore`), {
-    success: "Villa geri yüklendi; taslak olarak Villalar listesinde.",
+  const restore = useAction((r: TrashRow) => post(`/villas/${r.id}/restore`), {
+    success: "Villa geri geldi. Villalar listesinde taslak olarak duruyor.",
     ...inv,
   });
-  const purge = useAction((id: string) => del(`/villas/${id}/permanent`), {
+  const purge = useAction((r: TrashRow) => del(`/villas/${r.id}/permanent`), {
     success: "Villa kalıcı olarak silindi.",
+    onSuccess: () => setPurging(null),
     ...inv,
   });
-  const name = (r: TrashRow) => r.realTitle ?? r.title ?? "(adsız villa)";
   return (
     <>
       <PageHeader
         title="Çöp kutusu"
-        subtitle="Silinen villalar burada durur; sitede görünmezler. Geri yükleyebilir veya kalıcı silebilirsiniz."
-        actions={
-          <Link to="/villalar" className="btn btn-secondary btn-md">
-            <Icon name="arrow-left" size={15} /> Villalar
-          </Link>
-        }
+        subtitle="Sildiğiniz villalar sitede görünmez ama burada bekler, istediğinizde geri alırsınız."
+        back={{ to: "/villalar", label: "Villalar" }}
       />
       <QueryView
         query={q}
         isEmpty={(d) => d.items.length === 0}
         empty={
           <EmptyState title="Çöp kutusu boş">
-            Bir villayı sildiğinizde burada görünür ve geri yüklenebilir.
+            Bir villayı silerseniz burada bekler, buradan geri alabilirsiniz.
           </EmptyState>
         }
       >
         {({ items }) => (
-          <ul className="trash-list">
+          <ul className="tr-list" aria-label="Silinen villalar">
             {items.map((r) => (
-              <li key={r.id} className="trash-card">
-                <div className="trash-cover" aria-hidden="true">
-                  {r.coverUrl ? <img src={r.coverUrl} alt="" loading="lazy" /> : <span>—</span>}
-                </div>
-                <div className="trash-body">
-                  <strong>{name(r)}</strong>
-                  <span className="muted">
-                    {[r.title && r.title !== r.realTitle ? r.title : null, r.regionName]
+              <li key={r.id}>
+                <span className="tr-photo" aria-hidden>
+                  {r.coverUrl ? (
+                    <img src={r.coverUrl} alt="" loading="lazy" />
+                  ) : (
+                    <Icon name="home" size={26} />
+                  )}
+                </span>
+                <div className="tr-body">
+                  <h2>{nameOf(r)}</h2>
+                  <p>
+                    {[r.regionName, r.imageCount ? `${r.imageCount} fotoğraf` : "fotoğraf yok"]
                       .filter(Boolean)
-                      .join(" · ") || "—"}
-                  </span>
-                  <span className="muted trash-meta">
-                    {formatDateTime(r.deletedAt)} tarihinde
-                    {r.deletedBy ? ` ${r.deletedBy} tarafından` : ""} silindi · {r.imageCount}{" "}
-                    görsel
-                    {r.reservationCount > 0 ? ` · ${r.reservationCount} rezervasyon` : ""}
-                  </span>
+                      .join(", ")}
+                  </p>
+                  <p className="tr-when" title={formatDateTime(r.deletedAt)}>
+                    {waited(r.deletedAt)} önce {r.deletedBy ? `${r.deletedBy} sildi` : "silindi"}
+                  </p>
                   {!r.canPurge ? (
-                    <Badge tone="info">Rezervasyon kaydı var — kalıcı silinemez</Badge>
+                    <p className="tr-keep">
+                      <Icon name="lock" size={17} />
+                      <span>
+                        {can("reservations.view") ? (
+                          <Link to="/rezervasyonlar" search={{ villaId: r.id }}>
+                            {r.reservationCount} rezervasyonu
+                          </Link>
+                        ) : (
+                          `${r.reservationCount} rezervasyonu`
+                        )}{" "}
+                        olduğu için kalıcı silinemez, burada kalabilir.
+                      </span>
+                    </p>
                   ) : null}
                 </div>
                 {can("villas.delete") ? (
-                  <div className="trash-actions">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      busy={restore.isPending && restore.variables === r.id}
-                      onClick={() => restore.mutate(r.id)}
+                  <div className="fq-actions">
+                    <button
+                      type="button"
+                      className="is-live"
+                      aria-label={`${nameOf(r)}: geri al`}
+                      disabled={restore.isPending}
+                      onClick={() => restore.mutate(r)}
                     >
-                      Geri yükle
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={!r.canPurge || purge.isPending}
-                      title={
-                        r.canPurge
-                          ? undefined
-                          : "Rezervasyon kaydı olan villa kalıcı silinemez; çöp kutusunda kalabilir."
-                      }
-                      onClick={() =>
-                        confirm(
-                          `"${name(r)}" kalıcı olarak silinsin mi?\n\nGörselleri, fiyatları, takvimi ve tüm bilgileri silinir. Bu işlem GERİ ALINAMAZ.`,
-                        ) && purge.mutate(r.id)
-                      }
-                    >
-                      Kalıcı sil
-                    </Button>
+                      <Icon name="check" size={17} />
+                      {restore.isPending && restore.variables?.id === r.id
+                        ? "Geri alınıyor…"
+                        : "Geri al"}
+                    </button>
+                    {r.canPurge ? (
+                      <button
+                        type="button"
+                        className="is-del"
+                        aria-label={`${nameOf(r)}: kalıcı sil`}
+                        onClick={() => setPurging(r)}
+                      >
+                        <Icon name="trash" size={17} /> Kalıcı sil
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </li>
@@ -125,6 +137,22 @@ function TrashPage() {
           </ul>
         )}
       </QueryView>
+      {purging ? (
+        <ConfirmDialog
+          title={`${nameOf(purging)} kalıcı silinsin mi?`}
+          action="Kalıcı sil"
+          danger
+          busy={purge.isPending}
+          onConfirm={() => purge.mutate(purging)}
+          onClose={() => setPurging(null)}
+        >
+          <p>
+            Fotoğrafları, fiyatları, yazıları ve takvimi de silinir.{" "}
+            <strong>Bu işlem geri alınamaz.</strong>
+          </p>
+          <p>Emin değilseniz vazgeçin, villa çöp kutusunda durmaya devam eder.</p>
+        </ConfirmDialog>
+      ) : null}
     </>
   );
 }
