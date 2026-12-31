@@ -1,0 +1,170 @@
+/* Takvim kapatma listesi */
+.tk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.tk-tools {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
+  gap: 14px;
+  align-items: end;
+}
+.tk-tools > .status-tabs {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 0;
+}
+.tk-tools .st-seg button {
+  min-height: 40px;
+}
+.tk-sort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--kd-blue-text);
+  background: color-mix(in srgb, var(--kd-blue) 14%, transparent);
+  font: 600 0.94rem / 1 var(--font-body);
+  cursor: pointer;
+}
+.tk-sort:hover {
+  background: color-mix(in srgb, var(--kd-blue) 26%, transparent);
+}
+:is(.tk-sort, .tk-tools .st-seg button, .tk-list .fq-actions > *):focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.tk-list {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.tk-list > li {
+  --tk: var(--kd-cal-owner);
+
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 0.9fr) auto;
+  gap: 20px;
+  align-items: center;
+  padding: 13px 18px 13px 13px;
+  border-radius: 26px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.tk-list > .is-external {
+  --tk: var(--kd-cal-external);
+}
+.tk-list img,
+.tk-nophoto {
+  width: 112px;
+  height: 84px;
+  border-radius: 17px;
+  object-fit: cover;
+}
+.tk-nophoto {
+  display: grid;
+  place-items: center;
+  color: var(--kd-muted);
+  background: var(--kd-raise);
+}
+.tk-list h2 {
+  margin: 0 0 8px;
+  font: 700 1.16rem / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.tk-list p {
+  margin: 0;
+}
+.tk-kind {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--tk) 45%, var(--kd-text));
+  background: color-mix(in srgb, var(--tk) 20%, transparent);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.tk-dates strong {
+  display: block;
+  margin-bottom: 3px;
+  font: 700 1.12rem / 1.3 var(--font-display);
+  letter-spacing: -0.015em;
+}
+.tk-dates p,
+.tk-note small {
+  color: var(--kd-muted);
+}
+.tk-dates .is-now {
+  color: var(--kd-danger);
+  font-weight: 650;
+}
+.tk-note p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.tk-note small {
+  font-size: 0.9rem;
+}
+.tk-list .fq-actions {
+  padding: 0;
+}
+.tk-list .fq-actions > * {
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tk-list .fq-actions a:hover {
+  background: color-mix(in srgb, var(--act) 30%, transparent);
+}
+@media (max-width: 1240px) {
+  .tk-list > li {
+    grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px 20px;
+  }
+  .tk-list > li > :is(img, .tk-nophoto) {
+    grid-row: 1 / 3;
+    align-self: start;
+  }
+  .tk-list .fq-actions {
+    grid-column: auto;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 760px) {
+  .tk-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tk-tools > .status-tabs {
+    justify-self: stretch;
+  }
+  .tk-tools .st-seg button {
+    flex: 1;
+    padding: 0 6px;
+  }
+  .tk-list > li {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 14px;
+    padding: 13px;
+  }
+  .tk-list > li > :is(img, .tk-nophoto) {
+    grid-row: auto;
+    width: 88px;
+    height: 72px;
+  }
+  .tk-list > li > :is(.tk-dates, .tk-note, .fq-actions) {
+    grid-column: 1 / -1;
+  }
+  .tk-note:empty {
+    display: none;
+  }
+}

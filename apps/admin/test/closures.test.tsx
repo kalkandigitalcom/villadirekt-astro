@@ -53,7 +53,7 @@ const PERMS = [...ALL, "availability.delete", "availability.update"];
 afterEach(cleanup);
 
 describe("takvim kapatma listesi", () => {
-  it("listeler, yaklaşan varsayılan; Yeniden aç doğrudan DELETE gönderir", async () => {
+  it("listeler, yaklaşan varsayılan; Yeniden aç onayla gönderir", async () => {
     const calls = mockApi({
       "GET /me": { body: me(PERMS) },
       ...routes(),
@@ -62,11 +62,11 @@ describe("takvim kapatma listesi", () => {
     });
     renderAt("/takvim-kapatma");
     expect(await screen.findByRole("heading", { name: "Takvim Kapatma Listesi" })).toBeTruthy();
-    const table = await screen.findByRole("table");
-    expect(within(table).getByText("Sahip kullanımı")).toBeTruthy();
-    expect(within(table).getByText("Ali Veli")).toBeTruthy();
+    const list = await screen.findByRole("list", { name: "Kapalı tarihler" });
+    expect(within(list).getByText("Sahip kullanımı")).toBeTruthy();
+    expect(within(list).getByText("Ali Veli, 20.11.2026")).toBeTruthy();
     await waitFor(() =>
-      expect(within(table).getAllByText("Villa Mavi", { selector: ".cell-villa" })).toHaveLength(2),
+      expect(within(list).getAllByRole("heading", { name: "Villa Mavi" })).toHaveLength(2),
     );
     expect(
       calls.some((c) => c.path.startsWith("/calendar/blocks?") && c.path.includes("when=upcoming")),
@@ -78,26 +78,34 @@ describe("takvim kapatma listesi", () => {
         .getAttribute("aria-current"),
     ).toBe("page");
     expect(
-      within(table)
-        .getAllByRole("link", { name: /^Takvimde gör/ })[0]!
+      within(list)
+        .getAllByRole("link", { name: /^Takvim/ })[0]!
         .getAttribute("href"),
     ).toBe(`/takvim?villaId=${V}&month=2027-07`);
-    // Yeniden aç: onay penceresi yok, doğrudan DELETE gönderir.
-    // Renkli kaynak etiketleri: elle / iCal.
-    const [ownerRow, icalRow] = within(table).getAllByRole("row").slice(1);
-    expect(within(ownerRow!).getByText("Elle kapatıldı").className).toContain("sw-owner");
-    expect(within(icalRow!).getByText("iCal ile kapatıldı").className).toContain("sw-external");
-    expect(within(icalRow!).getByText("Airbnb")).toBeTruthy();
-    expect(within(icalRow!).getByText("Airbnb (Not available)")).toBeTruthy();
-    // iCal satırında Yeniden aç olayı pasifleştirir.
-    fireEvent.click(within(icalRow!).getByRole("button", { name: /^Yeniden aç/ }));
+    // Kaynak ve kanalın İngilizce notu anlaşılır yazılır.
+    const [ownerRow, icalRow] = within(list).getAllByRole("listitem");
+    expect(within(ownerRow!).getByText("Elle kapatıldı")).toBeTruthy();
+    expect(within(ownerRow!).getByText("10 – 13 Temmuz 2027")).toBeTruthy();
+    expect(within(icalRow!).getByText("Airbnb takvimi")).toBeTruthy();
+    expect(within(icalRow!).getByText("Kanalda kapatılmış")).toBeTruthy();
+    // iCal: çift rezervasyon uyarısı; onaylanınca olayı pasifleştirir.
+    const reopen = async (row: HTMLElement) => {
+      fireEvent.click(within(row).getByRole("button", { name: /^Yeniden aç/ }));
+      return screen.findByRole("dialog", { name: "Tarihler yeniden açılsın mı?" });
+    };
+    let dlg = await reopen(icalRow!);
+    expect(within(dlg).getByText(/iki\s+misafir gelebilir/)).toBeTruthy();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.click(within(dlg).getByRole("button", { name: "Yeniden aç" }));
     await waitFor(() =>
       expect(
         calls.some((c) => c.method === "POST" && c.path === "/calendar/events/e2/deactivate"),
       ).toBe(true),
     );
-    fireEvent.click(within(ownerRow!).getByRole("button", { name: /^Yeniden aç/ }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    dlg = await reopen(ownerRow!);
+    expect(within(dlg).queryByText(/iki\s+misafir gelebilir/)).toBeNull();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Yeniden aç" }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "DELETE" && c.path === "/calendar/blocks/b1")).toBe(
         true,
@@ -105,61 +113,31 @@ describe("takvim kapatma listesi", () => {
     );
   });
 
-  it("Kaynak filtresi kind parametresini gönderir", async () => {
+  it("süzgeçler: dönem, kaynak, sıralama ve villa araması sorguya yansır", async () => {
     const calls = mockApi({ "GET /me": { body: me(PERMS) }, ...routes() });
     renderAt("/takvim-kapatma");
-    await screen.findByRole("table");
-    fireEvent.change(screen.getByLabelText("Kaynak"), { target: { value: "external" } });
-    await waitFor(() =>
-      expect(
-        calls.some(
-          (c) => c.path.startsWith("/calendar/blocks?") && c.path.includes("kind=external"),
-        ),
-      ).toBe(true),
-    );
-  });
-
-  it("filtreler: dönem, sıralama, sayfa boyutu ve villa araması sorguya yansır", async () => {
-    const calls = mockApi({ "GET /me": { body: me(PERMS) }, ...routes() });
-    renderAt("/takvim-kapatma");
-    await screen.findByRole("table");
-    const list = () =>
-      calls.filter((c) => c.path.startsWith("/calendar/blocks?") && !c.path.includes("limit=1&"));
-    // Varsayılan: yaklaşan ve süren, en son kapatılan üstte, 50 / sayfa.
-    await waitFor(() =>
-      expect(
-        list().some(
-          (c) =>
-            c.path.includes("when=upcoming") &&
-            c.path.includes("sort=created") &&
-            c.path.includes("limit=50"),
-        ),
-      ).toBe(true),
-    );
-    fireEvent.change(screen.getByLabelText("Dönem"), { target: { value: "past" } });
-    fireEvent.change(screen.getByLabelText("Sıralama"), { target: { value: "date" } });
-    fireEvent.change(screen.getByLabelText("Sayfa başına"), { target: { value: "100" } });
-    await waitFor(() =>
-      expect(
-        list().some(
-          (c) =>
-            c.path.includes("when=past") &&
-            c.path.includes("sort=date") &&
-            c.path.includes("limit=100"),
-        ),
-      ).toBe(true),
-    );
-    // Villa adıyla arama.
+    await screen.findByRole("list", { name: "Kapalı tarihler" });
+    const asked = (...parts: string[]) =>
+      waitFor(() =>
+        expect(
+          calls.some(
+            (c) =>
+              c.path.startsWith("/calendar/blocks?") &&
+              c.path.includes("limit=50") &&
+              parts.every((x) => c.path.includes(x)),
+          ),
+        ).toBe(true),
+      );
+    // Varsayılan: yaklaşan ve süren, en son kapatılan üstte.
+    await asked("when=upcoming", "sort=created");
+    fireEvent.click(screen.getByRole("tab", { name: /^Geçmiş/ }));
+    fireEvent.click(screen.getByRole("button", { name: "iCal ile gelen" }));
+    fireEvent.click(screen.getByRole("button", { name: "En son kapatılan üstte" }));
+    await asked("when=past", "kind=external", "sort=date");
     const villa = screen.getByRole("combobox", { name: "Villa" });
     fireEvent.change(villa, { target: { value: "mav" } });
     fireEvent.click(await screen.findByRole("option", { name: /Villa Mavi/ }));
-    await waitFor(() => expect(list().some((c) => c.path.includes(`villaId=${V}`))).toBe(true));
-    // Temizle: tüm filtreler varsayılana döner.
-    fireEvent.click(screen.getByRole("button", { name: "Filtreleri temizle" }));
-    await waitFor(() =>
-      expect((screen.getByLabelText("Dönem") as HTMLSelectElement).value).toBe("upcoming"),
-    );
-    expect(screen.queryByRole("button", { name: "Filtreleri temizle" })).toBeNull();
+    await asked(`villaId=${V}`);
   });
 
   it("silme/güncelleme izni yoksa Yeniden aç düğmesi görünmez", async () => {
@@ -170,7 +148,7 @@ describe("takvim kapatma listesi", () => {
       ...routes(),
     });
     renderAt("/takvim-kapatma");
-    const table = await screen.findByRole("table");
-    expect(within(table).queryByRole("button", { name: /^Yeniden aç/ })).toBeNull();
+    const list = await screen.findByRole("list", { name: "Kapalı tarihler" });
+    expect(within(list).queryByRole("button", { name: /^Yeniden aç/ })).toBeNull();
   });
 });

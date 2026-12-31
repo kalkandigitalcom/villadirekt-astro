@@ -6847,22 +6847,6 @@ input[type="color"] {
   white-space: normal;
 }
 
-/* Takvim kapatma listesi filtreleri: tek satır (dar ekranda alta kayar). */
-.closure-filters {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.5fr) repeat(4, minmax(150px, 1fr));
-  gap: 12px;
-  align-items: end;
-}
-@media (max-width: 1100px) {
-  .closure-filters {
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  }
-}
-.closure-filters .field {
-  margin: 0;
-}
-.closure-reset,
 .filter-reset {
   align-self: flex-start;
   margin-top: 8px;

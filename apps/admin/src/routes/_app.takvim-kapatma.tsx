@@ -1,18 +1,22 @@
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { z } from "zod";
 import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx";
-import { StayDates } from "../components/filters.tsx";
+import { StatusTabs } from "../components/filters.tsx";
+import { Icon } from "../components/icon.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Button, Pagination, SelectField } from "../components/ui.tsx";
+import { Button, Modal, Pagination } from "../components/ui.tsx";
 import { useVillaOptions, villaLabel } from "../features/reservations/hooks.ts";
 import { VillaSearch } from "../features/reservations/villa-search.tsx";
 import { del, get, post, qs } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
-import { formatDate } from "../lib/format.ts";
+import { rangeTr } from "../lib/dates.ts";
+import { formatDate, todayIso } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import "../content.css";
+import "../settings.css";
+import "../closures.css";
 
 /**
  * TAKVİM KAPATMA LİSTESİ — tüm villalarda kapalı dönemler: Uygunluk Takviminde elle kapatılanlar (sahip
@@ -23,7 +27,6 @@ const Search = z.object({
   when: z.enum(["upcoming", "past", "all"]).optional(),
   kind: z.enum(["owner", "external"]).optional(),
   sort: z.enum(["created", "date"]).optional(),
-  size: z.union([z.literal(25), z.literal(50), z.literal(100)]).optional(),
   villaId: z.string().optional(),
   offset: z.number().int().min(0).optional(),
 });
@@ -54,27 +57,32 @@ interface Closure {
   summary: string | null;
 }
 
-const KIND_LABEL = { owner: "Elle kapatıldı", external: "iCal ile kapatıldı" } as const;
-const KIND_OPTIONS = [
-  { value: "", label: "Tüm kaynaklar" },
-  { value: "owner", label: "Elle kapatma" },
-  { value: "external", label: "iCal" },
-];
 const WHEN = [
   { value: "upcoming", label: "Yaklaşan ve süren" },
   { value: "past", label: "Geçmiş" },
-  { value: "all", label: "Tüm tarihler" },
+  { value: "all", label: "Hepsi" },
 ] as const;
-const SORT_OPTIONS = [
-  { value: "created", label: "En son kapatılan üstte" },
-  { value: "date", label: "Tarihe göre" },
-];
-const SIZES = [25, 50, 100] as const;
-const DEFAULT_SIZE = 50;
+const KINDS = [
+  { value: undefined, label: "Hepsi" },
+  { value: "owner", label: "Elle kapatılan" },
+  { value: "external", label: "iCal ile gelen" },
+] as const;
+const PAGE = 50;
 
-/** Kaynak etiketi: takvimdeki renklerle aynı (elle = sahip rengi, iCal = harici rengi). */
-function KindPill({ kind }: { kind: Closure["kind"] }) {
-  return <span className={`kind-pill kind-tag sw-${kind}`}>{KIND_LABEL[kind]}</span>;
+const DAY = 86_400_000;
+/** Kapatmanın bugüne göre yeri. */
+function moment(b: Closure, today: string): { text: string; now: boolean } {
+  if (b.checkOut <= today) return { text: "Bitti", now: false };
+  const until = Math.round((Date.parse(b.firstNight) - Date.parse(today)) / DAY);
+  if (until <= 0) return { text: "Şu an kapalı", now: true };
+  return { text: until === 1 ? "Yarın başlıyor" : `${until} gün sonra`, now: false };
+}
+/** Kanalların İngilizce olay adları anlaşılır yazılır; tanınmayan ad olduğu gibi kalır. */
+function channelNote(summary: string | null): string | null {
+  if (!summary) return null;
+  if (/not available|blocked|unavailable|closed/i.test(summary)) return "Kanalda kapatılmış";
+  if (/reserved|booked|reservation/i.test(summary)) return "Kanalda rezervasyon var";
+  return summary;
 }
 
 function ClosuresPage() {
@@ -84,14 +92,13 @@ function ClosuresPage() {
   const villas = useVillaOptions();
   const when = s.when ?? "upcoming";
   const sort = s.sort ?? "created";
-  const size = s.size ?? DEFAULT_SIZE;
   const set = (patch: Partial<SearchParams>) =>
     void navigate({ search: (prev) => ({ ...prev, ...patch, offset: patch.offset ?? 0 }) });
   const q = useQuery({
     queryKey: ["calendar", "closures", s],
     queryFn: () =>
       get<{ items: Closure[]; total: number }>(
-        `/calendar/blocks${qs({ when, kind: s.kind, sort, villaId: s.villaId, offset: s.offset, limit: size })}`,
+        `/calendar/blocks${qs({ when, kind: s.kind, sort, villaId: s.villaId, offset: s.offset, limit: PAGE })}`,
       ),
     placeholderData: keepPreviousData,
   });
@@ -110,31 +117,28 @@ function ClosuresPage() {
     const m = new Map((villas.data ?? []).map((v) => [v.id, villaLabel(v)]));
     return (id: string) => m.get(id) ?? "—";
   }, [villas.data]);
-  const openCalendar = (b: Closure) =>
-    void navigate({
-      to: "/takvim",
-      search: { villaId: b.villaId, month: b.firstNight.slice(0, 7) },
-    });
-
-  const filtered = Boolean(s.villaId || s.when || s.kind || s.sort || s.size);
+  const [opening, setOpening] = useState<Closure | null>(null);
+  const today = todayIso();
+  const filtered = Boolean(s.villaId || s.kind);
   return (
     <RequirePermission perms={["availability.view"]}>
       <PageHeader
         title="Takvim Kapatma Listesi"
-        subtitle={
-          q.data
-            ? `${q.data.total.toLocaleString("tr-TR")} kapatılmış dönem`
-            : "Uygunluk takviminden kapatılan tarihler"
-        }
+        subtitle="Rezervasyona kapattığınız tarihler ve Airbnb, Booking gibi kanallardan gelenler."
         actions={
-          <Link to="/takvim" search={{}} className="btn btn-secondary btn-md">
-            Uygunluk Takvimi
+          <Link to="/takvim" search={{}} className="btn btn-primary btn-md">
+            Takvimden tarih kapat
           </Link>
         }
       />
-
-      <div className="list-toolbar" role="search">
-        <div className="closure-filters">
+      <div className="tk">
+        <div className="tk-tools" role="search">
+          <StatusTabs<(typeof WHEN)[number]["value"]>
+            label="Dönem"
+            value={when}
+            onChange={(v) => set({ when: v === "upcoming" ? undefined : v })}
+            options={WHEN.map((w, i) => ({ ...w, count: counts[i]?.data?.total }))}
+          />
           <VillaSearch
             villas={villas.data ?? []}
             loading={villas.isPending}
@@ -144,204 +148,185 @@ function ClosuresPage() {
             emptyLabel="Tüm villalar"
             compact
           />
-          <SelectField
-            label="Dönem"
-            value={when}
-            onChange={(e) =>
-              set({
-                when:
-                  e.target.value === "upcoming"
-                    ? undefined
-                    : (e.target.value as SearchParams["when"]),
-              })
-            }
-            options={WHEN.map((w, i) => {
-              const n = counts[i]?.data?.total;
-              return { value: w.value, label: n === undefined ? w.label : `${w.label} (${n})` };
-            })}
-          />
-          <SelectField
-            label="Kaynak"
-            value={s.kind ?? ""}
-            onChange={(e) => set({ kind: (e.target.value || undefined) as SearchParams["kind"] })}
-            options={KIND_OPTIONS}
-          />
-          <SelectField
-            label="Sıralama"
-            value={sort}
-            onChange={(e) => set({ sort: e.target.value === "created" ? undefined : "date" })}
-            options={SORT_OPTIONS}
-          />
-          <SelectField
-            label="Sayfa başına"
-            value={String(size)}
-            onChange={(e) => {
-              const n = Number(e.target.value) as (typeof SIZES)[number];
-              set({ size: n === DEFAULT_SIZE ? undefined : n });
-            }}
-            options={SIZES.map((n) => ({ value: String(n), label: `${n} / sayfa` }))}
-          />
-        </div>
-        {filtered ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="closure-reset"
-            onClick={() => void navigate({ search: {} })}
+          <div className="st-seg" role="group" aria-label="Kaynak">
+            {KINDS.map((k) => (
+              <button
+                key={k.label}
+                type="button"
+                aria-pressed={s.kind === k.value}
+                onClick={() => set({ kind: k.value })}
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="tk-sort"
+            onClick={() => set({ sort: sort === "created" ? "date" : undefined })}
           >
-            Filtreleri temizle
-          </Button>
-        ) : null}
-      </div>
+            <Icon name="swap" size={17} />
+            {sort === "created" ? "En son kapatılan üstte" : "Yakın tarih üstte"}
+          </button>
+        </div>
 
-      <QueryView
-        query={q}
-        isEmpty={(d) => d.items.length === 0}
-        empty={
-          <EmptyState title="Kapatılmış tarih yok">
-            {when === "past"
-              ? "Bu filtrede geçmiş kapatma bulunmuyor."
-              : "Uygunluk Takvimi'nden tarih kapattığınızda veya iCal ile kapalı gün geldiğinde burada listelenir."}
-          </EmptyState>
-        }
-      >
-        {(d) => (
-          <div className={q.isPlaceholderData ? "is-refreshing" : undefined}>
-            <DataTable
-              rows={d.items}
-              rowKey={(b) => b.id}
-              caption="Takvim kapatma listesi. Satıra tıklayınca villanın takvimi o ayda açılır."
-              onRowClick={openCalendar}
-              columns={[
-                {
-                  key: "photo",
-                  header: "Görsel",
-                  hideOnMobile: true,
-                  render: (b) => (
-                    <span className="cell-thumb" aria-hidden>
+        <QueryView
+          query={q}
+          isEmpty={(d) => d.items.length === 0}
+          empty={
+            <EmptyState title={when === "past" ? "Geçmiş kapatma yok" : "Kapalı tarih yok"}>
+              {filtered ? (
+                <button
+                  type="button"
+                  className="tk-sort"
+                  onClick={() => set({ villaId: undefined, kind: undefined })}
+                >
+                  Bütün villaları göster
+                </button>
+              ) : (
+                "Takvimden tarih kapattığınızda burada görünür."
+              )}
+            </EmptyState>
+          }
+        >
+          {(d) => (
+            <div className={q.isPlaceholderData ? "is-refreshing" : undefined}>
+              <ul className="tk-list" aria-label="Kapalı tarihler">
+                {d.items.map((b) => {
+                  const m = moment(b, today);
+                  const name = villaName(b.villaId);
+                  const ical = b.kind === "external";
+                  const note = ical ? channelNote(b.summary) : b.note;
+                  return (
+                    <li key={b.id} className={`is-${b.kind}`}>
                       {b.villaCoverUrl ? (
                         <img src={b.villaCoverUrl} alt="" loading="lazy" />
                       ) : (
-                        (villaName(b.villaId).trim()[0] ?? "?").toLocaleUpperCase("tr")
-                      )}
-                    </span>
-                  ),
-                },
-                {
-                  key: "villa",
-                  header: "Villa",
-                  render: (b) => <span className="cell-villa">{villaName(b.villaId)}</span>,
-                },
-                {
-                  key: "dates",
-                  header: "Kapalı tarihler",
-                  render: (b) => (
-                    <StayDates checkIn={b.firstNight} checkOut={b.checkOut} nights={b.nights} />
-                  ),
-                },
-                {
-                  key: "kind",
-                  header: "Kaynak",
-                  render: (b) => <KindPill kind={b.kind} />,
-                },
-                {
-                  key: "note",
-                  header: "Not",
-                  render: (b) => {
-                    const text = b.kind === "external" ? b.summary : b.note;
-                    return text ? (
-                      <span className="cell-note">{text}</span>
-                    ) : (
-                      <span aria-hidden>—</span>
-                    );
-                  },
-                },
-                {
-                  key: "by",
-                  header: "Kapatan",
-                  hideOnMobile: true,
-                  render: (b) =>
-                    b.kind === "external" ? (
-                      <span className="cell-sub">
-                        {b.sourceName ?? "iCal"}
-                        <small>iCal takvimi</small>
-                      </span>
-                    ) : (
-                      <span className="cell-sub">
-                        {b.createdByName ?? "—"}
-                        <small>{formatDate(b.createdAt.slice(0, 10))}</small>
-                      </span>
-                    ),
-                },
-                {
-                  key: "actions",
-                  header: "İşlem",
-                  align: "right",
-                  render: (b) => (
-                    <span className="cell-actions">
-                      {can(
-                        b.kind === "external" ? "availability.update" : "availability.delete",
-                      ) ? (
-                        <ReopenButton block={b} villa={villaName(b.villaId)} />
-                      ) : null}
-                      <Link
-                        to="/takvim"
-                        search={{ villaId: b.villaId, month: b.firstNight.slice(0, 7) }}
-                        className="btn btn-ghost btn-sm"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        Takvimde gör
-                        <span className="sr-only">
-                          : {villaName(b.villaId)}, {formatDate(b.firstNight)}
+                        <span className="tk-nophoto" aria-hidden>
+                          <Icon name="home" size={24} />
                         </span>
-                      </Link>
-                    </span>
-                  ),
-                },
-              ]}
-            />
-            <Pagination
-              offset={s.offset ?? 0}
-              limit={size}
-              total={d.total}
-              onChange={(offset) => set({ offset })}
-            />
-          </div>
-        )}
-      </QueryView>
+                      )}
+                      <div className="tk-villa">
+                        <h2>{name}</h2>
+                        <p>
+                          <span className="tk-kind">
+                            {ical ? `${b.sourceName ?? "iCal"} takvimi` : "Elle kapatıldı"}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="tk-dates">
+                        <strong>{rangeTr(b.firstNight, b.checkOut)}</strong>
+                        <p>
+                          {b.nights} gece,{" "}
+                          <span className={m.now ? "is-now" : ""}>
+                            {m.text.toLocaleLowerCase("tr")}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="tk-note">
+                        {note ? <p>{note}</p> : null}
+                        {ical ? null : (
+                          <small>
+                            {[b.createdByName, formatDate(b.createdAt.slice(0, 10))]
+                              .filter(Boolean)
+                              .join(", ")}
+                          </small>
+                        )}
+                      </div>
+                      <div className="fq-actions">
+                        <Link
+                          to="/takvim"
+                          search={{ villaId: b.villaId, month: b.firstNight.slice(0, 7) }}
+                        >
+                          <Icon name="calendar" size={17} /> Takvim
+                          <span className="sr-only">
+                            : {name}, {formatDate(b.firstNight)}
+                          </span>
+                        </Link>
+                        {b.checkOut > today &&
+                        can(ical ? "availability.update" : "availability.delete") ? (
+                          <button type="button" className="is-live" onClick={() => setOpening(b)}>
+                            <Icon name="check" size={17} /> Yeniden aç
+                            <span className="sr-only">
+                              : {name}, {formatDate(b.firstNight)}
+                            </span>
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <Pagination
+                offset={s.offset ?? 0}
+                limit={PAGE}
+                total={d.total}
+                onChange={(offset) => set({ offset })}
+              />
+            </div>
+          )}
+        </QueryView>
+      </div>
+      {opening ? (
+        <ReopenDialog
+          block={opening}
+          villa={villaName(opening.villaId)}
+          onClose={() => setOpening(null)}
+        />
+      ) : null}
     </RequirePermission>
   );
 }
 
 /**
- * Kapatmayı doğrudan kaldırır; tarihler hemen rezervasyona açılır (takvime gitmeden).
+ * Kapatmayı kaldırır; tarihler hemen rezervasyona açılır (takvime gitmeden).
  * Elle kapatma silinir; iCal kaydı ise elle pasifleştirilir (sonraki senkron bu kararı ezmez).
  */
-function ReopenButton({ block, villa }: { block: Closure; villa: string }) {
+function ReopenDialog({
+  block,
+  villa,
+  onClose,
+}: {
+  block: Closure;
+  villa: string;
+  onClose: () => void;
+}) {
+  const range = rangeTr(block.firstNight, block.checkOut);
+  const channel = block.sourceName ?? "diğer site";
   const m = useAction(
     () =>
       block.kind === "external" && block.externalEventId
         ? post(`/calendar/events/${block.externalEventId}/deactivate`)
         : del(`/calendar/blocks/${block.id}`),
     {
-      success: `${villa}: ${formatDate(block.firstNight)} – ${formatDate(block.checkOut)} yeniden açıldı.`,
+      success: `${villa}: ${range} yeniden açıldı.`,
       invalidate: [["calendar"], ["dashboard"]],
+      onSuccess: onClose,
     },
   );
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      busy={m.isPending}
-      onClick={(e) => {
-        e.stopPropagation();
-        m.mutate(undefined);
-      }}
+    <Modal
+      open
+      title="Tarihler yeniden açılsın mı?"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button variant="primary" busy={m.isPending} onClick={() => m.mutate(undefined)}>
+            Yeniden aç
+          </Button>
+        </>
+      }
     >
-      Yeniden aç
-      <span className="sr-only">
-        : {villa}, {formatDate(block.firstNight)}
-      </span>
-    </Button>
+      <p>
+        <strong>{villa}</strong>, {range}. Misafirler bu tarihlere hemen rezervasyon yapabilir.
+      </p>
+      {block.kind === "external" ? (
+        <div className="alert alert-warning">
+          Bu tarihler {channel} takviminde dolu ya da kapalı. Orada rezervasyon varsa aynı tarihe
+          iki misafir gelebilir, önce {channel} hesabına bakın.
+        </div>
+      ) : null}
+    </Modal>
   );
 }
