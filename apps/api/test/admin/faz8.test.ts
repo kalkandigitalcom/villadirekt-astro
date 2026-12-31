@@ -401,6 +401,38 @@ describe.skipIf(!hasInfra)("Faz 8 — içerik, medya, menü, public site API'si"
       expect((await pub("/blog/tr?category=kalkan-rehberi")).status).toBe(404);
       const again = await json<{ category: unknown }>(await pub("/blog/tr/posts/kalkanda-plajlar"));
       expect(again.category).toBeNull();
+
+      // Listeden tek dokunuşla yayın ve sıra (editör yayınlayamaz; eksik liste reddedilir)
+      const live = `/blog/categories/${cat.id}/publish`;
+      expect((await editor.client.post(live, { isActive: true })).status).toBe(403);
+      await expectStatus(await root.client.post(live, { isActive: true }), 200);
+      expect((await pub("/blog/tr?category=kalkan-rehberi")).status).toBe(200);
+      const second = await json<{ id: string }>(
+        await expectStatus(
+          await root.client.post("/blog/categories", {
+            isActive: false,
+            translations: [{ locale: "tr", name: "Sıra Deneme" }],
+          }),
+          201,
+        ),
+      );
+      const rows = async () =>
+        (
+          await json<{ items: { id: string; locales: string[]; postCount: number }[] }>(
+            await root.client.get("/blog/categories"),
+          )
+        ).items;
+      const ids = [second.id, ...(await rows()).map((x) => x.id).filter((x) => x !== second.id)];
+      await expectStatus(await editor.client.put("/blog/categories/order", { ids }), 200);
+      const sorted = await rows();
+      expect(sorted.map((x) => x.id)).toEqual(ids);
+      expect(sorted[0]).toMatchObject({ locales: ["tr"], postCount: 0 });
+      expect((await root.client.put("/blog/categories/order", { ids: [second.id] })).status).toBe(
+        409,
+      );
+      expect((await viewer.client.put("/blog/categories/order", { ids })).status).toBe(403);
+      await expectStatus(await root.client.delete(`/blog/categories/${second.id}`), 204);
+      await expectStatus(await root.client.post(live, { isActive: false }), 200);
     });
 
     it("admin listesi: arama, durum filtresi, sıralama, toplam", async () => {

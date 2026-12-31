@@ -133,6 +133,10 @@ export const BlogCategorySaveSchema = z.object({
   translations: z.array(BlogCategoryTranslationInput).min(1).max(10),
 });
 
+/** Kategorilerin sitedeki sırası: bütün kategori kimlikleri, sırayla. */
+export const BlogCategoryOrderSchema = z.object({ ids: z.array(uuid).min(1).max(500) });
+export const BlogCategoryPublishSchema = z.object({ isActive: z.boolean() });
+
 export const BlogPostTranslationInput = z.object({
   locale,
   title: z.string().trim().min(1).max(200),

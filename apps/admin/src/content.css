@@ -705,6 +705,32 @@
   outline: 3px solid var(--kd-focus);
   outline-offset: 2px;
 }
+/* Blog kategorileri: SSS satırının kısa hali */
+.bc-row {
+  align-items: center;
+}
+.bc-row :is(h2, p) {
+  margin: 0;
+}
+.bc-row h2 {
+  overflow-wrap: anywhere;
+  font: 700 1.2rem / 1.3 var(--font-display);
+  letter-spacing: -0.015em;
+}
+.bc-row p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--kd-muted);
+}
+.bc-row p a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kd-blue-text);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
 .fq-live {
   padding: 14px 16px;
   border-radius: 18px;

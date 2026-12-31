@@ -12,6 +12,7 @@ import type { VillaImage } from "./types.ts";
 import { LockedDialog } from "./paid-promo.tsx";
 import { uploadImage } from "./upload-image.ts";
 import { isZip } from "./zip-photos.ts";
+import { ConfirmDialog } from "../../components/confirm.tsx";
 import { Icon } from "../../components/icon.tsx";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/avif,.zip";
@@ -65,6 +66,8 @@ export function VillaImages({
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  /** Silme onayı: tek görsel ya da seçilenler. */
+  const [asking, setAsking] = useState<VillaImage | "selected" | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [targetPos, setTargetPos] = useState("1");
   useEffect(() => {
@@ -94,7 +97,10 @@ export function VillaImages({
   });
   const remove = useAction((id: string) => del(`/villas/${villaId}/images/${id}`), {
     success: "Görsel silindi.",
-    ...opts,
+    onSuccess: () => {
+      setAsking(null);
+      onChanged();
+    },
   });
 
   const upload = async (list: File[]) => {
@@ -168,8 +174,6 @@ export function VillaImages({
   const removeSelected = async () => {
     const ids = shown.map((i) => i.id).filter((id) => selected.has(id));
     if (!ids.length) return;
-    const label = allSelected ? `Tüm görseller (${ids.length})` : `${ids.length} görsel`;
-    if (!confirm(`${label} silinsin mi? Bu işlem geri alınamaz.`)) return;
     setBulkBusy(true);
     let ok = 0;
     const errors: string[] = [];
@@ -183,6 +187,7 @@ export function VillaImages({
     }
     setBulkBusy(false);
     setSelected(new Set());
+    setAsking(null);
     if (ok) toast("success", `${ok} görsel silindi.`);
     if (errors.length)
       toast("error", `${errors.length} görsel silinemedi: ${[...new Set(errors)].join(" ")}`);
@@ -347,7 +352,7 @@ export function VillaImages({
                       size="sm"
                       variant="danger"
                       disabled={selected.size === 0 || bulkBusy}
-                      onClick={() => void removeSelected()}
+                      onClick={() => setAsking("selected")}
                     >
                       {bulkBusy
                         ? "Siliniyor…"
@@ -516,7 +521,7 @@ export function VillaImages({
                             className="g-btn is-round is-delete"
                             aria-label="Sil"
                             title="Sil"
-                            onClick={() => confirm("Görsel silinsin mi?") && remove.mutate(img.id)}
+                            onClick={() => setAsking(img)}
                           >
                             <Icon name="trash" />
                           </button>
@@ -549,6 +554,29 @@ export function VillaImages({
             </ol>
           </>
         )}
+        {asking ? (
+          <ConfirmDialog
+            title={
+              asking !== "selected"
+                ? "Fotoğraf silinsin mi?"
+                : allSelected
+                  ? "Bütün fotoğraflar silinsin mi?"
+                  : `${selected.size} fotoğraf silinsin mi?`
+            }
+            action="Sil"
+            danger
+            busy={bulkBusy || remove.isPending}
+            onConfirm={() =>
+              asking === "selected" ? void removeSelected() : remove.mutate(asking.id)
+            }
+            onClose={() => setAsking(null)}
+          >
+            <p>
+              {asking === "selected" ? `${selected.size} fotoğraf` : "Fotoğraf"} hem panelden hem
+              siteden kalkar ve geri alınamaz.
+            </p>
+          </ConfirmDialog>
+        ) : null}
         {altFor ? (
           <AltDialog
             villaId={villaId}

@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { sitePath } from "@villa/domain";
 import { useState } from "react";
+import { ConfirmDialog } from "../components/confirm.tsx";
+import { Icon } from "../components/icon.tsx";
 import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { Badge, Button, Checkbox, Modal, TextField } from "../components/ui.tsx";
+import { useToast } from "../components/toast.tsx";
+import { Button, Checkbox, Modal } from "../components/ui.tsx";
 import { useBlogCategories, type CategoryRow } from "../features/content/hooks.ts";
 import {
   LocaleEditor,
@@ -15,8 +18,12 @@ import {
   type LocaleValues,
 } from "../features/content/locale-editor.tsx";
 import { del, get, post, put } from "../lib/api.ts";
-import { useCan } from "../lib/auth.ts";
+import { LocaleState } from "../features/content/locale-state.tsx";
+import { useCan, useMe } from "../lib/auth.ts";
+import { useCardSort } from "../lib/card-sort.ts";
 import { useAction } from "../lib/mutation.ts";
+import "../catalog.css";
+import "../content.css";
 
 export const Route = createFileRoute("/_app/icerik/blog-kategorileri")({
   component: guarded(["content.view"], CategoriesPage),
@@ -26,9 +33,9 @@ const FIELDS: LocaleField[] = [
   { key: "name", label: "Ad", kind: "text", required: true, maxLength: 120 },
   {
     key: "slug",
-    label: "Adres",
+    label: "Sayfa adresi",
     kind: "text",
-    hint: "Boşsa addan üretilir.",
+    hint: "Boş bırakırsanız addan oluşur.",
     maxLength: 160,
   },
   { key: "description", label: "Açıklama", kind: "textarea", maxLength: 2000 },
@@ -38,22 +45,47 @@ const FIELDS: LocaleField[] = [
 
 function CategoriesPage() {
   const can = useCan();
+  const toast = useToast();
   const q = useBlogCategories();
-  const [edit, setEdit] = useState<CategoryRow | "new" | null>(null);
-  const remove = useAction((id: string) => del(`/blog/categories/${id}`), {
-    success: "Kategori silindi; yazıları kategorisiz kaldı.",
-    invalidate: [["blog-categories"], ["posts"]],
-  });
   const { defaultLocale } = useEnabledLocales();
+  const site = useMe().data?.siteUrl?.replace(/\/$/, "");
+  const [edit, setEdit] = useState<CategoryRow | "new" | null>(null);
+  const [removing, setRemoving] = useState<CategoryRow | null>(null);
+  const inv = { invalidate: [["blog-categories"], ["blog-category"], ["posts"]] };
+  const remove = useAction((id: string) => del(`/blog/categories/${id}`), {
+    success: "Kategori silindi.",
+    ...inv,
+    onSuccess: () => setRemoving(null),
+  });
+  const reorder = useAction((ids: string[]) => put("/blog/categories/order", { ids }), {
+    success: "Sıra kaydedildi.",
+    ...inv,
+  });
+  const send = (v: { id: string; on: boolean }) =>
+    post(`/blog/categories/${v.id}/publish`, { isActive: v.on });
+  const undo = useAction(send, { ...inv, success: "Geri alındı." });
+  const publish = useAction(send, {
+    ...inv,
+    onSuccess: (_, v) =>
+      toast("success", v.on ? "Kategori sitede yayında." : "Kategori siteden kaldırıldı.", {
+        label: "Geri al",
+        onClick: () => undo.mutate({ ...v, on: !v.on }),
+      }),
+  });
+  const rows = q.data ?? [];
+  const sort = useCardSort(
+    rows.map((r) => r.id),
+    can("content.update") && !reorder.isPending ? (ids) => reorder.mutate(ids) : undefined,
+  );
   return (
     <>
       <PageHeader
         title="Blog kategorileri"
-        subtitle="Blog yazılarının gruplandığı kategoriler; her biri sitede ayrı sayfadır."
+        subtitle="Blog yazılarınızı konulara ayırır. Sitede bu sırayla görünür."
         actions={
           can("content.create") ? (
             <Button variant="primary" onClick={() => setEdit("new")}>
-              Yeni kategori
+              <Icon name="plus" size={16} /> Yeni kategori
             </Button>
           ) : null
         }
@@ -62,76 +94,139 @@ function CategoriesPage() {
         query={q}
         isEmpty={(d) => d.length === 0}
         empty={
-          <EmptyState title="Kategori yok">
-            Yazıları gruplamak için ilk kategoriyi ekleyin.
+          <EmptyState title="Henüz kategori yok">
+            Yazılarınızı ayırmak için ekleyin, örneğin “Gezi rehberi” veya “Plajlar”.
           </EmptyState>
         }
       >
-        {(rows) => (
-          <div className="stack">
-            <dl className="mini-stats">
-              <div>
-                <dt>Kategori</dt>
-                <dd>{rows.length}</dd>
-              </div>
-              <div>
-                <dt>Yayında</dt>
-                <dd>{rows.filter((r) => r.isActive).length}</dd>
-              </div>
-              <div>
-                <dt>Toplam yazı</dt>
-                <dd>{rows.reduce((n, r) => n + r.postCount, 0)}</dd>
-              </div>
-            </dl>
-            <ul className="owner-grid bcat-grid">
-              {rows.map((r) => (
-                <li key={r.id} className={`owner-card bcat-card ${r.isActive ? "" : "is-off"}`}>
-                  <div className="share-head">
-                    <strong>{r.name ?? "—"}</strong>
-                    {r.isActive ? <Badge tone="success">Yayında</Badge> : <Badge>Pasif</Badge>}
-                  </div>
-                  <span className="code bcat-path">
-                    {r.slug ? sitePath(defaultLocale, "blog_category", r.slug) : "Adres yok"}
-                  </span>
-                  <div className="bcat-count">
-                    <b>{r.postCount}</b> yazı
-                  </div>
-                  {can("content.update") || can("content.delete") ? (
-                    <div className="owner-actions">
-                      {can("content.update") ? (
-                        <Button size="sm" variant="ghost" onClick={() => setEdit(r)}>
-                          Düzenle
-                        </Button>
-                      ) : null}
-                      {can("content.delete") ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            confirm(
-                              `"${r.name ?? ""}" silinsin mi? ${r.postCount} yazı kategorisiz kalır.`,
-                            ) && remove.mutate(r.id)
-                          }
-                        >
-                          Sil
-                        </Button>
-                      ) : null}
-                    </div>
+        {() => (
+          <ol className="fq-list">
+            {rows.map((r, at) => (
+              <li
+                key={r.id}
+                className={`fq-row bc-row ${r.isActive ? "" : "is-off"} ${sort.classOf(r.id)}`}
+                {...(sort.enabled ? sort.props(r.id, at) : {})}
+              >
+                <div className="fq-pos">
+                  {sort.enabled ? (
+                    <button
+                      type="button"
+                      aria-label={`${r.name ?? "Kategori"}: yukarı taşı`}
+                      disabled={at === 0}
+                      onClick={() => sort.place(r.id, at - 1)}
+                    >
+                      <Icon name="arrow-up" size={16} />
+                    </button>
                   ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
+                  <b>{at + 1}</b>
+                  {sort.enabled ? (
+                    <button
+                      type="button"
+                      aria-label={`${r.name ?? "Kategori"}: aşağı taşı`}
+                      disabled={at === rows.length - 1}
+                      onClick={() => sort.place(r.id, at + 1)}
+                    >
+                      <Icon name="arrow-down" size={16} />
+                    </button>
+                  ) : null}
+                </div>
+                <div className="fq-main">
+                  <h2>{r.name ?? "Adsız kategori"}</h2>
+                  <p>
+                    {r.postCount ? (
+                      <Link to="/icerik/blog" search={{ categoryId: r.id }}>
+                        {r.postCount} yazı
+                      </Link>
+                    ) : (
+                      "Henüz yazı yok"
+                    )}
+                    {r.slug && r.isActive && site ? (
+                      <a
+                        href={site + sitePath(defaultLocale, "blog_category", r.slug)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Sitede gör <Icon name="external" size={15} />
+                      </a>
+                    ) : null}
+                  </p>
+                  {r.locales ? <LocaleState written={r.locales} /> : null}
+                </div>
+                <div className="fq-actions">
+                  {can("content.publish") ? (
+                    <button
+                      type="button"
+                      className={r.isActive ? "is-live" : "is-draft"}
+                      disabled={publish.isPending}
+                      title={r.isActive ? "Siteden kaldır" : "Siteye koy"}
+                      onClick={() => publish.mutate({ id: r.id, on: !r.isActive })}
+                    >
+                      <Icon name={r.isActive ? "check" : "upload"} size={17} />
+                      {r.isActive ? "Yayında" : "Yayına al"}
+                    </button>
+                  ) : (
+                    <span className="fq-state">{r.isActive ? "Yayında" : "Taslak"}</span>
+                  )}
+                  {can("content.update") ? (
+                    <button type="button" className="is-edit" onClick={() => setEdit(r)}>
+                      <Icon name="edit" size={17} /> Düzenle
+                    </button>
+                  ) : null}
+                  {can("content.delete") ? (
+                    <button
+                      type="button"
+                      className="is-del"
+                      aria-label="Sil"
+                      title="Sil"
+                      onClick={() => setRemoving(r)}
+                    >
+                      <Icon name="trash" size={17} />
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ol>
         )}
       </QueryView>
       {edit ? (
-        <CategoryDialog id={edit === "new" ? null : edit.id} onClose={() => setEdit(null)} />
+        <CategoryDialog
+          id={edit === "new" ? null : edit.id}
+          next={Math.max(-1, ...rows.map((r) => r.sortOrder)) + 1}
+          onClose={() => setEdit(null)}
+        />
+      ) : null}
+      {removing ? (
+        <ConfirmDialog
+          title={`${removing.name ?? "Kategori"} silinsin mi?`}
+          action="Kategoriyi sil"
+          danger
+          busy={remove.isPending}
+          onConfirm={() => remove.mutate(removing.id)}
+          onClose={() => setRemoving(null)}
+        >
+          <p>
+            Kategori bütün dilleriyle silinir ve geri alınamaz.
+            {removing.postCount
+              ? ` İçindeki ${removing.postCount} yazı silinmez, kategorisiz kalır.`
+              : ""}
+          </p>
+        </ConfirmDialog>
       ) : null}
     </>
   );
 }
 
-function CategoryDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
+function CategoryDialog({
+  id,
+  next,
+  onClose,
+}: {
+  id: string | null;
+  /** Yeni kategorinin sırası: listenin sonu. */
+  next: number;
+  onClose: () => void;
+}) {
   const q = useQuery({
     queryKey: ["blog-category", id],
     queryFn: () =>
@@ -146,15 +241,17 @@ function CategoryDialog({ id, onClose }: { id: string | null; onClose: () => voi
         <QueryView query={q}>{() => null}</QueryView>
       </Modal>
     );
-  return <CategoryForm id={id} initial={q.data ?? null} onClose={onClose} />;
+  return <CategoryForm id={id} next={next} initial={q.data ?? null} onClose={onClose} />;
 }
 
 function CategoryForm({
   id,
+  next,
   initial,
   onClose,
 }: {
   id: string | null;
+  next: number;
   initial: { isActive: boolean; sortOrder: number; translations: Record<string, unknown>[] } | null;
   onClose: () => void;
 }) {
@@ -163,14 +260,13 @@ function CategoryForm({
   const [values, setValues] = useState<LocaleValues>(() =>
     toLocaleValues(initial?.translations ?? [], FIELDS),
   );
-  const [isActive, setActive] = useState(initial?.isActive ?? true);
-  const [sortOrder, setSort] = useState(String(initial?.sortOrder ?? 0));
+  const [isActive, setActive] = useState(initial?.isActive ?? can("content.publish"));
   const [order, setOrder] = useState<string[]>([]);
   const save = useAction(
     () => {
       const { list, order: o } = toTranslations(values, locales, FIELDS);
       setOrder(o);
-      const body = { isActive, sortOrder: Number(sortOrder) || 0, translations: list };
+      const body = { isActive, sortOrder: initial?.sortOrder ?? next, translations: list };
       return id ? put(`/blog/categories/${id}`, body) : post("/blog/categories", body);
     },
     {
@@ -182,6 +278,7 @@ function CategoryForm({
   return (
     <Modal
       open
+      wide
       title={id ? "Kategoriyi düzenle" : "Yeni kategori"}
       onClose={onClose}
       footer={
@@ -199,19 +296,12 @@ function CategoryForm({
       }
     >
       <div className="stack">
-        <div className="row">
+        <div className={`ce-live fq-live ${isActive ? "is-live" : ""}`}>
           <Checkbox
             label="Yayında"
             checked={isActive}
             disabled={!can("content.publish")}
             onChange={setActive}
-          />
-          <TextField
-            label="Sıra"
-            type="number"
-            min={0}
-            value={sortOrder}
-            onChange={(e) => setSort(e.target.value)}
           />
         </div>
         {save.fieldErrors["isActive"] ? (
@@ -223,6 +313,7 @@ function CategoryForm({
           onChange={setValues}
           errors={save.fieldErrors}
           order={order}
+          previewPath={(l, slug) => sitePath(l, "blog_category", slug)}
         />
       </div>
     </Modal>

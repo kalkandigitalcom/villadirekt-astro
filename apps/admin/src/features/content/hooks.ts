@@ -8,6 +8,8 @@ export interface CategoryRow {
   isActive: boolean;
   sortOrder: number;
   postCount: number;
+  /** Yazıldığı diller. */
+  locales?: string[];
 }
 
 export const useBlogCategories = () =>

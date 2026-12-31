@@ -1,4 +1,6 @@
 import {
+  BlogCategoryOrderSchema,
+  BlogCategoryPublishSchema,
   BlogCategorySaveSchema,
   BlogPostSaveSchema,
   ContentListQuerySchema,
@@ -474,6 +476,9 @@ export function blogCategoriesRoutes(): AdminRouter {
           string | null
         >`(SELECT t.slug FROM blog_category_translations t WHERE t.category_id = ${blogCategories.id} AND t.locale = ${defaultLocale})`,
         postCount: sql<number>`(SELECT count(*)::int FROM blog_posts p WHERE p.category_id = ${outer(blogCategories.id)})`,
+        locales: sql<
+          string[]
+        >`(SELECT coalesce(array_agg(t.locale ORDER BY t.locale), '{}') FROM blog_category_translations t WHERE t.category_id = ${outer(blogCategories.id)})`,
       })
       .from(blogCategories)
       .orderBy(asc(blogCategories.sortOrder), asc(blogCategories.createdAt));
@@ -569,6 +574,65 @@ export function blogCategoriesRoutes(): AdminRouter {
   };
 
   r.on("POST", "/", access.permission("content.create"), (c) => save(c, null));
+
+  /** Sitedeki sıra: bütün kategoriler birlikte gönderilir. */
+  r.on("PUT", "/order", access.permission("content.update"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const { ids } = await parseBody(c, BlogCategoryOrderSchema);
+    await withActor(db, auth.userId, async (tx) => {
+      const all = await tx.select({ id: blogCategories.id }).from(blogCategories).for("update");
+      const known = new Set(all.map((x) => x.id));
+      if (
+        new Set(ids).size !== ids.length ||
+        ids.length !== known.size ||
+        ids.some((x) => !known.has(x))
+      )
+        throw new AppError(
+          "CONFLICT",
+          "Kategori listesi siz düzenlerken değişti. Sayfayı yenileyip tekrar sıralayın.",
+        );
+      for (const [i, catId] of ids.entries())
+        await tx.update(blogCategories).set({ sortOrder: i }).where(eq(blogCategories.id, catId));
+      await audit(tx, c, {
+        action: "blog.category.reorder",
+        actorId: auth.userId,
+        entityType: "blog_categories",
+        after: { ids },
+      });
+    });
+    await bumpCache(redis, "content");
+    return c.json({ ok: true });
+  });
+
+  /** Listeden tek dokunuşla yayına alma / yayından kaldırma. */
+  r.on("POST", "/:id/publish", access.permission("content.publish"), async (c) => {
+    const { db, redis } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    const { isActive } = await parseBody(c, BlogCategoryPublishSchema);
+    await withActor(db, auth.userId, async (tx) => {
+      const [before] = await tx
+        .select()
+        .from(blogCategories)
+        .where(eq(blogCategories.id, id))
+        .for("update");
+      if (!before) throw new AppError("NOT_FOUND", "Kategori bulunamadı.");
+      if (before.isActive === isActive) return;
+      await tx.update(blogCategories).set({ isActive }).where(eq(blogCategories.id, id));
+      await audit(tx, c, {
+        action: isActive ? "blog.category.publish" : "blog.category.unpublish",
+        actorId: auth.userId,
+        entityType: "blog_categories",
+        entityId: id,
+        before: { isActive: before.isActive },
+        after: { isActive },
+      });
+    });
+    await bumpCache(redis, "content");
+    return c.json({ ok: true });
+  });
+
   r.on("PUT", "/:id", access.permission("content.update"), (c) => save(c, uuidParam(c, "id")));
 
   r.on("DELETE", "/:id", access.permission("content.delete"), async (c) => {

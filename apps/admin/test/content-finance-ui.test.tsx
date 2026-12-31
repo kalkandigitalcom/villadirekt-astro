@@ -123,8 +123,11 @@ describe("içerik listeleri", () => {
   });
 
   it("blog kategorileri: özet ve kartlar; düzenle/sil korunur", async () => {
-    mockApi({
+    const calls = mockApi({
       "GET /me": { body: me() },
+      "PUT /blog/categories/order": { body: { ok: true } },
+      "POST /blog/categories/*/publish": { body: { ok: true } },
+      "DELETE /blog/categories/*": { status: 204, body: null },
       "GET /blog/categories": {
         body: {
           items: [
@@ -142,11 +145,26 @@ describe("içerik listeleri", () => {
       },
     });
     renderAt("/icerik/blog-kategorileri");
-    expect(await screen.findByText("Rehber")).toBeTruthy();
-    expect(screen.getByText("Toplam yazı")).toBeTruthy();
-    expect(screen.getByText("Pasif")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Düzenle" })).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "Sil" })).toHaveLength(2);
+    const row = (await screen.findByText("Rehber")).closest("li")!;
+    expect(within(row).getByRole("link", { name: "3 yazı" }).getAttribute("href")).toBe(
+      "/icerik/blog?categoryId=c1",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Yayına al" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/blog/categories/c2/publish")?.body).toEqual({
+        isActive: true,
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Etkinlik: yukarı taşı" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ ids: ["c2", "c1"] }),
+    );
+    fireEvent.click(within(row).getByRole("button", { name: "Sil" }));
+    const ask = await screen.findByRole("dialog", { name: "Rehber silinsin mi?" });
+    expect(within(ask).getByText(/3 yazı silinmez/)).toBeTruthy();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(within(ask).getByRole("button", { name: "Kategoriyi sil" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
   });
 });
 

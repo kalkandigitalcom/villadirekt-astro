@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { moveId, moveSelected } from "../src/features/villas/images.tsx";
 import { me, mockApi, renderAt } from "./harness.tsx";
@@ -164,7 +164,6 @@ describe("görsel sıralama ve toplu silme", () => {
   });
 
   it("tümünü seç → tümünü sil; silinemeyen bildirilir", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const imgs = [readyImg("a", 0, true), readyImg("b", 1), readyImg("c", 2)];
     const calls = mockApi({
       "GET /me": { body: me([...me().permissions, "media.update", "media.delete"]) },
@@ -188,6 +187,9 @@ describe("görsel sıralama ve toplu silme", () => {
     expect(screen.getByRole("button", { name: "Seçilenleri sil (1)" })).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Tümünü seç"));
     fireEvent.click(screen.getByRole("button", { name: "Tümünü sil (3)" }));
+    const ask = await screen.findByRole("dialog", { name: "Bütün fotoğraflar silinsin mi?" });
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(within(ask).getByRole("button", { name: "Sil" }));
     await waitFor(() =>
       expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual([
         `/villas/${ID}/images/a`,
@@ -199,7 +201,7 @@ describe("görsel sıralama ve toplu silme", () => {
     expect(
       await screen.findByText(/1 görsel silinemedi: Yayındaki villanın son görseli/),
     ).toBeTruthy();
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Tüm görseller (3)"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
