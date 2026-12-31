@@ -143,6 +143,27 @@ describe("kabuk", () => {
   });
 });
 
+describe("çıkış", () => {
+  const routes = { "GET /me": { body: me(ALL) }, ...empty };
+  it("Çıkış'a basınca sayfa yenilemeden giriş ekranı açılır", async () => {
+    const calls = mockApi({ ...routes, "POST /auth/logout": { status: 204 } });
+    const router = renderAt("/rezervasyonlar");
+    fireEvent.click(await screen.findByRole("button", { name: "Çıkış" }));
+    expect(await screen.findByLabelText(/^Şifre/)).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/giris");
+    expect(screen.queryByRole("navigation", { name: "Ana menü" })).toBeNull();
+    expect(calls.filter((c) => c.path === "/auth/logout")).toHaveLength(1);
+  });
+
+  it("sunucuya ulaşılamazsa çıkılmış gibi göstermez, uyarır", async () => {
+    mockApi({ ...routes, "POST /auth/logout": { status: 500, body: {} } });
+    const router = renderAt("/rezervasyonlar");
+    fireEvent.click(await screen.findByRole("button", { name: "Çıkış" }));
+    expect(await screen.findByText("Çıkış yapılamadı, tekrar deneyin.")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/rezervasyonlar");
+  });
+});
+
 describe("mobil çekmece", () => {
   it("açılır, odak menüye geçer, kaydırma kilitlenir; Esc kapatır ve odağı geri verir", async () => {
     mockApi({ "GET /me": { body: me(ALL) }, ...empty });
