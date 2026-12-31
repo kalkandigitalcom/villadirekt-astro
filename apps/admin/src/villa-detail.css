@@ -411,15 +411,6 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.vd .picker-options .checkbox {
-  padding: 9px 16px;
-  font-size: 0.92rem;
-  background: none;
-}
-.vd .picker-options .checkbox:has(input:checked) {
-  background: var(--kd-tint-info);
-}
-
 /* Kaydet çubuğu: sayfanın altında yüzer */
 .vd .rfw-actions {
   bottom: 16px;

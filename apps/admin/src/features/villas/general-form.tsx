@@ -32,6 +32,7 @@ import {
   type CatalogPath,
 } from "./hooks.ts";
 import { PoolsEditor } from "./pools-editor.tsx";
+import { percentOf, percentText, ReservationStep, TurnoverNote } from "./reservation-step.tsx";
 import { TextWriter, type VillaTextFacts } from "./text-writer.tsx";
 import type { VillaDetail } from "./types.ts";
 import { DistancesEditor, parseDistanceValue, type DistanceRow } from "./distances-editor.tsx";
@@ -211,8 +212,8 @@ export function VillaGeneralForm({
     cleaningFee: minorToAmount(villa.cleaningFeeMinor),
     deposit: minorToAmount(villa.depositMinor),
     poolHeatingFee: minorToAmount(villa.poolHeatingFeeMinor),
-    prepaymentPercent: villa.prepaymentRateBp === null ? "" : String(villa.prepaymentRateBp / 100),
-    commissionPercent: String(villa.commissionRateBp / 100),
+    prepaymentPercent: percentText(villa.prepaymentRateBp),
+    commissionPercent: percentText(villa.commissionRateBp),
     distances: villa.distances.map((d): DistanceRow => ({
       placeId: d.placeId,
       value: String(d.value).replace(".", ","),
@@ -388,6 +389,12 @@ export function VillaGeneralForm({
         "Mesafe sıfırdan büyük bir sayı olmalı (en fazla 2 ondalık, ör. 500 veya 1,5).",
         "ek",
       );
+    const prepayment = percentOf(v.prepaymentPercent);
+    if (prepayment === undefined || prepayment === 0)
+      return setLocalError("Ön ödeme oranı 0 ile 100 arasında bir sayı olmalı.");
+    const commission = percentOf(v.commissionPercent);
+    if (commission === undefined || commission === null)
+      return setLocalError("Komisyon oranı 0 ile 100 arasında bir sayı olmalı.");
     onSave({
       expectedRevision: villa.revision,
       realTitle: v.realTitle?.trim() || null,
@@ -407,9 +414,8 @@ export function VillaGeneralForm({
       minimumStayNights: intOrNull(v.minimumStayNights),
       checkInTime: v.checkInTime || null,
       checkOutTime: v.checkOutTime || null,
-      prepaymentRateBp:
-        v.prepaymentPercent === "" ? null : Math.round(Number(v.prepaymentPercent) * 100),
-      commissionRateBp: Math.round(Number(v.commissionPercent) * 100),
+      prepaymentRateBp: prepayment === null ? null : Math.round(prepayment * 100),
+      commissionRateBp: Math.round(commission * 100),
       // API sayı bekler (bölgelerdeki gibi); form metin tutar.
       latitude: v.latitude === "" || v.latitude === null ? null : Number(v.latitude),
       longitude: v.longitude === "" || v.longitude === null ? null : Number(v.longitude),
@@ -694,16 +700,18 @@ export function VillaGeneralForm({
           <>
             <section className="rfw-sec" aria-labelledby="vf-saat">
               <h3 id="vf-saat">Giriş ve çıkış saati</h3>
-              <p className="rfw-sec-desc">Misafirin villaya giriş ve çıkış saati (24 saat).</p>
-              <div className="rfw-grid rfw-grid-2">
+              <p className="rfw-sec-desc">
+                Misafir villaya kaçta girer, kaçta çıkar? Boş bırakırsanız sitede yazmaz.
+              </p>
+              <div className="rfw-grid rfw-grid-2 rs-times">
                 <TimeField
                   label="Giriş saati"
                   value={v.checkInTime}
                   error={err("checkInTime")}
                   hint={
                     villa.checkInTime
-                      ? "Boş = belirtilmedi"
-                      : "Hazır saat; Kaydet'e basınca sitede görünür."
+                      ? undefined
+                      : "Hazır saat geldi, Kaydet'e basınca sitede görünür."
                   }
                   onChange={(t) => up({ checkInTime: t ?? "" })}
                 />
@@ -713,16 +721,17 @@ export function VillaGeneralForm({
                   error={err("checkOutTime")}
                   hint={
                     villa.checkOutTime
-                      ? "Boş = belirtilmedi"
-                      : "Hazır saat; Kaydet'e basınca sitede görünür."
+                      ? undefined
+                      : "Hazır saat geldi, Kaydet'e basınca sitede görünür."
                   }
                   onChange={(t) => up({ checkOutTime: t ?? "" })}
                 />
               </div>
+              <TurnoverNote checkIn={v.checkInTime} checkOut={v.checkOutTime} />
             </section>
             <section className="rfw-sec" aria-labelledby="vf-kural">
               <h3 id="vf-kural">Ev kuralları</h3>
-              <p className="rfw-sec-desc">Villa sayfasında gösterilen kurallar.</p>
+              <p className="rfw-sec-desc">Villa sayfasında misafire gösterilir.</p>
               <CatalogPicker
                 path="house-rules"
                 label="Ev kuralları"
@@ -732,7 +741,7 @@ export function VillaGeneralForm({
             </section>
             <section className="rfw-sec" aria-labelledby="vf-dahil">
               <h3 id="vf-dahil">Fiyata dahil</h3>
-              <p className="rfw-sec-desc">Konaklama fiyatına dahil olan hizmetler.</p>
+              <p className="rfw-sec-desc">Misafirin ayrıca ödemediği hizmetler.</p>
               <CatalogPicker
                 path="price-inclusions"
                 label="Fiyata dahil"
@@ -742,46 +751,12 @@ export function VillaGeneralForm({
             </section>
           </>
         ) : step === "rezervasyon" ? (
-          <section className="rfw-sec">
-            <div className="grid grid-4">
-              <TextField
-                label="Minimum gece"
-                type="number"
-                min={1}
-                value={v.minimumStayNights ?? ""}
-                error={err("minimumStayNights")}
-                onChange={(e) =>
-                  up({ minimumStayNights: e.target.value === "" ? null : Number(e.target.value) })
-                }
-              />
-              <TextField
-                label="Ön ödeme % (boş = site ayarı)"
-                inputMode="decimal"
-                value={v.prepaymentPercent}
-                error={err("prepaymentRateBp")}
-                onChange={(e) => up({ prepaymentPercent: e.target.value })}
-              />
-              <TextField
-                label="Komisyon %"
-                inputMode="decimal"
-                value={v.commissionPercent}
-                error={err("commissionRateBp")}
-                disabled={!can("owners.update")}
-                hint={can("owners.update") ? undefined : "Değiştirme yetkiniz yok"}
-                onChange={(e) => up({ commissionPercent: e.target.value })}
-              />
-              <TextField
-                label="Turizm belgesi numarası"
-                placeholder="07-1234"
-                value={v.tourismDocumentNumber ?? ""}
-                error={err("tourismDocumentNumber")}
-                onChange={(e) => up({ tourismDocumentNumber: e.target.value })}
-              />
-            </div>
-            <p className="field-hint" style={{ marginTop: 12 }}>
-              Temizlik ücreti, hasar depozitosu ve havuz ısıtma ücreti Fiyatlar sekmesinde.
+          <>
+            <ReservationStep value={v} onChange={up} err={err} />
+            <p className="field-hint rs-foot">
+              Temizlik ücreti, depozito ve havuz ısıtma ücretini Fiyatlar sekmesinden girersiniz.
             </p>
-          </section>
+          </>
         ) : step === "icerik" ? (
           <section className="rfw-sec">
             <div className="stack">

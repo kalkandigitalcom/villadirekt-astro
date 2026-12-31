@@ -1092,8 +1092,20 @@ describe("villa detayı", () => {
     renderAt(`/villalar/${ID}?adim=rezervasyon`);
     const form = await screen.findByRole("form", { name: "Villa bilgileri" });
     expect(await within(form).findByLabelText("Minimum gece")).toBeTruthy();
-    expect(within(form).getByLabelText("Ön ödeme % (boş = site ayarı)")).toBeTruthy();
-    expect(within(form).getByLabelText("Komisyon %")).toBeTruthy();
+    // Ön ödeme sitedeki orandan gelir; "Bu villaya özel" seçilince yüzde kutusu açılır (virgül de olur).
+    expect(within(form).queryByLabelText("Ön ödeme oranı", { selector: "input" })).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "Bu villaya özel" }));
+    const pre = within(form).getByLabelText("Ön ödeme oranı", { selector: "input" });
+    fireEvent.change(pre, { target: { value: "yirmi" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+    expect(
+      await within(form).findByText("Ön ödeme oranı 0 ile 100 arasında bir sayı olmalı."),
+    ).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    fireEvent.change(pre, { target: { value: "12,5" } });
+    expect(within(form).getByText("1.250 TL")).toBeTruthy();
+    fireEvent.click(within(form).getByRole("button", { name: "Bir gece artır" }));
+    expect(within(form).getByLabelText("Komisyon oranı")).toBeTruthy();
     fireEvent.change(within(form).getByLabelText("Turizm belgesi numarası"), {
       target: { value: "07-9999" },
     });
@@ -1101,6 +1113,7 @@ describe("villa detayı", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
       tourismDocumentNumber: "07-9999",
+      prepaymentRateBp: 1250,
     });
     expect(within(form).queryByLabelText("Temizlik Ücreti")).toBeNull();
     expect(within(form).queryByLabelText("Hasar depozitosu")).toBeNull();

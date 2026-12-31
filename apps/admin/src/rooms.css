@@ -187,6 +187,199 @@
   stroke-width: 2;
   stroke-linecap: round;
 }
+/* Rezervasyon: her ayar kendi kutusunda */
+.rs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.rs {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.rs > header {
+  display: flex;
+  gap: 14px;
+}
+.rs > header > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.rs h3 {
+  margin: 0;
+  font: 700 1.18rem / 1.25 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.rs header p {
+  margin: 3px 0 0;
+  color: var(--kd-muted);
+  font-size: 0.93rem;
+}
+.rm-count.is-wide {
+  gap: 10px;
+}
+.rm-count.is-wide .field {
+  flex: 1;
+  margin: 0;
+}
+.rm-count.is-wide button {
+  width: 50px;
+  height: 50px;
+}
+/* Kutunun başlığı soruyu zaten soruyor; alan adı yalnız okuyucuya söylenir. */
+.rs .field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.vd .rs .field input {
+  min-height: 50px;
+  border-radius: 15px;
+  font: 700 1.2rem / 1 var(--font-display);
+}
+.vd .rm-count.is-wide input {
+  appearance: textfield;
+  text-align: center;
+}
+.rm-count.is-wide input::-webkit-inner-spin-button {
+  display: none;
+}
+.rs-pct {
+  position: relative;
+}
+.vd .rs-pct .field input {
+  padding-left: 46px;
+}
+.rs-pct::before {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 20px;
+  color: var(--kd-muted);
+  font: 700 1.2rem / 50px var(--font-display);
+  content: "%";
+}
+.rs-ex {
+  margin: 0;
+  padding: 13px 16px;
+  border-radius: 15px;
+  background: var(--kd-tint-info);
+}
+.rs-ex b {
+  font: 700 1.08rem / 1 var(--font-display);
+}
+.rs .st-seg button {
+  flex: 1;
+  min-height: 42px;
+  line-height: 1.2;
+}
+.rs-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--kd-blue-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.rs-link:hover {
+  text-decoration: underline;
+}
+.vd .rs-foot {
+  margin: 16px 6px 20px;
+}
+.vd .rs-times input {
+  min-height: 56px;
+  font: 700 1.3rem / 1 var(--font-display);
+}
+.rs-gap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 13px 16px;
+  border-radius: 15px;
+  background: var(--kd-tint-info);
+}
+.rs-ex.is-note {
+  color: var(--kd-muted);
+  font-size: 0.93rem;
+}
+.rs-gap b {
+  white-space: nowrap;
+}
+.rs-gap svg {
+  flex: none;
+}
+.rs-gap.is-bad {
+  background: var(--kd-tint-warn);
+}
+
+/* Listeden seçim (kurallar, fiyata dahil, özellikler): seçili olan dolu mavi */
+.vd .picker-options .checkbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--kd-raise);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+  font-size: 0.93rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.vd .picker-options .checkbox:hover {
+  box-shadow: inset 0 0 0 1.5px var(--kd-blue);
+}
+.vd .picker-options .checkbox:has(input:checked) {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+  box-shadow: none;
+}
+.vd .picker-options .checkbox:has(:focus-visible) {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.vd .picker-options .checkbox input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.vd .picker-options .checkbox::before {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--kd-line-strong);
+  content: "";
+}
+.vd .picker-options .checkbox:has(input:checked)::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%231f4fe0' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 10.4 3 3 6-6.6'/%3E%3C/svg%3E")
+      center / contain,
+    #fff;
+  box-shadow: none;
+}
 @media (max-width: 760px) {
   .rm.is-pool {
     grid-template-columns: minmax(0, 1fr);
@@ -204,5 +397,13 @@
     min-height: 44px;
     padding: 0 6px;
     font-size: 0.86rem;
+  }
+}
+@media (max-width: 900px) {
+  .rs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rs {
+    padding: 20px;
   }
 }
