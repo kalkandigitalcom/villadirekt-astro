@@ -1029,7 +1029,9 @@ describe("villa detayı", () => {
     expect(within(first).queryByLabelText("Video")).toBeNull();
     // Havuzlar da aynı kart tasarımında.
     const pool = within(form).getByRole("group", { name: "1. Havuz" });
-    expect((within(pool).getByLabelText("Başlık") as HTMLSelectElement).value).toBe("main");
+    expect(
+      within(pool).getByRole("button", { name: "Ana havuz" }).getAttribute("aria-pressed"),
+    ).toBe("true");
     expect((within(pool).getByLabelText("En (m)") as HTMLInputElement).value).toBe("4");
     fireEvent.change(within(pool).getByLabelText("Boy (m)"), { target: { value: "9" } });
     // Derinlik: ondalık virgülle yazılır; "1," iken metin korunur.
@@ -1039,20 +1041,16 @@ describe("villa detayı", () => {
     expect(depth.value).toBe("1,");
     fireEvent.change(depth, { target: { value: "1,8" } });
     expect(depth.value).toBe("1,8");
-    // Banyolar: Ebeveyn / Ortak kullanım.
-    const bath = within(within(form).getByRole("group", { name: "1. Banyo" })).getByLabelText(
-      "Başlık",
-    ) as HTMLSelectElement;
-    expect(bath.value).toBe("ensuite");
-    expect([...bath.options].map((o) => o.text)).toEqual(["Ebeveyn", "Ortak kullanım"]);
-    fireEvent.click(within(form).getByRole("button", { name: "Banyo ekle" }));
+    // Banyolar: her türün yanında sayısı; "Yok" iken azaltılamaz.
+    const ensuite = within(form).getByRole("group", { name: "Ebeveyn banyosu" });
+    const shared = within(form).getByRole("group", { name: "Ortak banyo" });
+    expect(within(ensuite).getByText("1")).toBeTruthy();
+    expect(within(shared).getByText("Yok")).toBeTruthy();
     expect(
-      (
-        within(within(form).getByRole("group", { name: "2. Banyo" })).getByLabelText(
-          "Başlık",
-        ) as HTMLSelectElement
-      ).value,
-    ).toBe("shared");
+      (within(shared).getByRole("button", { name: "Ortak banyo azalt" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    fireEvent.click(within(shared).getByRole("button", { name: "Ortak banyo artır" }));
     fireEvent.click(within(form).getByRole("button", { name: "Yatak odası ekle" }));
     // Bir odada iki tek kişilik yatak.
     const third = within(form).getByRole("group", { name: "3. Yatak odası" });

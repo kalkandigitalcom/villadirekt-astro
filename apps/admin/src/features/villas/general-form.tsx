@@ -31,6 +31,7 @@ import {
   useRegions,
   type CatalogPath,
 } from "./hooks.ts";
+import { PoolsEditor } from "./pools-editor.tsx";
 import { TextWriter, type VillaTextFacts } from "./text-writer.tsx";
 import type { VillaDetail } from "./types.ts";
 import { DistancesEditor, parseDistanceValue, type DistanceRow } from "./distances-editor.tsx";
@@ -65,7 +66,7 @@ export const VF_STEPS = [
   {
     id: "odalar",
     label: "Odalar & Havuz",
-    desc: "Yatak odaları, banyolar (tip ve adet) ve havuzlar.",
+    desc: "Misafirin sitede gördüğü yatak odaları, banyolar ve havuzlar.",
   },
   {
     id: "kurallar",
@@ -667,7 +668,7 @@ export function VillaGeneralForm({
           <>
             <section className="rfw-sec" aria-labelledby="vf-odalar">
               <h3 id="vf-odalar">Yatak odaları</h3>
-              <p className="rfw-sec-desc">Her kart bir odadır. Odadaki yatakları listeden seçin.</p>
+              <p className="rfw-sec-desc">Her kart bir oda. İçindeki yatakları listeden seçin.</p>
               <BedroomsEditor
                 rows={v.bedroomRows}
                 err={err}
@@ -676,7 +677,7 @@ export function VillaGeneralForm({
             </section>
             <section className="rfw-sec" aria-labelledby="vf-banyo">
               <h3 id="vf-banyo">Banyolar</h3>
-              <p className="rfw-sec-desc">Banyo bilgilerini ayrı kartlar halinde yönetin.</p>
+              <p className="rfw-sec-desc">Her türden kaç tane olduğunu seçin.</p>
               <BathroomsEditor
                 rows={v.bathroomRows}
                 err={err}
@@ -685,91 +686,8 @@ export function VillaGeneralForm({
             </section>
             <section className="rfw-sec" aria-labelledby="vf-havuz">
               <h3 id="vf-havuz">Havuzlar</h3>
-              <p className="rfw-sec-desc">En fazla üç havuz (ana, kapalı, çocuk havuzu).</p>
-              <div className="stack">
-                {v.pools.length === 0 ? <p className="muted">Henüz havuz eklenmedi.</p> : null}
-                {v.pools.map((p, i) => {
-                  const setPool = (patch: Partial<typeof p>) =>
-                    up({ pools: v.pools.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
-                  return (
-                    <div key={i} className="room-card" role="group" aria-label={`${i + 1}. Havuz`}>
-                      <div className="room-card-head">
-                        <h4>{i + 1}. Havuz</h4>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          aria-label={`${i + 1}. havuz sil`}
-                          onClick={() => up({ pools: v.pools.filter((_, j) => j !== i) })}
-                        >
-                          Sil
-                        </Button>
-                      </div>
-                      <div className="room-card-body">
-                        <SelectField
-                          label="Başlık"
-                          value={p.kind}
-                          onChange={(e) => setPool({ kind: e.target.value as typeof p.kind })}
-                          options={[
-                            { value: "main", label: "Ana havuz" },
-                            { value: "indoor", label: "Kapalı havuz" },
-                            { value: "child", label: "Çocuk havuzu" },
-                          ]}
-                        />
-                        <div className="grid grid-3">
-                          <MeterField
-                            label="En (m)"
-                            value={p.widthM}
-                            error={err(`pools.${i}.widthM`)}
-                            onValue={(n) => setPool({ widthM: n })}
-                          />
-                          <MeterField
-                            label="Boy (m)"
-                            value={p.lengthM}
-                            error={err(`pools.${i}.lengthM`)}
-                            onValue={(n) => setPool({ lengthM: n })}
-                          />
-                          <MeterField
-                            label="Derinlik (m)"
-                            value={p.depthM}
-                            error={err(`pools.${i}.depthM`)}
-                            hint="En derin nokta, ör. 1,8"
-                            onValue={(n) => setPool({ depthM: n })}
-                          />
-                        </div>
-                        <Checkbox
-                          label="Korunaklı"
-                          checked={p.sheltered}
-                          onChange={(on) => setPool({ sheltered: on })}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-                {v.pools.length < 3 ? (
-                  <div>
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        up({
-                          pools: [
-                            ...v.pools,
-                            {
-                              kind: "main",
-                              poolType: null,
-                              widthM: null,
-                              lengthM: null,
-                              depthM: null,
-                              sheltered: false,
-                            },
-                          ],
-                        })
-                      }
-                    >
-                      Havuz ekle
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
+              <p className="rfw-sec-desc">En fazla üç havuz ekleyebilirsiniz.</p>
+              <PoolsEditor pools={v.pools} err={err} onChange={(pools) => up({ pools })} />
             </section>
           </>
         ) : step === "kurallar" ? (
@@ -1201,53 +1119,5 @@ function CatalogPicker({
         </>
       )}
     </fieldset>
-  );
-}
-
-/**
- * Metre alanı (havuz en/boy/derinlik): ondalık virgül veya nokta kabul eder ("1,5"). Yazarken metin korunur
- * (ör. "1," iken sayı henüz eksik); geçerli sayı oldukça forma iletilir, boş = null. Geçersizse alan uyarır.
- */
-function MeterField({
-  label,
-  value,
-  error,
-  hint,
-  onValue,
-}: {
-  label: string;
-  value: number | string | null;
-  error?: string | undefined;
-  hint?: string | undefined;
-  onValue: (n: number | null) => void;
-}) {
-  const show = (x: number | string | null) =>
-    x === null || x === "" ? "" : String(Number(x)).replace(".", ",");
-  const [text, setText] = useState(show(value));
-  const parsed = (t: string) => {
-    const s = t.trim().replace(",", ".");
-    if (s === "") return null;
-    return /^\d{1,3}(\.\d{1,2})?$/.test(s) ? Number(s) : undefined;
-  };
-  // Dışarıdan gelen değer (yükleme, sıfırlama) yazılan metinden farklıysa metni güncelle.
-  useEffect(() => {
-    const cur = parsed(text);
-    const next = value === null || value === "" ? null : Number(value);
-    if (cur !== next) setText(show(value));
-  }, [value]);
-  const invalid = parsed(text) === undefined;
-  return (
-    <TextField
-      label={label}
-      inputMode="decimal"
-      value={text}
-      hint={hint}
-      error={error ?? (invalid ? "Sayı girin (en fazla 2 ondalık, ör. 1,5)." : undefined)}
-      onChange={(e) => {
-        setText(e.target.value);
-        const n = parsed(e.target.value);
-        if (n !== undefined) onValue(n);
-      }}
-    />
   );
 }

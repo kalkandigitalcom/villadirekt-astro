@@ -1,5 +1,6 @@
-import { BATH_TYPE_LABELS, MAX_BEDS, type BathType, type Bedroom } from "@villa/contracts";
-import { Button, SelectField, TextField } from "../../components/ui.tsx";
+import { MAX_BEDS, type BathType, type Bedroom } from "@villa/contracts";
+import { Icon } from "../../components/icon.tsx";
+import { SelectField } from "../../components/ui.tsx";
 
 /** Oda kartı satırı (formdaki hali): tip ve adet (metin). */
 export interface RoomRow<T extends string = string> {
@@ -7,81 +8,6 @@ export interface RoomRow<T extends string = string> {
   count: string;
 }
 export type BathroomRow = RoomRow<BathType>;
-
-const options = <T extends string>(labels: Record<T, string>) =>
-  (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
-
-/**
- * Banyo kartları: her tür ayrı kart — tip ("Başlık") ve adet.
- * `field` API alan adıdır; kart hataları `${field}.${i}.count` gibi yollarla gösterilir.
- */
-function RoomsEditor<T extends string>({
-  noun,
-  field,
-  labels,
-  defaultType,
-  rows,
-  onChange,
-  err,
-}: {
-  noun: string;
-  field: string;
-  labels: Record<T, string>;
-  defaultType: T;
-  rows: RoomRow<T>[];
-  onChange: (rows: RoomRow<T>[]) => void;
-  err: (key: string) => string | undefined;
-}) {
-  const set = (i: number, p: Partial<RoomRow<T>>) =>
-    onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
-  const lower = noun.toLocaleLowerCase("tr");
-  return (
-    <div className="stack">
-      {rows.length === 0 ? <p className="muted">Henüz {lower} eklenmedi.</p> : null}
-      {rows.map((r, i) => (
-        <div key={i} className="room-card" role="group" aria-label={`${i + 1}. ${noun}`}>
-          <div className="room-card-head">
-            <h4>
-              {i + 1}. {noun}
-            </h4>
-            <Button
-              size="sm"
-              variant="danger"
-              aria-label={`${i + 1}. ${lower} sil`}
-              onClick={() => onChange(rows.filter((_, j) => j !== i))}
-            >
-              Sil
-            </Button>
-          </div>
-          <div className="room-card-body">
-            <SelectField
-              label="Başlık"
-              value={r.type}
-              options={options(labels)}
-              error={err(`${field}.${i}`)}
-              onChange={(e) => set(i, { type: e.target.value as T } as Partial<RoomRow<T>>)}
-            />
-            <TextField
-              label="Adet"
-              type="number"
-              min={1}
-              max={50}
-              inputMode="numeric"
-              value={r.count}
-              error={err(`${field}.${i}.count`)}
-              onChange={(e) => set(i, { count: e.target.value })}
-            />
-          </div>
-        </div>
-      ))}
-      <div>
-        <Button size="sm" onClick={() => onChange([...rows, { type: defaultType, count: "1" }])}>
-          {noun} ekle
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 /** Yatak odası kartı (formdaki hali): bir kart = bir oda, içindeki yatak sayıları. */
 export interface BedroomRow {
@@ -121,13 +47,10 @@ const presetOptions = [
   ...PRESETS.map((p) => ({ value: keyOf(p), label: bedsText(p) })),
   { value: "custom", label: "Başka bir düzen…" },
 ];
-const countOptions = (kind: string) =>
-  Array.from({ length: MAX_BEDS + 1 }, (_, n) => ({
-    value: String(n),
-    label: n === 0 ? `${kind} yatak yok` : `${n} ${kind.toLocaleLowerCase("tr")} yatak`,
-  }));
-const doubleOptions = countOptions("Çift kişilik");
-const singleOptions = countOptions("Tek kişilik");
+const countOptions = Array.from({ length: MAX_BEDS + 1 }, (_, n) => ({
+  value: String(n),
+  label: n === 0 ? "Yok" : `${n} yatak`,
+}));
 
 /** Odadaki yatakların yukarıdan küçük çizimi (çift geniş, tek dar). */
 function BedsDrawing({ row }: { row: BedroomRow }) {
@@ -172,89 +95,145 @@ export function BedroomsEditor({
   const set = (i: number, p: Partial<BedroomRow>) =>
     onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
   return (
-    <div className="stack">
-      {rows.length === 0 ? <p className="muted">Henüz yatak odası eklenmedi.</p> : null}
-      {rows.map((r, i) => (
-        <div key={i} className="room-card" role="group" aria-label={`${i + 1}. Yatak odası`}>
-          <div className="room-card-head">
+    <div className="rm-grid">
+      {rows.map((r, i) => {
+        const custom = r.custom || !isPreset(r);
+        return (
+          <div key={i} className="rm" role="group" aria-label={`${i + 1}. Yatak odası`}>
+            <div className="rm-floor">
+              {hasBed(r) ? <BedsDrawing row={r} /> : <p>Yatak seçilmedi</p>}
+            </div>
             <h4>{i + 1}. Yatak odası</h4>
-            <div className="room-card-acts">
-              <Button
-                size="sm"
+            <SelectField
+              label="Bu odada hangi yataklar var?"
+              value={custom ? "custom" : keyOf(r)}
+              options={presetOptions}
+              error={
+                err(`bedroomLayout.${i}`) ?? (hasBed(r) ? undefined : "Bu odadaki yatakları seçin.")
+              }
+              onChange={(e) => {
+                if (e.target.value === "custom") return set(i, { custom: true });
+                const [double = 0, single = 0] = e.target.value.split("-").map(Number);
+                set(i, { double, single, custom: false });
+              }}
+            />
+            {custom ? (
+              <div className="rm-two">
+                <SelectField
+                  label="Çift kişilik"
+                  value={String(r.double)}
+                  options={countOptions}
+                  onChange={(e) => set(i, { double: Number(e.target.value), custom: true })}
+                />
+                <SelectField
+                  label="Tek kişilik"
+                  value={String(r.single)}
+                  options={countOptions}
+                  onChange={(e) => set(i, { single: Number(e.target.value), custom: true })}
+                />
+              </div>
+            ) : null}
+            <div className="fq-actions">
+              <button
+                type="button"
                 aria-label={`${i + 1}. yatak odasını kopyala`}
                 onClick={() => onChange([...rows.slice(0, i + 1), { ...r }, ...rows.slice(i + 1)])}
               >
-                Aynısından ekle
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
+                <Icon name="copy" size={17} /> Aynısından ekle
+              </button>
+              <button
+                type="button"
+                className="is-del"
                 aria-label={`${i + 1}. yatak odası sil`}
                 onClick={() => onChange(rows.filter((_, j) => j !== i))}
               >
-                Sil
-              </Button>
+                <Icon name="trash" size={17} />
+              </button>
             </div>
           </div>
-          <div className="room-card-body is-beds">
-            <BedsDrawing row={r} />
-            <div className="stack">
-              <SelectField
-                label="Bu odada hangi yataklar var?"
-                value={r.custom || !isPreset(r) ? "custom" : keyOf(r)}
-                options={presetOptions}
-                error={
-                  err(`bedroomLayout.${i}`) ??
-                  (hasBed(r) ? undefined : "Bu odadaki yatakları seçin.")
-                }
-                onChange={(e) => {
-                  if (e.target.value === "custom") return set(i, { custom: true });
-                  const [double = 0, single = 0] = e.target.value.split("-").map(Number);
-                  set(i, { double, single, custom: false });
-                }}
-              />
-              {r.custom || !isPreset(r) ? (
-                <div className="room-beds-custom">
-                  <SelectField
-                    label="Çift kişilik"
-                    value={String(r.double)}
-                    options={doubleOptions}
-                    onChange={(e) => set(i, { double: Number(e.target.value), custom: true })}
-                  />
-                  <SelectField
-                    label="Tek kişilik"
-                    value={String(r.single)}
-                    options={singleOptions}
-                    onChange={(e) => set(i, { single: Number(e.target.value), custom: true })}
-                  />
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ))}
-      <div>
-        <Button size="sm" onClick={() => onChange([...rows, { double: 1, single: 0 }])}>
-          Yatak odası ekle
-        </Button>
-      </div>
+        );
+      })}
+      <button
+        type="button"
+        className="rm-add"
+        onClick={() => onChange([...rows, { double: 1, single: 0 }])}
+      >
+        <Icon name="plus" size={22} />
+        Yatak odası ekle
+      </button>
     </div>
   );
 }
 
-export function BathroomsEditor(p: {
+const BATHS: { type: BathType; name: string; text: string }[] = [
+  { type: "ensuite", name: "Ebeveyn banyosu", text: "Yatak odasının içinde" },
+  { type: "shared", name: "Ortak banyo", text: "Yatak odasından ayrı" },
+];
+
+/** Banyolar: iki tür, her birinin yanında sayısı. Aynı türden birden çok satır varsa toplamı gösterilir. */
+export function BathroomsEditor({
+  rows,
+  onChange,
+  err,
+}: {
   rows: BathroomRow[];
   onChange: (rows: BathroomRow[]) => void;
   err: (key: string) => string | undefined;
 }) {
+  const count = (type: BathType) =>
+    rows.reduce((n, r) => n + (r.type === type ? Number(r.count) || 0 : 0), 0);
+  const set = (type: BathType, next: number) =>
+    onChange(
+      BATHS.map((b) => ({
+        type: b.type,
+        count: String(b.type === type ? next : count(b.type)),
+      })).filter((r) => r.count !== "0"),
+    );
+  const error =
+    err("bathroomLayout") ??
+    rows
+      .map((_, i) => err(`bathroomLayout.${i}`) ?? err(`bathroomLayout.${i}.count`))
+      .find(Boolean);
   return (
-    <RoomsEditor
-      noun="Banyo"
-      field="bathroomLayout"
-      labels={BATH_TYPE_LABELS}
-      defaultType="shared"
-      {...p}
-    />
+    <>
+      <div className="rm-baths">
+        {BATHS.map(({ type, name, text }) => {
+          const n = count(type);
+          return (
+            <div key={type} className={n ? "is-on" : ""} role="group" aria-label={name}>
+              <div>
+                <h4>{name}</h4>
+                <p>{text}</p>
+              </div>
+              <div className="rm-count">
+                <button
+                  type="button"
+                  aria-label={`${name} azalt`}
+                  disabled={n === 0}
+                  onClick={() => set(type, n - 1)}
+                >
+                  <i aria-hidden />
+                </button>
+                <output aria-live="polite">{n || "Yok"}</output>
+                <button
+                  type="button"
+                  aria-label={`${name} artır`}
+                  disabled={n >= 50}
+                  onClick={() => set(type, n + 1)}
+                >
+                  <Icon name="plus" size={19} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {error ? (
+        <p className="field-msg" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </>
   );
 }
 

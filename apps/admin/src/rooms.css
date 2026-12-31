@@ -1,0 +1,208 @@
+/* Villa formu, Odalar & Havuz: oda ve havuzlar kuşbakışı çizimleriyle */
+.rm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 16px;
+}
+.rm-pools {
+  display: grid;
+  gap: 16px;
+}
+.rm {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 12px 16px;
+  border-radius: 26px;
+  background: var(--kd-raise);
+}
+.rm > :not(.rm-floor) {
+  margin-inline: 6px;
+}
+.rm h4,
+.rm-baths h4 {
+  margin: 0;
+  font: 700 1.12rem / 1.25 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.rm-floor {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 138px;
+  padding: 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--kd-blue) 13%, var(--kd-panel-solid));
+}
+.rm-floor p {
+  max-width: 22ch;
+  margin: 0;
+  color: var(--kd-muted);
+  text-align: center;
+}
+.rm-floor .room-beds {
+  width: 100%;
+  height: 100px;
+}
+.rm .fq-actions {
+  padding: 0;
+}
+.rm-grid .fq-actions > :first-child {
+  flex: 1;
+}
+.rm-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.rm-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 92px;
+  border: 2px dashed color-mix(in srgb, var(--kd-blue) 45%, transparent);
+  border-radius: 26px;
+  color: var(--kd-blue-text);
+  background: none;
+  font: 650 1rem / 1.2 var(--font-body);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.rm-add:hover {
+  background: var(--kd-tint-info);
+}
+.rm-add:focus-visible,
+.rm-count button:focus-visible,
+.rm .st-seg button:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+
+/* Banyolar */
+.rm-baths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 16px;
+}
+.rm-baths > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 16px 16px 20px;
+  border-radius: 24px;
+  background: var(--kd-raise);
+}
+.rm-baths > .is-on {
+  background: var(--kd-tint-info);
+}
+.rm-baths h4 {
+  font-size: 1.04rem;
+}
+.rm-baths p {
+  margin: 3px 0 0;
+  color: var(--kd-muted);
+  font-size: 0.92rem;
+}
+.rm-count {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.rm-count output {
+  min-width: 54px;
+  font: 700 1.2rem / 1 var(--font-display);
+  text-align: center;
+}
+.rm-count button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+  cursor: pointer;
+  transition: transform 0.4s var(--ease-spring);
+}
+.rm-count button:active:not(:disabled) {
+  transform: scale(0.9);
+}
+.rm-count button:disabled {
+  color: var(--kd-muted);
+  background: var(--kd-tint-neutral);
+  cursor: default;
+}
+.rm-count i {
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentcolor;
+}
+
+/* Havuzlar */
+.rm.is-pool {
+  grid-template-columns: minmax(200px, 0.8fr) minmax(0, 1.5fr);
+  gap: 20px;
+  padding: 12px;
+}
+.rm-form {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  padding: 6px 0;
+}
+.rm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rm-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.is-pool .rm-floor svg {
+  width: 100%;
+  max-width: 280px;
+}
+.rm-edge {
+  fill: var(--kd-panel-solid);
+  stroke: color-mix(in srgb, var(--kd-blue) 40%, transparent);
+  stroke-width: 1.5;
+}
+.rm-water {
+  fill: #19b9cf;
+}
+.rm-wave {
+  fill: none;
+  stroke: rgb(255 255 255 / 75%);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+@media (max-width: 760px) {
+  .rm.is-pool {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 16px;
+  }
+  .rm-top {
+    align-items: stretch;
+  }
+  .rm .st-seg {
+    flex: 1;
+    min-width: 0;
+  }
+  .rm .st-seg button {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 6px;
+    font-size: 0.86rem;
+  }
+}
