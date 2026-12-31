@@ -48,7 +48,7 @@
 .sh-wa:focus-visible,
 .sh-pills button:focus-visible,
 .sh-open:focus-visible,
-.mp-btn:focus-visible {
+.pick-btn:focus-visible {
   outline: 3px solid var(--kd-focus);
   outline-offset: 2px;
 }
@@ -78,10 +78,10 @@
 .sh-row .field {
   margin: 0;
 }
-.mp {
+.pick {
   position: relative;
 }
-.mp-btn {
+.pick-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -97,23 +97,23 @@
   text-align: left;
   cursor: pointer;
 }
-.mp-btn > span {
+.pick-btn > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mp-btn.is-set {
+.pick-btn.is-set {
   border-color: var(--kd-blue);
   font-weight: 600;
 }
-.mp-btn .ui-icon {
+.pick-btn .ui-icon {
   flex: none;
   transition: transform 0.3s var(--ease-out);
 }
-.mp-btn[aria-expanded="true"] .ui-icon {
+.pick-btn[aria-expanded="true"] .ui-icon {
   transform: rotate(180deg);
 }
-.mp-pop {
+.pick-pop {
   position: absolute;
   z-index: 30;
   top: calc(100% + 6px);
@@ -127,12 +127,12 @@
     inset 0 0 0 1px var(--kd-line-strong),
     var(--kd-shadow-pop);
 }
-.mp-list {
+.pick-list {
   max-height: 290px;
   margin-top: 6px;
   overflow: auto;
 }
-.mp-list label {
+.pick-list label {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -143,16 +143,16 @@
   font: 400 0.94rem / 1.25 var(--font-body);
   cursor: pointer;
 }
-.mp-list label:hover {
+.pick-list label:hover {
   background: var(--kd-tint-info);
 }
-.mp-list input {
+.pick-list input {
   flex: none;
   width: 18px;
   height: 18px;
   accent-color: var(--kd-accent-bg);
 }
-.mp-clear,
+.pick-clear,
 .sh-clear {
   border: 0;
   color: var(--kd-blue-text);
@@ -160,7 +160,7 @@
   font: 600 0.9rem / 1 var(--font-body);
   cursor: pointer;
 }
-.mp-clear {
+.pick-clear {
   width: 100%;
   padding: 12px 10px 6px;
   text-align: left;

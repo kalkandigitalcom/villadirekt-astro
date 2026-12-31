@@ -695,8 +695,14 @@ describe("villa detayı", () => {
     });
     renderAt(`/villalar/${ID}?tab=fiyatlar`);
     expect(await screen.findByText("Önümüzdeki 12 ay")).toBeTruthy();
-    expect(screen.getByText("₺5.000,00 / ₺9.000,00")).toBeTruthy();
-    expect(screen.getByText("306")).toBeTruthy();
+    const stats = screen.getByText("En düşük gecelik").closest("dl") as HTMLElement;
+    expect(stats.textContent).toBe("En düşük gecelik₺5.000En yüksek gecelik₺9.000Fiyatsız306 gece");
+    // Fiyatsız tarihler listede; düğmesi pencereyi o tarihlerle açar.
+    fireEvent.click(screen.getByRole("button", { name: "1 Mart – 31 Aralık 2027 için fiyat gir" }));
+    const dlg = await screen.findByRole("dialog", { name: "Fiyat dönemi ekle" });
+    expect((within(dlg).getByLabelText("İlk gece") as HTMLInputElement).value).toBe("01.03.2027");
+    expect(within(dlg).queryByLabelText("Ne yapılsın?")).toBeNull();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Vazgeç" }));
     expect(screen.getByRole("button", { name: "Dönem ekle" })).toBeTruthy();
   });
 
@@ -722,23 +728,21 @@ describe("villa detayı", () => {
       "section",
     ) as HTMLElement;
     for (const l of [
-      "Temizlik Ücreti",
+      "Temizlik ücreti",
       "Temizlik para birimi",
-      "Şu geceden itibaren temizlik ücretsiz",
-      "Hasar depozitosu",
+      "Kaç gece ve üzeri ücretsiz?",
+      "Depozito tutarı",
       "Depozito para birimi",
-      "Havuz Isıtma Ücreti (gecelik)",
+      "Gecelik ısıtma ücreti",
       "Havuz ısıtma para birimi",
     ])
       expect(within(card).getByLabelText(l, { selector: "input, select" })).toBeTruthy();
-    expect((within(card).getByLabelText("Temizlik Ücreti") as HTMLInputElement).value).toBe(
-      "1500.00",
-    );
-    expect((within(card).getByRole("checkbox", { name: "Haz" }) as HTMLInputElement).checked).toBe(
-      true,
-    );
-    fireEvent.change(within(card).getByLabelText("Temizlik Ücreti"), { target: { value: "2000" } });
-    fireEvent.click(within(card).getByRole("checkbox", { name: "Ağu" }));
+    expect((within(card).getByLabelText("Temizlik ücreti") as HTMLInputElement).value).toBe("1500");
+    expect(
+      (within(card).getByRole("checkbox", { name: "Haziran" }) as HTMLInputElement).checked,
+    ).toBe(true);
+    fireEvent.change(within(card).getByLabelText("Temizlik ücreti"), { target: { value: "2000" } });
+    fireEvent.click(within(card).getByRole("checkbox", { name: "Ağustos" }));
     fireEvent.click(within(card).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")!.body as Record<string, unknown>;
@@ -1542,11 +1546,11 @@ describe("fiyat dönemi takviminde kayıtlı dönemler", () => {
     const sw = [...document.querySelectorAll('[aria-label$=". Dönem"] .pc-sw')].map(
       (e) => e.className,
     );
-    expect(sw).toEqual(["pc-sw pc-t0", "pc-sw pc-t1"]);
+    expect(sw).toEqual(["pl-mark pc-sw pc-t0", "pl-mark pc-sw pc-t1"]);
     // İndirimler ve ek ücret grupları da aynı kart tasarımında.
     const disc = screen.getByRole("group", { name: "1. İndirim" });
     expect(within(disc).getByRole("button", { name: "1. indirimi sil" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Temizlik" }).className).toContain("room-card");
+    expect(screen.getByRole("group", { name: "Temizlik" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Havuz ısıtma" })).toBeTruthy();
   });
 
@@ -1601,7 +1605,7 @@ describe("fiyat dönemi takviminde kayıtlı dönemler", () => {
     // başka dönemle kesişince bilgilendirme (karar sunucuda; düzenlemede reddedilir)
     fireEvent.change(from, { target: { value: "05.01.2027" } });
     expect(within(dlg).getByRole("status").textContent).toMatch(
-      /kayıtlı 1 fiyat dönemiyle çakışıyor; kayıt reddedilir, diğer dönemler değişmez: 1 – 10 Ocak 2027/,
+      /Bu tarihlerde zaten fiyat var, böyle kaydedilemez: 1 – 10 Ocak 2027/,
     );
     fireEvent.change(from, { target: { value: "15.01.2027" } });
     fireEvent.keyDown(from, { key: "Escape" });
@@ -1625,13 +1629,13 @@ describe("fiyat dönemi takviminde kayıtlı dönemler", () => {
     fireEvent.change(within(dlg).getByLabelText("İlk gece"), { target: { value: "08.01.2027" } });
     fireEvent.change(within(dlg).getByLabelText("Son gece"), { target: { value: "12.01.2027" } });
     expect(within(dlg).getByRole("status").textContent).toContain(
-      "kayıtlı 2 fiyat dönemiyle çakışıyor; kayıt reddedilir, diğer dönemler değişmez: 1 – 10 Ocak 2027, 11 – 31 Ocak 2027",
+      "Bu tarihlerde zaten fiyat var, böyle kaydedilemez: 1 – 10 Ocak 2027, 11 – 31 Ocak 2027",
     );
-    fireEvent.change(within(dlg).getByLabelText("Mevcut dönemlerle çakışırsa"), {
+    fireEvent.change(within(dlg).getByLabelText("Ne yapılsın?"), {
       target: { value: "overwrite" },
     });
     expect(within(dlg).getByRole("status").textContent).toContain(
-      "“Üzerine yaz” seçili: kayıtlı 2 fiyat döneminin çakışan geceleri kırpılır veya bölünür",
+      "Seçtiğiniz gecelerde yeni fiyat geçerli olur",
     );
     // yeni dönemde "düzenlenen" işareti yok
     within(dlg).getByLabelText("İlk gece").focus();
@@ -1664,7 +1668,7 @@ describe("fiyat dönemi takviminde kayıtlı dönemler", () => {
     fireEvent.change(from, { target: { value: "24.01.2027" } });
     fireEvent.change(within(dlg).getByLabelText("Son gece"), { target: { value: "28.01.2027" } });
     expect(within(dlg).getByRole("status").textContent).toContain(
-      "kayıtlı 1 indirimle çakışıyor; kayıt reddedilir, mevcut indirimler değişmez: 20 – 25 Ocak 2027",
+      "Bu tarihlerde zaten indirim var, böyle kaydedilemez. Önce onu silin: 20 – 25 Ocak 2027",
     );
     from.focus();
     await waitFor(() => expect(from.getAttribute("aria-expanded")).toBe("true"));

@@ -41,7 +41,7 @@ export function MultiPick({
   const names = options.filter((o) => value.includes(o.id)).map((o) => o.label);
   return (
     <div
-      className="field mp"
+      className="field pick"
       ref={box}
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
@@ -54,7 +54,7 @@ export function MultiPick({
       <button
         id={id}
         type="button"
-        className={`mp-btn ${names.length ? "is-set" : ""}`}
+        className={`pick-btn ${names.length ? "is-set" : ""}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
@@ -64,7 +64,7 @@ export function MultiPick({
         <Icon name="chevron-down" size={16} />
       </button>
       {open ? (
-        <div className="mp-pop" role="group" aria-label={label}>
+        <div className="pick-pop" role="group" aria-label={label}>
           {options.length > 8 ? (
             <input
               type="search"
@@ -74,7 +74,7 @@ export function MultiPick({
               onChange={(e) => setTerm(e.target.value)}
             />
           ) : null}
-          <div className="mp-list">
+          <div className="pick-list">
             {shown.map((o) => (
               <label key={o.id} style={{ paddingLeft: 10 + (f ? 0 : (o.depth ?? 0) * 18) }}>
                 <input
@@ -90,7 +90,7 @@ export function MultiPick({
             {shown.length ? null : <p className="muted">Bulunamadı</p>}
           </div>
           {value.length ? (
-            <button type="button" className="mp-clear" onClick={() => onChange([])}>
+            <button type="button" className="pick-clear" onClick={() => onChange([])}>
               Seçimi kaldır
             </button>
           ) : null}

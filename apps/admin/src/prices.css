@@ -1,0 +1,384 @@
+/* Villa fiyatları (py-* yıl görünümü, pl-* listeler, pf-* ek ücretler) */
+.pl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.py,
+.pl-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 26px 30px;
+  border-radius: 28px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+:is(.py, .pl-box) > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+}
+:is(.py, .pl-box) h2 {
+  margin: 0;
+  font: 700 1.3rem / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+:is(.py, .pl-box) > header p {
+  margin: 4px 0 0;
+  color: var(--kd-muted);
+}
+.pl-box > header .fq-actions {
+  padding: 0;
+}
+.py dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  margin: 0;
+}
+.py dt {
+  color: var(--kd-muted);
+  font-size: 0.88rem;
+}
+.py dd {
+  margin: 2px 0 0;
+  font: 700 1.3rem / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.py dd.is-gap {
+  color: var(--kd-warn);
+}
+
+/* Yıl: blok yüksekliği = gecelik fiyat */
+.py-bars {
+  position: relative;
+  height: 190px;
+  border-bottom: 2px solid var(--kd-line-strong);
+}
+.py-bars button {
+  position: absolute;
+  bottom: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.py-bars button:disabled {
+  cursor: default;
+}
+.py-bar {
+  container-type: inline-size;
+  border-radius: 12px 12px 0 0;
+  background: var(--pc-1);
+  box-shadow: inset -2px 0 0 var(--kd-panel-solid);
+  color: #fff;
+  transform-origin: bottom;
+  transition: filter 0.2s ease;
+}
+.py-bar.pc-t1 {
+  background: var(--pc-2);
+  color: #0b1b3f;
+}
+:root[data-theme="dark"] .py-bar {
+  color: #0b1b3f;
+}
+.py-bars button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.py-bar span {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 2px;
+  display: none;
+  font: 700 0.84rem / 1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+@container (min-width: 76px) {
+  .py-bar span {
+    display: block;
+  }
+}
+.py-gap,
+.py-tip .is-gap,
+.pl-list .is-gap .pl-mark {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--kd-warn) 45%, transparent) 0 3px,
+    color-mix(in srgb, var(--kd-warn) 10%, transparent) 3px 9px
+  );
+}
+.py-gap {
+  height: 26%;
+  border-radius: 12px 12px 0 0;
+}
+.py-disc {
+  position: relative;
+  height: 8px;
+  margin-top: 5px;
+}
+.py-disc i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--pc-disc);
+}
+.py-months {
+  position: relative;
+  height: 22px;
+  margin-top: 8px;
+  color: var(--kd-muted);
+  font-size: 0.84rem;
+}
+.py-months span {
+  position: absolute;
+}
+.py-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+  min-height: 1.6em;
+  margin: 0;
+  color: var(--kd-muted);
+  font-size: 0.92rem;
+}
+.py-tip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: 14px;
+}
+.py-tip i {
+  width: 18px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--pc-1);
+}
+.py-tip .is-disc {
+  height: 7px;
+  background: var(--pc-disc);
+}
+
+/* Dönem ve indirim satırları */
+.pl-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-list > li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1.4fr) minmax(0, 1fr) 162px;
+  gap: 18px;
+  align-items: center;
+  min-height: 74px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 20px;
+  background: var(--kd-raise);
+}
+.pl-list > .is-gap {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--kd-warn) 40%, transparent);
+}
+.pl-mark,
+.pl-mark.pc-sw {
+  align-self: stretch;
+  width: 8px;
+  height: auto;
+  border-radius: 6px;
+}
+.pl-mark.is-disc {
+  background: var(--pc-disc);
+}
+.pl-list h3 {
+  margin: 0;
+  font: 650 1.08rem / 1.3 var(--font-body);
+}
+.pl-list p {
+  margin: 2px 0 0;
+  color: var(--kd-muted);
+}
+.pl-price b {
+  color: var(--kd-text);
+  font: 700 1.35rem / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.is-gap > .pl-price {
+  color: var(--kd-warn);
+  font-weight: 600;
+}
+.pl-list .fq-actions {
+  justify-content: flex-end;
+  padding: 0;
+}
+.pl-none {
+  margin: 0;
+  color: var(--kd-muted);
+}
+.pl-past summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  border-radius: 12px;
+  color: var(--kd-muted);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.pl-past summary::-webkit-details-marker {
+  display: none;
+}
+.pl-past summary:focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.pl-past[open] summary svg {
+  rotate: 180deg;
+}
+
+/* Ek ücretler */
+.pf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.pf fieldset {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--kd-raise);
+}
+.pf .is-wide {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 16px 32px;
+}
+.pf legend {
+  float: left;
+  grid-column: 1 / -1;
+  padding: 0;
+  font: 700 1.1rem / 1.2 var(--font-display);
+}
+.pf-money {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px;
+  gap: 10px;
+  align-self: start;
+  align-items: end;
+}
+/* Birim seçimi tutarın hemen yanında: adı yalnız okuyucuya söylenir. */
+.pf-money > .field:last-child > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pf-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pf-months p {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--kd-muted);
+  font-size: 0.9rem;
+}
+.pf-months .checkbox {
+  position: relative;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+  font-weight: 550;
+  cursor: pointer;
+}
+.pf-months .checkbox:has(:checked) {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+  box-shadow: none;
+}
+.pf-months .checkbox:has(:focus-visible) {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+.pf-months .checkbox input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pf-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 12px 18px;
+  border-radius: 18px;
+  background: var(--kd-tint-info);
+}
+.pf-save p {
+  flex: 1 1 200px;
+  margin: 0;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .py,
+  .pl-box {
+    padding: 20px;
+    border-radius: 24px;
+  }
+  .py-bars {
+    height: 150px;
+  }
+  .py-months span:nth-child(even) {
+    display: none;
+  }
+  .pl-list > li {
+    grid-template-columns: 8px minmax(0, 1fr);
+    gap: 8px 14px;
+  }
+  .pl-mark,
+  .pl-mark.pc-sw {
+    grid-row: 1 / span 3;
+  }
+  .pl-list > li > :not(.pl-mark) {
+    grid-column: 2;
+  }
+  .pl-list .fq-actions {
+    justify-content: flex-start;
+  }
+  .pf,
+  .pf .is-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .py-bar {
+    animation: py-rise 0.7s var(--ease-out) backwards;
+  }
+  @keyframes py-rise {
+    from {
+      transform: scaleY(0);
+    }
+  }
+}
