@@ -684,6 +684,7 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
 
   it("anasayfa villaları: otomatik sıra numarasıyla; elle seçimde yalnız seçilenler, verilen sırayla", async () => {
     type View = {
+      auto: { id: string }[];
       mode: string;
       items: { id: string; title: string; hidden: string | null; missingLocales: string[] }[];
     };
@@ -713,6 +714,9 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
     expect(await home()).toEqual(["Deniz Villa", "Kaş Villa"]);
     const seen = await json<View>(await root.client.get("/homepage-villas"));
     expect(seen.items.map((v) => v.hidden)).toEqual([null, "draft", null]);
+    // Önizleme: otomatikte çıkacaklar (yayında olmayan yok)
+    expect(seen.auto.map((v) => v.id)).toHaveLength(auto.length - 1);
+    expect(seen.auto.map((v) => v.id)).not.toContain(orman);
     await env.database.db.update(villas).set({ isActive: true }).where(eq(villas.id, orman));
 
     // Boş seçim bölümü gizler; tekrar eden, bilinmeyen ve fazla villa reddedilir.
@@ -749,6 +753,10 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
     await bumpCache(env.services.redis, "villas");
     const auto = await home();
     expect(auto).toEqual(["Kaş Villa", "Deniz Villa"]);
+    expect(
+      (await json<{ auto: { id: string }[] }>(await root.client.get("/homepage-villas/deals")))
+        .auto,
+    ).toMatchObject([{ id: kas }, { id: deniz }]);
     const candidates = await json<View>(await root.client.get("/homepage-villas/deals/candidates"));
     expect(candidates.items.map((v) => v.id)).toEqual([kas, deniz]);
     expect(candidates.items[0]?.discount).toEqual({

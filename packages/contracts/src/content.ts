@@ -278,4 +278,6 @@ export interface HomepageVillasView {
   mode: "auto" | "manual";
   items: HomepageVilla[];
   max: number;
+  /** Otomatik seçimde şu an çıkan villalar (panel önizlemesi). */
+  auto: HomepageVilla[];
 }

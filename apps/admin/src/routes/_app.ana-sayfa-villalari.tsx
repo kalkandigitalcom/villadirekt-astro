@@ -1,12 +1,13 @@
 import type { HomepageVilla, HomepageVillasView } from "@villa/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useBlocker } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
 import { z } from "zod";
 import { Icon } from "../components/icon.tsx";
 import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { Badge, Button, Tabs, TextField } from "../components/ui.tsx";
+import { Tabs, TextField } from "../components/ui.tsx";
+import { LeaveGuard, SaveBar } from "../features/settings/shared.tsx";
 import type { VillaRow } from "../features/villas/villa-list.tsx";
 import { get, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
@@ -16,7 +17,7 @@ import "../homepage-villas.css";
 
 /**
  * Anasayfadaki "Villalar" ve "İndirimli villalar" bölümleri (sekme): otomatik ya da elle seçim. Solda seçilenler
- * (sürükleyerek veya oklarla sıralanır), sağda eklenebilecek villalar; indirimli bölümde yalnız yaklaşan indirimi
+ * (sürükleyerek veya oklarla sıralanır), sağda eklenebilecek villalar; otomatikte şu an çıkanların önizlemesi; indirimli bölümde yalnız yaklaşan indirimi
  * olanlar listelenir. Değişiklikler "Kaydet"e basınca siteye yansır.
  */
 export const Route = createFileRoute("/_app/ana-sayfa-villalari")({
@@ -37,7 +38,7 @@ const SECTIONS: Record<Section, { api: string; auto: string; manual: string; emp
     api: "/homepage-villas",
     auto: "Yayındaki villalardan “Sıra” numarası en küçük 12 tanesi çıkar.",
     manual: "Yalnız aşağıda seçtikleriniz, verdiğiniz sırayla çıkar.",
-    empty: "{texts.empty}",
+    empty: "Yandaki listeden villa ekleyin. Seçim boş kalırsa “Villalar” bölümü sitede görünmez.",
   },
   deals: {
     api: "/homepage-villas/deals",
@@ -89,6 +90,8 @@ function HomepageVillasPage() {
   );
 }
 
+const LANG: Record<string, string> = { tr: "Türkçe", de: "Almanca", en: "İngilizce" };
+
 function Editor({ section, initial }: { section: Section; initial: HomepageVillasView }) {
   const texts = SECTIONS[section];
   const canEdit = useCan()("content.update");
@@ -107,11 +110,6 @@ function Editor({ section, initial }: { section: Section; initial: HomepageVilla
       }),
     { success: "Ana sayfa villaları kaydedildi.", invalidate: [["homepage-villas"]] },
   );
-  useBlocker({
-    shouldBlockFn: () =>
-      dirty && !save.isPending && !confirm("Kaydedilmemiş değişiklikler var. Çıkılsın mı?"),
-    enableBeforeUnload: () => dirty,
-  });
   const moveTo = (id: string, to: number) =>
     setItems((list) => {
       const from = list.findIndex((v) => v.id === id);
@@ -121,7 +119,12 @@ function Editor({ section, initial }: { section: Section; initial: HomepageVilla
       next.splice(to, 0, it);
       return next;
     });
+  const drop = () => {
+    setDragId(null);
+    setOverId(null);
+  };
   const full = items.length >= initial.max;
+  const visible = items.filter((v) => !v.hidden).length;
 
   return (
     <div className="hv">
@@ -129,17 +132,21 @@ function Editor({ section, initial }: { section: Section; initial: HomepageVilla
         <legend className="sr-only">Villalar nasıl seçilsin?</legend>
         {(
           [
-            ["auto", "Otomatik", texts.auto],
-            ["manual", "Ben seçeyim", texts.manual],
+            ["auto", "sparkle", "Otomatik", texts.auto],
+            ["manual", "edit", "Ben seçeyim", texts.manual],
           ] as const
-        ).map(([value, label, text]) => (
+        ).map(([value, icon, label, text]) => (
           <label key={value} className={mode === value ? "is-on" : undefined}>
             <input
               type="radio"
               name="hv-mode"
+              className="sr-only"
               checked={mode === value}
               onChange={() => setMode(value)}
             />
+            <i aria-hidden>
+              <Icon name={mode === value ? "check" : icon} size={22} />
+            </i>
             <span>
               <strong>{label}</strong>
               <small>{text}</small>
@@ -148,99 +155,121 @@ function Editor({ section, initial }: { section: Section; initial: HomepageVilla
         ))}
       </fieldset>
 
-      {mode === "manual" ? (
-        <div className="hv-cols">
+      {mode === "auto" ? (
+        <section className="hv-panel" aria-labelledby="hv-auto">
+          <header>
+            <h2 id="hv-auto">Şu an çıkan villalar</h2>
+            {canEdit && initial.auto.length ? (
+              <button
+                type="button"
+                className="hv-start"
+                onClick={() => {
+                  setItems(initial.auto);
+                  setMode("manual");
+                }}
+              >
+                <Icon name="edit" size={17} /> Bu listeyi kendim düzenleyeyim
+              </button>
+            ) : null}
+          </header>
+          {initial.auto.length ? (
+            <ol className="hv-grid">
+              {initial.auto.map((v, i) => (
+                <li key={v.id} className="hv-card">
+                  <Photo url={v.coverUrl} n={i + 1} />
+                  <Info v={v} />
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <EmptyState title={section === "deals" ? "İndirimli villa yok" : "Yayında villa yok"}>
+              {section === "deals"
+                ? "Villanın fiyatlar bölümünden indirim girince burada ve sitede kendiliğinden çıkar."
+                : "Bir villayı yayına alınca burada ve sitede kendiliğinden çıkar."}
+            </EmptyState>
+          )}
+        </section>
+      ) : (
+        <div className={`hv-cols ${canEdit ? "" : "is-view"}`}>
           <section className="hv-panel" aria-labelledby="hv-chosen">
             <header>
               <h2 id="hv-chosen">Ana sayfada çıkacaklar</h2>
-              <span className="muted">
-                {items.length} / {initial.max}
-              </span>
+              <p>
+                {visible} villa görünür, en çok {initial.max} seçebilirsiniz
+              </p>
             </header>
             {items.length === 0 ? (
-              <EmptyState title="Henüz villa seçmediniz">
-                Yandaki listeden villa ekleyin. Seçim boş kalırsa “Villalar” bölümü sitede görünmez.
-              </EmptyState>
+              <EmptyState title="Henüz villa seçmediniz">{texts.empty}</EmptyState>
             ) : (
-              <ol className="hv-list">
-                {items.map((v, i) => (
-                  <li
-                    key={v.id}
-                    className={[
-                      "hv-row",
-                      dragId === v.id ? "is-dragging" : "",
-                      overId === v.id && dragId !== v.id ? "is-over" : "",
-                      v.hidden ? "is-off" : "",
-                    ].join(" ")}
-                    draggable={canEdit}
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = "move";
-                      e.dataTransfer.setData("text/plain", v.title);
-                      setDragId(v.id);
-                    }}
-                    onDragEnd={() => (setDragId(null), setOverId(null))}
-                    onDragOver={(e) => {
-                      if (!dragId) return;
-                      e.preventDefault();
-                      if (overId !== v.id) setOverId(v.id);
-                    }}
-                    onDrop={(e) => {
-                      if (!dragId) return;
-                      e.preventDefault();
-                      moveTo(dragId, i);
-                      setDragId(null);
-                      setOverId(null);
-                    }}
-                  >
-                    <span className="hv-num">{i + 1}</span>
-                    <Photo url={v.coverUrl} />
-                    <div className="hv-text">
-                      <strong>{v.title}</strong>
-                      <small>{v.regionName ?? "Bölge seçilmemiş"}</small>
-                      {v.discount ? (
-                        <small className="hv-deal">{discountText(v.discount)}</small>
+              <>
+                {canEdit && items.length > 1 ? (
+                  <p className="hv-hint">
+                    Sırayı değiştirmek için kartı sürükleyin ya da oklara basın.
+                  </p>
+                ) : null}
+                <ol className="hv-grid">
+                  {items.map((v, i) => (
+                    <li
+                      key={v.id}
+                      className={[
+                        "hv-card",
+                        dragId === v.id ? "is-dragging" : "",
+                        overId === v.id && dragId !== v.id ? "is-over" : "",
+                        v.hidden ? "is-off" : "",
+                      ].join(" ")}
+                      draggable={canEdit}
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", v.title);
+                        setDragId(v.id);
+                      }}
+                      onDragEnd={drop}
+                      onDragOver={(e) => {
+                        if (!dragId) return;
+                        e.preventDefault();
+                        if (overId !== v.id) setOverId(v.id);
+                      }}
+                      onDrop={(e) => {
+                        if (!dragId) return;
+                        e.preventDefault();
+                        moveTo(dragId, i);
+                        drop();
+                      }}
+                    >
+                      <Photo url={v.coverUrl} n={i + 1} />
+                      <Info v={v} />
+                      {canEdit ? (
+                        <div className="hv-acts">
+                          <button
+                            type="button"
+                            aria-label={`${v.title}: öne al`}
+                            disabled={i === 0}
+                            onClick={() => moveTo(v.id, i - 1)}
+                          >
+                            <Icon name="chevron-left" size={19} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`${v.title}: arkaya al`}
+                            disabled={i === items.length - 1}
+                            onClick={() => moveTo(v.id, i + 1)}
+                          >
+                            <Icon name="chevron-right" size={19} />
+                          </button>
+                          <button
+                            type="button"
+                            className="is-del"
+                            aria-label={`${v.title}: çıkar`}
+                            onClick={() => setItems((l) => l.filter((x) => x.id !== v.id))}
+                          >
+                            Çıkar
+                          </button>
+                        </div>
                       ) : null}
-                      {v.hidden ? <Badge tone="danger">{HIDDEN[v.hidden]}</Badge> : null}
-                      {!v.hidden && v.missingLocales.length ? (
-                        <Badge tone="warning">
-                          {v.missingLocales.map((l) => l.toUpperCase()).join(", ")} başlığı yok, o
-                          dilde çıkmaz
-                        </Badge>
-                      ) : null}
-                    </div>
-                    {canEdit ? (
-                      <span className="hv-acts">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`${v.title}: yukarı taşı`}
-                          disabled={i === 0}
-                          onClick={() => moveTo(v.id, i - 1)}
-                        >
-                          <Icon name="arrow-up" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`${v.title}: aşağı taşı`}
-                          disabled={i === items.length - 1}
-                          onClick={() => moveTo(v.id, i + 1)}
-                        >
-                          <Icon name="arrow-down" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`${v.title}: çıkar`}
-                          onClick={() => setItems((l) => l.filter((x) => x.id !== v.id))}
-                        >
-                          Çıkar
-                        </Button>
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
+                    </li>
+                  ))}
+                </ol>
+              </>
             )}
           </section>
           {canEdit ? (
@@ -253,31 +282,57 @@ function Editor({ section, initial }: { section: Section; initial: HomepageVilla
             />
           ) : null}
         </div>
-      ) : null}
+      )}
 
       {canEdit ? (
-        <div className="hv-save">
-          <span className="muted">{dirty ? "Kaydedilmemiş değişiklik var." : "Kayıtlı."}</span>
-          <Button
-            variant="primary"
+        <form
+          className="hv-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate(undefined);
+          }}
+        >
+          <SaveBar
+            dirty={dirty}
             busy={save.isPending}
-            disabled={!dirty}
-            onClick={() => save.mutate(undefined)}
-          >
-            Kaydet
-          </Button>
-        </div>
+            onUndo={() => {
+              setMode(initial.mode);
+              setItems(initial.items);
+            }}
+          />
+        </form>
       ) : null}
+      <LeaveGuard dirty={dirty && !save.isPending} />
     </div>
   );
 }
 
-const Photo = ({ url }: { url: string | null }) =>
-  url ? (
-    <img className="hv-photo" src={url} alt="" loading="lazy" draggable={false} />
-  ) : (
-    <span className="hv-photo" aria-hidden="true" />
+const Photo = ({ url, n }: { url: string | null; n?: number }) => (
+  <span className="hv-photo">
+    {url ? (
+      <img src={url} alt="" loading="lazy" draggable={false} />
+    ) : (
+      <Icon name="home" size={24} />
+    )}
+    {n ? <b>{n}</b> : null}
+  </span>
+);
+
+function Info({ v }: { v: HomepageVilla }) {
+  return (
+    <div className="hv-text">
+      <strong>{v.title}</strong>
+      <small>{v.regionName ?? "Bölge seçilmemiş"}</small>
+      {v.discount ? <small className="hv-deal">{discountText(v.discount)}</small> : null}
+      {v.hidden ? <small className="hv-warn is-bad">{HIDDEN[v.hidden]}</small> : null}
+      {!v.hidden && v.missingLocales.length ? (
+        <small className="hv-warn">
+          {v.missingLocales.map((l) => LANG[l] ?? l).join(" ve ")} başlığı yok, o dilde çıkmaz
+        </small>
+      ) : null}
+    </div>
   );
+}
 
 /**
  * Eklenebilecek villalar; ekleyince soldaki listenin sonuna gelir. Villalar: yayındakilerde sunucuda arama.
@@ -308,7 +363,7 @@ function Picker({
         total: page.total,
         items: page.items.map((v): HomepageVilla => ({
           id: v.id,
-          title: v.title ?? v.realTitle ?? "Adsız villa",
+          title: v.realTitle ?? v.title ?? "Adsız villa",
           regionName: v.regionName,
           coverUrl: v.coverUrl,
           hidden: null,
@@ -331,7 +386,7 @@ function Picker({
     },
   });
   return (
-    <section className="hv-panel" aria-labelledby="hv-add">
+    <section className="hv-panel hv-picker" aria-labelledby="hv-add">
       <header>
         <h2 id="hv-add">{section === "deals" ? "İndirimli villa ekle" : "Villa ekle"}</h2>
       </header>
@@ -365,24 +420,21 @@ function Picker({
               {d.items.map((v) => (
                 <li key={v.id} className="hv-row">
                   <Photo url={v.coverUrl} />
-                  <div className="hv-text">
-                    <strong>{v.title}</strong>
-                    <small>{v.regionName ?? "Bölge seçilmemiş"}</small>
-                    {v.discount ? (
-                      <small className="hv-deal">{discountText(v.discount)}</small>
-                    ) : null}
-                  </div>
+                  <Info v={v} />
                   {chosen.has(v.id) ? (
-                    <Badge tone="success">Eklendi</Badge>
+                    <span className="hv-in">
+                      <Icon name="check" size={17} /> Eklendi
+                    </span>
                   ) : (
-                    <Button
-                      size="sm"
+                    <button
+                      type="button"
+                      className="hv-add"
                       aria-label={`${v.title}: ekle`}
                       disabled={full}
                       onClick={() => onAdd(v)}
                     >
-                      Ekle
-                    </Button>
+                      <Icon name="plus" size={17} /> Ekle
+                    </button>
                   )}
                 </li>
               ))}

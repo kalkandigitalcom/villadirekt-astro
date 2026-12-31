@@ -19,7 +19,7 @@ import type { AdminServices } from "../http/context.ts";
 import { outer, withActor } from "../http/db.ts";
 import { AppError } from "../http/errors.ts";
 import { parseBody } from "../http/validate.ts";
-import { regionEffectivelyActive } from "../public/content.ts";
+import { regionEffectivelyActive, villaCards } from "../public/content.ts";
 import { upcomingDiscounts } from "../public/prices.ts";
 import { localeSettings } from "./content.ts";
 import { access, AdminRouter } from "./router.ts";
@@ -69,7 +69,23 @@ async function view(services: Services, key: Section): Promise<HomepageVillasVie
       v.hidden ??= v.discount ? null : "no_discount";
     }
   }
-  return { mode: settings?.manual ? "manual" : "auto", max, items };
+  return {
+    mode: settings?.manual ? "manual" : "auto",
+    max,
+    items,
+    auto:
+      key === "deals" ? (await dealCandidates(services)).slice(0, max) : await autoVillas(services),
+  };
+}
+
+/** Otomatikte sitenin ana dilinde çıkan villalar: sitenin kendi sorgusu (sıra numarasına göre ilk 12). */
+async function autoVillas(services: Services): Promise<HomepageVilla[]> {
+  const { defaultLocale } = await localeSettings(services.db);
+  const ids = (await villaCards(services, defaultLocale, undefined, { limit: 12 })).map(
+    (v) => v.id,
+  );
+  const items = ids.length ? await describe(services, inArray(villas.id, ids)) : [];
+  return items.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
 
 const shortDiscount = (
@@ -107,7 +123,7 @@ async function describe(services: Services, where: SQL): Promise<HomepageVilla[]
       regionActive: sql<boolean>`(${villas.regionId} IS NULL OR ${regionEffectivelyActive(villas.regionId)})`,
       regionName: sql<
         string | null
-      >`(SELECT t.name FROM region_translations t WHERE t.region_id = ${outer(villas.regionId)} ORDER BY (t.locale = ${defaultLocale}) DESC, t.locale LIMIT 1)`,
+      >`(SELECT t.name FROM region_translations t WHERE t.region_id = ${outer(villas.regionId)} ORDER BY (t.locale = 'tr') DESC, (t.locale = ${defaultLocale}) DESC, t.locale LIMIT 1)`,
       cover: sql<
         { width: number; key: string }[] | null
       >`(SELECT i.variants FROM villa_images i WHERE i.villa_id = ${outer(villas.id)} AND i.is_cover AND i.status = 'ready')`,
@@ -135,9 +151,11 @@ async function describe(services: Services, where: SQL): Promise<HomepageVilla[]
     return {
       id: r.id,
       title:
+        // Panelde villanın kendi adı, yoksa Türkçe başlığı.
+        r.realTitle ??
+        mine.find((t) => t.locale === "tr")?.title ??
         mine.find((t) => t.locale === defaultLocale)?.title ??
         mine[0]?.title ??
-        r.realTitle ??
         "Adsız villa",
       regionName: r.regionName,
       coverUrl: thumb ? storage.publicUrl(thumb.key) : null,
