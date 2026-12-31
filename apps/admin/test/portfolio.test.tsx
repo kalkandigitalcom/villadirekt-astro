@@ -270,7 +270,7 @@ describe("villa detayı", () => {
     fireEvent.click(screen.getByRole("tab", { name: /^Yayın/ }));
     expect(await screen.findByText("Kaydedilmemiş değişiklikler var")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Kaydetmeden geç" }));
-    expect(await screen.findByText("Yayın kontrolü")).toBeTruthy();
+    expect(await screen.findByText("Yayına almak için 1 eksik var")).toBeTruthy();
   });
 
   it("açıklama yazma: yazılar seçilen dillerin kutularına konur, Kaydet'e basmadan gönderilmez", async () => {
@@ -475,11 +475,40 @@ describe("villa detayı", () => {
       }),
     );
     renderAt(`/villalar/${ID}?tab=yayin`);
-    expect(await screen.findByText("Hazır görsel yok")).toBeTruthy();
+    expect(await screen.findByText("Fotoğraf yok")).toBeTruthy();
     expect(screen.getByText("Mülk sahibi seçilmedi")).toBeTruthy();
     expect(screen.getByText("Bölge seçili")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Yayına al" }) as HTMLButtonElement).disabled).toBe(
       true,
+    );
+  });
+
+  it("yayın: fiyatsız tarihler okunur yazılır, düzeltme yeri açılır; yayından kaldırma ve silme sorar", async () => {
+    const calls = mockApi(
+      base({
+        isActive: true,
+        readiness: {
+          blocking: [],
+          warnings: [
+            { code: "PRICE_GAPS", detail: "2026-12-31/2027-04-15,2027-12-01/2027-12-31" },
+            { code: "MISSING_TRANSLATION", detail: "de" },
+          ],
+        },
+      }),
+    );
+    const router = renderAt(`/villalar/${ID}?tab=yayin`);
+    expect(await screen.findByText("31 Aralık 2026 – 15 Nisan 2027")).toBeTruthy();
+    expect(screen.getByText("105 gece")).toBeTruthy();
+    expect(screen.queryByText(/2027-04-15/)).toBeNull();
+    expect(screen.getByText("Almanca başlık yok")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yayından kaldır" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Vazgeç" }));
+    fireEvent.click(screen.getByRole("button", { name: "Villayı sil" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Vazgeç" }));
+    expect(calls.some((c) => c.method !== "GET")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Başlığı yaz" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ tab: "genel", adim: "icerik" }),
     );
   });
 

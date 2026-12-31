@@ -1,22 +1,20 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { z } from "zod";
 import { RequirePermission, guarded } from "../components/layout.tsx";
 import { QueryView } from "../components/states.tsx";
-import { Badge, Button, Card, Modal } from "../components/ui.tsx";
+import { Button } from "../components/ui.tsx";
 import { VF_STEPS, VillaGeneralForm } from "../features/villas/general-form.tsx";
 import { VillaImages } from "../features/villas/images.tsx";
+import { PublishPanel } from "../features/villas/publish-panel.tsx";
 import { VillaPrices } from "../features/villas/prices.tsx";
 import { READINESS_LABEL, type VillaDetail } from "../features/villas/types.ts";
 import { VillaBar, VillaHero } from "../features/villas/villa-hero.tsx";
 import "../villas.css";
 import "../villa-detail.css";
-import { ApiError, del, get, post, put } from "../lib/api.ts";
+import { ApiError, get, put } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
-import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
-import { Icon } from "../components/icon.tsx";
 
 type Tab = "genel" | "gorseller" | "fiyatlar" | "yayin";
 type VfStepId = (typeof VF_STEPS)[number]["id"];
@@ -80,18 +78,11 @@ function VillaPage() {
                 },
               ]}
             />
-            {!v.isActive && !v.deletedAt ? (
+            {!v.isActive && !v.deletedAt && tab !== "yayin" ? (
               <DraftNotice
                 villa={v}
-                onPublishTab={
-                  tab === "yayin"
-                    ? null
-                    : () =>
-                        void navigate({
-                          search: { tab: "yayin" },
-                          replace: true,
-                          resetScroll: false,
-                        })
+                onPublishTab={() =>
+                  void navigate({ search: { tab: "yayin" }, replace: true, resetScroll: false })
                 }
               />
             ) : null}
@@ -134,7 +125,11 @@ function VillaPage() {
                 )}
               />
             ) : (
-              <PublishPanel villa={v} onChanged={refresh} />
+              <PublishPanel
+                villa={v}
+                onChanged={refresh}
+                onGo={(search) => void navigate({ search, resetScroll: false })}
+              />
             )}
           </div>
         )}
@@ -147,13 +142,7 @@ function VillaPage() {
  * Taslak villa her sekmede açıkça belirtilir: villa sessizce taslakta kalmasın (ör. görsel yüklenemediği için
  * "Hazır görsel yok" eksiği varken yalnız Yayın sekmesine bakılmadan fark edilmeyebilir).
  */
-function DraftNotice({
-  villa,
-  onPublishTab,
-}: {
-  villa: VillaDetail;
-  onPublishTab: (() => void) | null;
-}) {
+function DraftNotice({ villa, onPublishTab }: { villa: VillaDetail; onPublishTab: () => void }) {
   const { blocking } = villa.readiness;
   return (
     <div className={`alert ${blocking.length ? "alert-warning" : "alert-info"} row`} role="status">
@@ -163,172 +152,9 @@ function DraftNotice({
           ? `Yayına alınabilmesi için eksik: ${blocking.map((b) => READINESS_LABEL[b.code] ?? b.code).join(", ")}.`
           : "Eksik yok; Yayın sekmesinden yayına alabilirsiniz."}
       </span>
-      {onPublishTab ? (
-        <Button size="sm" onClick={onPublishTab}>
-          Yayın sekmesine git
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
-/** Karşılanan koşulun olumlu ifadesi (kontrol listesi). */
-const OK_LABEL: Record<string, string> = {
-  MISSING_DEFAULT_TRANSLATION: "Varsayılan dilde başlık var",
-  MISSING_REGION: "Bölge seçili",
-  INACTIVE_REGION: "Bölge aktif",
-  MISSING_CAPACITY: "Kapasite girildi",
-  NO_IMAGES: "Hazır görsel var",
-  NO_COVER: "Kapak görseli seçili",
-  NO_FUTURE_PRICES: "Gelecek 12 ay için fiyat var",
-  PRICE_GAPS: "Fiyatsız dönem yok",
-  MISSING_TRANSLATION: "Tüm dillerde çeviri var",
-  IMAGES_PROCESSING: "Bekleyen görsel işlemi yok",
-  MISSING_OWNER: "Mülk sahibi seçili",
-};
-const okLabel = (code: string, fallback: string) => OK_LABEL[code] ?? fallback;
-
-function PublishPanel({ villa, onChanged }: { villa: VillaDetail; onChanged: () => void }) {
-  const can = useCan();
-  const [link, setLink] = useState<string | null>(null);
-  const inv = { invalidate: [["villas"]], onSuccess: onChanged };
-  const publish = useAction(() => post(`/villas/${villa.id}/publish`), {
-    success: "Villa yayına alındı.",
-    ...inv,
-  });
-  const unpublish = useAction(() => post(`/villas/${villa.id}/unpublish`), {
-    success: "Villa yayından kaldırıldı.",
-    ...inv,
-  });
-  const remove = useAction(() => del(`/villas/${villa.id}`), {
-    success: "Villa silindi (geri yüklenebilir).",
-    ...inv,
-  });
-  const restore = useAction(() => post(`/villas/${villa.id}/restore`), {
-    success: "Villa geri yüklendi (taslak).",
-    ...inv,
-  });
-  const privateLink = useAction(
-    () => post<{ path: string; url: string | null }>(`/villas/${villa.id}/private-link`),
-    {
-      success: "Gizli bağlantı oluşturuldu.",
-      onSuccess: (r) => (setLink(r.url ?? r.path), onChanged()),
-    },
-  );
-  const revokeLink = useAction(() => del(`/villas/${villa.id}/private-link`), {
-    success: "Gizli bağlantı kaldırıldı.",
-    onSuccess: onChanged,
-  });
-  const { blocking, warnings } = villa.readiness;
-  return (
-    <div className="stack">
-      <Card title={villa.isActive ? "Villa yayında" : "Yayın kontrolü"}>
-        <p className="vd-meta">
-          {villa.publishedAt ? `Yayın tarihi ${formatDateTime(villa.publishedAt)}. ` : ""}
-          Kayıt {villa.revision} kez güncellendi.
-        </p>
-        {blocking.length === 0 ? (
-          <div className="alert alert-info">Yayın için engel yok.</div>
-        ) : null}
-        <ul className="checklist">
-          {blocking.map((b) => (
-            <li key={b.code + (b.detail ?? "")} className="ck-bad">
-              <span className="ck-icon" aria-hidden>
-                <Icon name="x" size={14} />
-              </span>
-              <Badge tone="danger">Eksik</Badge> {READINESS_LABEL[b.code] ?? b.code}{" "}
-              {b.detail ?? ""}
-            </li>
-          ))}
-          {warnings.map((w) => (
-            <li key={w.code + (w.detail ?? "")} className="ck-warn">
-              <span className="ck-icon" aria-hidden>
-                !
-              </span>
-              <Badge tone="warning">Uyarı</Badge> {READINESS_LABEL[w.code] ?? w.code}{" "}
-              {w.detail ?? ""}
-            </li>
-          ))}
-          {Object.entries(READINESS_LABEL)
-            .filter(
-              ([code]) =>
-                !blocking.some((b) => b.code === code) && !warnings.some((w) => w.code === code),
-            )
-            .map(([code, label]) => (
-              <li key={code} className="ck-ok">
-                <span className="ck-icon" aria-hidden>
-                  <Icon name="check" size={14} />
-                </span>
-                {okLabel(code, label)}
-              </li>
-            ))}
-        </ul>
-        <div className="row">
-          {!villa.deletedAt && !villa.isActive && can("villas.publish") ? (
-            <Button
-              variant="primary"
-              disabled={blocking.length > 0}
-              busy={publish.isPending}
-              onClick={() => publish.mutate(undefined)}
-            >
-              Yayına al
-            </Button>
-          ) : null}
-          {villa.isActive && can("villas.publish") ? (
-            <Button busy={unpublish.isPending} onClick={() => unpublish.mutate(undefined)}>
-              Yayından kaldır
-            </Button>
-          ) : null}
-          {!villa.deletedAt && can("villas.delete") ? (
-            <Button
-              variant="danger"
-              busy={remove.isPending}
-              onClick={() =>
-                confirm("Villa silinsin mi? (Geri yüklenebilir)") && remove.mutate(undefined)
-              }
-            >
-              Sil
-            </Button>
-          ) : null}
-          {villa.deletedAt && can("villas.delete") ? (
-            <Button busy={restore.isPending} onClick={() => restore.mutate(undefined)}>
-              Geri yükle
-            </Button>
-          ) : null}
-        </div>
-      </Card>
-      {!villa.deletedAt && can("villas.update") ? (
-        <Card title="Gizli bağlantı (yayında değilken paylaşmak için)">
-          <p className="muted">
-            Bağlantı yalnız oluşturulduğunda gösterilir; yenisi oluşturulursa eskisi geçersiz olur.
-          </p>
-          <div className="row">
-            <Button busy={privateLink.isPending} onClick={() => privateLink.mutate(undefined)}>
-              {villa.hasPrivateLink ? "Yeni bağlantı oluştur" : "Bağlantı oluştur"}
-            </Button>
-            {villa.hasPrivateLink ? (
-              <Button
-                variant="ghost"
-                busy={revokeLink.isPending}
-                onClick={() => revokeLink.mutate(undefined)}
-              >
-                Kaldır
-              </Button>
-            ) : null}
-          </div>
-        </Card>
-      ) : null}
-      {link ? (
-        <Modal
-          open
-          title="Gizli bağlantı"
-          onClose={() => setLink(null)}
-          footer={<Button onClick={() => setLink(null)}>Kapat</Button>}
-        >
-          <div className="alert alert-warning">Bu bağlantı yalnız şimdi gösterilir.</div>
-          <p className="code">{link}</p>
-        </Modal>
-      ) : null}
+      <Button size="sm" onClick={onPublishTab}>
+        Yayın sekmesine git
+      </Button>
     </div>
   );
 }

@@ -4372,50 +4372,6 @@ input[type="color"] {
   height: 100%;
   background: linear-gradient(90deg, var(--kd-series-1), var(--kd-ok));
 }
-.checklist {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-}
-.checklist li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--kd-line);
-  background: var(--kd-raise);
-  font-size: 0.9rem;
-}
-.ck-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  font-size: 0.74rem;
-  font-weight: 700;
-  flex: none;
-}
-.ck-ok .ck-icon {
-  color: var(--kd-ok);
-  background: var(--kd-tint-ok);
-}
-.ck-ok {
-  color: var(--kd-muted);
-}
-.ck-bad .ck-icon {
-  color: var(--kd-danger);
-  background: var(--kd-tint-danger);
-}
-.ck-warn .ck-icon {
-  color: var(--kd-warn);
-  background: var(--kd-tint-warn);
-}
-
 /* Genel form */
 .vf {
   display: grid;
