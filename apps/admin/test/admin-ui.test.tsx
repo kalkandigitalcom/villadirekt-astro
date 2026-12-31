@@ -364,7 +364,7 @@ describe("ayarlar ve profil", () => {
   });
 
   it("profil: oturum cihaz adı, uzunluk göstergesi; mevcut oturum kapatılamaz", async () => {
-    mockApi({
+    const calls = mockApi({
       "GET /me": { body: me() },
       "GET /me/sessions": {
         body: [
@@ -389,13 +389,44 @@ describe("ayarlar ve profil", () => {
           },
         ],
       },
+      "DELETE /me/sessions/*": { status: 204, body: null },
     });
     renderAt("/profil");
-    expect(await screen.findByText(/Chrome · macOS/)).toBeTruthy();
-    expect(screen.getByText(/Safari · iOS/)).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Kapat" })).toHaveLength(1);
+    expect(await screen.findByText("Mac, Chrome")).toBeTruthy();
+    expect(screen.getByText("Şu an bu cihazdasınız")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Yeni şifre"), { target: { value: "kisa" } });
     expect(screen.getByText("8 karakter daha")).toBeTruthy();
-    expect(screen.getByText("2 açık oturum")).toBeTruthy();
+    // Çıkış yaptırma: önce sorar, yalnız öteki oturumu kapatır
+    expect(screen.queryByRole("button", { name: "Mac, Chrome: çıkış yaptır" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "iPhone, Safari: çıkış yaptır" }));
+    const ask = await screen.findByRole("dialog", {
+      name: "iPhone, Safari cihazından çıkış yapılsın mı?",
+    });
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(within(ask).getByRole("button", { name: "Çıkış yaptır" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1));
+  });
+
+  it("profil: kurtarma kodları yalnız 6 haneli kodla alınır ve bir kez gösterilir", async () => {
+    const calls = mockApi({
+      "GET /me": { body: me() },
+      "GET /me/sessions": { body: [] },
+      "POST /me/recovery-codes": { body: { recoveryCodes: ["aaaa-1111", "bbbb-2222"] } },
+    });
+    renderAt("/profil");
+    fireEvent.click(await screen.findByRole("button", { name: "Yeni kurtarma kodu al" }));
+    const submit = screen.getByRole("button", {
+      name: "Yeni kodları oluştur",
+    }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Telefonunuzdaki 6 haneli kod"), {
+      target: { value: "123 456" },
+    });
+    fireEvent.click(submit);
+    const list = await screen.findByRole("list", { name: "Kurtarma kodları" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ code: "123456" });
+    fireEvent.click(screen.getByRole("button", { name: "Kaydettim, kapat" }));
+    expect(screen.queryByText("aaaa-1111")).toBeNull();
   });
 });

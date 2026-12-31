@@ -4319,127 +4319,8 @@ input[type="color"] {
 }
 
 /* ── T8 Yönetim ── */
-.avatar-xl {
-  width: 64px;
-  height: 64px;
-  font-size: 1.2rem;
-}
 
 /* Profil */
-.profile-hero {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px;
-  padding: 20px 22px;
-  margin-bottom: 18px;
-  background:
-    radial-gradient(90% 140% at 0% 0%, var(--kd-glow-a), transparent 60%), var(--kd-panel);
-}
-.profile-id {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.profile-id strong {
-  font: 600 1.3rem / 1.2 var(--font-display);
-}
-.profile-badges {
-  list-style: none;
-  margin: 0 0 0 auto;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.pw-meter {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.8rem;
-}
-.pw-bar {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--kd-raise);
-  overflow: hidden;
-}
-.pw-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--kd-warn);
-  transition: width 0.2s;
-}
-.pw-meter.is-ok .pw-bar > span {
-  background: var(--kd-ok);
-}
-.session-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.session-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--kd-line);
-  background: var(--kd-panel-2);
-}
-.session-row.is-current {
-  border-color: color-mix(in srgb, var(--kd-ok) 45%, var(--kd-line));
-}
-.session-icon {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--kd-raise);
-  color: var(--kd-muted);
-}
-.session-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.session-ua {
-  font-size: 0.76rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.session-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  font-size: 0.78rem;
-  color: var(--kd-muted);
-}
-.recovery-form {
-  flex-wrap: wrap;
-  align-items: flex-end;
-}
-.recovery-form > p {
-  flex-basis: 100%;
-  margin: 0 0 6px;
-}
-.profile-codes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 6px 16px;
-  padding: 14px 18px;
-  margin: 0;
-  list-style: none;
-}
 
 /* Kaydet çubuğu */
 .save-bar {
@@ -4464,20 +4345,6 @@ input[type="color"] {
   .save-bar {
     flex-direction: column;
     align-items: stretch;
-  }
-}
-.session-list {
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (max-width: 560px) {
-  .session-row {
-    flex-wrap: wrap;
-  }
-  .session-main {
-    flex-basis: calc(100% - 54px);
-  }
-  .profile-badges {
-    margin-left: 0;
   }
 }
 

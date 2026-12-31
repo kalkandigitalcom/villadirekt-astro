@@ -2,264 +2,352 @@ import type { Me, SessionInfo } from "@villa/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { ConfirmDialog } from "../components/confirm.tsx";
+import { Icon } from "../components/icon.tsx";
 import { PageHeader } from "../components/layout.tsx";
 import { QueryView } from "../components/states.tsx";
+import { useToast } from "../components/toast.tsx";
+import { Button, Checkbox, TextField } from "../components/ui.tsx";
 import { initials } from "../features/inquiries.tsx";
-import { Badge, Button, Card, KeyValue, TextField } from "../components/ui.tsx";
+import { Box } from "../features/settings/shared.tsx";
 import { del, get, patch, post } from "../lib/api.ts";
 import { ME_KEY, useMe } from "../lib/auth.ts";
-import { formatDateTime } from "../lib/format.ts";
+import { waited } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import "../profile.css";
 
 export const Route = createFileRoute("/_app/profil")({ component: ProfilePage });
 
 function ProfilePage() {
-  const me = useMe();
+  const me = useMe().data;
+  return (
+    <>
+      <PageHeader title="Profilim" subtitle="Adınız, şifreniz ve panele girdiğiniz cihazlar." />
+      <div className="pf">
+        <section className="pf-hero" aria-label="Hesap özeti">
+          <span aria-hidden>{initials(me?.user.fullName ?? "?")}</span>
+          <div>
+            <h2>{me?.user.fullName}</h2>
+            <p>{me?.user.email}</p>
+            <p>
+              {me?.isSuperAdmin
+                ? "Super Admin, panelin her bölümünü açabilir"
+                : "Açabildiğiniz bölümleri yöneticiniz belirler"}
+            </p>
+          </div>
+        </section>
+        <div className="pf-cols">
+          <div>
+            <NameBox me={me} />
+            <PasswordBox email={me?.user.email ?? ""} />
+          </div>
+          <div>
+            <DevicesBox />
+            <RecoveryBox />
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function NameBox({ me }: { me: Me | null | undefined }) {
   const qc = useQueryClient();
-  const [name, setName] = useState(me.data?.user.fullName ?? "");
-  const [pw, setPw] = useState({ currentPassword: "", newPassword: "" });
-  const [code, setCode] = useState("");
-  const [codes, setCodes] = useState<string[] | null>(null);
-  const saveName = useAction(() => patch<Me>("/me", { fullName: name }), {
+  const saved = me?.user.fullName ?? "";
+  const [name, setName] = useState(saved);
+  const save = useAction(() => patch<Me>("/me", { fullName: name.trim() }), {
     success: "Adınız güncellendi.",
     // Yanıtta yalnız GET /me'de gelen alanlar yok; eskileri korunur.
     onSuccess: (m) => qc.setQueryData<Me | null>(ME_KEY, (old) => ({ ...old, ...m })),
   });
-  const changePw = useAction(() => post("/me/password", pw), {
-    success: "Şifre değiştirildi; diğer oturumlar kapatıldı.",
-    onSuccess: () => setPw({ currentPassword: "", newPassword: "" }),
-  });
-  const regen = useAction(() => post<{ recoveryCodes: string[] }>("/me/recovery-codes", { code }), {
-    success: "Yeni kurtarma kodları oluşturuldu.",
-    onSuccess: (r) => (setCodes(r.recoveryCodes), setCode("")),
-  });
-  const sessions = useQuery({
-    queryKey: ["me", "sessions"],
-    queryFn: () => get<SessionInfo[]>("/me/sessions"),
-  });
-  const revoke = useAction((id: string) => del(`/me/sessions/${id}`), {
-    success: "Oturum kapatıldı.",
-    invalidate: [["me", "sessions"]],
-  });
   return (
-    <div className="stack">
-      <PageHeader
-        title="Profilim"
-        subtitle="Hesap bilgileriniz, şifreniz ve oturum güvenliğiniz."
-      />
-      <section className="card profile-hero" aria-label="Hesap özeti">
-        <span className="avatar avatar-xl" aria-hidden>
-          {initials(me.data?.user.fullName ?? "?")}
-        </span>
-        <span className="profile-id">
-          <strong>{me.data?.user.fullName}</strong>
-          <span className="muted">{me.data?.user.email}</span>
-        </span>
-        <ul className="profile-badges">
-          <li>
-            {me.data?.isSuperAdmin ? (
-              <Badge tone="info">Super Admin</Badge>
-            ) : (
-              <Badge>{me.data?.permissions.length ?? 0} izin</Badge>
-            )}
-          </li>
-          <li>
-            <Badge tone={(sessions.data?.length ?? 0) > 1 ? "warning" : "success"}>
-              {sessions.data ? `${sessions.data.length} açık oturum` : "Oturumlar yükleniyor"}
-            </Badge>
-          </li>
-        </ul>
-      </section>
-      <div className="grid grid-2">
-        <Card title="Bilgiler">
-          <KeyValue
-            items={[
-              ["E-posta", me.data?.user.email ?? ""],
-              [
-                "Rol",
-                me.data?.isSuperAdmin ? "Super Admin" : `${me.data?.permissions.length ?? 0} izin`,
-              ],
-            ]}
-          />
-          <form
-            className="stack"
-            style={{ marginTop: 12 }}
-            onSubmit={(e) => (e.preventDefault(), saveName.mutate(undefined))}
-          >
-            <TextField
-              label="Ad soyad"
-              value={name}
-              error={saveName.fieldErrors["fullName"]}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <div className="form-actions">
-              <Button type="submit" busy={saveName.isPending}>
-                Kaydet
-              </Button>
-            </div>
-          </form>
-        </Card>
-        <Card title="Şifre değiştir">
-          <form
-            className="stack"
-            onSubmit={(e) => (e.preventDefault(), changePw.mutate(undefined))}
-          >
-            <TextField
-              label="Mevcut şifre"
-              type="password"
-              autoComplete="current-password"
-              value={pw.currentPassword}
-              error={changePw.fieldErrors["currentPassword"]}
-              onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })}
-            />
-            <TextField
-              label="Yeni şifre"
-              type="password"
-              autoComplete="new-password"
-              hint="En az 12 karakter."
-              value={pw.newPassword}
-              error={changePw.fieldErrors["newPassword"]}
-              onChange={(e) => setPw({ ...pw, newPassword: e.target.value })}
-            />
-            {pw.newPassword ? (
-              <div
-                className={`pw-meter ${pw.newPassword.length >= 12 ? "is-ok" : ""}`}
-                aria-live="polite"
-              >
-                <span className="pw-bar" aria-hidden>
-                  <span
-                    style={{ width: `${Math.min(100, (pw.newPassword.length / 12) * 100)}%` }}
-                  />
-                </span>
-                <span className="muted">
-                  {pw.newPassword.length >= 12
-                    ? "Uzunluk yeterli"
-                    : `${12 - pw.newPassword.length} karakter daha`}
-                </span>
-              </div>
-            ) : null}
-            <div className="form-actions">
-              <Button type="submit" variant="primary" busy={changePw.isPending}>
-                Şifreyi değiştir
-              </Button>
-            </div>
-          </form>
-        </Card>
-      </div>
-      <Card title="Açık oturumlar">
-        <QueryView query={sessions}>
-          {(rows) => (
-            <ul className="session-list">
-              {rows.map((x) => (
-                <li key={x.id} className={`session-row ${x.current ? "is-current" : ""}`}>
-                  <span className="session-icon" aria-hidden>
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path
-                        d={
-                          /Mobile|Android|iPhone/i.test(x.userAgent ?? "")
-                            ? "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"
-                            : "M3 5h18v11H3zM8 20h8M12 16v4"
-                        }
-                      />
-                    </svg>
-                  </span>
-                  <span className="session-main">
-                    <strong>
-                      {device(x.userAgent)}{" "}
-                      {x.current ? <Badge tone="success">Bu oturum</Badge> : null}
-                    </strong>
-                    <span className="muted session-ua" title={x.userAgent ?? undefined}>
-                      {x.userAgent?.slice(0, 60) ?? "—"}
-                    </span>
-                    <span className="session-meta">
-                      <span>IP {x.ip ?? "—"}</span>
-                      <span>Son kullanım {formatDateTime(x.lastUsedAt)}</span>
-                    </span>
-                  </span>
-                  {x.current ? null : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      busy={revoke.isPending}
-                      onClick={() => revoke.mutate(x.id)}
-                    >
-                      Kapat
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </QueryView>
-      </Card>
-      <Card title="Kurtarma kodları">
-        {codes ? (
-          <div className="stack">
-            <div className="alert alert-warning">
-              Yeni kodları kaydedin; eski kodlar geçersiz oldu. Bu liste yalnız şimdi gösterilir.
-            </div>
-            <ul className="code profile-codes">
-              {codes.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <form
-            className="row recovery-form"
-            onSubmit={(e) => (e.preventDefault(), regen.mutate(undefined))}
-          >
-            <p className="muted">
-              Doğrulayıcı uygulamanıza erişemezseniz kurtarma kodlarıyla giriş yaparsınız. Yeni kod
-              oluşturmak eski kodları geçersiz kılar.
-            </p>
-            <TextField
-              label="Doğrulama kodu (6 hane)"
-              inputMode="numeric"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-            <Button type="submit" busy={regen.isPending}>
-              Yeni kodlar oluştur
-            </Button>
-          </form>
-        )}
-      </Card>
-    </div>
+    <Box icon="edit" title="Adınız" text="Panelde yaptığınız işlemlerin yanında bu ad görünür.">
+      <form
+        className="pf-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate(undefined);
+        }}
+      >
+        <TextField
+          label="Ad soyad"
+          autoComplete="name"
+          value={name}
+          error={save.fieldErrors["fullName"]}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          busy={save.isPending}
+          disabled={!name.trim() || name.trim() === saved}
+        >
+          Adı kaydet
+        </Button>
+      </form>
+    </Box>
   );
 }
 
-/** Tarayıcı ve işletim sistemi için kaba, yalnız görüntü amaçlı ad. */
-function device(ua: string | null) {
-  if (!ua) return "Bilinmeyen cihaz";
-  const b = /Edg\//.test(ua)
-    ? "Edge"
-    : /Chrome\//.test(ua)
-      ? "Chrome"
-      : /Firefox\//.test(ua)
-        ? "Firefox"
-        : /Safari\//.test(ua)
-          ? "Safari"
-          : "Tarayıcı";
-  const o = /iPhone|iPad/.test(ua)
-    ? "iOS"
-    : /Android/.test(ua)
-      ? "Android"
-      : /Mac OS X/.test(ua)
-        ? "macOS"
-        : /Windows/.test(ua)
-          ? "Windows"
-          : /Linux/.test(ua)
-            ? "Linux"
-            : "";
-  return o ? `${b} · ${o}` : b;
+const MIN = 12;
+function PasswordBox({ email }: { email: string }) {
+  const [pw, setPw] = useState({ currentPassword: "", newPassword: "" });
+  const [show, setShow] = useState(false);
+  const save = useAction(() => post("/me/password", pw), {
+    success: "Şifreniz değişti, diğer cihazlardan çıkış yapıldı.",
+    invalidate: [["me", "sessions"]],
+    onSuccess: () => {
+      setPw({ currentPassword: "", newPassword: "" });
+      setShow(false);
+    },
+  });
+  const left = MIN - pw.newPassword.length;
+  return (
+    <Box
+      icon="lock"
+      title="Şifre değiştir"
+      text="Değiştirince bu cihaz dışındaki bütün cihazlardan çıkış yapılır."
+    >
+      <form
+        className="pf-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate(undefined);
+        }}
+      >
+        {/* Şifre yöneticisi hangi hesabın değiştiğini bilsin. */}
+        <input type="text" autoComplete="username" value={email} readOnly hidden />
+        <TextField
+          label="Şimdiki şifreniz"
+          type={show ? "text" : "password"}
+          autoComplete="current-password"
+          value={pw.currentPassword}
+          error={save.fieldErrors["currentPassword"]}
+          onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })}
+        />
+        <div className="pf-new">
+          <TextField
+            label="Yeni şifre"
+            type={show ? "text" : "password"}
+            autoComplete="new-password"
+            value={pw.newPassword}
+            error={save.fieldErrors["newPassword"]}
+            onChange={(e) => setPw({ ...pw, newPassword: e.target.value })}
+          />
+          <div className={`pf-meter ${left <= 0 ? "is-ok" : ""}`} aria-live="polite">
+            <i aria-hidden>
+              <b style={{ width: `${Math.min(100, (pw.newPassword.length / MIN) * 100)}%` }} />
+            </i>
+            {!pw.newPassword
+              ? `En az ${MIN} karakter`
+              : left > 0
+                ? `${left} karakter daha`
+                : "Uzunluk yeterli"}
+          </div>
+        </div>
+        <Checkbox label="Şifreleri göster" checked={show} onChange={setShow} />
+        <Button
+          type="submit"
+          variant="primary"
+          busy={save.isPending}
+          disabled={!pw.currentPassword || left > 0}
+        >
+          Şifreyi değiştir
+        </Button>
+      </form>
+    </Box>
+  );
+}
+
+function DevicesBox() {
+  const q = useQuery({
+    queryKey: ["me", "sessions"],
+    queryFn: () => get<SessionInfo[]>("/me/sessions"),
+  });
+  const [asking, setAsking] = useState<SessionInfo[] | null>(null);
+  const close = useAction(
+    async (rows: SessionInfo[]) => {
+      for (const r of rows) await del(`/me/sessions/${r.id}`);
+    },
+    {
+      success: "Çıkış yapıldı.",
+      invalidate: [["me", "sessions"]],
+      onSuccess: () => setAsking(null),
+    },
+  );
+  const others = q.data?.filter((x) => !x.current) ?? [];
+  return (
+    <Box
+      icon="screen"
+      title="Girdiğiniz cihazlar"
+      text="Tanımadığınız bir cihaz görürseniz çıkış yaptırın ve şifrenizi değiştirin."
+    >
+      <QueryView query={q}>
+        {(rows) => (
+          <ul className="pf-devices">
+            {[...rows]
+              .sort((a, b) => Number(b.current) - Number(a.current))
+              .map((x) => {
+                const d = device(x.userAgent);
+                return (
+                  <li key={x.id} className={x.current ? "is-current" : ""}>
+                    <span aria-hidden>
+                      <Icon name={d.mobile ? "mobile" : "screen"} size={22} />
+                    </span>
+                    <div>
+                      <strong>{d.name}</strong>
+                      <p>
+                        {x.current
+                          ? "Şu an bu cihazdasınız"
+                          : `${waited(x.lastUsedAt)} önce kullanıldı`}
+                      </p>
+                      {x.ip ? <small>İnternet adresi {x.ip}</small> : null}
+                    </div>
+                    {x.current ? null : (
+                      <button
+                        type="button"
+                        className="pf-out"
+                        aria-label={`${d.name}: çıkış yaptır`}
+                        onClick={() => setAsking([x])}
+                      >
+                        Çıkış yaptır
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+      </QueryView>
+      {others.length > 1 ? (
+        <button type="button" className="pf-out" onClick={() => setAsking(others)}>
+          Diğer {others.length} cihazdan çıkış yap
+        </button>
+      ) : null}
+      {asking ? (
+        <ConfirmDialog
+          title={
+            asking.length > 1
+              ? `${asking.length} cihazdan çıkış yapılsın mı?`
+              : `${device(asking[0]?.userAgent ?? null).name} cihazından çıkış yapılsın mı?`
+          }
+          action="Çıkış yaptır"
+          danger
+          busy={close.isPending}
+          onConfirm={() => close.mutate(asking)}
+          onClose={() => setAsking(null)}
+        >
+          <p>Orada panele girmek için şifre ve telefon kodu yeniden istenir.</p>
+        </ConfirmDialog>
+      ) : null}
+    </Box>
+  );
+}
+
+function RecoveryBox() {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const regen = useAction(() => post<{ recoveryCodes: string[] }>("/me/recovery-codes", { code }), {
+    success: "Yeni kurtarma kodları hazır.",
+    onSuccess: (r) => {
+      setCodes(r.recoveryCodes);
+      setCode("");
+      setOpen(false);
+    },
+  });
+  return (
+    <Box
+      icon="copy"
+      title="Kurtarma kodları"
+      text="Telefonunuzu kaybederseniz panele bu kodlarla girersiniz. Her kod bir kez kullanılır."
+    >
+      {codes ? (
+        <>
+          <p className="pf-warn" role="status">
+            Bu kodları şimdi kaydedin, bir daha gösterilmez. Eski kodlarınız artık çalışmaz.
+          </p>
+          <ul className="pf-codes" aria-label="Kurtarma kodları">
+            {codes.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+          <div className="pf-row">
+            <Button
+              variant="primary"
+              onClick={() =>
+                void navigator.clipboard
+                  ?.writeText(codes.join("\n"))
+                  .then(() => toast("success", "Kodlar kopyalandı."))
+              }
+            >
+              Kodları kopyala
+            </Button>
+            <Button onClick={() => setCodes(null)}>Kaydettim, kapat</Button>
+          </div>
+        </>
+      ) : open ? (
+        <form
+          className="pf-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            regen.mutate(undefined);
+          }}
+        >
+          <TextField
+            label="Telefonunuzdaki 6 haneli kod"
+            hint="Girişte kullandığınız doğrulama uygulamasında görünür."
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={7}
+            value={code}
+            error={regen.fieldErrors["code"]}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          />
+          <p className="pf-warn">Yeni kod oluşturunca eski kurtarma kodlarınız çalışmaz.</p>
+          <div className="pf-row">
+            <Button
+              type="submit"
+              variant="primary"
+              busy={regen.isPending}
+              disabled={code.length !== 6}
+            >
+              Yeni kodları oluştur
+            </Button>
+            <Button onClick={() => setOpen(false)}>Vazgeç</Button>
+          </div>
+        </form>
+      ) : (
+        <Button className="pf-start" onClick={() => setOpen(true)}>
+          Yeni kurtarma kodu al
+        </Button>
+      )}
+    </Box>
+  );
+}
+
+/** Cihaz ve tarayıcı için kaba, yalnız görüntü amaçlı ad ("iPhone, Safari"). */
+function device(ua: string | null): { name: string; mobile: boolean } {
+  if (!ua) return { name: "Bilinmeyen cihaz", mobile: false };
+  const pick = (list: [RegExp, string][]) => list.find(([re]) => re.test(ua))?.[1];
+  const os = pick([
+    [/iPhone/, "iPhone"],
+    [/iPad/, "iPad"],
+    [/Android/, "Android telefon"],
+    [/Mac OS X/, "Mac"],
+    [/Windows/, "Windows bilgisayar"],
+    [/Linux/, "Linux bilgisayar"],
+  ]);
+  const browser = pick([
+    [/Edg/, "Edge"],
+    [/OPR\//, "Opera"],
+    [/Firefox\/|FxiOS/, "Firefox"],
+    [/Chrome\/|CriOS/, "Chrome"],
+    [/Safari\//, "Safari"],
+  ]);
+  return {
+    name: [os ?? "Bilinmeyen cihaz", browser].filter(Boolean).join(", "),
+    mobile: /iPhone|iPad|Android/.test(ua),
+  };
 }
