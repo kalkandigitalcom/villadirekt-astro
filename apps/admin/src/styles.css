@@ -3325,176 +3325,9 @@ input[type="color"] {
   color: var(--kd-muted);
   font-size: 0.9rem;
 }
-@media (max-width: 720px) {
-  .block-card-villa {
-    padding: 16px 16px 0;
-  }
-  .block-card-villa:last-child {
-    padding-bottom: 16px;
-  }
-  .block-card-villa + .block-card-body {
-    margin-top: 16px;
-  }
-}
-.cal-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 /* Takvim kartı başlığı: ay solda, ay değiştirme kontrolleri sağ üstte */
-.cal-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  margin: 0 0 14px;
-}
-.cal-card-title {
-  margin: 0;
-  font: 650 1.3rem / 1.2 var(--font-display);
-  color: var(--kd-text);
-  text-transform: capitalize;
-}
-.cal-card-head .cal-nav {
-  margin-left: auto;
-}
-.cal-month {
-  font: 600 0.9rem / 1.2 var(--font-body);
-  min-height: 38px;
-  border-color: var(--kd-line-strong);
-  background: var(--kd-raise);
-}
-.cal-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-  grid-template-areas: "cal extras";
-  gap: 18px;
-  align-items: start;
-}
 /* "Tarih kapat" takvimin yanında; özet ve iCal takvimin altında yan yana (iki sütun dengeli boyda kalır). */
-.cal-layout.has-form {
-  grid-template-areas:
-    "cal form"
-    "extras form";
-}
-.cal-main {
-  grid-area: cal;
-}
-.cal-form {
-  grid-area: form;
-  min-width: 0;
-}
-.cal-extras {
-  grid-area: extras;
-}
-.cal-layout.has-form .cal-extras {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  align-items: start;
-}
 /* ── Seçili villa (takvimin üstünde): kapak görseli + ad + kısa bilgiler ── */
-.cal-villa {
-  display: grid;
-  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
-  margin-bottom: 18px;
-  overflow: hidden;
-  border-radius: 18px;
-}
-.cal-villa.is-loading {
-  min-height: 170px;
-  background: var(--kd-raise);
-}
-.cal-villa-media {
-  position: relative;
-  min-height: 170px;
-  background: var(--kd-raise);
-}
-.cal-villa-media img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.cal-villa-noimg {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--kd-muted);
-  font-size: 0.85rem;
-}
-.cal-villa-body {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-  padding: 18px 22px;
-  min-width: 0;
-}
-.cal-villa-body h2 {
-  margin: 0;
-  font: 650 1.25rem / 1.25 var(--font-display);
-  color: var(--kd-text);
-}
-.cal-villa-sub {
-  margin: 0;
-  color: var(--kd-muted);
-  font-size: 0.86rem;
-}
-.cal-villa-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--kd-text);
-  font-size: 0.88rem;
-}
-.cal-villa-facts li + li::before {
-  content: "·";
-  margin-right: 8px;
-  color: var(--kd-faint);
-}
-.cal-villa-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  margin: 0;
-  color: var(--kd-muted);
-  font-size: 0.85rem;
-}
-.cal-villa-meta strong {
-  color: var(--kd-text);
-}
-.cal-villa-link {
-  align-self: flex-start;
-  margin-top: 4px;
-  color: var(--kd-blue-text);
-  font-weight: 600;
-  font-size: 0.88rem;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.cal-villa-link:hover {
-  color: var(--kd-text);
-}
-@media (max-width: 720px) {
-  .cal-villa {
-    grid-template-columns: minmax(0, 1fr);
-    margin-bottom: 14px;
-  }
-  .cal-villa-media {
-    min-height: 0;
-    aspect-ratio: 16 / 9;
-  }
-  .cal-villa-body {
-    padding: 16px;
-  }
-}
 
 /* ── Tarih kapat kartı (takvimin yanında; mobilde takvimin altında) ──
    Mevcut kart, alan ve düğme bileşenleri; yalnız iç boşluklar ve dokunma alanları ferahlatılır. */
@@ -3503,47 +3336,23 @@ input[type="color"] {
   border-radius: 18px;
 }
 /* Villa araması kartın üst kısmında; altında form ince bir çizgiyle ayrılır */
-.block-card-villa {
-  padding: 18px 20px 0;
-}
-.block-card-villa:last-child {
-  padding-bottom: 20px;
-}
-.block-card-villa + .block-card-body {
-  margin-top: 18px;
-  border-top: 1px solid var(--kd-line);
-}
-.block-card-head {
-  padding: 18px 20px 14px;
-  border-bottom: 1px solid var(--kd-line);
-}
-.block-card-head h2 {
-  margin: 0;
-  font: 650 1.12rem / 1.25 var(--font-display);
-  color: var(--kd-text);
-}
-.block-card-head p {
-  margin: 4px 0 0;
-  color: var(--kd-muted);
-  font-size: 0.82rem;
-}
 .block-card-body {
   display: flex;
   flex-direction: column;
   gap: 18px;
   padding: 18px 20px 20px;
 }
-.block-card .field label,
-.block-card .field-label {
+.tv-form .field label,
+.tv-form .field-label {
   font-size: 0.85rem;
   color: var(--kd-text);
 }
-.block-card select,
-.block-card textarea,
-.block-card .field input {
+.tv-form select,
+.tv-form textarea,
+.tv-form .field input {
   min-height: 44px;
 }
-.block-card textarea {
+.tv-form textarea {
   resize: vertical;
 }
 .block-ranges {
@@ -3607,42 +3416,13 @@ input[type="color"] {
 .block-ranges .field-hint {
   margin: 0;
 }
-.block-card .alert {
+.tv-form .alert {
   margin: 0;
 }
 .block-submit {
   width: 100%;
   min-height: 48px;
   font-size: 0.95rem;
-}
-.cal-main,
-.cal-extras {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-width: 0;
-}
-.cal-card {
-  padding: 16px;
-  border-radius: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.cal-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8rem;
-  color: var(--kd-muted);
-}
-.cal-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
 }
 .sw {
   display: inline-block;
@@ -3673,24 +3453,6 @@ input[type="color"] {
   box-shadow: inset 0 0 0 2px var(--kd-cal-external);
 }
 /* "Bu ay" çubuğu: türün işaret rengi (dolu oran okunur) */
-.cal-rate-bar .sw-confirmed,
-.cal-rate-bar .sw-pending,
-.cal-rate-bar .sw-owner,
-.cal-rate-bar .sw-external {
-  box-shadow: none;
-}
-.cal-rate-bar .sw-confirmed {
-  background: var(--kd-cal-confirmed);
-}
-.cal-rate-bar .sw-pending {
-  background: var(--kd-cal-pending);
-}
-.cal-rate-bar .sw-owner {
-  background: var(--kd-cal-owner);
-}
-.cal-rate-bar .sw-external {
-  background: var(--kd-cal-external);
-}
 /* Çakışma: hücre kesik çerçeveyle işaretlenir (kırmızı "elle kapatma" türüyle karışmaz). */
 .cal-day.has-conflict {
   outline: 2px dashed var(--kd-text);
@@ -3797,185 +3559,14 @@ input[type="color"] {
 .kind-pill.sw-external {
   background: var(--kd-cal-external-chip);
 }
-.cal-summary .card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.cal-summary .pv-title {
-  margin: 0;
-}
-.cal-rate {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0;
-}
-.cal-rate strong {
-  font: 700 2rem / 1 var(--font-display);
-}
-.cal-rate span {
-  color: var(--kd-muted);
-  font-size: 0.86rem;
-}
-.cal-rate-bar {
-  display: flex;
-  gap: 2px;
-  height: 10px;
-  border-radius: 6px;
-  overflow: hidden;
-}
-.cal-rate-bar span {
-  min-width: 3px;
-  transform-origin: left;
-  animation: kd-grow 0.9s var(--ease-out) both;
-}
-.cal-counts {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-}
-.cal-counts > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 0.86rem;
-}
-.cal-counts dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--kd-muted);
-}
-.cal-counts dd {
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.src-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.src-item {
-  padding: 12px;
-  border-radius: 14px;
-  border: 1px solid var(--kd-line);
-  background: var(--kd-raise);
-}
-.src-item.is-off {
-  border-style: dashed;
-  background: var(--kd-panel-2);
-}
-.src-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.src-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--kd-faint);
-}
-.src-dot.is-on {
-  background: var(--kd-ok);
-  box-shadow: 0 0 0 3px var(--kd-tint-ok);
-}
-.src-dot.is-err {
-  background: var(--kd-danger);
-  box-shadow: 0 0 0 3px var(--kd-tint-danger);
-}
-.src-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 8px 0 0;
-  font-size: 0.8rem;
-}
-.src-meta dt {
-  display: inline;
-  color: var(--kd-faint);
-}
-.src-meta dt::after {
-  content: ": ";
-}
-.src-meta dd {
-  display: inline;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.src-err {
-  margin: 8px 0 0;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--kd-tint-danger);
-  color: var(--kd-danger);
-  font-size: 0.8rem;
-}
-.src-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 8px -8px -4px;
-}
-@media (max-width: 1200px) {
-  /* Tablet: takvim tam genişlik; altında form ve özet/iCal yan yana */
-  .cal-layout,
-  .cal-layout.has-form {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      "cal cal"
-      "extras extras";
-  }
-  .cal-layout.has-form {
-    grid-template-areas:
-      "cal cal"
-      "form extras";
-  }
-  .cal-layout.has-form .cal-extras {
-    display: flex;
-    align-items: stretch;
-  }
-  .cal-layout:not(.has-form) .cal-extras {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    align-items: start;
-  }
-}
 @media (max-width: 720px) {
   /* Mobil: tek sütun — takvim, hemen altında form, sonra özet */
-  .cal-layout,
-  .cal-layout.has-form {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "cal"
-      "extras";
-    gap: 14px;
-  }
-  .cal-layout.has-form {
-    grid-template-areas:
-      "cal"
-      "form"
-      "extras";
-  }
-  .block-card-head {
-    padding: 16px 16px 12px;
-  }
   .block-card-body {
     padding: 16px;
     gap: 16px;
   }
 }
 @media (max-width: 720px) {
-  .cal-card {
-    padding: 10px 6px;
-  }
   .cal {
     --cal-gap: 2px;
     gap: var(--cal-gap);
@@ -3992,21 +3583,6 @@ input[type="color"] {
     font-size: 0.72rem;
   }
   /* Mobil: başlık üstte, kontroller altında tam genişlikte (taşma yok) */
-  .cal-card-head {
-    margin: 2px 4px 12px;
-  }
-  .cal-card-title {
-    font-size: 1.15rem;
-  }
-  .cal-card-head .cal-nav {
-    width: 100%;
-    margin-left: 0;
-    justify-content: space-between;
-  }
-  .cal-card-head .cal-month {
-    flex: 1;
-    justify-content: center;
-  }
 }
 
 /* ── Teklif talepleri ve mesajlar (T5.5) ── */

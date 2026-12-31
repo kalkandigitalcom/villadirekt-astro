@@ -1,0 +1,488 @@
+/* Uygunluk takvimi sayfası (.tv-*). Hücre renkleri ve çapraz günler styles.css'teki ortak .cal kurallarıdır. */
+.tv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.tv :is(h2, h3, p, ul) {
+  margin: 0;
+}
+.tv ul {
+  padding: 0;
+  list-style: none;
+}
+.tv h2 {
+  font: 700 1.3rem / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.tv-bar {
+  position: relative;
+  z-index: 3; /* arama sonuçları takvimin üstünde açılır */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+}
+.tv-villa {
+  display: flex;
+  flex: 1 1 340px;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.tv-villa > div {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  min-width: 0;
+}
+.tv-villa > img,
+.tv-villa > .tv-noimg {
+  flex: none;
+  width: 132px;
+  height: 92px;
+  border-radius: 24px;
+  object-fit: cover;
+}
+.tv-noimg {
+  display: grid;
+  place-items: center;
+  color: var(--kd-muted);
+  background: var(--kd-raise);
+}
+.tv-villa ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  color: var(--kd-muted);
+}
+.tv-villa a {
+  color: var(--kd-blue-text);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.tv-search {
+  flex: 1 1 300px;
+  max-width: 440px;
+}
+
+/* Villa seçimi */
+.tv-pick {
+  display: grid;
+  gap: 16px;
+}
+.tv-pick ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+.tv-pick button {
+  display: grid;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 9px 15px;
+  border: 0;
+  border-radius: 26px;
+  color: var(--kd-text);
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.tv-pick button:hover {
+  box-shadow: inset 0 0 0 2px var(--kd-blue-text);
+}
+.tv-pick button:active {
+  transform: scale(0.97);
+}
+.tv-pick :is(img, .tv-noimg) {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 19px;
+  object-fit: cover;
+}
+.tv-pick strong {
+  padding: 0 7px;
+  font: 700 1rem / 1.25 var(--font-display);
+}
+
+/* Takvim ve form */
+.tv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.tv-grid.has-form {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 372px);
+}
+.tv-cal,
+.tv-form,
+.tv-ch {
+  min-width: 0;
+  border-radius: 30px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.tv-cal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: 22px;
+}
+.tv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tv-head h2 {
+  font-size: clamp(1.4rem, 1.1rem + 1.3vw, 2rem);
+}
+.tv-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tv-nav button,
+.tv-foot button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 46px;
+  min-height: 46px;
+  border: 0;
+  border-radius: 16px;
+  color: color-mix(in srgb, var(--kd-blue-text) 60%, var(--kd-text));
+  background: color-mix(in srgb, var(--kd-blue-text) 16%, transparent);
+  font: 600 0.92rem / 1 var(--font-body);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.45s var(--ease-spring);
+}
+.tv-nav button:hover {
+  background: color-mix(in srgb, var(--kd-blue-text) 30%, transparent);
+}
+.tv-nav button:active,
+.tv-foot button:active {
+  transform: scale(0.94);
+}
+.tv-nav .is-text {
+  padding: 0 16px;
+}
+.tv-year {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+}
+.tv-year button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 11px 6px 10px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--kd-muted);
+  background: transparent;
+  font: 600 0.9rem / 1 var(--font-body);
+  cursor: pointer;
+}
+.tv-year button:hover {
+  color: var(--kd-text);
+  background: var(--kd-raise);
+}
+.tv-year i {
+  display: block;
+  width: 100%;
+  max-width: 44px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.tv-year b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--kd-blue-text);
+  transition: width 0.6s var(--ease-out);
+}
+.tv-year [aria-pressed="true"] {
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.tv-year [aria-pressed="true"] b {
+  background: var(--kd-on-accent);
+}
+.tv-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 22px;
+}
+.tv-key > p strong {
+  font: 700 1.5rem / 1 var(--font-display);
+}
+.tv-key ul {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 0.9rem;
+}
+.tv-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.tv-key .is-zero {
+  color: var(--kd-muted);
+}
+.tv-key b {
+  font-weight: 600;
+}
+.tv .cal {
+  --cal-gap: 5px;
+}
+.tv .cal-head {
+  color: var(--kd-muted);
+  font: 600 0.85rem / 1 var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.tv .cal-day {
+  min-height: 88px;
+  border-radius: 15px;
+}
+.tv .cal-day .d {
+  min-width: 28px;
+  height: 28px;
+  font-size: 0.92rem;
+}
+/* Geçmiş boş günler sakin durur; dolu olanlar rengini korur */
+.tv .cal-day.is-past .d {
+  font-weight: 400;
+}
+/* Aynı kaydın geceleri arada boşluk kalmadan uzanır */
+.tv .cal-day.join-r {
+  margin-right: calc(-1 * var(--cal-gap));
+  border-right-color: transparent;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.tv .cal-day.join-l {
+  border-left-color: transparent;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.tv .cal-day.split {
+  background-origin: border-box;
+}
+.tv .cal .cal-day.is-picked.is-picked {
+  border-color: transparent;
+  background: var(--kd-accent-bg);
+}
+.tv .cal .cal-day.is-picked.is-picked .d {
+  color: var(--kd-on-accent);
+  background: none;
+  text-shadow: none;
+}
+.tv-name {
+  position: absolute;
+  z-index: 2;
+  bottom: 9px;
+  left: 11px;
+  max-width: calc(100% * var(--n) - 22px);
+  overflow: hidden;
+  color: var(--kd-text);
+  font: 600 0.88rem / 1.25 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tv-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--kd-muted);
+}
+.tv-foot strong {
+  margin-right: 10px;
+  color: var(--kd-text);
+}
+.tv-foot button {
+  display: none;
+  flex: none;
+  padding: 0 18px;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.tv-form {
+  position: sticky;
+  top: 84px;
+  display: grid;
+  gap: 20px;
+  padding: 22px;
+  scroll-margin-top: 90px;
+}
+.tv-form > header {
+  display: grid;
+  gap: 6px;
+}
+.tv-form > header p {
+  color: var(--kd-muted);
+}
+.tv-form .block-card-body {
+  padding: 0;
+}
+.tv-form .block-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+/* Kanallar */
+.tv-ch {
+  display: grid;
+  gap: 22px;
+  padding: 24px;
+}
+.tv-ch > header {
+  display: grid;
+  gap: 6px;
+}
+.tv-ch > header p,
+.tv-ch-out > p,
+.tv-none {
+  color: var(--kd-muted);
+}
+.tv-ch-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 34px;
+  align-items: start;
+}
+.tv-ch-cols > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.tv-ch h3 {
+  font: 700 1.05rem / 1.3 var(--font-display);
+}
+.tv-ch .ic-links {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tv-ch .ic-links > li {
+  background: var(--kd-raise);
+}
+.tv-ch .fq-actions {
+  flex-wrap: wrap;
+  white-space: nowrap;
+  padding: 0;
+}
+.tv-ch .fq-actions a,
+.tv-acts a {
+  text-decoration: none;
+}
+.tv-ch .ic-links > li .fq-actions > * {
+  flex: 0 1 auto;
+  padding-inline: 16px;
+}
+.tv-acts {
+  width: 100%;
+  padding: 0;
+}
+.tv-acts > * {
+  flex: 1;
+}
+:is(.tv-nav, .tv-year, .tv-foot, .tv-pick) button:focus-visible,
+.tv-villa a:focus-visible,
+:is(.tv-ch, .tv-acts) .fq-actions > :focus-visible,
+.tv-acts > :focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 1200px) {
+  .tv-grid.has-form,
+  .tv-ch-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tv-form {
+    position: static;
+  }
+  .tv-foot button {
+    display: inline-grid;
+  }
+}
+@media (max-width: 720px) {
+  .tv-cal {
+    gap: 14px;
+    padding: 16px 9px 14px;
+    border-radius: 24px;
+  }
+  .tv-head,
+  .tv-key,
+  .tv-foot {
+    padding-inline: 7px;
+  }
+  .tv-year {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .tv-year button {
+    flex: none;
+    width: 58px;
+  }
+  .tv-key ul {
+    flex-basis: 100%;
+  }
+  .tv .cal {
+    --cal-gap: 3px;
+  }
+  .tv .cal-day {
+    min-height: 62px;
+    border-radius: 11px;
+  }
+  .tv .cal-day .d {
+    min-width: 22px;
+    height: 22px;
+    font-size: 0.82rem;
+  }
+  .tv-name {
+    bottom: 5px;
+    left: 6px;
+    max-width: calc(100% * var(--n) - 11px);
+    font-size: 0.74rem;
+  }
+  .tv-form,
+  .tv-ch {
+    padding: 18px;
+    border-radius: 24px;
+  }
+  .tv-villa > :is(img, .tv-noimg) {
+    width: 104px;
+    height: 84px;
+  }
+  .tv-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .tv-pick ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-year b,
+  .tv-pick button {
+    transition: none;
+  }
+}

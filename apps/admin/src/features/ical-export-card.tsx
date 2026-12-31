@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { EmptyState, QueryView } from "../components/states.tsx";
+import { useState } from "react";
+import { ConfirmDialog } from "../components/confirm.tsx";
+import { Icon } from "../components/icon.tsx";
+import { QueryView } from "../components/states.tsx";
 import { useToast } from "../components/toast.tsx";
-import { Button, Card, TextField } from "../components/ui.tsx";
+import { TextField } from "../components/ui.tsx";
 import { del, get, post } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { useAction } from "../lib/mutation.ts";
@@ -20,6 +23,8 @@ interface ExportLink {
 export function IcalExportCard({ villaId }: { villaId: string }) {
   const can = useCan();
   const toast = useToast();
+  const manage = can("availability.update");
+  const [asking, setAsking] = useState<"renew" | "close" | null>(null);
   const key = ["calendar", "ical-export", villaId];
   const q = useQuery({
     queryKey: key,
@@ -27,103 +32,101 @@ export function IcalExportCard({ villaId }: { villaId: string }) {
       (await get<{ link: ExportLink | null }>(`/villas/${villaId}/ical-export`)).link,
   });
   const create = useAction(() => post(`/villas/${villaId}/ical-export`), {
-    success: q.data ? "Yeni bağlantı oluşturuldu; eskisi artık çalışmaz." : "Bağlantı oluşturuldu.",
+    success: q.data ? "Takvim adresi değişti, eskisi artık çalışmaz." : "Takvim adresi hazır.",
     invalidate: [key],
+    onSuccess: () => setAsking(null),
   });
   const remove = useAction(() => del(`/villas/${villaId}/ical-export`), {
-    success: "Bağlantı kapatıldı.",
+    success: "Takvim adresi kapatıldı.",
     invalidate: [key],
+    onSuccess: () => setAsking(null),
   });
-  const manage = can("availability.update");
+  const link = q.data;
+  const value = link ? (link.url ?? link.path) : "";
   return (
-    <Card
-      title="Takvimi dışa aktar (iCal)"
-      className="cal-export"
-      actions={
-        manage && q.data ? (
-          <>
-            <Button
-              size="sm"
-              busy={create.isPending}
-              onClick={() =>
-                confirm(
-                  "Yeni bağlantı oluşturulsun mu? Eski bağlantı hemen çalışmaz; Airbnb/Booking'deki adresi güncellemeniz gerekir.",
-                ) && create.mutate(undefined)
-              }
-            >
-              Yenile
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              busy={remove.isPending}
-              onClick={() =>
-                confirm("Bağlantı kapatılsın mı? Kanallar bu takvimi artık alamaz.") &&
-                remove.mutate(undefined)
-              }
-            >
-              Kapat
-            </Button>
-          </>
-        ) : null
-      }
-    >
-      <QueryView
-        query={q}
-        isEmpty={(d) => d === null}
-        empty={
-          <EmptyState title="Dışa aktarma bağlantısı yok">
-            Bu villanın dolu günlerini Airbnb, Booking gibi kanallara aktarmak için bağlantı
-            oluşturun.
-            {manage ? (
-              <div style={{ marginTop: 12 }}>
-                <Button
-                  variant="primary"
-                  busy={create.isPending}
-                  onClick={() => create.mutate(undefined)}
-                >
-                  Bağlantı oluştur
-                </Button>
-              </div>
-            ) : null}
-          </EmptyState>
-        }
-      >
-        {(link) => {
-          if (!link) return null;
-          const value = link.url ?? link.path;
-          return (
-            <div className="stack">
-              <div className="export-link">
-                <TextField
-                  label="Dışa aktarma bağlantısı"
-                  value={value}
-                  readOnly
-                  onFocus={(e) => e.currentTarget.select()}
-                />
-                <Button
+    <section className="tv-ch-out" aria-labelledby="ical-out-h">
+      <h3 id="ical-out-h">Sizde dolan tarihler onlara gitsin</h3>
+      <QueryView query={q}>
+        {() =>
+          link ? (
+            <>
+              <TextField
+                label="Bu villanın takvim adresi"
+                value={value}
+                readOnly
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <div className="fq-actions">
+                <button
+                  type="button"
+                  className="is-draft"
                   onClick={() =>
                     void navigator.clipboard
                       ?.writeText(value)
                       .then(() => toast("success", "Kopyalandı."))
                   }
                 >
-                  Kopyala
-                </Button>
+                  <Icon name="copy" size={17} /> Kopyala
+                </button>
+                {manage ? (
+                  <>
+                    <button type="button" className="is-edit" onClick={() => setAsking("renew")}>
+                      <Icon name="swap" size={17} /> Adresi değiştir
+                    </button>
+                    <button type="button" className="is-del" onClick={() => setAsking("close")}>
+                      Kapat
+                    </button>
+                  </>
+                ) : null}
               </div>
-              <p className="field-hint" style={{ margin: 0 }}>
+              <p>
                 {link.url
-                  ? "Airbnb/Booking'de “takvim içe aktar” alanına yapıştırın."
-                  : "Lokal ortam: kanalların erişebileceği tam adres canlıda (API alan adıyla) oluşur."}
+                  ? "Airbnb veya Booking’de ilanınızın takvim ayarlarındaki “takvimi içe aktar” alanına yapıştırın."
+                  : "Bu bilgisayarda deneme adresi görünür, tam adres canlı panelde çıkar."}
               </p>
-              <p className="field-hint" style={{ margin: 0 }}>
-                Paylaşılan: rezervasyonlar ve elle kapatılan günler (yalnız “Dolu”). Paylaşılmayan:
-                iCal ile gelen günler ve misafir bilgileri.
+              <p>
+                Rezervasyonlarınız, onay bekleyen talepler ve elle kapattığınız günler gider.
+                Misafir bilgisi gitmez. Airbnb’den gelen tarihler Booking’e aktarılmaz, onları
+                birbirine kendi hesaplarından bağlayın.
               </p>
-            </div>
-          );
-        }}
+            </>
+          ) : (
+            <>
+              <p className="tv-none">
+                Bu villa için takvim adresi oluşturun ve Airbnb, Booking hesabınıza ekleyin.
+              </p>
+              {manage ? (
+                <div className="fq-actions">
+                  <button
+                    type="button"
+                    className="is-draft"
+                    disabled={create.isPending}
+                    onClick={() => create.mutate(undefined)}
+                  >
+                    <Icon name="link" size={17} /> Adres oluştur
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )
+        }
       </QueryView>
-    </Card>
+      {asking ? (
+        <ConfirmDialog
+          title={asking === "renew" ? "Takvim adresi değişsin mi?" : "Takvim adresi kapatılsın mı?"}
+          action={asking === "renew" ? "Adresi değiştir" : "Adresi kapat"}
+          danger={asking === "close"}
+          busy={create.isPending || remove.isPending}
+          onConfirm={() => (asking === "renew" ? create : remove).mutate(undefined)}
+          onClose={() => setAsking(null)}
+        >
+          <p>
+            {asking === "renew"
+              ? "Eski adres hemen çalışmaz olur. Yenisini Airbnb ve Booking hesabınıza tekrar eklemeniz gerekir."
+              : "Airbnb ve Booking artık bu villada dolan tarihleri göremez."}
+          </p>
+        </ConfirmDialog>
+      ) : null}
+    </section>
   );
 }

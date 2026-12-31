@@ -277,20 +277,18 @@ describe("takvim ekranı — çapraz günler", () => {
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual([
-      "Müsait",
-      "Onaylı rezervasyon",
-      "Onay bekleyen rezervasyon / talep",
-      "Elle kapatma",
-      "iCal (Airbnb / Booking)",
+      expect.stringMatching(/^Onaylı rezervasyon\d+ gece$/),
+      expect.stringMatching(/^Onay bekleyen\d+ gece$/),
+      expect.stringMatching(/^Elle kapatma\d+ gece$/),
+      expect.stringMatching(/^Airbnb, Booking gibi\d+ gece$/),
+      expect.stringMatching(/^Boş\d+ gece$/),
     ]);
     const cell = (re: RegExp) => screen.getByRole("gridcell", { name: re });
-    const d15 = cell(
-      /^15\s*Ağustos 2027: Onay bekleyen rezervasyon \/ talep, devir günü: REZ-1 çıkış, REZ-2 giriş/,
-    );
+    const d15 = cell(/^15\s*Ağustos 2027: Onay bekleyen, devir günü: REZ-1 çıkış, REZ-2 giriş/);
     expect(d15.className).toContain("split");
     expect(d15.style.getPropertyValue("--tl")).toBe("var(--night-confirmed)");
     expect(d15.style.getPropertyValue("--br")).toBe("var(--night-pending)");
-    const d18 = cell(/^18\s*Ağustos 2027: Müsait, çıkış günü: REZ-2 — aynı gün giriş yapılabilir/);
+    const d18 = cell(/^18\s*Ağustos 2027: Boş, çıkış günü: REZ-2 — aynı gün giriş yapılabilir/);
     expect(d18.style.getPropertyValue("--tl")).toBe("var(--night-pending)");
     expect(d18.style.getPropertyValue("--br")).toBe("var(--night-free)");
     const d10 = cell(/^10\s*Ağustos 2027: Onaylı rezervasyon, giriş günü: REZ-1/);
@@ -298,14 +296,14 @@ describe("takvim ekranı — çapraz günler", () => {
     expect(d10.style.getPropertyValue("--br")).toBe("var(--night-confirmed)");
     // tam dolu ve müsait günler bölünmez; eski "çıkış" etiketi yok
     expect(cell(/^14\s*Ağustos 2027: Onaylı rezervasyon(?!,)/).className).not.toContain("split");
-    expect(cell(/^25\s*Ağustos 2027: Müsait(?!,)/).className).not.toContain("split");
-    // yatay kayıt şeridi yok; hücrenin tamamı o gecenin (gece boşsa o sabah çıkan) kaydını açar
+    expect(cell(/^25\s*Ağustos 2027: Boş(?!,)/).className).not.toContain("split");
+    // hücrenin tamamı o gecenin kaydını açar
     expect(document.querySelectorAll(".cal-chip")).toHaveLength(0);
     expect(within(d15).getByRole("button").getAttribute("aria-label")).toMatch(/REZ-2/);
-    expect(within(d18).getByRole("button").getAttribute("aria-label")).toMatch(/REZ-2/);
+    // gecesi boş çıkış günü kapatmak için seçilir
+    expect(within(d18).getByRole("button", { name: "18 Ağustos 2027 gecesini seç" })).toBeTruthy();
     expect(within(d10).getByRole("button").getAttribute("aria-label")).toMatch(/REZ-1/);
-    expect(within(cell(/^25\s*Ağustos 2027: Müsait(?!,)/)).queryByRole("button")).toBeNull();
-    fireEvent.click(within(d18).getByRole("button"));
+    fireEvent.click(within(d15).getByRole("button"));
     expect(await screen.findByRole("dialog", { name: "REZ-2" })).toBeTruthy();
     expect(document.querySelectorAll(".turn-tag")).toHaveLength(0);
   });
@@ -652,8 +650,8 @@ describe("ay dışı günler — çok günlük kayıt ay sınırını geçince b
     // ay içi ara geceler ve ay sınırı
     for (const d of [1, 2]) expect(cellOf(d, "Ağustos").className).toMatch(/night-external/);
     for (const d of [29, 30, 31]) expect(cellOf(d, "Ağustos").className).toMatch(/night-owner/);
-    // "Bu ay" özeti yalnız ayın günlerini sayar (ay dışı gün eklenmez)
-    expect(document.querySelector(".cal-summary")!.textContent).toMatch(/dolu · 5\/31 gece/);
+    // ay özeti yalnız ayın günlerini sayar (ay dışı gün eklenmez)
+    expect(document.querySelector(".tv-key")!.textContent).toMatch(/%16 dolu/);
   });
 });
 
@@ -690,8 +688,8 @@ describe("tarih kapat kartı — çoklu aralık, sebep, not ve hata gösterimi",
 
   it("aralık eklenir ve kaldırılır; formdaki aralıklar birbiriyle çakışırsa gönderilmez", async () => {
     const { calls, card, setRange } = await open();
-    fireEvent.click(within(card).getByRole("button", { name: "+ Başka tarih aralığı ekle" }));
-    fireEvent.click(within(card).getByRole("button", { name: "+ Başka tarih aralığı ekle" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Başka tarih aralığı ekle" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Başka tarih aralığı ekle" }));
     expect(within(card).getAllByLabelText("İlk gece")).toHaveLength(3);
     fireEvent.click(within(card).getByRole("button", { name: "3. aralığı kaldır" }));
     expect(within(card).getAllByLabelText("İlk gece")).toHaveLength(2);
@@ -705,7 +703,7 @@ describe("tarih kapat kartı — çoklu aralık, sebep, not ve hata gösterimi",
   it("her aralık ayrı kayıt; not hepsine yazılır; başarıda form sıfırlanır", async () => {
     const { calls, card, setRange } = await open();
     setRange(0, "01.09.2027", "05.09.2027");
-    fireEvent.click(within(card).getByRole("button", { name: "+ Başka tarih aralığı ekle" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Başka tarih aralığı ekle" }));
     setRange(1, "10.09.2027", "12.09.2027");
     fireEvent.change(within(card).getByLabelText("Not (ne için kapatıldı?)"), {
       target: { value: "Ekip gelecek" },
@@ -733,7 +731,7 @@ describe("tarih kapat kartı — çoklu aralık, sebep, not ve hata gösterimi",
       },
     ]);
     setRange(0, "01.09.2027", "05.09.2027");
-    fireEvent.click(within(card).getByRole("button", { name: "+ Başka tarih aralığı ekle" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Başka tarih aralığı ekle" }));
     setRange(1, "10.09.2027", "12.09.2027");
     fireEvent.change(within(card).getByLabelText("Not (ne için kapatıldı?)"), {
       target: { value: "Bakım" },

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   icalHost,
   monthStats,
@@ -131,36 +131,59 @@ describe("takvim ekranı", () => {
     renderAt(`/takvim?villaId=${VILLA}&month=2027-03`);
     const legend = await screen.findByRole("list", { name: "Gösterim" });
     for (const t of [
-      "Müsait",
+      "Boş",
       "Onaylı rezervasyon",
-      "Onay bekleyen rezervasyon / talep",
+      "Onay bekleyen",
       "Elle kapatma",
-      "iCal (Airbnb / Booking)",
+      "Airbnb, Booking gibi",
     ])
       expect(within(legend).getByText(t)).toBeTruthy();
     expect(
       screen.getByRole("gridcell", { name: /^2\s*Mart 2027: Onaylı rezervasyon/ }),
     ).toBeTruthy();
-    expect(screen.getByRole("gridcell", { name: /^5\s*Mart 2027: Müsait/ })).toBeTruthy();
+    expect(screen.getByRole("gridcell", { name: /^5\s*Mart 2027: Boş/ })).toBeTruthy();
     expect(screen.getByText("%29")).toBeTruthy(); // 9/31 (onay bekleyen gece doluluğa sayılmaz)
     expect(screen.getByText("Airbnb", { selector: "strong" })).toBeTruthy();
-    expect(screen.getByText("www.airbnb.com")).toBeTruthy();
     expect(document.body.textContent).not.toContain("gizli-anahtar");
   });
 
-  it("harici blok: sağ panelde iCal kaynağı, kanal türü, olay açıklaması ve olaylar düğmesi", async () => {
-    mockApi(routes());
+  it("harici blok: panelde anlaşılır açıklama; yeniden açma onay ister", async () => {
+    const calls = mockApi({ ...routes(), "POST /calendar/events/*": { body: {} } });
     renderAt(`/takvim?villaId=${VILLA}&month=2027-03`);
-    const chips = await screen.findAllByRole("button", {
-      name: /^iCal Airbnb — harici rezervasyon/,
-    });
-    fireEvent.click(chips[0]!);
-    const dlg = await screen.findByRole("dialog");
-    expect(within(dlg).getByText("Kaynak (iCal)")).toBeTruthy();
-    expect(within(dlg).getByText("iCal takvimi")).toBeTruthy();
-    expect(within(dlg).getByText("Reserved")).toBeTruthy();
-    expect(within(dlg).getByText("www.airbnb.com")).toBeTruthy();
-    expect(within(dlg).getByRole("button", { name: "Kaynağın olayları" })).toBeTruthy();
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: /^iCal Airbnb — harici rezervasyon/ }))[0]!,
+    );
+    const dlg = await screen.findByRole("dialog", { name: "Airbnb" });
+    expect(within(dlg).getByText(/Orada rezervasyon var/)).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Yeniden aç" }));
+    const ask = await screen.findByRole("dialog", { name: "Tarihler yeniden açılsın mı?" });
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.click(within(ask).getByRole("button", { name: "Yeniden aç" }));
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === "/calendar/events/ev1/deactivate")).toBe(true),
+    );
+  });
+
+  it("boş günlere basınca geceler forma yazılır; dolu gece araya girerse seçim baştan başlar", async () => {
+    const calls = mockApi({ ...routes(), [`POST /villas/${VILLA}/blocks`]: { body: {} } });
+    renderAt(`/takvim?villaId=${VILLA}&month=2027-03`);
+    const press = async (d: string) =>
+      fireEvent.click(await screen.findByRole("button", { name: `${d} Mart 2027 gecesini seç` }));
+    const value = (l: string) => (screen.getByLabelText(l) as HTMLInputElement).value;
+    await press("6");
+    await waitFor(() => expect(value("İlk gece")).toBe("06.03.2027"));
+    await press("13"); // 6–13 arası yalnız onay bekleyen var: engel değil
+    await waitFor(() => expect(value("Bitiş günü")).toBe("14.03.2027"));
+    await press("13");
+    await press("18"); // 15–16 kapalı: baştan
+    await waitFor(() => expect(value("İlk gece")).toBe("18.03.2027"));
+    fireEvent.click(screen.getByRole("button", { name: "Tarihleri kapat" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
+        firstNight: "2027-03-18",
+        lastNight: "2027-03-18",
+      }),
+    );
   });
 
   it("rezervasyon bloğu panelden rezervasyona gider; blokaj 'Düzenle' ile pencereyi açar", async () => {
@@ -219,9 +242,7 @@ describe("takvim ekranı", () => {
     const box = await screen.findByRole("region", { name: "Seçili villa" });
     const img = within(box).getByRole("img", { name: "Villa Kamile Sultan" }) as HTMLImageElement;
     expect(img.getAttribute("src")).toBe("https://cdn.example.test/v-800.webp"); // ≤1200 en büyük
-    expect(within(box).getByText("Kalkan'da özel havuzlu villa")).toBeTruthy();
     expect(within(box).getByText("10 kişi")).toBeTruthy();
-    expect(within(box).getByText("07-4228")).toBeTruthy();
     expect(within(box).getByRole("link", { name: "Villayı düzenle" }).getAttribute("href")).toBe(
       `/villalar/${VILLA}`,
     );
@@ -297,31 +318,23 @@ describe("aramalı villa seçimi", () => {
     [`GET /villas/${V2}/calendar-sources`]: { body: { items: [] } },
   });
 
-  it("başlık ve açıklama villa seçiminden önce; seçili villa adı girişte görünür", async () => {
+  it("villa araması takvimden önce gelir; seçili villa adı girişte görünür", async () => {
     mockApi(searchRoutes());
     renderAt(`/takvim?villaId=${VILLA}&month=2027-03`);
-    const top = await screen.findByRole("region", { name: "Tarih kapat" });
-    expect(within(top).getByText("Seçtiğiniz geceler rezervasyona kapanır.")).toBeTruthy();
-    const input = within(top).getByRole("combobox", { name: "Villa" }) as HTMLInputElement;
-    expect(input.placeholder).toBe("Villa adı ile arayın...");
+    const input = (await screen.findByRole("combobox", { name: "Villa" })) as HTMLInputElement;
     await waitFor(() => expect(input.value).toBe("Villa Mavi"));
-    // başlık girişten önce gelir (DOM sırası)
-    const heading = within(top).getByRole("heading", { name: "Tarih kapat" });
-    expect(heading.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // villa araması ve kapatma formu aynı (sağdaki) kartta; arama formdan önce
-    const form = within(top).getByRole("form", { name: "Tarih kapatma formu" });
+    const form = screen.getByRole("form", { name: "Tarih kapatma formu" });
     expect(input.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(top.closest(".cal-form")).toBeTruthy();
   });
 
-  it("villa seçili değilken: sağ kartta başlık ve arama var, form yok; takvim yerine yönlendirme", async () => {
+  it("villa seçili değilken görselli villa kartları çıkar; basınca takvimi açılır", async () => {
     mockApi(searchRoutes());
-    renderAt(`/takvim`);
-    const top = await screen.findByRole("region", { name: "Tarih kapat" });
-    expect(within(top).getByRole("combobox", { name: "Villa" })).toBeTruthy();
-    expect(within(top).queryByRole("form")).toBeNull();
-    expect(screen.getByText("Villa seçin")).toBeTruthy();
+    const router = renderAt(`/takvim`);
+    const tiles = await screen.findByRole("region", { name: "Hangi villanın takvimi?" });
     expect(screen.queryByRole("grid")).toBeNull();
+    expect(screen.queryByRole("form")).toBeNull();
+    fireEvent.click(await within(tiles).findByRole("button", { name: "Villa Kâmile Sultan" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ villaId: V2 }));
   });
 
   it("yazdıkça süzer (Türkçe/aksan duyarsız), silinmiş villa listelenmez, sonuç yoksa mesaj; tıklayınca villa ve takvim değişir", async () => {
@@ -395,6 +408,7 @@ describe("aramalı villa seçimi", () => {
 });
 
 describe("iCal dışa aktarma kartı", () => {
+  const OUT = "Sizde dolan tarihler onlara gitsin";
   const link = {
     url: "https://api.ornek.com/public/v1/ical/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ.ics",
     path: "/public/v1/ical/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ.ics",
@@ -412,22 +426,17 @@ describe("iCal dışa aktarma kartı", () => {
       },
     });
     renderAt(`/takvim?villaId=${VILLA}&month=2027-03`);
-    const card = (
-      await screen.findByRole("heading", { name: "Takvimi dışa aktar (iCal)" })
-    ).closest("section")!;
-    fireEvent.click(
-      await within(card as HTMLElement).findByRole("button", { name: "Bağlantı oluştur" }),
-    );
-    const input = await within(card as HTMLElement).findByLabelText("Dışa aktarma bağlantısı");
+    const card = await screen.findByRole("region", { name: OUT });
+    fireEvent.click(await within(card).findByRole("button", { name: "Adres oluştur" }));
+    const input = await within(card).findByLabelText("Bu villanın takvim adresi");
     expect((input as HTMLInputElement).value).toBe(link.url);
     expect((input as HTMLInputElement).readOnly).toBe(true);
     expect(calls.filter((c) => c.method === "POST").length).toBe(1);
-    // Yenile: onay verilmezse istek gitmez.
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
-    fireEvent.click(within(card as HTMLElement).getByRole("button", { name: "Yenile" }));
-    expect(confirmSpy).toHaveBeenCalled();
+    // Değiştirme: onay verilmezse istek gitmez.
+    fireEvent.click(within(card).getByRole("button", { name: "Adresi değiştir" }));
+    const ask = await screen.findByRole("dialog", { name: "Takvim adresi değişsin mi?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Vazgeç" }));
     expect(calls.filter((c) => c.method === "POST").length).toBe(1);
-    confirmSpy.mockRestore();
   });
 
   it("yalnız görüntüleme yetkisinde oluştur/yenile/kapat düğmeleri yok", async () => {
@@ -437,12 +446,10 @@ describe("iCal dışa aktarma kartı", () => {
       [`GET /villas/${VILLA}/ical-export`]: { body: { link } },
     });
     renderAt(`/takvim?villaId=${VILLA}&month=2027-03`);
-    const card = (
-      await screen.findByRole("heading", { name: "Takvimi dışa aktar (iCal)" })
-    ).closest("section") as HTMLElement;
-    await within(card).findByLabelText("Dışa aktarma bağlantısı");
+    const card = await screen.findByRole("region", { name: OUT });
+    await within(card).findByLabelText("Bu villanın takvim adresi");
     expect(within(card).getByRole("button", { name: "Kopyala" })).toBeTruthy();
-    for (const name of ["Yenile", "Kapat", "Bağlantı oluştur"])
+    for (const name of ["Adresi değiştir", "Kapat", "Adres oluştur"])
       expect(within(card).queryByRole("button", { name })).toBeNull();
   });
 });

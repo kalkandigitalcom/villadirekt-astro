@@ -11,6 +11,18 @@ interface VillaCover {
   coverUrl: string | null;
 }
 
+/** Villa kimliği → kapak küçük görseli (villa listesinden; yalnız `villas.view` yetkisinde açılır). */
+export function useVillaCovers(enabled: boolean) {
+  const covers = useQuery({
+    queryKey: ["villas", "covers"],
+    queryFn: async () =>
+      (await get<{ items: VillaCover[] }>("/villas?status=all&sort=title_asc&limit=100")).items,
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+  return useMemo(() => new Map((covers.data ?? []).map((c) => [c.id, c.coverUrl])), [covers.data]);
+}
+
 /**
  * Aramalı villa seçimi (erişilebilir combobox; bağımlılık yok). Liste mevcut villa seçenekleri ucundan gelir
  * (tam liste, istemcide süzülür). Kapak küçük görselleri villa listesinden alınır (yalnız `villas.view` yetkisinde;
@@ -53,17 +65,7 @@ export function VillaSearch({
   const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
   const labelId = useId();
-  const covers = useQuery({
-    queryKey: ["villas", "covers"],
-    queryFn: async () =>
-      (await get<{ items: VillaCover[] }>("/villas?status=all&sort=title_asc&limit=100")).items,
-    enabled: withCovers && open,
-    staleTime: 5 * 60_000,
-  });
-  const coverOf = useMemo(
-    () => new Map((covers.data ?? []).map((c) => [c.id, c.coverUrl])),
-    [covers.data],
-  );
+  const coverOf = useVillaCovers(withCovers && open);
   const term = searchKey(query ?? "");
   const results = useMemo(
     () =>

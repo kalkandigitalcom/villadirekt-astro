@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { z } from "zod";
 import { Icon } from "../components/icon.tsx";
 import { StatusTabs } from "../components/filters.tsx";
 import { guarded, PageHeader } from "../components/layout.tsx";
@@ -25,6 +26,7 @@ import "../closures.css";
  * yansımamış bir kayıt elle kapatılabilir (senkron bu kararı ezmez) ve yeniden açılabilir.
  */
 export const Route = createFileRoute("/_app/ical-kayitlari")({
+  validateSearch: z.object({ villaId: z.string().optional() }),
   component: guarded(["availability.view"], IcalPage),
 });
 
@@ -72,7 +74,7 @@ const SHOWN = 6;
 
 function IcalPage() {
   const can = useCan();
-  const [villaId, setVillaId] = useState("");
+  const [villaId, setVillaId] = useState(Route.useSearch().villaId ?? "");
   const [sourceId, setSourceId] = useState("");
   const [status, setStatus] = useState<Status>("active");
   const [when, setWhen] = useState<When>("upcoming");
