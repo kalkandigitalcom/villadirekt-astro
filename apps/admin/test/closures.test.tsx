@@ -87,7 +87,7 @@ describe("takvim kapatma listesi", () => {
     expect(within(ownerRow!).getByText("Elle kapatıldı")).toBeTruthy();
     expect(within(ownerRow!).getByText("10 – 13 Temmuz 2027")).toBeTruthy();
     expect(within(icalRow!).getByText("Airbnb takvimi")).toBeTruthy();
-    expect(within(icalRow!).getByText("Kanalda kapatılmış")).toBeTruthy();
+    expect(within(icalRow!).getByText("Orada kapatılmış")).toBeTruthy();
     // iCal: çift rezervasyon uyarısı; onaylanınca olayı pasifleştirir.
     const reopen = async (row: HTMLElement) => {
       fireEvent.click(within(row).getByRole("button", { name: /^Yeniden aç/ }));

@@ -1,17 +1,22 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { StatusTabs, StayDates } from "../components/filters.tsx";
+import { Icon } from "../components/icon.tsx";
+import { StatusTabs } from "../components/filters.tsx";
 import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { DataTable } from "../components/table.tsx";
-import { Badge, Button, Card, Pagination, SelectField } from "../components/ui.tsx";
+import { Pagination } from "../components/ui.tsx";
 import { useVillaOptions } from "../features/reservations/hooks.ts";
 import { VillaSearch } from "../features/reservations/villa-search.tsx";
 import { get, post, qs } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
-import { formatDateTime } from "../lib/format.ts";
+import { rangeTr } from "../lib/dates.ts";
+import { formatDateTime, todayIso, waited } from "../lib/format.ts";
 import { useAction } from "../lib/mutation.ts";
+import { channelNote, icalProblem, moment, ReopenDialog } from "../features/closures.tsx";
+import "../content.css";
+import "../settings.css";
+import "../closures.css";
 
 /**
  * iCal kayıtları: Airbnb, Booking vb. kanallardan iCal ile gelen dolu tarihlerin tüm villalar için tek listesi.
@@ -62,13 +67,8 @@ type Status = "active" | "inactive" | "manual" | "all";
 type When = "upcoming" | "past" | "all";
 const LIMIT = 50;
 
-const host = (url: string | null) => {
-  try {
-    return url ? new URL(url).hostname.replace(/^www\./, "") : null;
-  } catch {
-    return null;
-  }
-};
+/** İlk açılışta gösterilen bağlantı sayısı (sorunlular her zaman görünür). */
+const SHOWN = 6;
 
 function IcalPage() {
   const can = useCan();
@@ -95,97 +95,122 @@ function IcalPage() {
     success: "Takvim alındı.",
     ...inv,
   });
-  const toggle = useAction(
-    (v: { id: string; on: boolean }) =>
-      post(`/calendar/events/${v.id}/${v.on ? "activate" : "deactivate"}`),
-    { success: "Kayıt güncellendi.", ...inv },
-  );
+  const block = useAction((id: string) => post(`/calendar/events/${id}/activate`), {
+    success: "Tarihler yeniden kapatıldı.",
+    ...inv,
+  });
+  const [opening, setOpening] = useState<EventRow | null>(null);
+  const [all, setAll] = useState(false);
+  const today = todayIso();
   const reset = () => setOffset(0);
   const counts = events.data?.counts;
-  const visibleSources = (sources.data?.items ?? []).filter(
-    (s) => !villaId || s.villaId === villaId,
-  );
+  // Sorunlu bağlantılar üstte; kalabalıksa gerisi "Hepsini göster" ile açılır.
+  const links = (sources.data?.items ?? [])
+    .filter((s) => !villaId || s.villaId === villaId)
+    .sort((a, b) => Number(Boolean(b.lastError)) - Number(Boolean(a.lastError)));
+  const bad = links.filter((s) => s.lastError && s.isActive).length;
+  const shown = all ? links : links.slice(0, Math.max(SHOWN, bad));
+  const picked = sources.data?.items.find((s) => s.id === sourceId);
   return (
     <>
       <PageHeader
         title="iCal kayıtları"
-        subtitle="Airbnb, Booking vb. kanallardan iCal ile gelen dolu tarihler. Rezervasyon değildir; yalnız takvimi kapatır."
+        subtitle="Airbnb, Booking gibi sitelerde dolan tarihler buraya kendiliğinden gelir ve takviminizi kapatır."
       />
-      <div className="stack">
-        <Card title="Kanal bağlantıları">
+      <div className="tk">
+        <section className="ic" aria-labelledby="ic-h">
+          <header>
+            <h2 id="ic-h">Bağlı takvimler</h2>
+            {links.length ? (
+              <p className={bad ? "is-bad" : "is-ok"} role="status">
+                <Icon name={bad ? "alert" : "check"} size={17} />
+                {bad
+                  ? `${links.length} takvimin ${bad} tanesi alınamıyor`
+                  : `${links.length} takvimin hepsi çalışıyor`}
+              </p>
+            ) : null}
+          </header>
           <QueryView
             query={sources}
             isEmpty={(d) => d.items.length === 0}
             empty={
-              <EmptyState title="iCal bağlantısı yok">
-                Villa takviminde (Uygunluk Takvimi) “iCal takvimi ekle” ile kanal bağlantısı
-                eklediğinizde burada görünür.
+              <EmptyState title="Bağlı takvim yok">
+                Uygunluk Takvimi’nde bir villa seçip “iCal takvimi ekle” ile Airbnb veya Booking
+                takvimini bağlayın.
               </EmptyState>
             }
           >
             {() => (
-              <ul className="ical-sources">
-                {visibleSources.map((s) => (
-                  <li key={s.id} className={s.lastError ? "is-err" : ""}>
-                    <div className="ical-src-head">
-                      <span
-                        className={`src-dot ${s.lastError ? "is-err" : s.isActive ? "is-on" : ""}`}
-                        aria-hidden
-                      />
-                      <strong>{s.name}</strong>
-                      <span className="muted">· {s.villaTitle ?? "—"}</span>
-                      {!s.isActive ? <Badge>Kapalı</Badge> : null}
+              <ul className="ic-links">
+                {shown.map((s) => (
+                  <li key={s.id} className={s.lastError ? "is-err" : s.isActive ? "" : "is-off"}>
+                    <div className="ic-who">
+                      <span aria-hidden>{s.name.trim().slice(0, 1).toLocaleUpperCase("tr")}</span>
+                      <div>
+                        <strong>{s.name}</strong>
+                        <p>{s.villaTitle ?? "Villa"}</p>
+                      </div>
                     </div>
-                    <dl className="ical-src-meta">
-                      <div>
-                        <dt>Adres</dt>
-                        <dd>{host(s.icalUrl) ?? "—"}</dd>
-                      </div>
-                      <div>
-                        <dt>Son başarılı alma</dt>
-                        <dd>{s.lastSuccessAt ? formatDateTime(s.lastSuccessAt) : "Henüz yok"}</dd>
-                      </div>
-                      <div>
-                        <dt>Yaklaşan kayıt</dt>
-                        <dd>{s.upcomingCount}</dd>
-                      </div>
-                    </dl>
+                    <p className="ic-state">
+                      {!s.isActive
+                        ? "Bağlantı kapalı"
+                        : s.lastSuccessAt
+                          ? `${waited(s.lastSuccessAt)} önce alındı`
+                          : "Henüz alınmadı"}
+                      <span>
+                        {s.upcomingCount
+                          ? `${s.upcomingCount} yaklaşan kayıt`
+                          : "Yaklaşan kayıt yok"}
+                      </span>
+                    </p>
                     {s.lastError ? (
-                      <p className="ical-src-err" role="note">
-                        Son denemede hata: <code>{s.lastError}</code>. Mevcut kayıtlar korunur.
+                      <p className="ic-err" role="note">
+                        {icalProblem(s.lastError, s.name)} Eski kayıtlar duruyor.
                       </p>
                     ) : null}
-                    <div className="ical-src-actions">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setSourceId(sourceId === s.id ? "" : s.id);
-                          reset();
-                        }}
-                        aria-pressed={sourceId === s.id}
-                      >
-                        {sourceId === s.id ? "Süzgeci kaldır" : "Kayıtlarını göster"}
-                      </Button>
+                    <div className="fq-actions">
                       {can("availability.update") && s.isActive ? (
-                        <Button
-                          size="sm"
-                          busy={sync.isPending && sync.variables === s.id}
+                        <button
+                          type="button"
+                          className="is-live"
                           disabled={sync.isPending}
                           onClick={() => sync.mutate(s.id)}
                         >
-                          Şimdi senkronize et
-                        </Button>
+                          <Icon name="swap" size={17} />
+                          {sync.isPending && sync.variables === s.id ? "Alınıyor…" : "Şimdi al"}
+                        </button>
                       ) : null}
+                      {s.lastError ? (
+                        <Link to="/takvim" search={{ villaId: s.villaId }}>
+                          <Icon name="calendar" size={17} /> Villanın takvimi
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-pressed={sourceId === s.id}
+                          onClick={() => {
+                            setSourceId(sourceId === s.id ? "" : s.id);
+                            reset();
+                          }}
+                        >
+                          <Icon name="page" size={17} />
+                          {sourceId === s.id ? "Hepsini göster" : "Kayıtları göster"}
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
               </ul>
             )}
           </QueryView>
-        </Card>
+          {links.length > shown.length || all ? (
+            <button type="button" className="tk-sort" onClick={() => setAll(!all)}>
+              {all ? "Daha az göster" : `Bütün takvimleri göster (${links.length})`}
+            </button>
+          ) : null}
+        </section>
 
-        <div className="list-toolbar ical-toolbar">
+        <div className="tk-tools ic-tools" role="search">
           <StatusTabs<Status>
             label="Durum"
             value={status}
@@ -194,50 +219,57 @@ function IcalPage() {
               reset();
             }}
             options={[
-              { value: "active", label: "Takvimi kapatan", count: counts?.active, tone: "info" },
-              { value: "manual", label: "Elle kapatılan", count: counts?.manual, tone: "warning" },
-              { value: "inactive", label: "Kanalda artık yok", count: counts?.inactive },
-              { value: "all", label: "Tümü" },
+              { value: "active", label: "Takvimi kapatan", count: counts?.active },
+              { value: "manual", label: "Sizin açtıklarınız", count: counts?.manual },
+              { value: "inactive", label: "Sitede artık yok", count: counts?.inactive },
+              { value: "all", label: "Hepsi" },
             ]}
           />
-          <div className="ical-filters">
-            <SelectField
-              label="Zaman"
-              value={when}
-              onChange={(e) => {
-                setWhen(e.target.value as When);
-                reset();
-              }}
-              options={[
-                { value: "upcoming", label: "Yaklaşan" },
-                { value: "past", label: "Geçmiş" },
-                { value: "all", label: "Tümü" },
-              ]}
-            />
-            <div className="ical-villa">
-              <VillaSearch
-                villas={(villas.data ?? []).filter((v) => !v.deletedAt)}
-                loading={villas.isPending}
-                value={villaId}
-                withCovers={can("villas.view")}
-                compact
-                emptyLabel="Tüm villalar"
-                onSelect={(id) => {
-                  setVillaId(id);
-                  setSourceId("");
+          <VillaSearch
+            villas={(villas.data ?? []).filter((v) => !v.deletedAt)}
+            loading={villas.isPending}
+            value={villaId}
+            withCovers={can("villas.view")}
+            compact
+            emptyLabel="Tüm villalar"
+            onSelect={(id) => {
+              setVillaId(id);
+              setSourceId("");
+              reset();
+            }}
+          />
+          <div className="st-seg" role="group" aria-label="Zaman">
+            {(
+              [
+                ["upcoming", "Yaklaşan"],
+                ["past", "Geçmiş"],
+                ["all", "Hepsi"],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={when === k}
+                onClick={() => {
+                  setWhen(k);
                   reset();
                 }}
-              />
-            </div>
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
-        {sourceId ? (
-          <p className="muted">
-            Yalnız <strong>{sources.data?.items.find((s) => s.id === sourceId)?.name}</strong>{" "}
-            kanalının kayıtları gösteriliyor.{" "}
-            <Button size="sm" variant="ghost" onClick={() => setSourceId("")}>
-              Tümünü göster
-            </Button>
+        {picked ? (
+          <p className="ic-picked">
+            Yalnız{" "}
+            <strong>
+              {picked.villaTitle ?? "villa"}, {picked.name}
+            </strong>{" "}
+            kayıtları görünüyor.
+            <button type="button" className="tk-sort" onClick={() => setSourceId("")}>
+              Hepsini göster
+            </button>
           </p>
         ) : null}
 
@@ -245,103 +277,86 @@ function IcalPage() {
           query={events}
           isEmpty={(d) => d.items.length === 0}
           empty={
-            <EmptyState title="Kayıt yok">Seçili ölçütlere uyan iCal kaydı bulunamadı.</EmptyState>
+            <EmptyState title="Kayıt yok">
+              {when === "past" ? "Geçmişte böyle bir kayıt yok." : "Şu an böyle bir kayıt yok."}
+            </EmptyState>
           }
         >
           {(d) => (
-            <>
-              <DataTable
-                caption="iCal kayıtları"
-                rows={d.items}
-                rowKey={(r) => r.id}
-                columns={[
-                  {
-                    key: "villa",
-                    header: "Villa",
-                    render: (r) => <span className="cell-villa">{r.villaTitle ?? "—"}</span>,
-                  },
-                  {
-                    key: "dates",
-                    header: "Dolu tarihler",
-                    render: (r) => (
-                      <StayDates checkIn={r.firstNight} checkOut={r.checkOut} nights={r.nights} />
-                    ),
-                  },
-                  {
-                    key: "source",
-                    header: "Kanal",
-                    render: (r) => (
-                      <span className="cell-sub">
-                        {r.sourceName}
-                        <small>{r.summary ?? "iCal kaydı"}</small>
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "state",
-                    header: "Durum",
-                    render: (r) =>
-                      r.isActive ? (
-                        <Badge tone="info">Takvimi kapatıyor</Badge>
-                      ) : r.manuallyDeactivated ? (
-                        <Badge tone="warning">Elle kapatıldı</Badge>
-                      ) : (
-                        <Badge>Kanalda yok</Badge>
-                      ),
-                  },
-                  {
-                    key: "seen",
-                    header: "Son görülme",
-                    hideOnMobile: true,
-                    render: (r) => <span className="muted">{formatDateTime(r.lastSeenAt)}</span>,
-                  },
-                  {
-                    key: "actions",
-                    header: "İşlem",
-                    align: "right",
-                    render: (r) => (
-                      <span className="cell-actions">
-                        {can("availability.update") && r.isActive ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={toggle.isPending}
-                            onClick={() =>
-                              confirm(
-                                `${r.villaTitle ?? "Villa"} — ${r.sourceName} kaydı elle kapatılsın mı? Tarihler takvimde açılır; sonraki senkron bu kararı değiştirmez.`,
-                              ) && toggle.mutate({ id: r.id, on: false })
-                            }
-                          >
-                            Elle kapat
-                          </Button>
-                        ) : null}
-                        {can("availability.update") && r.manuallyDeactivated ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={toggle.isPending}
-                            onClick={() => toggle.mutate({ id: r.id, on: true })}
-                          >
-                            Yeniden aç
-                          </Button>
-                        ) : null}
+            <div className={events.isPlaceholderData ? "is-refreshing" : undefined}>
+              <ul className="tk-list ic-list" aria-label="iCal kayıtları">
+                {d.items.map((r) => {
+                  const m = moment(r, today);
+                  const name = r.villaTitle ?? "Villa";
+                  return (
+                    <li key={r.id} className={r.isActive ? "is-external" : "is-open"}>
+                      <div className="tk-villa">
+                        <h2>{name}</h2>
+                        <p>
+                          <span className="tk-kind">{r.sourceName}</span>
+                        </p>
+                      </div>
+                      <div className="tk-dates">
+                        <strong>{rangeTr(r.firstNight, r.checkOut)}</strong>
+                        <p>
+                          {r.nights} gece,{" "}
+                          <span className={m.now && r.isActive ? "is-now" : ""}>
+                            {m.now && !r.isActive ? "şu an" : m.text.toLocaleLowerCase("tr")}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="tk-note">
+                        <p>
+                          {r.isActive
+                            ? (channelNote(r.summary) ?? "Takvimi kapatıyor")
+                            : r.manuallyDeactivated
+                              ? "Siz açtınız, sitede satışta"
+                              : `${r.sourceName} bu kaydı kaldırmış`}
+                        </p>
+                        <small>Son görülme {formatDateTime(r.lastSeenAt)}</small>
+                      </div>
+                      <div className="fq-actions">
                         <Link
                           to="/takvim"
                           search={{ villaId: r.villaId, month: r.firstNight.slice(0, 7) }}
-                          className="btn btn-ghost btn-sm"
                         >
-                          Takvimde gör
+                          <Icon name="calendar" size={17} /> Takvim
+                          <span className="sr-only">: {name}</span>
                         </Link>
-                      </span>
-                    ),
-                  },
-                ]}
-              />
+                        {can("availability.update") && r.checkOut > today && r.isActive ? (
+                          <button type="button" className="is-live" onClick={() => setOpening(r)}>
+                            <Icon name="check" size={17} /> Yeniden aç
+                          </button>
+                        ) : null}
+                        {can("availability.update") && r.manuallyDeactivated ? (
+                          <button
+                            type="button"
+                            className="is-del"
+                            disabled={block.isPending}
+                            onClick={() => block.mutate(r.id)}
+                          >
+                            <Icon name="lock" size={17} /> Yeniden kapat
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
               <Pagination offset={offset} limit={LIMIT} total={d.total} onChange={setOffset} />
-            </>
+            </div>
           )}
         </QueryView>
       </div>
+      {opening ? (
+        <ReopenDialog
+          villa={opening.villaTitle ?? "Villa"}
+          range={rangeTr(opening.firstNight, opening.checkOut)}
+          channel={opening.sourceName}
+          run={() => post(`/calendar/events/${opening.id}/deactivate`)}
+          onClose={() => setOpening(null)}
+        />
+      ) : null}
     </>
   );
 }

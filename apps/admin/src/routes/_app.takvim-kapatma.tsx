@@ -6,14 +6,14 @@ import { PageHeader, RequirePermission, guarded } from "../components/layout.tsx
 import { StatusTabs } from "../components/filters.tsx";
 import { Icon } from "../components/icon.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
-import { Button, Modal, Pagination } from "../components/ui.tsx";
+import { Pagination } from "../components/ui.tsx";
 import { useVillaOptions, villaLabel } from "../features/reservations/hooks.ts";
 import { VillaSearch } from "../features/reservations/villa-search.tsx";
 import { del, get, post, qs } from "../lib/api.ts";
 import { useCan } from "../lib/auth.ts";
 import { rangeTr } from "../lib/dates.ts";
 import { formatDate, todayIso } from "../lib/format.ts";
-import { useAction } from "../lib/mutation.ts";
+import { channelNote, moment, ReopenDialog } from "../features/closures.tsx";
 import "../content.css";
 import "../settings.css";
 import "../closures.css";
@@ -68,22 +68,6 @@ const KINDS = [
   { value: "external", label: "iCal ile gelen" },
 ] as const;
 const PAGE = 50;
-
-const DAY = 86_400_000;
-/** Kapatmanın bugüne göre yeri. */
-function moment(b: Closure, today: string): { text: string; now: boolean } {
-  if (b.checkOut <= today) return { text: "Bitti", now: false };
-  const until = Math.round((Date.parse(b.firstNight) - Date.parse(today)) / DAY);
-  if (until <= 0) return { text: "Şu an kapalı", now: true };
-  return { text: until === 1 ? "Yarın başlıyor" : `${until} gün sonra`, now: false };
-}
-/** Kanalların İngilizce olay adları anlaşılır yazılır; tanınmayan ad olduğu gibi kalır. */
-function channelNote(summary: string | null): string | null {
-  if (!summary) return null;
-  if (/not available|blocked|unavailable|closed/i.test(summary)) return "Kanalda kapatılmış";
-  if (/reserved|booked|reservation/i.test(summary)) return "Kanalda rezervasyon var";
-  return summary;
-}
 
 function ClosuresPage() {
   const s = Route.useSearch();
@@ -269,64 +253,17 @@ function ClosuresPage() {
       </div>
       {opening ? (
         <ReopenDialog
-          block={opening}
           villa={villaName(opening.villaId)}
+          range={rangeTr(opening.firstNight, opening.checkOut)}
+          channel={opening.kind === "external" ? (opening.sourceName ?? "diğer site") : null}
+          run={() =>
+            opening.kind === "external" && opening.externalEventId
+              ? post(`/calendar/events/${opening.externalEventId}/deactivate`)
+              : del(`/calendar/blocks/${opening.id}`)
+          }
           onClose={() => setOpening(null)}
         />
       ) : null}
     </RequirePermission>
-  );
-}
-
-/**
- * Kapatmayı kaldırır; tarihler hemen rezervasyona açılır (takvime gitmeden).
- * Elle kapatma silinir; iCal kaydı ise elle pasifleştirilir (sonraki senkron bu kararı ezmez).
- */
-function ReopenDialog({
-  block,
-  villa,
-  onClose,
-}: {
-  block: Closure;
-  villa: string;
-  onClose: () => void;
-}) {
-  const range = rangeTr(block.firstNight, block.checkOut);
-  const channel = block.sourceName ?? "diğer site";
-  const m = useAction(
-    () =>
-      block.kind === "external" && block.externalEventId
-        ? post(`/calendar/events/${block.externalEventId}/deactivate`)
-        : del(`/calendar/blocks/${block.id}`),
-    {
-      success: `${villa}: ${range} yeniden açıldı.`,
-      invalidate: [["calendar"], ["dashboard"]],
-      onSuccess: onClose,
-    },
-  );
-  return (
-    <Modal
-      open
-      title="Tarihler yeniden açılsın mı?"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Vazgeç</Button>
-          <Button variant="primary" busy={m.isPending} onClick={() => m.mutate(undefined)}>
-            Yeniden aç
-          </Button>
-        </>
-      }
-    >
-      <p>
-        <strong>{villa}</strong>, {range}. Misafirler bu tarihlere hemen rezervasyon yapabilir.
-      </p>
-      {block.kind === "external" ? (
-        <div className="alert alert-warning">
-          Bu tarihler {channel} takviminde dolu ya da kapalı. Orada rezervasyon varsa aynı tarihe
-          iki misafir gelebilir, önce {channel} hesabına bakın.
-        </div>
-      ) : null}
-    </Modal>
   );
 }

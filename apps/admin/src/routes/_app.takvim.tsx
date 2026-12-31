@@ -45,6 +45,7 @@ import {
   RESERVATION_STATUS,
   todayIso,
 } from "../lib/format.ts";
+import { icalProblem } from "../features/closures.tsx";
 import { useAction } from "../lib/mutation.ts";
 import { Icon } from "../components/icon.tsx";
 
@@ -480,7 +481,7 @@ function BlockDrawer({
                 ]}
               />
               {src?.lastError ? (
-                <div className="alert alert-error">Son eşitleme hatası: {src.lastError}</div>
+                <div className="alert alert-error">{icalProblem(src.lastError, src.name)}</div>
               ) : null}
               <p className="field-hint">
                 Harici kanaldan (iCal) gelen dolu dönemdir; panelden düzenlenmez. Olayı devre dışı
@@ -900,7 +901,7 @@ function SourcesCard({
                     <dd>{s.lastEventCount ?? "—"}</dd>
                   </div>
                 </dl>
-                {s.lastError ? <p className="src-err">{s.lastError}</p> : null}
+                {s.lastError ? <p className="src-err">{icalProblem(s.lastError, s.name)}</p> : null}
                 <div className="src-actions">
                   <Button size="sm" variant="ghost" onClick={() => onEvents(s)}>
                     Olaylar
