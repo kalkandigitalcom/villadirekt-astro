@@ -380,6 +380,139 @@
     #fff;
   box-shadow: none;
 }
+/* Mesafeler */
+.vd .dist-calc {
+  flex-wrap: nowrap;
+  margin-bottom: 16px;
+  padding: 22px 24px;
+  border-radius: 28px;
+}
+.vd .dist-calc.is-moved {
+  background: var(--kd-tint-warn);
+}
+.vd .dist-calc > div {
+  flex: 1 1 auto;
+}
+.vd .dist-calc > .btn {
+  flex: none;
+}
+.ds-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--kd-blue-text);
+  background: color-mix(in srgb, var(--kd-blue) 14%, transparent);
+}
+.dist-calc .ds-ic {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  color: var(--kd-on-accent);
+  background: var(--kd-accent-bg);
+}
+.ds {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 104px auto auto;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 10px 12px 10px 10px;
+  border-radius: 20px;
+  background: var(--kd-raise);
+}
+.ds li > b {
+  font-weight: 650;
+  font-size: 1.04rem;
+}
+.vd .ds li > input {
+  width: 100%;
+  min-height: 46px;
+  font: 700 1.2rem / 1 var(--font-display);
+  text-align: right;
+}
+.ds li > .field-msg {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+.ds .st-seg button {
+  min-width: 46px;
+}
+.ds .fq-actions {
+  grid-column: auto;
+  padding: 0;
+}
+.ds-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ds + .ds-more {
+  margin-top: 22px;
+}
+.ds-more p {
+  flex: 1 0 100%;
+  margin: 0 0 2px;
+  color: var(--kd-muted);
+}
+.ds-more button,
+.gx-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--kd-blue-text);
+  background: color-mix(in srgb, var(--kd-blue) 14%, transparent);
+  font: 600 0.95rem / 1 var(--font-body);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.4s var(--ease-spring);
+}
+:is(.ds-more button, .gx-edit):hover {
+  background: color-mix(in srgb, var(--kd-blue) 26%, transparent);
+}
+:is(.ds-more button, .gx-edit):active {
+  transform: scale(0.96);
+}
+:is(.ds-more button, .gx-edit, .ds .st-seg button):focus-visible {
+  outline: 3px solid var(--kd-focus);
+  outline-offset: 2px;
+}
+
+/* Diğer bilgiler: Google'daki görünüm */
+.gx {
+  display: grid;
+  gap: 16px;
+}
+.gx .seo-preview {
+  gap: 6px;
+  padding: 22px 24px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--kd-raise);
+}
+.gx .seo-title {
+  font-size: 1.3rem;
+}
+.gx .seo-desc {
+  max-width: 68ch;
+  font-size: 0.95rem;
+}
+.gx-edit {
+  justify-self: start;
+}
 @media (max-width: 760px) {
   .rm.is-pool {
     grid-template-columns: minmax(0, 1fr);
@@ -405,5 +538,26 @@
   }
   .rs {
     padding: 20px;
+  }
+}
+@media (max-width: 640px) {
+  .vd .dist-calc {
+    flex-wrap: wrap;
+    padding: 20px;
+  }
+  .vd .dist-calc > div {
+    flex: 1 1 200px;
+  }
+  .vd .dist-calc > .btn {
+    flex: 1 0 100%;
+  }
+  .ds li {
+    grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  }
+  .ds li > b {
+    grid-column: 2 / -1;
+  }
+  .ds li > input {
+    grid-column: 1 / 3;
   }
 }

@@ -17,6 +17,10 @@ import {
   TextField,
 } from "../../components/ui.tsx";
 import { formLocale } from "../inquiries.tsx";
+import { Icon } from "../../components/icon.tsx";
+import { SeoPreview } from "../content/locale-editor.tsx";
+import { Switch } from "../settings/shared.tsx";
+import { sitePath } from "@villa/domain";
 import { TimeField } from "../../components/time-field.tsx";
 import type { ApiIssue } from "../../lib/api.ts";
 import { useCan, useMe } from "../../lib/auth.ts";
@@ -82,12 +86,12 @@ export const VF_STEPS = [
   {
     id: "ek",
     label: "Mesafeler",
-    desc: "Yakın yerlere mesafeler.",
+    desc: "Villa plaja, markete, havaalanına ne kadar uzak?",
   },
   {
     id: "diger",
     label: "Diğer bilgiler",
-    desc: "Sıra ve arama motoru ayarı.",
+    desc: "Villa Google aramalarında çıksın mı?",
   },
 ] as const;
 export type VfStep = (typeof VF_STEPS)[number]["id"];
@@ -826,30 +830,48 @@ export function VillaGeneralForm({
             </div>
           </section>
         ) : step === "ek" ? (
-          <section className="rfw-sec">
-            <DistancesEditor
-              rows={v.distances}
-              villaId={villa.id}
-              at={pointOf(v.latitude, v.longitude)}
-              moved={
-                Number(v.latitude) !== Number(villa.latitude) ||
-                Number(v.longitude) !== Number(villa.longitude)
-              }
-              err={err}
-              onChange={(rows) => up({ distances: rows })}
-            />
-          </section>
+          <DistancesEditor
+            rows={v.distances}
+            villaId={villa.id}
+            at={pointOf(v.latitude, v.longitude)}
+            moved={
+              Number(v.latitude) !== Number(villa.latitude) ||
+              Number(v.longitude) !== Number(villa.longitude)
+            }
+            err={err}
+            onChange={(rows) => up({ distances: rows })}
+          />
         ) : (
-          <section className="rfw-sec">
-            <Checkbox
-              label="Google'da çıkmasın"
-              checked={v.noindex}
-              onChange={(x) => up({ noindex: x })}
+          <section className="rfw-sec gx">
+            <Switch
+              label="Google'da çıksın"
+              text={
+                v.noindex
+                  ? "Villa Google'da çıkmaz. Sitede ve gönderdiğiniz bağlantıda görünmeye devam eder."
+                  : "Google'da arayanlar bu villayı yaklaşık böyle görür."
+              }
+              checked={!v.noindex}
+              onChange={(on) => up({ noindex: !on })}
             />
-            <p className="muted">
-              İşaretlerseniz villa sitede görünmeye devam eder, yalnız Google gibi aramalarda
-              çıkmaz.
-            </p>
+            {v.noindex ? null : (
+              <>
+                <SeoPreview
+                  title={tr(defaultLocale)?.seoTitle || tr(defaultLocale)?.title || ""}
+                  description={
+                    tr(defaultLocale)?.seoDescription ||
+                    plainText(tr(defaultLocale)?.description ?? "").slice(0, 160)
+                  }
+                  path={
+                    tr(defaultLocale)?.slug
+                      ? sitePath(defaultLocale, "villa", tr(defaultLocale)?.slug ?? "")
+                      : null
+                  }
+                />
+                <button type="button" className="gx-edit" onClick={() => go("icerik")}>
+                  <Icon name="edit" size={17} /> Google yazısını düzenle
+                </button>
+              </>
+            )}
           </section>
         )}
 
@@ -1012,6 +1034,15 @@ function VfStepIcon({ id }: { id: VfStep }) {
     </svg>
   );
 }
+
+/** Biçimli metin → düz yazı (önizleme için). */
+const plainText = (html: string) =>
+  (
+    new DOMParser().parseFromString(html.replace(/<\/(p|h\d|li)>/g, " $&"), "text/html").body
+      .textContent ?? ""
+  )
+    .replace(/\s+/g, " ")
+    .trim();
 
 function CatalogPicker({
   path,

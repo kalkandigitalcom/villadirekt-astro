@@ -233,7 +233,7 @@ export function LocaleEditor({
 const SEO_LIMIT: Record<string, number> = { seoTitle: 60, seoDescription: 160 };
 
 /** Arama sonucu benzeri önizleme (yalnız gösterim; boş SEO alanında başlık/özet kullanılır). */
-function SeoPreview({
+export function SeoPreview({
   title,
   description,
   path,

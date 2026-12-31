@@ -863,7 +863,12 @@ describe("villa detayı", () => {
       longitude: 29.400912,
     });
     fireEvent.click(within(form).getByRole("button", { name: /Diğer bilgiler/ }));
-    expect(await within(form).findByLabelText("Google'da çıkmasın")).toBeTruthy();
+    // Açık = Google'da çıkar; kapatınca önizleme gider.
+    const google = (await within(form).findByLabelText("Google'da çıksın")) as HTMLInputElement;
+    expect(google.checked).toBe(true);
+    expect(within(form).getByLabelText("Arama sonucu önizlemesi")).toBeTruthy();
+    fireEvent.click(google);
+    expect(within(form).queryByLabelText("Arama sonucu önizlemesi")).toBeNull();
     expect(within(form).queryByLabelText("Sıra")).toBeNull(); // sıra villa kartından değişir
     expect(within(form).queryByLabelText("Enlem")).toBeNull();
     expect(within(form).queryByLabelText("Turizm belgesi numarası")).toBeNull();
@@ -889,7 +894,7 @@ describe("villa detayı", () => {
       videos: ["https://youtu.be/9bZkp7q19f0"],
     });
     fireEvent.click(within(form).getByRole("button", { name: /Mesafeler/ }));
-    expect(await within(form).findByRole("button", { name: "Mesafe ekle" })).toBeTruthy();
+    expect(await within(form).findByText("Yakındaki yerler")).toBeTruthy();
     expect(within(form).queryByLabelText(/YouTube/)).toBeNull();
   });
 
@@ -900,25 +905,23 @@ describe("villa detayı", () => {
     });
     renderAt(`/villalar/${ID}?adim=ek`);
     const form = await screen.findByRole("form", { name: "Villa bilgileri" });
-    const first = await within(form).findByRole("group", { name: "1. Mesafe" });
-    const place = within(first).getByLabelText("Yer") as HTMLSelectElement;
-    expect(place.value).toBe("p1");
-    expect([...place.options].map((o) => o.text)).toEqual(["Yer seçin", "Plaj", "Market"]);
-    expect((within(first).getByLabelText("Mesafe") as HTMLInputElement).value).toBe("1,5");
-    const unit = within(first).getByLabelText("Birim") as HTMLSelectElement;
-    expect([...unit.options].map((o) => o.value)).toEqual(["km", "m"]);
-    fireEvent.click(within(form).getByRole("button", { name: "Mesafe ekle" }));
-    const second = within(form).getByRole("group", { name: "2. Mesafe" });
-    // Yer seçilmeden ve sayı yerine metin girilince kaydetmez.
-    fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
-    expect(await within(form).findByText("Her mesafe için bir yer seçin.")).toBeTruthy();
-    fireEvent.change(within(second).getByLabelText("Yer"), { target: { value: "p2" } });
-    fireEvent.change(within(second).getByLabelText("Mesafe"), { target: { value: "500 m" } });
+    const beach = (await within(form).findByLabelText("Plaj mesafesi")) as HTMLInputElement;
+    expect(beach.value).toBe("1,5");
+    // Ekli yer yeniden önerilmez; eklenmemiş yer düğmeyle gelir.
+    expect(within(form).queryByRole("button", { name: "Plaj ekle" })).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "Market ekle" }));
+    const market = within(form).getByLabelText("Market mesafesi");
+    // Sayı yerine metin girilince kaydetmez.
+    fireEvent.change(market, { target: { value: "500 m" } });
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
     expect(await within(form).findByText(/Mesafe sıfırdan büyük bir sayı olmalı/)).toBeTruthy();
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
-    fireEvent.change(within(second).getByLabelText("Mesafe"), { target: { value: "500" } });
-    fireEvent.change(within(second).getByLabelText("Birim"), { target: { value: "m" } });
+    fireEvent.change(market, { target: { value: "500" } });
+    fireEvent.click(
+      within(within(form).getByRole("group", { name: "Market birimi" })).getByRole("button", {
+        name: "Metre",
+      }),
+    );
     fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({
@@ -927,8 +930,9 @@ describe("villa detayı", () => {
         { placeId: "p2", value: 500, unit: "m" },
       ],
     });
-    fireEvent.click(within(form).getByRole("button", { name: "1. mesafeyi sil" }));
-    expect(within(form).queryByRole("group", { name: "2. Mesafe" })).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "Plaj mesafesini sil" }));
+    expect(within(form).queryByLabelText("Plaj mesafesi")).toBeNull();
+    expect(within(form).getByRole("button", { name: "Plaj ekle" })).toBeTruthy();
   });
 
   it("Mesafeleri hesapla: elle yazılanı korur, yalnız işaretlenenleri forma yazar", async () => {
@@ -959,13 +963,8 @@ describe("villa detayı", () => {
     expect(screen.getByText("Deneme Plajı, şu an yazan: 9 km")).toBeTruthy();
     expect((screen.getByLabelText("Market") as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "İşaretlileri yaz" }));
-    const value = (n: number) =>
-      (
-        within(screen.getByRole("group", { name: `${n}. Mesafe` })).getByLabelText(
-          "Mesafe",
-        ) as HTMLInputElement
-      ).value;
-    expect([value(1), value(2)]).toEqual(["9", "650"]);
+    const value = (n: string) => (screen.getByLabelText(`${n} mesafesi`) as HTMLInputElement).value;
+    expect([value("Plaj"), value("Market")]).toEqual(["9", "650"]);
   });
 
   it("konumu olmayan villada hesaplama kapalıdır ve ne yapılacağı yazar", async () => {
