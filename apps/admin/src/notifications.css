@@ -297,11 +297,15 @@
   color: #10205c;
   background: #ffc53d;
 }
+.nav-lock.is-open {
+  color: #fff;
+  background: #0f7a41;
+}
 .nav-lock + .nav-badge {
   margin-left: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .nav-lock {
+  .nav-lock:not(.is-open) {
     animation: nav-lock 1.8s ease-in-out infinite;
   }
   .nav-link:is(:hover, .active) .nav-lock {

@@ -159,6 +159,13 @@ describe("WhatsApp kapatmaları", () => {
     await waitFor(() => expect(n()).toBeGreaterThan(before));
   });
 
+  it("açıkken menüde açık kilit durur", async () => {
+    mockApi(routes([]));
+    renderAt("/whatsapp-kapatmalari");
+    const link = await screen.findByRole("link", { name: "WhatsApp Kapatmaları" });
+    expect(link.querySelector(".nav-lock.is-open")).toBeTruthy();
+  });
+
   it("kilitliyken menüde kilit işaretiyle durur, sayfa tanıtımı gösterir ve istek atmaz", async () => {
     const calls = mockApi(
       routes([], {
