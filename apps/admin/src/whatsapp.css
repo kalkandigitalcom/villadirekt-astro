@@ -85,8 +85,16 @@
 .wa-intro li {
   padding: 16px 18px;
   border-radius: 20px;
-  background: var(--kd-panel-solid);
-  box-shadow: inset 0 0 0 1px var(--kd-line);
+  background: color-mix(in srgb, var(--tone) 17%, var(--kd-panel-solid));
+}
+.wa-intro li:nth-child(1) {
+  --tone: var(--kd-orange);
+}
+.wa-intro li:nth-child(2) {
+  --tone: var(--kd-blue);
+}
+.wa-intro li:nth-child(3) {
+  --tone: var(--kd-ok);
 }
 .wa-intro li strong {
   font-size: 1.04rem;

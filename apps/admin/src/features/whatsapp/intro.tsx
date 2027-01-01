@@ -8,10 +8,6 @@ const LOCKED: LockedText = {
 
 const RULES = [
   [
-    "Çıkış günü açık kalır",
-    "“5-10 Temmuz” yazılınca 5, 6, 7, 8 ve 9 Temmuz geceleri kapanır. 10 Temmuz’da yeni misafir girebilir.",
-  ],
-  [
     "Mac açık kalmalı",
     "Mac ya da program kapalıyken mesaj gelmez. Yeniden açınca son 14 günde kaçanlar gelir.",
   ],
