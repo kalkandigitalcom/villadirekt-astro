@@ -15,7 +15,13 @@ export const NAV: {
   group: string;
   /** Başlığa tıklanınca açılır/kapanır (durum tarayıcıda hatırlanır; içindeki sayfadayken hep açık). */
   collapsible?: boolean;
-  items: { to: string; label: string; perms: string[] }[];
+  items: {
+    to: string;
+    label: string;
+    perms: string[];
+    /** Ücretli özellik: yalnız açıkken menüde görünür. */
+    paid?: "whatsappCalendar";
+  }[];
 }[] = [
   {
     group: "Operasyon",
@@ -31,6 +37,12 @@ export const NAV: {
       { to: "/rezervasyonlar", label: "Rezervasyonlar", perms: ["reservations.view"] },
       { to: "/takvim", label: "Uygunluk Takvimi", perms: ["availability.view"] },
       { to: "/takvim-kapatma", label: "Takvim Kapatma Listesi", perms: ["availability.view"] },
+      {
+        to: "/whatsapp-kapatmalari",
+        label: "WhatsApp Kapatmaları",
+        perms: ["availability.view"],
+        paid: "whatsappCalendar",
+      },
       { to: "/ical-kayitlari", label: "iCal Kayıtları", perms: ["availability.view"] },
       { to: "/teklif-talepleri", label: "Teklif Talepleri", perms: ["inquiries.view"] },
     ],
@@ -262,7 +274,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <div className="sidebar-scroll">
           {NAV.map((g) => {
-            const items = g.items.filter((i) => can(...i.perms));
+            const items = g.items.filter(
+              (i) => can(...i.perms) && (!i.paid || me?.[i.paid]?.allowed),
+            );
             if (!items.length) return null;
             const links = items.map((i) => (
               <Link

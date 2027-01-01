@@ -59,6 +59,8 @@ export const siteSettings = pgTable(
     priceImportEnabled: boolean().notNull().default(false),
     /** Ücretli özellik: Google Drive linkinden fotoğraf aktarma. */
     driveImportEnabled: boolean().notNull().default(false),
+    /** WhatsApp villa gruplarından takvim kapatma (ücretli). */
+    whatsappCalendarEnabled: boolean().notNull().default(false),
     /** Anasayfadaki "Villalar": true = yalnız elle seçilenler (`homepage_collections`), false = sıra numarasıyla. */
     homepageVillasManual: boolean().notNull().default(false),
     /** Anasayfadaki "İndirimli villalar": true = yalnız elle seçilenler (`discount_collections`), false = tarihi en yakınlar. */

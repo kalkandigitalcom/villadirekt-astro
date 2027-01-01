@@ -64,6 +64,8 @@ describe.skipIf(!hasInfra)("yetkilendirme ve kullanıcı yönetimi", () => {
           "/admin/v1/auth/totp/enable",
           "/admin/v1/auth/totp/setup",
           "/admin/v1/auth/totp/verify",
+          // oturum yerine cihazın kendi anahtarı
+          "/admin/v1/whatsapp/device/sync",
         ].sort(),
       );
     });

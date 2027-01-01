@@ -120,6 +120,8 @@ export const PaidFeaturesSchema = z.strictObject({
   priceImport: z.boolean(),
   /** Google Drive linkinden fotoğraf aktarma. */
   driveImport: z.boolean(),
+  /** WhatsApp villa gruplarından takvim kapatma. */
+  whatsappCalendar: z.boolean(),
   whatsapp: z
     .string()
     .trim()

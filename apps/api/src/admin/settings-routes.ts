@@ -143,6 +143,7 @@ export function settingsRoutes(): AdminRouter {
       await tx.update(siteSettings).set({
         priceImportEnabled: input.priceImport,
         driveImportEnabled: input.driveImport,
+        whatsappCalendarEnabled: input.whatsappCalendar,
         priceImportWhatsapp: input.whatsapp,
       });
       await audit(tx, c, {

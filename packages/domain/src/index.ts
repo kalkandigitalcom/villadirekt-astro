@@ -21,3 +21,4 @@ export * from "./media/index.ts";
 export * from "./villa/index.ts";
 export * from "./finance/index.ts";
 export * from "./content/index.ts";
+export * from "./whatsapp/index.ts";

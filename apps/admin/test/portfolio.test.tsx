@@ -595,7 +595,7 @@ describe("villa detayı", () => {
     expect(screen.getByText("Bu özellik ücretlidir")).toBeTruthy();
     expect(screen.queryByLabelText("Ya da mesajı yapıştırın")).toBeNull();
     expect(screen.queryByText("Kilidi yönet")).toBeNull();
-    expect(screen.getByRole("link", { name: /WhatsApp/ }).getAttribute("href")).toContain(
+    expect(screen.getByRole("link", { name: /WhatsApp’tan yazın/ }).getAttribute("href")).toContain(
       "https://wa.me/905321234567?text=",
     );
     cleanup();

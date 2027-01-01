@@ -10,6 +10,8 @@ const PATHS: Record<string, string> = {
     "M7 2v4M17 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 13h2M14 13h2M8 17h2",
   "/takvim-kapatma":
     "M7 2v4M17 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9.5 13.5l5 5M14.5 13.5l-5 5",
+  "/whatsapp-kapatmalari":
+    "M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.5 8.5 0 1 1 21 11.5zM9.5 11.8l2 2 3.6-4",
   "/ical-kayitlari": "M4 4h16v16H4zM4 9h16M9 4v5M15 4v5M8 14l2.5 2.5L16 12",
   "/teklif-talepleri": "M4 4h16v12H8l-4 4zM8 9h8M8 12h5",
   "/mesajlar":

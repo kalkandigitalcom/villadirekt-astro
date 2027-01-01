@@ -16,7 +16,10 @@ export interface Notifications {
   asOf: string;
   seenAt: string;
   unseen: number;
-  counts: Record<"reservations" | "offers" | "messages" | "reviews" | "ical", number | null>;
+  counts: Record<
+    "reservations" | "offers" | "messages" | "reviews" | "ical" | "whatsapp",
+    number | null
+  >;
   items: NotificationItem[];
 }
 
@@ -60,6 +63,7 @@ export const MENU_COUNTS: Record<string, { key: keyof Notifications["counts"]; l
   "/teklif-talepleri": { key: "offers", label: "yanıt bekleyen" },
   "/mesajlar": { key: "messages", label: "okunmamış" },
   "/yorumlar": { key: "reviews", label: "onay bekleyen" },
+  "/whatsapp-kapatmalari": { key: "whatsapp", label: "onay bekleyen" },
   "/ical-kayitlari": { key: "ical", label: "çalışmayan takvim" },
 };
 

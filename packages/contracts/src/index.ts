@@ -18,3 +18,4 @@ export * from "./content.ts";
 export * from "./reviews.ts";
 export * from "./search.ts";
 export * from "./feature-icons.ts";
+export * from "./whatsapp.ts";

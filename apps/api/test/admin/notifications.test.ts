@@ -63,7 +63,14 @@ describe.skipIf(!hasInfra)("panel bildirimleri", () => {
     expect(first.items.map((x) => x.kind)).toEqual(["offer", "message", "review", "ical"]);
     expect(first.items[0]?.name).toBe("Max Weber");
     expect(first.unseen).toBe(4);
-    expect(first.counts).toEqual({ reservations: 0, offers: 1, messages: 1, reviews: 1, ical: 1 });
+    expect(first.counts).toEqual({
+      reservations: 0,
+      offers: 1,
+      messages: 1,
+      reviews: 1,
+      ical: 1,
+      whatsapp: 0,
+    });
     await expectStatus(await root.client.post("/notifications/seen", { until: first.asOf }), 204);
     // Geri tarih yazılamaz
     await expectStatus(

@@ -8,10 +8,12 @@ import {
   villaReviews,
   villas,
   villaTranslations,
+  whatsappRequests,
 } from "@villa/db/schema";
 import { and, count, desc, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseBody } from "../http/validate.ts";
+import { paidFeatures } from "./paid-features.ts";
 import { access, AdminRouter } from "./router.ts";
 import { parseRange } from "./villas-routes.ts";
 
@@ -63,9 +65,16 @@ export function notificationsRoutes(): AdminRouter {
     const blank = { villa: null, checkIn: null, checkOut: null };
     const items: NotificationItem[] = [];
     const counts: Record<
-      "reservations" | "offers" | "messages" | "reviews" | "ical",
+      "reservations" | "offers" | "messages" | "reviews" | "ical" | "whatsapp",
       number | null
-    > = { reservations: null, offers: null, messages: null, reviews: null, ical: null };
+    > = {
+      reservations: null,
+      offers: null,
+      messages: null,
+      reviews: null,
+      ical: null,
+      whatsapp: null,
+    };
 
     if (has("reservations.view")) {
       const rows = await db
@@ -170,6 +179,17 @@ export function notificationsRoutes(): AdminRouter {
           .where(and(eq(contactMessages.isRead, false), isNull(contactMessages.archivedAt))),
       );
     }
+
+    if (
+      has("availability.view") &&
+      (authz.isSuperAdmin || (await paidFeatures(db)).whatsappCalendar)
+    )
+      counts.whatsapp = n(
+        await db
+          .select({ n: count() })
+          .from(whatsappRequests)
+          .where(eq(whatsappRequests.status, "pending")),
+      );
 
     if (has("reviews.view")) {
       const rows = await db

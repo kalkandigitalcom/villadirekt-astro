@@ -30,6 +30,7 @@ import { Route as AppSahiplerRouteImport } from './routes/_app.sahipler'
 import { Route as AppSistemRouteImport } from './routes/_app.sistem'
 import { Route as AppTakvimRouteImport } from './routes/_app.takvim'
 import { Route as AppTakvimKapatmaRouteImport } from './routes/_app.takvim-kapatma'
+import { Route as AppWhatsappKapatmalariRouteImport } from './routes/_app.whatsapp-kapatmalari'
 import { Route as AppYorumlarRouteImport } from './routes/_app.yorumlar'
 import { Route as AppIcerikBlogKategorileriRouteImport } from './routes/_app.icerik.blog-kategorileri'
 import { Route as AppIcerikMenuRouteImport } from './routes/_app.icerik.menu'
@@ -154,6 +155,11 @@ const AppTakvimRoute = AppTakvimRouteImport.update({
 const AppTakvimKapatmaRoute = AppTakvimKapatmaRouteImport.update({
   id: '/takvim-kapatma',
   path: '/takvim-kapatma',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWhatsappKapatmalariRoute = AppWhatsappKapatmalariRouteImport.update({
+  id: '/whatsapp-kapatmalari',
+  path: '/whatsapp-kapatmalari',
   getParentRoute: () => AppRoute,
 } as any)
 const AppYorumlarRoute = AppYorumlarRouteImport.update({
@@ -286,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/sistem': typeof AppSistemRoute
   '/takvim': typeof AppTakvimRoute
   '/takvim-kapatma': typeof AppTakvimKapatmaRoute
+  '/whatsapp-kapatmalari': typeof AppWhatsappKapatmalariRoute
   '/yorumlar': typeof AppYorumlarRoute
   '/icerik/blog-kategorileri': typeof AppIcerikBlogKategorileriRoute
   '/icerik/menu': typeof AppIcerikMenuRoute
@@ -328,6 +335,7 @@ export interface FileRoutesByTo {
   '/sistem': typeof AppSistemRoute
   '/takvim': typeof AppTakvimRoute
   '/takvim-kapatma': typeof AppTakvimKapatmaRoute
+  '/whatsapp-kapatmalari': typeof AppWhatsappKapatmalariRoute
   '/yorumlar': typeof AppYorumlarRoute
   '/': typeof AppIndexRoute
   '/icerik/blog-kategorileri': typeof AppIcerikBlogKategorileriRoute
@@ -373,6 +381,7 @@ export interface FileRoutesById {
   '/_app/sistem': typeof AppSistemRoute
   '/_app/takvim': typeof AppTakvimRoute
   '/_app/takvim-kapatma': typeof AppTakvimKapatmaRoute
+  '/_app/whatsapp-kapatmalari': typeof AppWhatsappKapatmalariRoute
   '/_app/yorumlar': typeof AppYorumlarRoute
   '/_app/': typeof AppIndexRoute
   '/_app/icerik/blog-kategorileri': typeof AppIcerikBlogKategorileriRoute
@@ -419,6 +428,7 @@ export interface FileRouteTypes {
     | '/sistem'
     | '/takvim'
     | '/takvim-kapatma'
+    | '/whatsapp-kapatmalari'
     | '/yorumlar'
     | '/icerik/blog-kategorileri'
     | '/icerik/menu'
@@ -461,6 +471,7 @@ export interface FileRouteTypes {
     | '/sistem'
     | '/takvim'
     | '/takvim-kapatma'
+    | '/whatsapp-kapatmalari'
     | '/yorumlar'
     | '/'
     | '/icerik/blog-kategorileri'
@@ -505,6 +516,7 @@ export interface FileRouteTypes {
     | '/_app/sistem'
     | '/_app/takvim'
     | '/_app/takvim-kapatma'
+    | '/_app/whatsapp-kapatmalari'
     | '/_app/yorumlar'
     | '/_app/'
     | '/_app/icerik/blog-kategorileri'
@@ -686,6 +698,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTakvimKapatmaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/whatsapp-kapatmalari': {
+      id: '/_app/whatsapp-kapatmalari'
+      path: '/whatsapp-kapatmalari'
+      fullPath: '/whatsapp-kapatmalari'
+      preLoaderRoute: typeof AppWhatsappKapatmalariRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/yorumlar': {
       id: '/_app/yorumlar'
       path: '/yorumlar'
@@ -852,6 +871,7 @@ interface AppRouteChildren {
   AppSistemRoute: typeof AppSistemRoute
   AppTakvimRoute: typeof AppTakvimRoute
   AppTakvimKapatmaRoute: typeof AppTakvimKapatmaRoute
+  AppWhatsappKapatmalariRoute: typeof AppWhatsappKapatmalariRoute
   AppYorumlarRoute: typeof AppYorumlarRoute
   AppIndexRoute: typeof AppIndexRoute
   AppIcerikBlogKategorileriRoute: typeof AppIcerikBlogKategorileriRoute
@@ -892,6 +912,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSistemRoute: AppSistemRoute,
   AppTakvimRoute: AppTakvimRoute,
   AppTakvimKapatmaRoute: AppTakvimKapatmaRoute,
+  AppWhatsappKapatmalariRoute: AppWhatsappKapatmalariRoute,
   AppYorumlarRoute: AppYorumlarRoute,
   AppIndexRoute: AppIndexRoute,
   AppIcerikBlogKategorileriRoute: AppIcerikBlogKategorileriRoute,

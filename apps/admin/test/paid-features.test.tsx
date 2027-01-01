@@ -5,10 +5,15 @@ import { me, mockApi, renderAt } from "./harness.tsx";
 const api = (isSuperAdmin: boolean) => ({
   "GET /me": { body: { ...me(), isSuperAdmin } },
   "GET /settings/paid-features": {
-    body: { priceImport: true, driveImport: false, whatsapp: null },
+    body: { priceImport: true, driveImport: false, whatsappCalendar: false, whatsapp: null },
   },
   "PUT /settings/paid-features": {
-    body: { priceImport: true, driveImport: true, whatsapp: "905321234567" },
+    body: {
+      priceImport: true,
+      driveImport: true,
+      whatsappCalendar: false,
+      whatsapp: "905321234567",
+    },
   },
 });
 
@@ -25,6 +30,7 @@ it("ücretli özellikler: Super Admin açar ve WhatsApp numarasını yazar", asy
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
       priceImport: true,
       driveImport: true,
+      whatsappCalendar: false,
       whatsapp: "0532 123 45 67",
     }),
   );

@@ -18,3 +18,4 @@ export * from "./availability.ts";
 export * from "./reservations.ts";
 export * from "./content.ts";
 export * from "./compliance.ts";
+export * from "./whatsapp.ts";

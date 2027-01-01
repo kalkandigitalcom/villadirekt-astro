@@ -410,7 +410,12 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
       for (const u of [editor, admin]) {
         expect((await bulk(u, "5000")).status).toBe(403);
         expect(await mine(u)).toEqual({ allowed: false, enabled: false, whatsapp: null });
-        const on = { priceImport: true, driveImport: true, whatsapp: null };
+        const on = {
+          priceImport: true,
+          driveImport: true,
+          whatsappCalendar: false,
+          whatsapp: null,
+        };
         expect((await u.client.put("/settings/paid-features", on)).status).toBe(403);
         expect((await u.client.get("/settings/paid-features")).status).toBe(403);
       }
@@ -421,12 +426,14 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
         root.client.put("/settings/paid-features", {
           priceImport: enabled,
           driveImport: false,
+          whatsappCalendar: false,
           whatsapp,
         });
       expect((await set(false, "123")).status).toBe(400);
       expect(await json(await expectStatus(await set(true, "0532 123 45 67"), 200))).toEqual({
         priceImport: true,
         driveImport: false,
+        whatsappCalendar: false,
         whatsapp: "905321234567",
       });
       expect(await mine(admin)).toMatchObject({ allowed: true, whatsapp: "905321234567" });
@@ -645,6 +652,7 @@ describe.skipIf(!hasInfra)("görseller ve fiyatlar", () => {
           root.client.put("/settings/paid-features", {
             priceImport,
             driveImport,
+            whatsappCalendar: false,
             whatsapp: null,
           });
         await expectStatus(await set(true, false), 200);

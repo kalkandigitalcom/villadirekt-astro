@@ -63,6 +63,7 @@ export const me = (permissions: string[] = ALL) => ({
   authzVersion: 1,
   driveImport: { allowed: true, enabled: true, ready: true, whatsapp: null as string | null },
   priceImport: { allowed: true, enabled: true, whatsapp: null as string | null },
+  whatsappCalendar: { allowed: true, enabled: true, whatsapp: null as string | null },
 });
 
 export const apiError = (
@@ -77,7 +78,7 @@ export const NO_NOTIFICATIONS = {
   asOf: "2027-01-01T00:00:00.000Z",
   seenAt: "2027-01-01T00:00:00.000Z",
   unseen: 0,
-  counts: { reservations: 0, offers: 0, messages: 0, reviews: 0, ical: 0 },
+  counts: { reservations: 0, offers: 0, messages: 0, reviews: 0, ical: 0, whatsapp: 0 },
   items: [],
 };
 

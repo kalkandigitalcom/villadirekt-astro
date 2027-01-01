@@ -15,6 +15,7 @@ import { auditRoutes, permissionsRoutes, rolesRoutes } from "./roles-routes.ts";
 import type { RouteSpec } from "./router.ts";
 import { usersRoutes } from "./users-routes.ts";
 import { catalogRoutes, ownersRoutes } from "./catalog-routes.ts";
+import { whatsappRoutes } from "./whatsapp-routes.ts";
 import { driveRoutes } from "./drive-routes.ts";
 import { homepageVillaRoutes } from "./homepage-villas-routes.ts";
 import { distanceRoutes } from "./distance-routes.ts";
@@ -56,6 +57,7 @@ export function createAdminApi(services: AdminServices) {
     villaCalendarRoutes(),
     calendarRoutes(),
     exchangeRateRoutes(),
+    whatsappRoutes(),
     reservationsRoutes(),
     calendarSyncRoutes(),
     inquiriesRoutes(),

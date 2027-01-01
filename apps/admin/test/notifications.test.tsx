@@ -16,7 +16,7 @@ const base = {
   ...NO_NOTIFICATIONS,
   seenAt: "2026-12-31T10:00:00.000Z",
   unseen: 1,
-  counts: { reservations: 2, offers: 0, messages: 3, reviews: null, ical: 0 },
+  counts: { reservations: 2, offers: 0, messages: 3, reviews: null, ical: 0, whatsapp: 0 },
   items: [
     item("r1", "2026-12-31T12:00:00.000Z"),
     item("r0", "2026-12-30T12:00:00.000Z", "Eski Kayıt"),

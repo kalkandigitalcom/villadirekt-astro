@@ -19,6 +19,11 @@ const PAID_FEATURES = [
     title: "Drive linkinden ve ZIP’ten fotoğraf aktarma",
     where: "Villanın Görseller bölümünde",
   },
+  {
+    key: "whatsappCalendar",
+    title: "WhatsApp gruplarından takvim kapatma",
+    where: "Satış menüsünde, yalnız açıkken görünür",
+  },
 ] as const;
 
 /** Ücretli özelliklerin kilitleri. Sunucu da yalnız Super Admin'e izin verir. */
@@ -35,6 +40,7 @@ function PaidForm({ data }: { data: PaidFeatures }) {
   const start = {
     priceImport: data.priceImport,
     driveImport: data.driveImport,
+    whatsappCalendar: data.whatsappCalendar,
     whatsapp: data.whatsapp ? `+${data.whatsapp}` : "",
   };
   const [f, setF] = useState(start);

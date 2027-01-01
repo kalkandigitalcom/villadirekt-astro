@@ -22,7 +22,7 @@ describe("kabuk", () => {
     renderAt("/rezervasyonlar");
     const nav = await screen.findByRole("navigation", { name: "Ana menü" });
     const all = NAV.flatMap((g) => g.items);
-    expect(all).toHaveLength(26);
+    expect(all).toHaveLength(27);
     for (const i of all) {
       const link = within(nav).getByRole("link", { name: i.label });
       expect(link.getAttribute("href")).toBe(i.to);
@@ -90,6 +90,7 @@ describe("kabuk", () => {
       "Rezervasyonlar",
       "Uygunluk Takvimi",
       "Takvim Kapatma Listesi",
+      "WhatsApp Kapatmaları",
       "iCal Kayıtları",
       "Teklif Talepleri",
     ]);

@@ -63,6 +63,10 @@ export const MeSchema = z.object({
   priceImport: z
     .object({ allowed: z.boolean(), enabled: z.boolean(), whatsapp: z.string().nullable() })
     .optional(),
+  /** WhatsApp gruplarından takvim kapatma sayfası. */
+  whatsappCalendar: z
+    .object({ allowed: z.boolean(), enabled: z.boolean(), whatsapp: z.string().nullable() })
+    .optional(),
 });
 export type Me = z.infer<typeof MeSchema>;
 

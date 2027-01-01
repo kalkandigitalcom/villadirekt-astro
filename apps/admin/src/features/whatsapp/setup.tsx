@@ -1,0 +1,234 @@
+import type { WhatsappSetup } from "@villa/contracts";
+import { useState } from "react";
+import { ConfirmDialog } from "../../components/confirm.tsx";
+import { Icon } from "../../components/icon.tsx";
+import { Button, TextField } from "../../components/ui.tsx";
+import { del, put } from "../../lib/api.ts";
+import { useCan } from "../../lib/auth.ts";
+import { waited } from "../../lib/format.ts";
+import { useAction } from "../../lib/mutation.ts";
+import { searchKey } from "../../lib/search.ts";
+import { useVillaOptions, villaLabel } from "../reservations/hooks.ts";
+import { VillaSearch } from "../reservations/villa-search.tsx";
+import { DeviceDialog } from "./dialogs.tsx";
+
+type Group = WhatsappSetup["groups"][number];
+type Device = WhatsappSetup["devices"][number];
+/** Bu kadar süre ses gelmezse kırmızı uyarı: mesajlar kaçmaz ama geç gelir. */
+const SILENT_MS = 30 * 60_000;
+
+export function deviceState(d: WhatsappSetup): { text: string; tone: "ok" | "warn" | "bad" } {
+  if (!d.devices.length) return { text: "Bağlı bilgisayar yok", tone: "warn" };
+  if (d.devices.some((x) => x.online)) return { text: "Bilgisayar bağlı", tone: "ok" };
+  const last = d.devices
+    .map((x) => x.lastSeenAt)
+    .filter((x): x is string => Boolean(x))
+    .sort()
+    .at(-1);
+  if (!last) return { text: "Bilgisayar eklendi, program henüz bağlanmadı", tone: "warn" };
+  const text = `Bilgisayardan son ses ${waited(last)} önce geldi`;
+  return Date.now() - Date.parse(last) > SILENT_MS
+    ? { text: `${text}, açık olduğuna bakın`, tone: "bad" }
+    : { text, tone: "warn" };
+}
+
+/** Bilgisayar bağlantısı ve grup ↔ villa eşleştirmesi. */
+export function WhatsappSetupView({ data }: { data: WhatsappSetup }) {
+  const edit = useCan()("availability.update");
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<Device | null>(null);
+  const [search, setSearch] = useState("");
+  const inv = { invalidate: [["whatsapp", "setup"]] };
+  const remove = useAction((id: string) => del(`/whatsapp/devices/${id}`), {
+    success: "Bilgisayar kaldırıldı.",
+    ...inv,
+    onSuccess: () => setRemoving(null),
+  });
+  const pair = useAction(
+    (v: { id: string; villaId: string | null }) =>
+      put(`/whatsapp/groups/${v.id}`, { villaId: v.villaId }),
+    { success: "Kaydedildi.", ...inv },
+  );
+  const key = searchKey(search);
+  // Bağlananlar, villa önerisi olanlar, kalanlar.
+  const rank = (g: Group) => (g.villaId ? 1 : g.suggestedVillaId ? 0 : 2);
+  const groups = data.groups
+    .filter((g) => !key || searchKey(`${g.name} ${g.villaTitle ?? ""}`).includes(key))
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "tr"));
+  const paired = data.groups.filter((g) => g.villaId).length;
+  return (
+    <>
+      <section className="ic" aria-labelledby="wa-dev">
+        <header>
+          <h2 id="wa-dev">Bilgisayar</h2>
+          {edit ? (
+            <Button onClick={() => setAdding(true)}>
+              <Icon name="plus" size={17} /> Bilgisayar ekle
+            </Button>
+          ) : null}
+        </header>
+        {data.devices.length ? (
+          <ul className="wa-devices">
+            {data.devices.map((d) => (
+              <li key={d.id}>
+                <Icon name="screen" size={22} />
+                <div>
+                  <strong>{d.name}</strong>
+                  <p>
+                    {d.online
+                      ? "Bağlı, mesajları alıyor"
+                      : d.lastSeenAt
+                        ? `Son bağlantı ${waited(d.lastSeenAt)} önce`
+                        : "Program henüz bağlanmadı"}
+                  </p>
+                </div>
+                {edit ? (
+                  <div className="fq-actions">
+                    <button type="button" className="is-del" onClick={() => setRemoving(d)}>
+                      <Icon name="trash" size={17} /> Kaldır
+                      <span className="sr-only">: {d.name}</span>
+                    </button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="wa-hint">
+            WhatsApp’ın açık olduğu Mac’i ekleyin. Program yalnız okur, gruplara hiçbir şey yazmaz.
+            Özel yazışmalar panele gelmez.
+          </p>
+        )}
+      </section>
+
+      <section className="ic" aria-labelledby="wa-grp">
+        <header>
+          <h2 id="wa-grp">Gruplar</h2>
+          {paired ? (
+            <p>
+              <Icon name="check" size={17} />
+              {paired} grup villaya bağlı
+            </p>
+          ) : null}
+        </header>
+        <p className="wa-hint">
+          Yalnız villaya bağladığınız grubun, bağladıktan sonra yazılan mesajları okunur. Diğer
+          grupların burada sadece adı görünür.
+        </p>
+        {data.groups.length > 8 ? (
+          <TextField
+            label="Grup ara"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        ) : null}
+        {groups.length ? (
+          <ul className="wa-groups">
+            {groups.map((g) => (
+              <GroupRow
+                key={g.id}
+                group={g}
+                edit={edit}
+                busy={pair.isPending}
+                onPair={(villaId) => pair.mutate({ id: g.id, villaId })}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p className="wa-hint">
+            {data.groups.length
+              ? "Bu ada uyan grup yok."
+              : "Bilgisayar bağlanınca gruplarınız burada listelenir."}
+          </p>
+        )}
+      </section>
+      {adding ? <DeviceDialog onClose={() => setAdding(false)} /> : null}
+      {removing ? (
+        <ConfirmDialog
+          title="Bilgisayar kaldırılsın mı?"
+          action="Kaldır"
+          danger
+          busy={remove.isPending}
+          onConfirm={() => remove.mutate(removing.id)}
+          onClose={() => setRemoving(null)}
+        >
+          <p>
+            <strong>{removing.name}</strong> panele mesaj gönderemez olur. Takviminiz ve eski
+            mesajlar değişmez.
+          </p>
+        </ConfirmDialog>
+      ) : null}
+    </>
+  );
+}
+
+function GroupRow({
+  group: g,
+  edit,
+  busy,
+  onPair,
+}: {
+  group: Group;
+  edit: boolean;
+  busy: boolean;
+  onPair: (villaId: string | null) => void;
+}) {
+  const villas = useVillaOptions();
+  const covers = useCan()("villas.view");
+  const [choosing, setChoosing] = useState(false);
+  const option = villas.data?.find((v) => v.id === g.suggestedVillaId);
+  const suggested = option ? villaLabel(option) : null;
+  const pick = (id: string | null) => (setChoosing(false), onPair(id));
+  const sr = <span className="sr-only">: {g.name}</span>;
+  return (
+    <li className={g.villaId ? "is-paired" : ""}>
+      <div>
+        <strong>{g.name}</strong>
+        <p>{g.villaId ? (g.villaTitle ?? "Villa") : "Bağlı değil, mesajları okunmuyor"}</p>
+      </div>
+      {edit && choosing ? (
+        <VillaSearch
+          villas={villas.data ?? []}
+          loading={villas.isPending}
+          value={g.villaId ?? ""}
+          withCovers={covers}
+          onSelect={(id) => id && pick(id)}
+          label="Hangi villanın grubu?"
+          compact
+        />
+      ) : null}
+      {edit ? (
+        <div className="fq-actions">
+          {choosing ? (
+            <button type="button" onClick={() => setChoosing(false)}>
+              Vazgeç{sr}
+            </button>
+          ) : (
+            <>
+              {suggested && g.suggestedVillaId ? (
+                <button
+                  type="button"
+                  className="is-draft"
+                  disabled={busy}
+                  onClick={() => pick(g.suggestedVillaId)}
+                >
+                  <Icon name="check" size={17} /> {suggested} ile bağla{sr}
+                </button>
+              ) : null}
+              <button type="button" className="is-edit" onClick={() => setChoosing(true)}>
+                {g.villaId ? "Değiştir" : suggested ? "Başka villa" : "Villa seç"}
+                {sr}
+              </button>
+              {g.villaId ? (
+                <button type="button" className="is-del" disabled={busy} onClick={() => pick(null)}>
+                  Bağlantıyı kaldır{sr}
+                </button>
+              ) : null}
+            </>
+          )}
+        </div>
+      ) : null}
+    </li>
+  );
+}

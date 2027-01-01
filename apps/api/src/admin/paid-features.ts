@@ -9,11 +9,12 @@ import { AppError } from "../http/errors.ts";
  * Admin dışındaki herkes reddedilir; kilit burada, sunucuda uygulanır, paneldeki kilit yalnız görünümdür.
  */
 type Db = AppEnv["Variables"]["services"]["db"];
-type Feature = "priceImport" | "driveImport";
+type Feature = "priceImport" | "driveImport" | "whatsappCalendar";
 
 const CLOSED: Record<Feature, string> = {
   priceImport: "Mesajdan ve fotoğraftan fiyat girişi bu panelde açık değil.",
   driveImport: "Drive linkinden fotoğraf aktarma bu panelde açık değil.",
+  whatsappCalendar: "WhatsApp gruplarından takvim kapatma bu panelde açık değil.",
 };
 
 export async function paidFeatures(db: Db | Tx): Promise<PaidFeatures> {
@@ -22,6 +23,7 @@ export async function paidFeatures(db: Db | Tx): Promise<PaidFeatures> {
       .select({
         priceImport: siteSettings.priceImportEnabled,
         driveImport: siteSettings.driveImportEnabled,
+        whatsappCalendar: siteSettings.whatsappCalendarEnabled,
         whatsapp: siteSettings.priceImportWhatsapp,
       })
       .from(siteSettings),
@@ -37,7 +39,7 @@ export async function assertPaidFeature(db: Db, authz: AuthContext["authz"], fea
 export async function paidFeaturesFor(
   services: Pick<AdminServices, "db" | "integrations">,
   authz: AuthContext["authz"],
-): Promise<Pick<Me, "priceImport" | "driveImport">> {
+): Promise<Pick<Me, "priceImport" | "driveImport" | "whatsappCalendar">> {
   const { whatsapp, ...on } = await paidFeatures(services.db);
   const of = (enabled: boolean) => ({
     enabled,
@@ -46,6 +48,7 @@ export async function paidFeaturesFor(
   });
   return {
     priceImport: of(on.priceImport),
+    whatsappCalendar: of(on.whatsappCalendar),
     driveImport: { ...of(on.driveImport), ready: Boolean(services.integrations.driveKey) },
   };
 }
