@@ -4,13 +4,14 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { StatusTabs } from "../components/filters.tsx";
+import { ConfirmDialog } from "../components/confirm.tsx";
 import { Icon } from "../components/icon.tsx";
 import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { Button, Pagination } from "../components/ui.tsx";
 import { DecideDialog, PasteDialog } from "../features/whatsapp/dialogs.tsx";
 import { deviceState, WhatsappSetupView } from "../features/whatsapp/setup.tsx";
-import { get, post, qs } from "../lib/api.ts";
+import { del, get, post, qs } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
 import { rangeTr } from "../lib/dates.ts";
 import { formatDate, formatDateTime } from "../lib/format.ts";
@@ -178,6 +179,12 @@ function Requests({ setup }: { setup: WhatsappSetup | undefined }) {
     success: "Geri alındı.",
     ...inv,
   });
+  const [deleting, setDeleting] = useState<WhatsappRequestRow | null>(null);
+  const remove = useAction((id: string) => del(`/whatsapp/requests/${id}`), {
+    success: "Mesaj silindi.",
+    ...inv,
+    onSuccess: () => setDeleting(null),
+  });
   const busy = apply.isPending || all.isPending || dismiss.isPending || undo.isPending;
   const counts = q.data?.counts;
   const ready = tab === "pending" ? (q.data?.items ?? []).filter(bulk) : [];
@@ -276,7 +283,9 @@ function Requests({ setup }: { setup: WhatsappSetup | undefined }) {
                         ) : null}
                         {RESULT[r.status] ? (
                           <span className="wa-note">
-                            {RESULT[r.status]}
+                            {r.status === "applied" && r.kind === "close" && !r.canUndo
+                              ? "Zaten kapalıydı, takvim değişmedi"
+                              : RESULT[r.status]}
                             {r.decidedBy ? `, ${r.decidedBy}` : ""}
                           </span>
                         ) : null}
@@ -316,7 +325,7 @@ function Requests({ setup }: { setup: WhatsappSetup | undefined }) {
                           </button>
                         </>
                       ) : null}
-                      {r.status === "pending" && canClose ? (
+                      {r.status === "pending" && canClose && !r.pasted ? (
                         <button
                           type="button"
                           className="is-del"
@@ -334,6 +343,11 @@ function Requests({ setup }: { setup: WhatsappSetup | undefined }) {
                           onClick={() => undo.mutate(r.id)}
                         >
                           Geri al{sr}
+                        </button>
+                      ) : null}
+                      {r.pasted && canClose ? (
+                        <button type="button" className="is-del" onClick={() => setDeleting(r)}>
+                          <Icon name="trash" size={17} /> Sil{sr}
                         </button>
                       ) : null}
                       <Link
@@ -354,6 +368,23 @@ function Requests({ setup }: { setup: WhatsappSetup | undefined }) {
           </div>
         )}
       </QueryView>
+      {deleting ? (
+        <ConfirmDialog
+          title="Mesaj silinsin mi?"
+          action="Sil"
+          danger
+          busy={remove.isPending}
+          onConfirm={() => remove.mutate(deleting.id)}
+          onClose={() => setDeleting(null)}
+        >
+          <p>
+            Yapıştırdığınız mesaj bu listeden kalkar.{" "}
+            {deleting.canUndo && deleting.status === "applied"
+              ? "Kapattığı tarihler kapalı kalır. Açmak istiyorsanız önce Geri al deyin."
+              : "Takvim değişmez."}
+          </p>
+        </ConfirmDialog>
+      ) : null}
       {deciding ? (
         <DecideDialog row={deciding} canOpen={canOpen} onClose={() => setDeciding(null)} />
       ) : null}

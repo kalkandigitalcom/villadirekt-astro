@@ -22,6 +22,7 @@ const row = (id: string, x: Partial<WhatsappRequestRow> = {}): WhatsappRequestRo
   sure: true,
   calendar: "free",
   canUndo: false,
+  pasted: false,
   decidedAt: null,
   decidedBy: null,
   ...x,
@@ -98,6 +99,20 @@ describe("WhatsApp kapatmaları", () => {
       within(await screen.findByRole("dialog")).getByText(/hemen rezervasyon yapabilir/),
     ).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("yapıştırılan silinir, gruptan gelen silinemez; zaten kapalıysa öyle yazar", async () => {
+    const calls = mockApi(
+      routes([row("a", { pasted: true, status: "applied" }), row("b", { status: "dismissed" })], {
+        "DELETE /whatsapp/requests/a": { status: 204 },
+      }),
+    );
+    renderAt("/whatsapp-kapatmalari");
+    expect(await screen.findByText(/Zaten kapalıydı, takvim değişmedi/)).toBeTruthy();
+    expect(within(rows()[1]!).queryByRole("button", { name: /^Sil/ })).toBeNull();
+    fireEvent.click(within(rows()[0]!).getByRole("button", { name: /^Sil/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Sil" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
   });
 
   it("grup önerilen villayla bağlanır; anahtar bir kez gösterilir", async () => {

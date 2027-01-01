@@ -146,6 +146,7 @@
   padding: 0;
 }
 .wa-acts .is-draft,
+.wa-acts button:first-child:nth-last-child(2),
 .wa-acts a {
   grid-column: 1 / -1;
 }

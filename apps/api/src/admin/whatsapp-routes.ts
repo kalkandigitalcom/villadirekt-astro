@@ -55,6 +55,8 @@ type Request = typeof whatsappRequests.$inferSelect;
 
 /** Bu süre ses gelmezse cihaz "bağlı değil" görünür. */
 const ONLINE_MS = 3 * 60_000;
+/** Elle yapıştırılan mesajın kimlik öneki. */
+const PASTE = "paste:";
 const IGNORED_DAYS = 14;
 /** Cihaz uzun süre kapalı kalsa da en çok bu kadar geriye gidilir. */
 const MAX_LOOKBACK_MS = 14 * 86_400_000;
@@ -305,6 +307,7 @@ export function whatsappRoutes(): AdminRouter {
         sure: x.sure,
         calendar,
         canUndo: (x.status === "applied" && x.blockIds.length > 0) || x.status === "dismissed",
+        pasted: x.externalId.startsWith(PASTE),
         decidedAt: x.decidedAt?.toISOString() ?? null,
         decidedBy: rest.decidedBy,
       });
@@ -451,7 +454,7 @@ export function whatsappRoutes(): AdminRouter {
     let added = 0;
     for (const m of splitPastedMessages(text).slice(0, 100))
       added += await store(db, {
-        externalId: `paste:${randomBytes(12).toString("hex")}`,
+        externalId: `${PASTE}${randomBytes(12).toString("hex")}`,
         groupId: null,
         villaId,
         sender: m.sender,
@@ -524,6 +527,28 @@ export function whatsappRoutes(): AdminRouter {
       throw new AppError("CONFLICT", "Bu mesaj zaten işlenmiş.");
     }
     return c.json({ ok: true });
+  });
+
+  /** Elle yapıştırılan kaydı siler; takvime dokunmaz. */
+  r.on("DELETE", "/requests/:id", access.permission("availability.create"), async (c) => {
+    await guard(c);
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    const id = uuidParam(c, "id");
+    await withActor(db, auth.userId, async (tx) => {
+      const row = await requestOr404(tx, id);
+      if (!row.externalId.startsWith(PASTE))
+        throw new AppError("CONFLICT", "Gruptan gelen mesaj silinemez, Geç diyebilirsiniz.");
+      await tx.delete(whatsappRequests).where(eq(whatsappRequests.id, id));
+      await audit(tx, c, {
+        action: "whatsapp.request.delete",
+        actorId: auth.userId,
+        entityType: "villas",
+        entityId: row.villaId,
+        before: { period: row.period, status: row.status },
+      });
+    });
+    return c.body(null, 204);
   });
 
   /** Kapatmayı geri alır (açılan blokları kaldırır) ya da geçilen mesajı yeniden bekleyene alır. */

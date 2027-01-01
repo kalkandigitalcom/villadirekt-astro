@@ -194,6 +194,11 @@ describe.skipIf(!hasInfra)("WhatsApp kapatmaları", () => {
     expect((await list()).counts.pending).toBe(0);
     await expectStatus(await root.client.post(`/whatsapp/requests/${row.id}/undo`, {}), 200);
     expect((await list()).counts.pending).toBe(1);
+    await expectStatus(await root.client.delete(`/whatsapp/requests/${row.id}`), 204);
+    expect((await list()).counts.pending).toBe(0);
+    const grouped = (await list("done")).items[0]!;
+    expect(grouped.pasted).toBe(false);
+    expect((await root.client.delete(`/whatsapp/requests/${grouped.id}`)).status).toBe(409);
     const device = (await setup()).devices[0]!;
     await expectStatus(await root.client.delete(`/whatsapp/devices/${device.id}`), 204);
     expect((await sync({})).status).toBe(401);

@@ -70,6 +70,8 @@ export interface WhatsappRequestRow {
   calendar: "free" | "partly" | "closed" | "reservation" | null;
   /** "Geri al" takvimde bir şeyi değiştirir mi. */
   canUndo: boolean;
+  /** Elle yapıştırıldı: silinebilir (gruptan geleni bilgisayar yeniden gönderir). */
+  pasted: boolean;
   decidedAt: string | null;
   decidedBy: string | null;
 }

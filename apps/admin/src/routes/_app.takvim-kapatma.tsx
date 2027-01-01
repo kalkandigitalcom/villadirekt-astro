@@ -194,7 +194,11 @@ function ClosuresPage() {
                         <h2>{name}</h2>
                         <p>
                           <span className="tk-kind">
-                            {ical ? `${b.sourceName ?? "iCal"} takvimi` : "Elle kapatıldı"}
+                            {ical
+                              ? `${b.sourceName ?? "iCal"} takvimi`
+                              : b.source === "whatsapp"
+                                ? "WhatsApp’tan kapatıldı"
+                                : "Elle kapatıldı"}
                           </span>
                         </p>
                       </div>

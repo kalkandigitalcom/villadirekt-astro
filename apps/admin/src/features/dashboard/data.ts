@@ -207,6 +207,7 @@ const ACTIONS: [prefix: string, label: string][] = [
   ["calendar.block", "Kapalı tarihler değiştirildi"],
   ["whatsapp.device.create", "WhatsApp cihazı eklendi"],
   ["whatsapp.device.delete", "WhatsApp cihazı kaldırıldı"],
+  ["whatsapp.request.delete", "Yapıştırılan WhatsApp mesajı silindi"],
   ["whatsapp.group.update", "WhatsApp grubunun villası değişti"],
   ["calendar.event.deactivate", "Harici takvimdeki kayıt yok sayıldı"],
   ["calendar.event", "Harici takvimdeki kayıt yeniden açıldı"],
