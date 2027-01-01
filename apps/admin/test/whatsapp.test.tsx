@@ -159,7 +159,7 @@ describe("WhatsApp kapatmaları", () => {
     await waitFor(() => expect(n()).toBeGreaterThan(before));
   });
 
-  it("kilitliyken menüde yok, sayfa istek atmaz", async () => {
+  it("kilitliyken menüde kilit işaretiyle durur, sayfa tanıtımı gösterir ve istek atmaz", async () => {
     const calls = mockApi(
       routes([], {
         "GET /me": {
@@ -174,7 +174,9 @@ describe("WhatsApp kapatmaları", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Nasıl açtırırım?" }));
     expect(screen.getByText("Bu özellik ücretlidir")).toBeTruthy();
     expect(screen.queryByText("Kullanırken bilmeniz gerekenler")).toBeNull();
-    expect(screen.queryByRole("link", { name: /WhatsApp Kapatmaları/ })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: /WhatsApp Kapatmaları.*kilitli, ücretli özellik/ }),
+    ).toBeTruthy();
     expect(calls.some((c) => c.path.startsWith("/whatsapp"))).toBe(false);
   });
 });

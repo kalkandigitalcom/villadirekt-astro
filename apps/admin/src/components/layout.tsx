@@ -19,7 +19,7 @@ export const NAV: {
     to: string;
     label: string;
     perms: string[];
-    /** Ücretli özellik: yalnız açıkken menüde görünür. */
+    /** Ücretli özellik: kilitliyken de görünür, yanında yanıp sönen kilit durur. */
     paid?: "whatsappCalendar";
   }[];
 }[] = [
@@ -274,9 +274,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <div className="sidebar-scroll">
           {NAV.map((g) => {
-            const items = g.items.filter(
-              (i) => can(...i.perms) && (!i.paid || me?.[i.paid]?.allowed),
-            );
+            const items = g.items.filter((i) => can(...i.perms) && (!i.paid || me?.[i.paid]));
             if (!items.length) return null;
             const links = items.map((i) => (
               <Link
@@ -288,6 +286,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <NavIcon name={i.to} />
                 <span>{i.label}</span>
+                {i.paid && !me?.[i.paid]?.enabled ? (
+                  <span className="nav-lock">
+                    <Icon name="lock" size={13} strokeWidth={2.4} />
+                    <span className="sr-only">
+                      {me?.[i.paid]?.allowed ? "müşterilere kilitli" : "kilitli, ücretli özellik"}
+                    </span>
+                  </span>
+                ) : null}
                 {waiting(i.to) ? (
                   <NavBadge n={waiting(i.to)} label={MENU_COUNTS[i.to]?.label ?? ""} />
                 ) : null}

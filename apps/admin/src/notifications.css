@@ -284,3 +284,39 @@
     transform: rotate(-4deg);
   }
 }
+
+/* Menüde kilitli ücretli özellik: yanıp sönen altın kilit (kilit penceresiyle aynı renk) */
+.nav-lock {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  border-radius: 999px;
+  color: #10205c;
+  background: #ffc53d;
+}
+.nav-lock + .nav-badge {
+  margin-left: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-lock {
+    animation: nav-lock 1.8s ease-in-out infinite;
+  }
+  .nav-link:is(:hover, .active) .nav-lock {
+    animation: none;
+  }
+}
+@keyframes nav-lock {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(255 197 61 / 0.75);
+  }
+  50% {
+    opacity: 0.45;
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgb(255 197 61 / 0);
+  }
+}
