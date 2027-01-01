@@ -348,7 +348,9 @@ export function whatsappRoutes(): AdminRouter {
       .map((v) => ({ ...v, key: plain(v.title ?? "") }))
       .filter((v) => v.key.replace(/^villa\b/, "").trim().length > 2)
       .sort((a, b) => b.key.length - a.key.length);
+    const [stored] = await db.select({ n: count() }).from(whatsappRequests);
     const body: WhatsappSetup = {
+      messages: stored?.n ?? 0,
       devices: devices.map((d) => ({
         id: d.id,
         name: d.name,
@@ -405,12 +407,34 @@ export function whatsappRoutes(): AdminRouter {
     await withActor(db, auth.userId, async (tx) => {
       const [d] = await tx.delete(whatsappDevices).where(eq(whatsappDevices.id, id)).returning();
       if (!d) throw new AppError("NOT_FOUND", "Cihaz bulunamadı.");
+      // Son bilgisayar gidince villayla ilgisi olmayan grupların adı panelde kalmaz.
+      const [left] = await tx.select({ n: count() }).from(whatsappDevices);
+      if (!left?.n) await tx.delete(whatsappGroups).where(isNull(whatsappGroups.villaId));
       await audit(tx, c, {
         action: "whatsapp.device.delete",
         actorId: auth.userId,
         entityType: "whatsapp_devices",
         entityId: id,
         entityTitle: d.name,
+      });
+    });
+    return c.body(null, 204);
+  });
+
+  /** Bağlı bilgisayar yokken grupları ve mesajları siler. Takvimde kapatılmış tarihler değişmez. */
+  r.on("DELETE", "/data", access.permission("availability.update"), async (c) => {
+    await guard(c);
+    const { db } = c.get("services");
+    const auth = c.get("auth");
+    await withActor(db, auth.userId, async (tx) => {
+      const [left] = await tx.select({ n: count() }).from(whatsappDevices);
+      if (left?.n) throw new AppError("CONFLICT", "Önce bağlı bilgisayarı kaldırın.");
+      await tx.delete(whatsappRequests);
+      await tx.delete(whatsappGroups);
+      await audit(tx, c, {
+        action: "whatsapp.data.delete",
+        actorId: auth.userId,
+        entityType: "whatsapp_groups",
       });
     });
     return c.body(null, 204);

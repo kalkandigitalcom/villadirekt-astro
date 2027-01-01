@@ -265,6 +265,24 @@
   flex: 1 1 280px;
 }
 
+.wa-clear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 16px 20px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--kd-orange) 15%, var(--kd-panel-solid));
+}
+.wa-clear p {
+  flex: 1 1 300px;
+  margin: 0;
+}
+.wa-clear .fq-actions {
+  padding: 0;
+}
+
 /* Pencereler */
 .wa-form {
   display: grid;

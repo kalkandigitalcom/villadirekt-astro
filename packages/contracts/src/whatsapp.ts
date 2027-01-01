@@ -90,4 +90,6 @@ export interface WhatsappSetup {
     /** Grup adı bir villa adını içeriyorsa öneri. */
     suggestedVillaId: string | null;
   }[];
+  /** Kayıtlı mesaj sayısı (temizleme düğmesi için). */
+  messages: number;
 }

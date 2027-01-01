@@ -28,6 +28,7 @@ const row = (id: string, x: Partial<WhatsappRequestRow> = {}): WhatsappRequestRo
   ...x,
 });
 const setup = {
+  messages: 3,
   devices: [
     { id: "d1", name: "Ofis", lastSeenAt: new Date(Date.now() - 2 * 3_600_000), online: false },
   ],
@@ -157,6 +158,21 @@ describe("WhatsApp kapatmaları", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     window.dispatchEvent(new Event("visibilitychange"));
     await waitFor(() => expect(n()).toBeGreaterThan(before));
+  });
+
+  it("bilgisayar yokken gruplar ve mesajlar onayla silinir", async () => {
+    const calls = mockApi(
+      routes([], {
+        "GET /whatsapp/setup": { body: { ...setup, devices: [] } },
+        "DELETE /whatsapp/data": { status: 204 },
+      }),
+    );
+    renderAt("/whatsapp-kapatmalari?bolum=baglanti");
+    fireEvent.click(await screen.findByRole("button", { name: "Grupları ve mesajları sil" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/kapalı kalır/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Sil" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
   });
 
   it("açıkken menüde açık kilit durur", async () => {

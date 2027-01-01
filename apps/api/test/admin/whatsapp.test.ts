@@ -207,4 +207,21 @@ describe.skipIf(!hasInfra)("WhatsApp kapatmaları", () => {
     await expectStatus(await root.client.delete(`/whatsapp/devices/${device.id}`), 204);
     expect((await sync({})).status).toBe(401);
   });
+
+  it("son bilgisayar gidince bağsız grup adı kalmaz; temizleme takvime dokunmaz", async () => {
+    const s = await setup();
+    expect(s.groups).toHaveLength(1);
+    expect(s.groups[0]?.villaId).toBe(villa);
+    expect(s.messages).toBeGreaterThan(0);
+    const before = await blocks();
+    const d = await json<{ id: string }>(
+      await root.client.post("/whatsapp/devices", { name: "x" }),
+    );
+    expect((await root.client.delete("/whatsapp/data")).status).toBe(409);
+    await expectStatus(await root.client.delete(`/whatsapp/devices/${d.id}`), 204);
+    await expectStatus(await root.client.delete("/whatsapp/data"), 204);
+    expect(await setup()).toEqual({ devices: [], groups: [], messages: 0 });
+    expect(before.length).toBeGreaterThan(0);
+    expect(await blocks()).toEqual(before);
+  });
 });

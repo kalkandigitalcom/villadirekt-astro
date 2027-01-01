@@ -37,12 +37,18 @@ export function WhatsappSetupView({ data }: { data: WhatsappSetup }) {
   const edit = useCan()("availability.update");
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Device | null>(null);
+  const [clearing, setClearing] = useState(false);
   const [search, setSearch] = useState("");
   const inv = { invalidate: [["whatsapp", "setup"]] };
   const remove = useAction((id: string) => del(`/whatsapp/devices/${id}`), {
     success: "Bilgisayar kaldırıldı.",
     ...inv,
     onSuccess: () => setRemoving(null),
+  });
+  const clear = useAction(() => del("/whatsapp/data"), {
+    success: "Gruplar ve mesajlar silindi.",
+    invalidate: [["whatsapp"]],
+    onSuccess: () => setClearing(false),
   });
   const pair = useAction(
     (v: { id: string; villaId: string | null }) =>
@@ -99,6 +105,19 @@ export function WhatsappSetupView({ data }: { data: WhatsappSetup }) {
             Özel yazışmalar panele gelmez.
           </p>
         )}
+        {edit && !data.devices.length && (data.groups.length || data.messages) ? (
+          <div className="wa-clear">
+            <p>
+              <strong>Önceki bağlantının kayıtları duruyor.</strong> Bilgisayarı yeniden eklerseniz
+              villaya bağlı gruplar kaldığı yerden devam eder.
+            </p>
+            <div className="fq-actions">
+              <button type="button" className="is-del" onClick={() => setClearing(true)}>
+                <Icon name="trash" size={17} /> Grupları ve mesajları sil
+              </button>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <section className="ic" aria-labelledby="wa-grp">
@@ -154,9 +173,30 @@ export function WhatsappSetupView({ data }: { data: WhatsappSetup }) {
           onClose={() => setRemoving(null)}
         >
           <p>
-            <strong>{removing.name}</strong> panele mesaj gönderemez olur. Takviminiz ve eski
-            mesajlar değişmez.
+            <strong>{removing.name}</strong> panele mesaj gönderemez olur. Takviminiz değişmez.
           </p>
+          {data.devices.length === 1 ? (
+            <p>
+              Villaya bağlı olmayan grupların adları silinir. Bağlı gruplar ve mesajlar kalır,
+              isterseniz sonra onları da silebilirsiniz.
+            </p>
+          ) : null}
+        </ConfirmDialog>
+      ) : null}
+      {clearing ? (
+        <ConfirmDialog
+          title="Gruplar ve mesajlar silinsin mi?"
+          action="Sil"
+          danger
+          busy={clear.isPending}
+          onConfirm={() => clear.mutate(undefined)}
+          onClose={() => setClearing(false)}
+        >
+          <p>
+            Bütün gruplar, villa eşleştirmeleri, onay bekleyen ve sonuçlanan mesajlar silinir. Bu
+            geri alınamaz.
+          </p>
+          <p>Takvimde kapattığınız tarihler kapalı kalır.</p>
         </ConfirmDialog>
       ) : null}
     </>
