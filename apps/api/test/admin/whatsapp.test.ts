@@ -154,6 +154,10 @@ describe.skipIf(!hasInfra)("WhatsApp kapatmaları", () => {
     );
     expect(await blocks()).toContain(`[${y}-07-10,${y}-07-14)`);
     await expectStatus(await root.client.post(`/whatsapp/requests/${unclear.id}/undo`, {}), 200);
+    expect((await list()).items).toMatchObject([
+      { id: unclear.id, firstNight: `${y}-07-08`, checkOut: `${y}-07-14`, calendar: "partly" },
+    ]);
+    await expectStatus(await root.client.post(`/whatsapp/requests/${unclear.id}/dismiss`, {}), 200);
     expect(await blocks()).not.toContain(`[${y}-07-10,${y}-07-14)`);
 
     await sync({ messages: [msg("21-23 temmuz iptal")] });

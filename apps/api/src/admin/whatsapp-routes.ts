@@ -306,7 +306,10 @@ export function whatsappRoutes(): AdminRouter {
         nights: period ? nightCount(period) : null,
         sure: x.sure,
         calendar,
-        canUndo: (x.status === "applied" && x.blockIds.length > 0) || x.status === "dismissed",
+        canUndo:
+          (x.status === "applied" && x.blockIds.length > 0) ||
+          x.status === "dismissed" ||
+          x.status === "undone",
         pasted: x.externalId.startsWith(PASTE),
         decidedAt: x.decidedAt?.toISOString() ?? null,
         decidedBy: rest.decidedBy,
@@ -551,7 +554,7 @@ export function whatsappRoutes(): AdminRouter {
     return c.body(null, 204);
   });
 
-  /** Kapatmayı geri alır (açılan blokları kaldırır) ya da geçilen mesajı yeniden bekleyene alır. */
+  /** Kapatmayı geri alır (açılan blokları kaldırır) ya da geçilmiş mesajı alır; mesaj yeniden onay bekler. */
   r.on("POST", "/requests/:id/undo", access.permission("availability.create"), async (c) => {
     await guard(c);
     const { db, redis } = c.get("services");
@@ -565,7 +568,7 @@ export function whatsappRoutes(): AdminRouter {
         .from(whatsappRequests)
         .where(eq(whatsappRequests.id, id))
         .for("update");
-      if (row?.status === "dismissed") {
+      if (row?.status === "dismissed" || row?.status === "undone") {
         await tx
           .update(whatsappRequests)
           .set({ status: "pending", decidedAt: null, decidedByUserId: null })
@@ -580,10 +583,10 @@ export function whatsappRoutes(): AdminRouter {
       await tx
         .update(whatsappRequests)
         .set({
-          status: "undone",
+          status: "pending",
           blockIds: [],
-          decidedByUserId: auth.userId,
-          decidedAt: c.get("services").now(),
+          decidedByUserId: null,
+          decidedAt: null,
         })
         .where(eq(whatsappRequests.id, id));
       await audit(tx, c, {

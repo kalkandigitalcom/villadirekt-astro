@@ -217,7 +217,7 @@ function Requests({ setup }: { setup: WhatsappSetup | undefined }) {
     ...inv,
   });
   const undo = useAction((id: string) => post(`/whatsapp/requests/${id}/undo`), {
-    success: "Geri alındı.",
+    success: "Geri alındı, mesaj yeniden onay bekliyor.",
     ...inv,
   });
   const [deleting, setDeleting] = useState<WhatsappRequestRow | null>(null);
@@ -383,7 +383,8 @@ function Requests({ setup }: { setup: WhatsappSetup | undefined }) {
                           disabled={busy}
                           onClick={() => undo.mutate(r.id)}
                         >
-                          Geri al{sr}
+                          {r.status === "applied" ? "Geri al" : "Onaya geri gönder"}
+                          {sr}
                         </button>
                       ) : null}
                       {r.pasted && canClose ? (
