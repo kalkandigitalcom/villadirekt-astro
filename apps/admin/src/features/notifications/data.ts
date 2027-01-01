@@ -28,6 +28,17 @@ const POLL_MS = 30_000;
 /** Bu kadar süre panele dokunulmazsa yoklama durur: açık unutulan sekme oturumu sonsuza dek uzatmasın. */
 export const REST_MS = 2 * 3_600_000;
 
+let lastUse = Date.now();
+/**
+ * Başka programa geçilse de (WhatsApp öndeyken) yenilenen, panele dönülünce hemen tazelenen liste. Panel iki saat
+ * kullanılmazsa durur.
+ */
+export const live = (ms: number) => ({
+  refetchInterval: () => (Date.now() - lastUse > REST_MS ? (false as const) : ms),
+  refetchIntervalInBackground: true,
+  refetchOnWindowFocus: "always" as const,
+});
+
 /** Yarım dakikada bir yoklar (sekme arkadayken de). Eski API'de uç yoksa sessizce boş kalır. */
 export function useNotifications(enabled: boolean) {
   const qc = useQueryClient();
@@ -36,7 +47,7 @@ export function useNotifications(enabled: boolean) {
     if (!enabled) return;
     const onUse = () => {
       const rested = Date.now() - active.current > REST_MS;
-      active.current = Date.now();
+      active.current = lastUse = Date.now();
       if (rested) void qc.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
     };
     const events = ["pointerdown", "keydown", "scroll"] as const;

@@ -148,6 +148,17 @@ describe("WhatsApp kapatmaları", () => {
     expect(screen.getByText("Kullanırken bilmeniz gerekenler")).toBeTruthy();
   });
 
+  it("panele dönülünce yeni mesaj sayfa yenilenmeden gelir", async () => {
+    const calls = mockApi(routes([row("a")]));
+    renderAt("/whatsapp-kapatmalari");
+    await screen.findByRole("list", { name: "Mesajlar" });
+    const n = () => calls.filter((c) => c.path.startsWith("/whatsapp/requests")).length;
+    const before = n();
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(n()).toBeGreaterThan(before));
+  });
+
   it("kilitliyken menüde yok, sayfa istek atmaz", async () => {
     const calls = mockApi(
       routes([], {

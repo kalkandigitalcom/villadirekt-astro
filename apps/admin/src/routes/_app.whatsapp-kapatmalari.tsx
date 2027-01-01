@@ -16,6 +16,7 @@ import { del, get, post, qs } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
 import { rangeTr } from "../lib/dates.ts";
 import { formatDate, formatDateTime } from "../lib/format.ts";
+import { live } from "../features/notifications/data.ts";
 import { useAction } from "../lib/mutation.ts";
 import "../content.css";
 import "../settings.css";
@@ -98,7 +99,7 @@ function WhatsappPage() {
     queryKey: ["whatsapp", "setup"],
     queryFn: () => get<WhatsappSetup>("/whatsapp/setup"),
     enabled: allowed,
-    refetchInterval: 15_000,
+    ...live(15_000),
   });
   if (!allowed)
     return (
@@ -189,7 +190,7 @@ function Requests({ setup }: { setup: WhatsappSetup | undefined }) {
     queryFn: () =>
       get<WhatsappList>(`/whatsapp/requests${qs({ status: tab, limit: LIMIT, offset })}`),
     placeholderData: keepPreviousData,
-    refetchInterval: 10_000,
+    ...live(5_000),
   });
   const inv = { invalidate: [["whatsapp", "requests"], ["calendar"]] };
   const apply = useAction(
