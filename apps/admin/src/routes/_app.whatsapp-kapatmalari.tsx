@@ -10,6 +10,7 @@ import { guarded, PageHeader } from "../components/layout.tsx";
 import { EmptyState, QueryView } from "../components/states.tsx";
 import { Button, Pagination } from "../components/ui.tsx";
 import { DecideDialog, PasteDialog } from "../features/whatsapp/dialogs.tsx";
+import { WhatsappIntro } from "../features/whatsapp/intro.tsx";
 import { deviceState, WhatsappSetupView } from "../features/whatsapp/setup.tsx";
 import { del, get, post, qs } from "../lib/api.ts";
 import { useCan, useMe } from "../lib/auth.ts";
@@ -67,10 +68,30 @@ const RESULT: Partial<Record<WhatsappRequestRow["status"], string>> = {
   undone: "Geri alındı",
 };
 
+const introKey = (userId: string) => `wa-intro:${userId}`;
+function introHidden(userId: string) {
+  try {
+    return localStorage.getItem(introKey(userId)) === "hidden";
+  } catch {
+    return false;
+  }
+}
+
 function WhatsappPage() {
   const { bolum } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const allowed = useMe().data?.whatsappCalendar?.allowed ?? false;
+  const me = useMe().data;
+  const allowed = me?.whatsappCalendar?.allowed ?? false;
+  const userId = me?.user.id ?? "";
+  const [intro, setIntro] = useState(() => !introHidden(userId));
+  const showIntro = (on: boolean) => {
+    setIntro(on);
+    try {
+      localStorage.setItem(introKey(userId), on ? "open" : "hidden");
+    } catch {
+      /* depolama yoksa yalnız bu oturumda */
+    }
+  };
   const can = useCan();
   const [pasting, setPasting] = useState(false);
   const setup = useQuery({
@@ -81,10 +102,15 @@ function WhatsappPage() {
   });
   if (!allowed)
     return (
-      <EmptyState title="Bu özellik panelinizde açık değil">
-        WhatsApp gruplarından takvim kapatma ücretli bir özelliktir. Açtırmak için yazılımcınıza
-        iletin.
-      </EmptyState>
+      <>
+        <PageHeader title="WhatsApp kapatmaları" />
+        <WhatsappIntro
+          allowed={false}
+          paired={false}
+          onSetup={() => undefined}
+          onHide={() => undefined}
+        />
+      </>
     );
   const link = setup.data ? deviceState(setup.data) : null;
   return (
@@ -118,6 +144,11 @@ function WhatsappPage() {
               Bağlantı ve gruplar
             </button>
           </div>
+          {bolum || intro ? null : (
+            <button type="button" className="tk-sort" onClick={() => showIntro(true)}>
+              <Icon name="help" size={17} /> Nasıl çalışır?
+            </button>
+          )}
           {link ? (
             <p className={`wa-link is-${link.tone}`} role="status">
               <Icon name={link.tone === "ok" ? "check" : "alert"} size={17} />
@@ -128,7 +159,17 @@ function WhatsappPage() {
         {bolum ? (
           <QueryView query={setup}>{(d) => <WhatsappSetupView data={d} />}</QueryView>
         ) : (
-          <Requests setup={setup.data} />
+          <>
+            {intro ? (
+              <WhatsappIntro
+                allowed
+                paired={setup.data?.groups.some((g) => g.villaId) ?? false}
+                onSetup={() => void navigate({ search: { bolum: "baglanti" } })}
+                onHide={() => showIntro(false)}
+              />
+            ) : null}
+            <Requests setup={setup.data} />
+          </>
         )}
       </div>
       {pasting ? <PasteDialog onClose={() => setPasting(false)} /> : null}

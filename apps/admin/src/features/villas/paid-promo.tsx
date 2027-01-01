@@ -29,7 +29,7 @@ export function PaidPromo({
   locked: lockedText,
   children,
 }: {
-  feature: "priceImport" | "driveImport";
+  feature: "priceImport" | "driveImport" | "whatsappCalendar";
   title: string;
   text: string;
   button: string;

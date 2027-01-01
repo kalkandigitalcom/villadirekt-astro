@@ -28,6 +28,87 @@
 .wa-link.is-bad {
   --tone: var(--kd-danger);
 }
+/* Nasıl çalışır: tanıtım ve bilinmesi gerekenler */
+.wa-intro {
+  display: grid;
+  gap: 20px;
+}
+.wa-intro .mp-demo {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.wa-demo {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 14px;
+  border-radius: 20px;
+  color: #10205c;
+  background: #fff;
+}
+.wa-demo b {
+  grid-column: 1 / -1;
+}
+.wa-demo i {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  border-radius: 10px;
+  background: #e8edff;
+  font-style: normal;
+  font-weight: 600;
+}
+.wa-demo .is-shut {
+  color: #10205c;
+  background: #ffa46b;
+}
+.wa-intro header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 12px;
+}
+.wa-intro header h3 {
+  margin: 0;
+  font: 700 1.2rem / 1.25 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.wa-intro ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wa-intro li {
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: var(--kd-panel-solid);
+  box-shadow: inset 0 0 0 1px var(--kd-line);
+}
+.wa-intro li strong {
+  font-size: 1.04rem;
+}
+.wa-intro li p {
+  margin: 5px 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wa-demo .is-shut {
+    animation: wa-shut 7s 3 both;
+  }
+}
+@keyframes wa-shut {
+  0%,
+  14% {
+    background: #e8edff;
+  }
+  20%,
+  100% {
+    background: #ffa46b;
+  }
+}
 .wa-hint {
   max-width: 72ch;
   margin: 0;

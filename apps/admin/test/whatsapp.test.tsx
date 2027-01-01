@@ -48,7 +48,10 @@ const routes = (items: WhatsappRequestRow[], extra = {}) => ({
 });
 const rows = () => within(screen.getByRole("list", { name: "Mesajlar" })).getAllByRole("listitem");
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 describe("WhatsApp kapatmaları", () => {
   it("mesaj ve tarih yan yana; onay o tarihi gönderir; sessiz bilgisayar uyarılır", async () => {
@@ -56,7 +59,8 @@ describe("WhatsApp kapatmaları", () => {
       routes([row("a")], { "POST /whatsapp/requests/a/apply": { body: { ok: true } } }),
     );
     renderAt("/whatsapp-kapatmalari");
-    expect(await screen.findByText("5-10 temmuz kapatalım")).toBeTruthy();
+    await screen.findByRole("list", { name: "Mesajlar" });
+    expect(within(rows()[0]!).getByText("5-10 temmuz kapatalım")).toBeTruthy();
     expect(screen.getByText("5 – 10 Temmuz 2027")).toBeTruthy();
     expect(screen.getByText(/5 gece, .* çıkış günü/)).toBeTruthy();
     expect(await screen.findByText(/son ses 2 saat önce geldi, açık olduğuna bakın/)).toBeTruthy();
@@ -132,6 +136,18 @@ describe("WhatsApp kapatmaları", () => {
     expect(await screen.findByText("vwa_abc")).toBeTruthy();
   });
 
+  it("açıklama gizlenince gizli kalır, yeniden açılabilir", async () => {
+    mockApi(routes([row("a")]));
+    renderAt("/whatsapp-kapatmalari");
+    fireEvent.click(await screen.findByRole("button", { name: "Anladım, gizle" }));
+    expect(screen.queryByText("Takvimi tek tek kapatmayın")).toBeNull();
+    cleanup();
+    mockApi(routes([row("a")]));
+    renderAt("/whatsapp-kapatmalari");
+    fireEvent.click(await screen.findByRole("button", { name: "Nasıl çalışır?" }));
+    expect(screen.getByText("Kullanırken bilmeniz gerekenler")).toBeTruthy();
+  });
+
   it("kilitliyken menüde yok, sayfa istek atmaz", async () => {
     const calls = mockApi(
       routes([], {
@@ -144,7 +160,9 @@ describe("WhatsApp kapatmaları", () => {
       }),
     );
     renderAt("/whatsapp-kapatmalari");
-    expect(await screen.findByText("Bu özellik panelinizde açık değil")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Nasıl açtırırım?" }));
+    expect(screen.getByText("Bu özellik ücretlidir")).toBeTruthy();
+    expect(screen.queryByText("Kullanırken bilmeniz gerekenler")).toBeNull();
     expect(screen.queryByRole("link", { name: /WhatsApp Kapatmaları/ })).toBeNull();
     expect(calls.some((c) => c.path.startsWith("/whatsapp"))).toBe(false);
   });
