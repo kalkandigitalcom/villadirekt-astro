@@ -1,10 +1,5 @@
-import { PaidPromo, type LockedText } from "../villas/paid-promo.tsx";
-
-const LOCKED: LockedText = {
-  what: "Villa gruplarına yazılan “5-10 Temmuz kapatalım” mesajları panele düşer, tek dokunuşla onaylarsınız ve takvim kapanır.",
-  meanwhile: "Bu sırada tarihleri Uygunluk Takvimi’nden kapatmaya devam edebilirsiniz.",
-  ask: "Merhaba, villa panelindeki WhatsApp gruplarından takvim kapatma özelliğini açtırmak istiyorum.",
-};
+import { WHATSAPP_LOCKED, WhatsappDemo } from "../villas/paid-features.tsx";
+import { PaidPromo } from "../villas/paid-promo.tsx";
 
 const RULES = [
   [
@@ -41,19 +36,9 @@ export function WhatsappIntro({
         }
         icon="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"
         onOpen={onSetup}
-        locked={LOCKED}
+        locked={WHATSAPP_LOCKED}
       >
-        <div className="mp-msg">
-          <span>5-10 temmuz kapatalım</span>
-        </div>
-        <div className="wa-demo">
-          <b>Temmuz</b>
-          {[4, 5, 6, 7, 8, 9, 10, 11].map((d) => (
-            <i key={d} className={d >= 5 && d <= 9 ? "is-shut" : ""}>
-              {d}
-            </i>
-          ))}
-        </div>
+        <WhatsappDemo />
       </PaidPromo>
       {allowed ? (
         <section aria-labelledby="wa-rules">

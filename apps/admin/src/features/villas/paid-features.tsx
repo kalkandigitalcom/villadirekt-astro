@@ -13,6 +13,12 @@ export const DRIVE_LOCKED: LockedText = {
   ask: "Merhaba, villa panelindeki Drive linkinden ve ZIP’ten fotoğraf aktarma özelliğini açtırmak istiyorum.",
 };
 
+export const WHATSAPP_LOCKED: LockedText = {
+  what: "Villa gruplarına yazılan “5-10 Temmuz kapatalım” mesajları panele düşer, tek dokunuşla onaylarsınız ve takvim kapanır.",
+  meanwhile: "Bu sırada tarihleri Uygunluk Takvimi’nden kapatmaya devam edebilirsiniz.",
+  ask: "Merhaba, villa panelindeki WhatsApp gruplarından takvim kapatma özelliğini açtırmak istiyorum.",
+};
+
 /** Tanıtımdaki örnek: solda gelen mesaj satırı, sağda ondan çıkan dönem. */
 const PROMO_ROWS = [
   ["1-15 haziran 8.000", "1 – 15 Haziran", "₺8.000"],
@@ -53,6 +59,24 @@ export function DriveDemo() {
             <circle cx="36" cy="10" r="4" fill="#fff" />
             <path d="M4 32 17 16l9 10 6-6 12 12z" fill="#fff" opacity=".85" />
           </svg>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function WhatsappDemo() {
+  return (
+    <>
+      <div className="mp-msg">
+        <span>5-10 temmuz kapatalım</span>
+      </div>
+      <div className="wa-demo">
+        <b>Temmuz</b>
+        {[4, 5, 6, 7, 8, 9, 10, 11].map((d) => (
+          <i key={d} className={d >= 5 && d <= 9 ? "is-shut" : ""}>
+            {d}
+          </i>
         ))}
       </div>
     </>

@@ -391,10 +391,52 @@
   }
 }
 
+/* WhatsApp tanıtımı: mesaj gelir, günler kapanır */
+.wa-demo {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 14px;
+  border-radius: 20px;
+  color: #10205c;
+  background: #fff;
+}
+.wa-demo b {
+  grid-column: 1 / -1;
+}
+.wa-demo i {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  border-radius: 10px;
+  background: #e8edff;
+  font-style: normal;
+  font-weight: 600;
+}
+.wa-demo .is-shut {
+  color: #10205c;
+  background: #ffa46b;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wa-demo .is-shut {
+    animation: wa-shut 7s 3 both;
+  }
+}
+@keyframes wa-shut {
+  0%,
+  14% {
+    background: #e8edff;
+  }
+  20%,
+  100% {
+    background: #ffa46b;
+  }
+}
+
 /* Panel ana sayfasındaki kartlar */
 .offers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 .offers .mp {
@@ -439,4 +481,30 @@
 }
 .offers .mp-out span {
   padding: 10px 11px;
+}
+
+/* İki sütun; sayı tekse ilk kart satırı doldurur. */
+@media (min-width: 1100px) {
+  .offers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .offers .mp:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: auto;
+    align-items: center;
+    gap: 40px;
+    padding: 32px 36px;
+  }
+  .offers .mp:first-child:nth-last-child(odd) .mp-demo {
+    order: 1;
+    min-height: 0;
+    font-size: 0.9rem;
+  }
+  .offers .mp:first-child:nth-last-child(odd) .mp-text {
+    align-self: center;
+  }
+  .offers .mp:first-child:nth-last-child(odd) h3 {
+    font-size: 1.8rem;
+  }
 }

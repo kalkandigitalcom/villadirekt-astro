@@ -2,26 +2,45 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui.tsx";
 import { useCan, useMe } from "../../lib/auth.ts";
-import { DRIVE_LOCKED, DriveDemo, PRICE_LOCKED, PriceDemo } from "../villas/paid-features.tsx";
+import {
+  DRIVE_LOCKED,
+  DriveDemo,
+  PRICE_LOCKED,
+  PriceDemo,
+  WHATSAPP_LOCKED,
+  WhatsappDemo,
+} from "../villas/paid-features.tsx";
 import { LockedDialog, type LockedText } from "../villas/paid-promo.tsx";
 import { offerVisible, readOffers, writeOffers } from "./offers-state.ts";
 
 const FEATURES: {
-  key: "priceImport" | "driveImport";
+  key: "priceImport" | "driveImport" | "whatsappCalendar";
   permission: string;
   title: string;
   text: string;
   /** Açıldıktan sonra nereden kullanılacağı. */
   where: string;
+  to: "/villalar" | "/whatsapp-kapatmalari";
   locked: LockedText;
   demo: ReactNode;
 }[] = [
+  {
+    key: "whatsappCalendar",
+    permission: "availability.create",
+    title: "Takvimi WhatsApp’tan kapatın",
+    text: "Villa grubuna yazılan tarih panelinize düşer. Siz onaylarsınız, takvim kapanır.",
+    where: "Açıldı. Bilgisayarınızı ve gruplarınızı bağlayıp kullanın.",
+    to: "/whatsapp-kapatmalari",
+    locked: WHATSAPP_LOCKED,
+    demo: <WhatsappDemo />,
+  },
   {
     key: "priceImport",
     permission: "prices.create",
     title: "Fiyatları mesajdan girin",
     text: "Ev sahibinin mesajını yapıştırın, bütün dönemler kendiliğinden dolsun.",
     where: "Açıldı. Bir villaya girip Fiyatlar sekmesinden kullanın.",
+    to: "/villalar",
     locked: PRICE_LOCKED,
     demo: <PriceDemo />,
   },
@@ -31,6 +50,7 @@ const FEATURES: {
     title: "Fotoğrafları linkten aktarın",
     text: "Drive linkini ya da ZIP dosyasını verin, fotoğraflar villaya eklensin.",
     where: "Açıldı. Bir villaya girip Görseller sekmesinden kullanın.",
+    to: "/villalar",
     locked: DRIVE_LOCKED,
     demo: <DriveDemo />,
   },
@@ -93,7 +113,7 @@ export function Offers() {
               <h3>{f.title}</h3>
               <p>{f.enabled ? f.where : f.text}</p>
               {f.enabled ? (
-                <Link to="/villalar" className="mp-btn">
+                <Link to={f.to} className="mp-btn">
                   Kullanmaya başla
                 </Link>
               ) : (

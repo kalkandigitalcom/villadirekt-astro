@@ -64,6 +64,24 @@ it("satın alınan özellik villalara götürür; yetkisi olmayan hiçbirini gö
   expect(screen.queryByText(TITLE)).toBeNull();
 });
 
+it("WhatsApp kartı: kilitliyken tanıtım, açılınca kendi sayfasına götürür", async () => {
+  const perms = ["dashboard.view", "availability.view", "availability.create"];
+  const state = (on: boolean) => ({
+    whatsappCalendar: { whatsapp: "905321234567", enabled: on, allowed: on },
+  });
+  open(false, false, state(false), perms);
+  fireEvent.click(await screen.findByRole("button", { name: "Nasıl açtırırım?" }));
+  expect(screen.getByRole("link", { name: /WhatsApp’tan yazın/ }).getAttribute("href")).toContain(
+    encodeURIComponent("takvim kapatma"),
+  );
+  cleanup();
+  localStorage.clear();
+  open(false, false, state(true), perms);
+  expect((await screen.findByRole("link", { name: "Kullanmaya başla" })).getAttribute("href")).toBe(
+    "/whatsapp-kapatmalari",
+  );
+});
+
 it("Super Admin müşterinin gördüğünü görür; açtığı özelliğin kartı ona çıkmaz", async () => {
   open(true, false, { isSuperAdmin: true });
   expect(await screen.findByText(/Müşterileriniz bunu görüyor/)).toBeTruthy();

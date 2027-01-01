@@ -22,7 +22,7 @@ const PAID_FEATURES = [
   {
     key: "whatsappCalendar",
     title: "WhatsApp gruplarından takvim kapatma",
-    where: "Satış menüsünde, yalnız açıkken görünür",
+    where: "Açılınca Satış menüsünde çıkar, kilitliyken Panel’de tanıtımı görünür",
   },
 ] as const;
 
