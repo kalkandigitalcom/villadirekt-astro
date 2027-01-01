@@ -3,8 +3,8 @@ import { PaidPromo } from "../villas/paid-promo.tsx";
 
 const RULES = [
   [
-    "Mac açık kalmalı",
-    "Mac ya da program kapalıyken mesaj gelmez. Yeniden açınca son 14 günde kaçanlar gelir.",
+    "Cihaz açık kalmalı",
+    "Mac ya da telefon kapalıyken mesaj gelmez. Açınca kaçanlar gelir, en güvenilir olanı Mac’tir.",
   ],
   ["Yalnız yazı okunur", "Sesli mesajdaki ve fotoğraftaki tarihleri takvimden kendiniz kapatın."],
   [
@@ -31,9 +31,7 @@ export function WhatsappIntro({
         feature="whatsappCalendar"
         title="Takvimi tek tek kapatmayın"
         text="Villa grubuna yazılan tarih buraya kendiliğinden düşer. Siz mesaja bakıp onaylarsınız, takvim kapanır."
-        button={
-          allowed ? (paired ? "Grup ekle" : "Bilgisayarı ve grupları bağla") : "Nasıl açtırırım?"
-        }
+        button={allowed ? (paired ? "Grup ekle" : "Cihazı ve grupları bağla") : "Nasıl açtırırım?"}
         icon="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"
         onOpen={onSetup}
         locked={WHATSAPP_LOCKED}

@@ -99,7 +99,7 @@ export function DecideDialog({
   );
 }
 
-/** Grupta yazılanı elle yapıştırma: bilgisayar kapalıyken ya da denemek için. */
+/** Grupta yazılanı elle yapıştırma: cihaz kapalıyken ya da denemek için. */
 export function PasteDialog({ onClose }: { onClose: () => void }) {
   const villas = useVillaOptions();
   const can = useCan();
@@ -157,12 +157,18 @@ export function PasteDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Cihaz ekleme: anahtar yalnız bir kez gösterilir. */
-export function DeviceDialog({ onClose }: { onClose: () => void }) {
-  const [name, setName] = useState("Ofis bilgisayarı");
+const DEVICE = {
+  mac: { title: "Mac ekle", label: "Mac’in adı", name: "Ofis Mac’i" },
+  phone: { title: "Telefon ekle", label: "Telefonun adı", name: "Ofis telefonu" },
+} as const;
+
+/** Cihaz ekleme: anahtar yalnız bir kez gösterilir. Telefonda program da buradan indirilir. */
+export function DeviceDialog({ kind, onClose }: { kind: "mac" | "phone"; onClose: () => void }) {
+  const t = DEVICE[kind];
+  const [name, setName] = useState<string>(t.name);
   const [token, setToken] = useState("");
   const [copied, setCopied] = useState(false);
-  const m = useAction(() => post<{ token: string }>("/whatsapp/devices", { name }), {
+  const m = useAction(() => post<{ token: string }>("/whatsapp/devices", { name, kind }), {
     invalidate: [["whatsapp", "setup"]],
     onSuccess: (r) => setToken(r.token),
   });
@@ -174,7 +180,7 @@ export function DeviceDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       open
-      title={token ? "Bağlantı anahtarı" : "Bilgisayar ekle"}
+      title={token ? "Bağlantı anahtarı" : t.title}
       onClose={onClose}
       footer={
         token ? (
@@ -201,21 +207,43 @@ export function DeviceDialog({ onClose }: { onClose: () => void }) {
     >
       {token ? (
         <div className="wa-form">
-          <p>
-            Anahtarı kopyalayıp bilgisayardaki programa yapıştırın. Bu pencereyi kapatınca bir daha
-            gösterilmez, gerekirse yenisini oluşturursunuz.
-          </p>
           <code className="wa-key">{token}</code>
+          {kind === "phone" ? (
+            <ol className="wa-steps">
+              <li>Anahtarı kopyalayın.</li>
+              <li>
+                <a href="/takvim-baglantisi.apk" download>
+                  Android programını indirin
+                </a>{" "}
+                ve telefona kurun.
+              </li>
+              <li>Programı açın, anahtarı yapıştırın ve ekrandaki izinleri verin.</li>
+            </ol>
+          ) : (
+            <p>Anahtarı kopyalayıp Mac’teki programa yapıştırın.</p>
+          )}
+          <p>
+            Bu pencereyi kapatınca anahtar bir daha gösterilmez, gerekirse yenisini oluşturursunuz.
+          </p>
         </div>
       ) : (
-        <TextField
-          label="Bilgisayarın adı"
-          value={name}
-          maxLength={60}
-          onChange={(e) => setName(e.target.value)}
-          error={m.fieldErrors["name"]}
-          hint="Hangi bilgisayar olduğunu siz tanıyın diye."
-        />
+        <div className="wa-form">
+          {kind === "phone" ? (
+            <p>
+              Villa gruplarının olduğu Android telefonu bağlayın. En kolayı paneli o telefonda açıp
+              buradan devam etmektir. iPhone başka programların bildirim okumasına izin vermediği
+              için bağlanamaz.
+            </p>
+          ) : null}
+          <TextField
+            label={t.label}
+            value={name}
+            maxLength={60}
+            onChange={(e) => setName(e.target.value)}
+            error={m.fieldErrors["name"]}
+            hint="Hangi cihaz olduğunu siz tanıyın diye."
+          />
+        </div>
       )}
     </Modal>
   );

@@ -29,7 +29,19 @@ import {
   whatsappGroups,
   whatsappRequests,
 } from "@villa/db/schema";
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  between,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+} from "drizzle-orm";
 import type { Context } from "hono";
 import { audit } from "../http/audit.ts";
 import { bumpCache } from "../http/cache.ts";
@@ -53,8 +65,10 @@ import { parseRange, villaOr404 } from "./villas-routes.ts";
 type Db = AppEnv["Variables"]["services"]["db"];
 type Request = typeof whatsappRequests.$inferSelect;
 
-/** Bu süre ses gelmezse cihaz "bağlı değil" görünür. */
-const ONLINE_MS = 3 * 60_000;
+/** Bu süre ses gelmezse cihaz "bağlı değil" görünür. Telefon uykudayken seyrek haber verir. */
+const ONLINE_MS: Record<string, number> = { mac: 3 * 60_000, phone: 60 * 60_000 };
+/** Mac ve telefon birlikte bağlıysa aynı mesaj iki ayrı kimlikle gelir; bu aralıkta aynı metin tek sayılır. */
+const TWIN_MS = 5_000;
 /** Elle yapıştırılan mesajın kimlik öneki. */
 const PASTE = "paste:";
 const IGNORED_DAYS = 14;
@@ -93,6 +107,21 @@ async function store(db: Db, m: Incoming): Promise<number> {
   const body = m.text.trim();
   if (!body) return 0;
   const read = readWhatsappMessage(body, todayIn(BUSINESS_TIME_ZONE, m.sentAt));
+  if (m.groupId) {
+    const near = (ms: number) => new Date(m.sentAt.getTime() + ms);
+    const [twin] = await db
+      .select({ id: whatsappRequests.id })
+      .from(whatsappRequests)
+      .where(
+        and(
+          eq(whatsappRequests.groupId, m.groupId),
+          eq(whatsappRequests.body, body),
+          between(whatsappRequests.sentAt, near(-TWIN_MS), near(TWIN_MS)),
+        ),
+      )
+      .limit(1);
+    if (twin) return 0;
+  }
   const base = {
     externalId: m.externalId,
     groupId: m.groupId,
@@ -354,8 +383,11 @@ export function whatsappRoutes(): AdminRouter {
       devices: devices.map((d) => ({
         id: d.id,
         name: d.name,
+        kind: d.kind === "phone" ? "phone" : "mac",
         lastSeenAt: d.lastSeenAt?.toISOString() ?? null,
-        online: Boolean(d.lastSeenAt && now().getTime() - d.lastSeenAt.getTime() < ONLINE_MS),
+        online: Boolean(
+          d.lastSeenAt && now().getTime() - d.lastSeenAt.getTime() < (ONLINE_MS[d.kind] ?? 0),
+        ),
       })),
       groups: groups.map((g) => {
         const key = ` ${plain(g.name)} `;
@@ -378,13 +410,13 @@ export function whatsappRoutes(): AdminRouter {
     await guard(c);
     const { db } = c.get("services");
     const auth = c.get("auth");
-    const { name } = await parseBody(c, WhatsappDeviceSchema);
+    const { name, kind } = await parseBody(c, WhatsappDeviceSchema);
     const token = `vwa_${randomBytes(32).toString("base64url")}`;
     const row = await withActor(db, auth.userId, async (tx) => {
       const d = single(
         await tx
           .insert(whatsappDevices)
-          .values({ name, tokenHash: sha256Hex(token), createdByUserId: auth.userId })
+          .values({ name, kind, tokenHash: sha256Hex(token), createdByUserId: auth.userId })
           .returning(),
       );
       await audit(tx, c, {

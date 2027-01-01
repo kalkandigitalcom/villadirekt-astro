@@ -4,7 +4,10 @@ import { z } from "zod";
 const uuid = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tarih seçin");
 
-export const WhatsappDeviceSchema = z.object({ name: z.string().trim().min(1).max(60) });
+export const WhatsappDeviceSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  kind: z.enum(["mac", "phone"]).default("mac"),
+});
 export const WhatsappGroupSchema = z.object({ villaId: uuid.nullable() });
 export const WhatsappPasteSchema = z.object({
   villaId: uuid,
@@ -81,7 +84,13 @@ export interface WhatsappList {
   counts: { pending: number; done: number; ignored: number };
 }
 export interface WhatsappSetup {
-  devices: { id: string; name: string; lastSeenAt: string | null; online: boolean }[];
+  devices: {
+    id: string;
+    name: string;
+    kind: "mac" | "phone";
+    lastSeenAt: string | null;
+    online: boolean;
+  }[];
   groups: {
     id: string;
     name: string;

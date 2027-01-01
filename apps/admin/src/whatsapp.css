@@ -219,8 +219,21 @@
 }
 
 /* Bilgisayar ve gruplar */
-.ic > header .btn {
+.wa-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-left: auto;
+}
+.wa-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 22px;
+}
+.wa-steps a {
+  color: var(--kd-blue-text);
+  font-weight: 650;
 }
 .wa-devices,
 .wa-groups {
@@ -321,7 +334,7 @@
     gap: 16px;
     padding: 14px;
   }
-  .ic > header .btn {
+  .wa-add {
     margin-left: 0;
   }
 }

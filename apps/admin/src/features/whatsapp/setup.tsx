@@ -14,34 +14,41 @@ import { DeviceDialog } from "./dialogs.tsx";
 
 type Group = WhatsappSetup["groups"][number];
 type Device = WhatsappSetup["devices"][number];
-/** Bu kadar süre ses gelmezse kırmızı uyarı: mesajlar kaçmaz ama geç gelir. */
-const SILENT_MS = 30 * 60_000;
+/** Bu kadar süre ses gelmezse kırmızı uyarı. Telefon uykudayken seyrek haber verir. */
+const SILENT_MS = { mac: 30 * 60_000, phone: 3 * 3_600_000 };
+const KIND = { mac: "Mac", phone: "Telefon" };
 
 export function deviceState(d: WhatsappSetup): { text: string; tone: "ok" | "warn" | "bad" } {
-  if (!d.devices.length) return { text: "Bağlı bilgisayar yok", tone: "warn" };
-  if (d.devices.some((x) => x.online)) return { text: "Bilgisayar bağlı", tone: "ok" };
+  if (!d.devices.length) return { text: "Bağlı cihaz yok", tone: "warn" };
+  const on = d.devices.filter((x) => x.online);
+  if (on.length) {
+    const both = new Set(on.map((x) => x.kind)).size > 1;
+    return {
+      text: both ? "Mac ve telefon bağlı" : `${KIND[on[0]?.kind ?? "mac"]} bağlı`,
+      tone: "ok",
+    };
+  }
   const last = d.devices
-    .map((x) => x.lastSeenAt)
-    .filter((x): x is string => Boolean(x))
-    .sort()
+    .flatMap((x) => (x.lastSeenAt ? [{ at: x.lastSeenAt, kind: x.kind }] : []))
+    .sort((x, y) => x.at.localeCompare(y.at))
     .at(-1);
-  if (!last) return { text: "Bilgisayar eklendi, program henüz bağlanmadı", tone: "warn" };
-  const text = `Bilgisayardan son ses ${waited(last)} önce geldi`;
-  return Date.now() - Date.parse(last) > SILENT_MS
+  if (!last) return { text: "Cihaz eklendi, program henüz bağlanmadı", tone: "warn" };
+  const text = `${last.kind === "mac" ? "Mac’ten" : "Telefondan"} son ses ${waited(last.at)} önce geldi`;
+  return Date.now() - Date.parse(last.at) > SILENT_MS[last.kind]
     ? { text: `${text}, açık olduğuna bakın`, tone: "bad" }
     : { text, tone: "warn" };
 }
 
-/** Bilgisayar bağlantısı ve grup ↔ villa eşleştirmesi. */
+/** Cihaz bağlantısı ve grup ↔ villa eşleştirmesi. */
 export function WhatsappSetupView({ data }: { data: WhatsappSetup }) {
   const edit = useCan()("availability.update");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<Device["kind"] | null>(null);
   const [removing, setRemoving] = useState<Device | null>(null);
   const [clearing, setClearing] = useState(false);
   const [search, setSearch] = useState("");
   const inv = { invalidate: [["whatsapp", "setup"]] };
   const remove = useAction((id: string) => del(`/whatsapp/devices/${id}`), {
-    success: "Bilgisayar kaldırıldı.",
+    success: "Cihaz kaldırıldı.",
     ...inv,
     onSuccess: () => setRemoving(null),
   });
@@ -66,18 +73,23 @@ export function WhatsappSetupView({ data }: { data: WhatsappSetup }) {
     <>
       <section className="ic" aria-labelledby="wa-dev">
         <header>
-          <h2 id="wa-dev">Bilgisayar</h2>
+          <h2 id="wa-dev">Cihazlar</h2>
           {edit ? (
-            <Button onClick={() => setAdding(true)}>
-              <Icon name="plus" size={17} /> Bilgisayar ekle
-            </Button>
+            <div className="wa-add">
+              <Button onClick={() => setAdding("mac")}>
+                <Icon name="screen" size={17} /> Mac ekle
+              </Button>
+              <Button onClick={() => setAdding("phone")}>
+                <Icon name="mobile" size={17} /> Telefon ekle
+              </Button>
+            </div>
           ) : null}
         </header>
         {data.devices.length ? (
           <ul className="wa-devices">
             {data.devices.map((d) => (
               <li key={d.id}>
-                <Icon name="screen" size={22} />
+                <Icon name={d.kind === "phone" ? "mobile" : "screen"} size={22} />
                 <div>
                   <strong>{d.name}</strong>
                   <p>
@@ -101,14 +113,15 @@ export function WhatsappSetupView({ data }: { data: WhatsappSetup }) {
           </ul>
         ) : (
           <p className="wa-hint">
-            WhatsApp’ın açık olduğu Mac’i ekleyin. Program yalnız okur, gruplara hiçbir şey yazmaz.
-            Özel yazışmalar panele gelmez.
+            WhatsApp’ın açık olduğu Mac’i ya da Android telefonu ekleyin. Program yalnız okur,
+            gruplara hiçbir şey yazmaz. Özel yazışmalar panele gelmez. Elinizde ikisi de varsa Mac
+            daha sağlamdır.
           </p>
         )}
         {edit && !data.devices.length && (data.groups.length || data.messages) ? (
           <div className="wa-clear">
             <p>
-              <strong>Önceki bağlantının kayıtları duruyor.</strong> Bilgisayarı yeniden eklerseniz
+              <strong>Önceki bağlantının kayıtları duruyor.</strong> Cihazı yeniden eklerseniz
               villaya bağlı gruplar kaldığı yerden devam eder.
             </p>
             <div className="fq-actions">
@@ -158,14 +171,14 @@ export function WhatsappSetupView({ data }: { data: WhatsappSetup }) {
           <p className="wa-hint">
             {data.groups.length
               ? "Bu ada uyan grup yok."
-              : "Bilgisayar bağlanınca gruplarınız burada listelenir."}
+              : "Cihaz bağlanınca gruplarınız burada listelenir. Telefonda grup, içine yeni mesaj gelince görünür."}
           </p>
         )}
       </section>
-      {adding ? <DeviceDialog onClose={() => setAdding(false)} /> : null}
+      {adding ? <DeviceDialog kind={adding} onClose={() => setAdding(null)} /> : null}
       {removing ? (
         <ConfirmDialog
-          title="Bilgisayar kaldırılsın mı?"
+          title="Cihaz kaldırılsın mı?"
           action="Kaldır"
           danger
           busy={remove.isPending}

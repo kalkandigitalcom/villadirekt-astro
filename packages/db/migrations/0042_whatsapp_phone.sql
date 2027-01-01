@@ -1,0 +1,2 @@
+ALTER TABLE "whatsapp_devices" ADD COLUMN "kind" text DEFAULT 'mac' NOT NULL;--> statement-breakpoint
+ALTER TABLE "whatsapp_devices" ADD CONSTRAINT "whatsapp_devices_kind" CHECK ("whatsapp_devices"."kind" IN ('mac', 'phone'));

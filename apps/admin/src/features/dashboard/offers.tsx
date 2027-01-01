@@ -29,7 +29,7 @@ const FEATURES: {
     permission: "availability.create",
     title: "Takvimi WhatsApp’tan kapatın",
     text: "Villa grubuna yazılan tarih panelinize düşer. Siz onaylarsınız, takvim kapanır.",
-    where: "Açıldı. Bilgisayarınızı ve gruplarınızı bağlayıp kullanın.",
+    where: "Açıldı. Cihazınızı ve gruplarınızı bağlayıp kullanın.",
     to: "/whatsapp-kapatmalari",
     locked: WHATSAPP_LOCKED,
     demo: <WhatsappDemo />,

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app">Takvim Bağlantısı</string>
+  <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:colorAccent">#1D46C9</item>
+    <item name="android:statusBarColor">#0B1B3F</item>
+    <item name="android:windowBackground">@color/bg</item>
+  </style>
+  <color name="bg">#EEF3FC</color>
+</resources>

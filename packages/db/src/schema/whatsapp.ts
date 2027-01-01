@@ -17,7 +17,7 @@ import { villas } from "./villas.ts";
 /**
  * WHATSAPP'TAN TAKVİM KAPATMA
  *
- * Acentadaki cihaz (Mac; ileride telefon) villa gruplarının mesajlarını gönderir. Yalnız villayla eşleştirilmiş
+ * Acentadaki cihaz (Mac ya da Android telefon) villa gruplarının mesajlarını gönderir. Yalnız villayla eşleştirilmiş
  * grupların mesajı saklanır. Cihaz kendi anahtarıyla tanınır; veritabanında anahtarın yalnız SHA-256 özeti durur.
  */
 export const whatsappDevices = pgTable(
@@ -25,12 +25,17 @@ export const whatsappDevices = pgTable(
   {
     id: id(),
     name: text().notNull(),
+    /** "mac" mesaj dosyasını, "phone" WhatsApp bildirimlerini okur. */
+    kind: text().notNull().default("mac"),
     tokenHash: text().notNull(),
     lastSeenAt: timestamp({ withTimezone: true }),
     createdByUserId: uuid().references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("whatsapp_devices_token_hash_key").on(t.tokenHash)],
+  (t) => [
+    uniqueIndex("whatsapp_devices_token_hash_key").on(t.tokenHash),
+    check("whatsapp_devices_kind", sql`${t.kind} IN ('mac', 'phone')`),
+  ],
 );
 
 export const whatsappGroups = pgTable(

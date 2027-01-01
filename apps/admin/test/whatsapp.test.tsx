@@ -30,7 +30,13 @@ const row = (id: string, x: Partial<WhatsappRequestRow> = {}): WhatsappRequestRo
 const setup = {
   messages: 3,
   devices: [
-    { id: "d1", name: "Ofis", lastSeenAt: new Date(Date.now() - 2 * 3_600_000), online: false },
+    {
+      id: "d1",
+      name: "Ofis",
+      kind: "mac",
+      lastSeenAt: new Date(Date.now() - 2 * 3_600_000),
+      online: false,
+    },
   ],
   groups: [
     { id: "g1", name: "Mavi grup", villaId: null, villaTitle: null, suggestedVillaId: V },
@@ -55,7 +61,7 @@ afterEach(() => {
 });
 
 describe("WhatsApp kapatmaları", () => {
-  it("mesaj ve tarih yan yana; onay o tarihi gönderir; sessiz bilgisayar uyarılır", async () => {
+  it("mesaj ve tarih yan yana; onay o tarihi gönderir; sessiz cihaz uyarılır", async () => {
     const calls = mockApi(
       routes([row("a")], { "POST /whatsapp/requests/a/apply": { body: { ok: true } } }),
     );
@@ -132,9 +138,13 @@ describe("WhatsApp kapatmaları", () => {
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ villaId: V }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Bilgisayar ekle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Telefon ekle" }));
     fireEvent.click(await screen.findByRole("button", { name: "Anahtar oluştur" }));
     expect(await screen.findByText("vwa_abc")).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ kind: "phone" });
+    expect(
+      screen.getByRole("link", { name: "Android programını indirin" }).getAttribute("href"),
+    ).toBe("/takvim-baglantisi.apk");
   });
 
   it("açıklama gizlenince gizli kalır, yeniden açılabilir", async () => {
@@ -160,7 +170,7 @@ describe("WhatsApp kapatmaları", () => {
     await waitFor(() => expect(n()).toBeGreaterThan(before));
   });
 
-  it("bilgisayar yokken gruplar ve mesajlar onayla silinir", async () => {
+  it("cihaz yokken gruplar ve mesajlar onayla silinir", async () => {
     const calls = mockApi(
       routes([], {
         "GET /whatsapp/setup": { body: { ...setup, devices: [] } },

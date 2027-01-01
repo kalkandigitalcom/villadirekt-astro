@@ -280,7 +280,8 @@ function Requests({ setup }: { setup: WhatsappSetup | undefined }) {
                 </Link>
               }
             >
-              Bilgisayarınızı bağlayıp her WhatsApp grubunun hangi villaya ait olduğunu seçin.
+              Mac’inizi ya da telefonunuzu bağlayıp her WhatsApp grubunun hangi villaya ait olduğunu
+              seçin.
             </EmptyState>
           ) : (
             <EmptyState title="Bekleyen mesaj yok">

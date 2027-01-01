@@ -92,7 +92,7 @@ describe.skipIf(!hasInfra)("WhatsApp kapatmaları", () => {
     );
     const s = await setup();
     expect(JSON.stringify(s)).not.toContain(token);
-    expect(s.devices).toMatchObject([{ name: "Ofis Mac", online: true }]);
+    expect(s.devices).toMatchObject([{ name: "Ofis Mac", kind: "mac", online: true }]);
     const g = s.groups.find((x) => x.name.includes("MAVİ"))!;
     expect(g).toMatchObject({ villaId: null, suggestedVillaId: villa });
     expect(s.groups.find((x) => x.name === "Aile")?.suggestedVillaId).toBeNull();
@@ -117,6 +117,10 @@ describe.skipIf(!hasInfra)("WhatsApp kapatmaları", () => {
     ];
     expect(await json(await sync({ messages }))).toMatchObject({ added: 5 });
     expect(await json(await sync({ messages: [close] }))).toMatchObject({ added: 0 });
+    // Mac ve telefon birlikte: aynı mesaj başka kimlikle gelse de bir kez yazılır.
+    expect(
+      await json(await sync({ messages: [{ ...close, id: "telefon-1", sender: "Ahmet T." }] })),
+    ).toMatchObject({ added: 0 });
     const l = await list();
     expect(l.counts).toEqual({ pending: 4, done: 0, ignored: 1 });
     expect(l.items.map((x) => [x.kind, x.firstNight?.slice(5), x.nights, x.calendar])).toEqual([
