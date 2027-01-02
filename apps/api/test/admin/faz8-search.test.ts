@@ -427,7 +427,9 @@ describe.skipIf(!hasInfra)("Faz 8.2 — villa araması ve fiyat gösterimi", () 
     expect((await search(`checkIn=${d(6, 10)}`)).dateError).toMatch(/birlikte/);
     expect((await search("checkIn=2020-01-01&checkOut=2020-01-05")).dateError).toMatch(/geçmiş/);
     expect((await search(`checkIn=${d(6, 15)}&checkOut=${d(6, 10)}`)).dateError).toMatch(/sonra/);
-    const bad = await search(`checkIn=${d(1, 1)}&checkOut=${d(12, 1)}`);
+    const bad = await search(
+      `checkIn=${d(6, 10)}&checkOut=${Number(d(6, 10).slice(0, 4)) + 1}-05-01`,
+    );
     expect(bad.dateError).toMatch(/En fazla/);
     expect(bad.applied).toMatchObject({ checkIn: null, checkOut: null });
   });

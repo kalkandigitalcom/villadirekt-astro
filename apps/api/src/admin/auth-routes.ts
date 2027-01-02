@@ -69,6 +69,26 @@ const invalidCode = () => new AppError("UNAUTHENTICATED", "Doğrulama kodu hatal
 const invalidLink = () =>
   new AppError("VALIDATION_FAILED", "Bağlantı geçersiz veya süresi dolmuş. Yeni bağlantı isteyin.");
 
+/**
+ * Panelin beklediği TAM kullanıcı bilgisi. Giriş, profil ve `/me` aynı cevabı verir: eksik alan, menüde ücretli
+ * özelliğin sayfa yenilenene kadar görünmemesine yol açar.
+ */
+async function fullMe(
+  c: Context<AppEnv>,
+  user: Parameters<typeof meOf>[0],
+  authz: Parameters<typeof meOf>[1],
+  authzVersion: number,
+): Promise<Me> {
+  const services = c.get("services");
+  return {
+    ...meOf(user, authz, authzVersion),
+    siteUrl: services.integrations.publicSiteOrigin,
+    mapSatelliteKey: services.integrations.mapSatelliteKey ?? null,
+    photoReader: Boolean(services.integrations.geminiKey),
+    ...(await paidFeaturesFor(services, authz)),
+  };
+}
+
 export function meOf(
   user: { id: string; email: string; fullName: string },
   authz: AuthContext["authz"],
@@ -172,7 +192,7 @@ async function currentMe(c: Context<AppEnv>, userId: string): Promise<Me> {
       .where(eq(users.id, userId)),
   );
   const authz = await loadAuthorization(services, userId, user.authzVersion);
-  return meOf(user, authz, user.authzVersion);
+  return fullMe(c, user, authz, user.authzVersion);
 }
 
 /** Tek kullanımlık bağlantı ile şifre belirleme (davet kabulü, şifre sıfırlama). */
@@ -620,18 +640,14 @@ export function meRoutes(): AdminRouter {
 
   r.on("GET", "/", access.session, async (c) => {
     const auth = c.get("auth");
-    const paid = await paidFeaturesFor(c.get("services"), auth.authz);
-    return c.json({
-      ...meOf(
+    return c.json(
+      await fullMe(
+        c,
         { id: auth.userId, email: auth.email, fullName: auth.fullName },
         auth.authz,
         auth.authzVersion,
       ),
-      siteUrl: c.get("services").integrations.publicSiteOrigin,
-      mapSatelliteKey: c.get("services").integrations.mapSatelliteKey ?? null,
-      photoReader: Boolean(c.get("services").integrations.geminiKey),
-      ...paid,
-    });
+    );
   });
 
   r.on("PATCH", "/", access.session, async (c) => {

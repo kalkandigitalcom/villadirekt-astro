@@ -110,7 +110,12 @@ describe.skipIf(!hasInfra)("kimlik doğrulama", () => {
       const a = new Client(env);
       await login(a, root.email);
       const code = totpFor(root.secret, env);
-      expect((await a.post("/auth/totp/verify", { code })).status).toBe(200);
+      const verified = await a.post("/auth/totp/verify", { code });
+      expect(verified.status).toBe(200);
+      // Giriş cevabı /me ile aynı: eksik alan menüde özelliğin yenilenene kadar görünmemesine yol açar
+      const { me } = (await verified.json()) as { me: Record<string, unknown> };
+      expect(me).toEqual(await (await a.get("/me")).json());
+      expect(me).toHaveProperty("whatsappCalendar.allowed");
       expect((await a.get("/me")).status).toBe(200);
 
       const b = new Client(env);

@@ -180,7 +180,7 @@ describe.skipIf(!hasInfra)("iCal dışa aktarma", () => {
     expect(body).not.toContain("20270901"); // onay bekleyen talep yok
     expect(body).not.toContain(d(9, 1).replaceAll("-", ""));
     expect(body).not.toContain("20250201");
-    for (const secret of ["Gizli", "532", "gizli@", "Sahip", "Airbnb"])
+    for (const secret of ["Gizli", "111 22", "1112233", "gizli@", "Sahip", "Airbnb"])
       expect(body).not.toContain(secret);
     expect(body.split("\r\n").every((l) => l.length <= 75)).toBe(true);
     // Yankı koruması: kendi ayrıştırıcımız bu takvimi içe almaz.
